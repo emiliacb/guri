@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "./folders.js";
-import { PASSWORD, ROOT, newPort, until } from "./setup.js";
+import { listView, newPort, PASSWORD, ROOT, until } from "./setup.js";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PORT = newPort();
@@ -86,7 +86,7 @@ export function createBrowser(guri, more = [], there = {}) {
     let seen;
     return until(async () => (seen = await rows(side)) === text, () => `${text} at the ${side}, and not ${seen}`);
   };
-  const place = () => value('document.querySelector("#where")?.innerText.replace(/\\s+/g, " ").trim() ?? ""');
+  const place = () => value('document.querySelector("#where .place")?.innerText.replace(/\\s+/g, " ").trim() ?? ""');
   const opens = (name) => until(async () => (await place()).endsWith(name) && !await isHome(), `${name} is open`);
   const isHome = () => value('Boolean(document.querySelector(".home"))');
 
@@ -130,9 +130,12 @@ export function createBrowser(guri, more = [], there = {}) {
   }
 
   const headOf = (title) => `[...document.querySelectorAll(".part-top")].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(title)}))`;
-  /** Shows what a part of the sidebars has. */
+  /** Puts a view among the lists, where what it has is seen. */
   async function unfold(title) {
     await has(".part-top", title);
+    await listView(guri, guri.views().find((one) => one.title.startsWith(title)).path);
+    await until(() => value(`Boolean(${headOf(title)}?.querySelector("[aria-expanded]"))`), `${title} is a list`);
+    await still();
     if (await value(`Boolean(${headOf(title)}.querySelector("[aria-expanded=false]"))`)) await click(".part-top", title);
     await until(() => value(`Boolean(${headOf(title)}.querySelector("[aria-expanded=true]"))`), `${title} is unfolded`);
   }

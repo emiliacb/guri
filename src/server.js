@@ -7,8 +7,9 @@
  * session in Authorization. The answer is JSON, and an error is { error } with its status. GET /events is a stream of server-sent
  * events: first `hello`, then every row that the person sees and `ready`, and from then on a row each time that one changes, by the
  * name of its list (`channel`, `agent`, `work`) and with `gone` when it is not there anymore, the `message` rows with
- * their id, and `notice`, `move` and `quit`. A screen that comes back says the last id that it got in Last-Event-ID, and gets what
- * it missed before `ready`. connect() in client.js is the other end.
+ * their id, and `notice`, `move` and `quit`. A screen that comes back says the last id that it got in Last-Event-ID, with the `at` of
+ * that message after a colon, and gets what it missed before `ready`. If that message is not there, or is another one, the data is not
+ * the one that it knew, as when a copy is put back: `other` in `hello` says it, and nothing that the screen has is good. connect() in client.js is the other end.
  */
 import { rmSync } from "node:fs";
 import { join } from "node:path";
@@ -78,15 +79,18 @@ export function createScreens(guri) {
 
   /** The stream of GET /events. */
   function events({ person, screen }, { after }) {
-    const back = Number(after) <= guri.lastId() && guri.lastId() - Number(after) <= MISSED; // the ids only grow, but in a database that was restored or is another one
-    const stream = { id: ++opened, person, session: screen.id, sent: {}, last: back ? Number(after) : guri.lastId() };
+    const atOf = (id) => guri.sql("SELECT at FROM messages WHERE id = ?", id)[0]?.at;
+    const [known, at] = String(after).split(":").map(Number);
+    const other = at !== undefined && atOf(known) !== at;
+    const back = !other && known <= guri.lastId() && guri.lastId() - known <= MISSED;
+    const stream = { id: ++opened, person, session: screen.id, sent: {}, last: back ? known : guri.lastId() };
     const missed = back ? guri.sql(`
       SELECT * FROM (SELECT id, channel FROM messages WHERE log IS NOT NULL AND id <= $last ORDER BY id DESC LIMIT $most) UNION ALL
       SELECT * FROM (SELECT id, channel FROM messages WHERE content ->> '$.text' IS NULL AND author IN (SELECT name FROM agents WHERE model IS NULL) AND id <= $last ORDER BY id DESC LIMIT $most)`, { last: stream.last, most: TAKEN }) : [];
     const body = new ReadableStream({
       start(controller) {
         stream.controller = controller;
-        send(stream, "hello", { person, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, first: guri.sql("SELECT coalesce(min(id), 0) AS id FROM messages")[0].id });
+        send(stream, "hello", { person, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), other: other || undefined });
         flush([stream], missed);
         send(stream, "ready", {});
         streams.add(stream);
@@ -137,6 +141,10 @@ export function createScreens(guri) {
   };
 }
 
+function decoded(part) {
+  try { return decodeURIComponent(part); } catch { throw new Fatal("the address is not well encoded: write a % as %25", 400); }
+}
+
 async function inputOf(request, url, params) {
   if (request.method === "GET") return { ...Object.fromEntries(url.searchParams), ...params };
   const body = await request.text();
@@ -161,7 +169,7 @@ export async function answer(guri, request, enter) {
     const found = guri.paths.get(route ?? wanted.replace("POST /", ""));
     if (!found) throw new Fatal(`there is no ${wanted}`, 404);
     const { who, run = found.run } = enter(request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1], found);
-    const params = Object.fromEntries(Object.entries(match?.groups ?? {}).filter(([, value]) => value !== ":").map(([name, value]) => [name, decodeURIComponent(value)]));
+    const params = Object.fromEntries(Object.entries(match?.groups ?? {}).filter(([, value]) => value !== ":").map(([name, value]) => [name, decoded(value)]));
     const input = { after: request.headers.get("last-event-id") ?? undefined, ...await inputOf(request, url, params) };
     need(found, input, who.tool);
     guri.readConfig(); // it may have been edited by hand

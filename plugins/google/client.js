@@ -13,13 +13,13 @@ const PRIVATE = ["corp", "home", "internal", "lan", "local", "localhost", "test"
 const SECRET = /^GOCSPX-/; // how the secrets start
 
 const STEPS = [
-  { name: "project", title: "1. Create a project", link: `${CONSOLE}/projectcreate`, help: "It is the place where Google keeps what you set up in these steps. Log in with your account of Google, write any name, like guri, and press Create" },
-  { name: "gmail", title: "2. Turn on Gmail", link: `${CONSOLE}/apis/library/gmail.googleapis.com`, help: "The top of the page has to say the name of your project. If it says another one, press it and choose yours. Then press Enable" },
-  { name: "calendar", title: "3. Turn on Calendar", link: `${CONSOLE}/apis/library/calendar-json.googleapis.com`, help: "The same as in step 2: see that your project is at the top, and press Enable" },
-  { name: "app", title: "4. Say who can use it", link: `${CONSOLE}/auth/overview`, help: "Press Get started. Write a name, which people see when they connect, and choose your email. Then, in Audience, choose External, which is for any account of Google, like the ones of gmail.com. Choose Internal only if everybody has an account of the Google Workspace of your company. If there is a Personal, it is only for your own account, and you cannot change it later. At the end write your email again and press Create" },
-  { name: "publish", title: "5. If you chose External, publish it", link: `${CONSOLE}/auth/audience`, help: "With Internal or Personal, go on to step 7. Press Publish app and confirm it: without this, Google makes everybody connect again after 7 days. Google does not know your app, so it warns each person when they connect. That is expected: they press Advanced and then Go to the name of your app. Up to 100 people can connect" },
-  { name: "scopes", title: "6. If you chose External, list what it can ask for", link: `${CONSOLE}/auth/scopes`, help: "Press Add or remove scopes, and look for Manually add scopes at the end of what opens. Paste there the text of the next row, press Add to table, then Update, and then Save" },
-  { name: "client", title: "7. Create the client", link: `${CONSOLE}/auth/clients`, help: "It is what Google knows your guri by. Press Create client, and in Application type choose Web application. Below Authorized redirect URIs press Add URI, and paste the address of the next row. Then press Create. Google shows a client ID and a client secret, which you need in steps 8 and 9: do not close that page before, because the secret is shown only once" },
+  { name: "project", title: "1. Create a project", link: `${CONSOLE}/projectcreate`, help: "Where Google keeps the rest of the steps. Any name works, like guri" },
+  { name: "gmail", title: "2. Turn on Gmail", link: `${CONSOLE}/apis/library/gmail.googleapis.com`, help: "Check that your project is at the top of the page, and press Enable" },
+  { name: "calendar", title: "3. Turn on Calendar", link: `${CONSOLE}/apis/library/calendar-json.googleapis.com`, help: "The same as in step 2" },
+  { name: "app", title: "4. Say who can use it", link: `${CONSOLE}/auth/overview`, help: "Press Get started, and write a name and your email. In Audience choose External, or Internal if everybody is in the Google Workspace of your company. Not Personal: it is only for you, and you cannot change it later" },
+  { name: "publish", title: "5. If you chose External, publish it", link: `${CONSOLE}/auth/audience`, help: "Press Publish app, or everybody has to connect again every 7 days. Google warns each person that it does not know the app: they press Advanced, and then Go to its name. Up to 100 people can connect" },
+  { name: "scopes", title: "6. If you chose External, list what it can ask for", link: `${CONSOLE}/auth/scopes`, help: "Press Add or remove scopes. In Manually add scopes paste the text of the next row, and press Add to table, Update and Save" },
+  { name: "client", title: "7. Create the client", link: `${CONSOLE}/auth/clients`, help: "Press Create client and choose Web application. In Authorized redirect URIs press Add URI, paste the address of the next row, and press Create. Keep that page open until step 9: the secret is shown only once" },
 ];
 
 /** Google sends a browser back only to https with a name that could be on the internet, or to the computer where it is. */
@@ -49,13 +49,13 @@ export async function setup(_, who) {
   const { id, secret, redirect, missing } = await clientOf(who);
   const step = ({ name, title, help }, label = "Get the link") => ({ name, type: "action", title, help, label, change: { path: "GET /google/setup/:step", input: { step: name } } });
   const options = [
-    { name: "missing", type: "text", title: "What is missing", value: missing.length ? `${missing.length} ${missing.length === 1 ? "thing" : "things"}` : "Nothing", help: missing.length ? `${missing.join(", and ")}${id ? "" : ". Do the steps in order: guri cannot see what you did in Google"}` : "It is ready. Now each person connects their own account, in Accounts" },
-    ...STEPS.flatMap((one) => one.name === "scopes" ? [step(one), step({ name: "list", title: "The text to paste in step 6", help: "It is all that guri can ask for. Each person chooses what to give of it" }, "Copy it")] : [step(one)]),
+    { name: "missing", type: "text", title: "What is missing", value: missing.length ? `${missing.length} ${missing.length === 1 ? "thing" : "things"}` : "Nothing", help: missing.length ? missing.join(", and ") : "Each person connects their own account, in their settings" },
+    ...STEPS.flatMap((one) => one.name === "scopes" ? [step(one), step({ name: "list", title: "The text to paste in step 6", help: "All that guri can ask for. Each person chooses what to give" }, "Copy it")] : [step(one)]),
     ...(redirect ? [step({ name: "address", title: "The address to paste in step 7", help: redirect }, "Copy it")] : []),
-    { name: "id", type: "write", kind: "line", title: "8. Paste here the client ID", help: "From the page of step 7. It ends in .apps.googleusercontent.com, and it is not a secret", value: id ?? "", change: { path: "PUT /google/client", field: "id" } },
-    { name: "secret", type: "text", title: "9. Give the client secret to guri", value: secret ? "guri has it" : "Missing", help: "Not in this page, and never in a message: only in the terminal where guri gateway is open. After step 8, close it there with Ctrl+C and open it again with guri gateway. It asks for the secret: paste it and press Enter. To change it another day, open it with guri gateway --key" },
+    { name: "id", type: "write", kind: "line", title: "8. Paste here the client ID", help: "It ends in .apps.googleusercontent.com, and it is not a secret", value: id ?? "", change: { path: "PUT /google/client", field: "id" } },
+    { name: "secret", type: "text", title: "9. Give the client secret to guri", value: secret ? "guri has it" : "Missing", help: "Never here or in a message. Close guri gateway in its terminal with Ctrl+C, open it again, and paste the secret when it asks" },
   ];
-  return { options: [{ name: "setup", type: "list", title: "Set up Gmail and Calendar", items: [{ name: "client", title: "The steps, once for everybody", help: missing.length ? "not ready" : "ready", options }] }] };
+  return { options };
 }
 
 /** GET /google/setup/:step */

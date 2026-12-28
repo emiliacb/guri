@@ -1,10 +1,10 @@
 {
-  "about": { "title": "Tools from other services", "help": "Lets an agent use the MCP servers that you add. Ask one to add yours", "uses": ["GET /paths", "secret/read", "secret/save", "pass/keep"] },
+  "about": { "title": "Tools from other services", "help": "The MCP servers that you add. Ask an agent to add one", "uses": ["GET /paths", "secret/read", "secret/save", "pass/keep"] },
   "mcp/reset": { "function": "reset", "help": "forget the servers of the people who are gone, when guri starts from zero" },
   "GET /mcp/servers": { "function": "list", "by": "member bot", "help": "your MCP servers", "call": "{}: the MCP servers of the person, which give you more tools, and how to add one." },
-  "POST /mcp/servers": { "function": "add", "by": "member bot", "params": ["name", "url?", "command?", "env?", "key?", "seconds?"], "help": "add an MCP server of yours, with its url or with the command that opens it on the computer of the gateway", "call": "{name, url | command, env?, key?, seconds?}: adds one. key is the name of a header or variable, never its value." },
+  "POST /mcp/servers": { "function": "add", "by": "member bot", "params": ["name", "url?", "command?", "env?", "key?", "seconds?"], "texts": ["name"], "help": "add an MCP server of yours, with its url or with the command that opens it on the computer of the gateway", "call": "{name, url | command, env?, key?, seconds?}: adds one. key is the name of a header or variable, never its value." },
   "DELETE /mcp/servers/:server": { "function": "remove", "by": "member bot", "params": ["server"], "help": "remove an MCP server of yours", "call": "{server}" },
-  "GET /mcp/keys": { "function": "keys", "by": "member", "settings": "accounts", "help": "the keys and the logins of your MCP servers" },
+  "GET /mcp/keys": { "function": "keys", "by": "member", "settings": "plugin", "help": "the keys and the logins of your MCP servers" },
   "GET /mcp/servers/:server/tools": { "function": "tools", "by": "member bot", "params": ["server", "tool?", "words?"], "help": "the tools of an MCP server of yours: all, one with what it takes, or the ones that have some words", "call": "{server, tool?, words?}" },
   "POST /mcp/servers/:server/tools/:tool": { "function": "run", "by": "member bot", "params": ["server", "tool", "input?"], "help": "use a tool of an MCP server of yours", "call": "{server, tool, input}" },
   "GET /mcp/login/:id": { "function": "login", "by": "anyone", "params": ["id"], "help": "takes a browser to the login of an MCP server that asked for one" },

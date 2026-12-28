@@ -27,7 +27,7 @@ test("a load is only asked for while the section is, and each person sees their 
   expect(asked).toEqual([false]);
   expect(await read("emilia", "machines")).toContain("Processor");
   const hers = await read("ana", "machines");
-  expect(hers).toContain("1 environment");
+  expect(hers).toContain("asleep");
   expect(hers).not.toContain("emilia");
   expect(hers).not.toContain("Processor");
   guri.people.give("ana", "admin", "emilia");
@@ -65,13 +65,13 @@ test("the program of the containers is chosen in the settings, and one that is n
   expect(guri.config.plugins.containers.program).toBe("nothing-like-this");
   const read = async (section) => JSON.stringify((await guri.call("GET /settings", { section }, who)).sections);
   expect(await read("machines")).toContain("nothing-like-this is not installed");
-  expect(await read("plugins")).toContain("PATCH /containers/settings");
+  expect(await read("plugins/containers")).toContain("PATCH /containers/settings");
   await guri.call("PATCH /containers/settings", { program: "" }, who);
   expect(guri.config.plugins.containers.program).toBe("docker");
   close(guri);
 });
 
-test("a computer that hangs has a row with no meters, and the others keep theirs", async () => {
+test("a computer that hangs has no load, and the others keep theirs", async () => {
   const there = openContainers();
   const guri = turnOn(there);
   await runs(guri, "true");
@@ -82,8 +82,8 @@ test("a computer that hangs has a row with no meters, and the others keep theirs
   guri.config.plugins.containers.program = program;
   await readMachines(guri);
   const [section] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
-  const rows = section.groups.flatMap(({ options }) => options).filter(({ type }) => type === "meters");
-  expect(rows.map(({ meters }) => meters.length).sort()).toEqual([0, 1]);
+  const { middle } = section.groups.flatMap(({ options }) => options).find(({ type }) => type === "map");
+  expect(middle.agents.map(({ load }) => load.length).sort()).toEqual([0, 1]);
   close(guri);
 }, 10_000);
 
@@ -97,8 +97,9 @@ test("a host that fails or does not answer says so, with why, and is not ready",
   add("broken", () => { throw new Error("its key was refused\nat line 3"); });
   add("silent", () => new Promise(() => {}));
   const [section] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
-  const rowOf = (name) => section.groups.find(({ title }) => title === name).options[0];
-  expect(rowOf("broken")).toMatchObject({ title: "Does not answer", help: "its key was refused" });
-  expect(rowOf("silent")).toMatchObject({ title: "Does not answer", help: "it did not answer" });
+  const { around } = section.groups.flatMap(({ options }) => options).find(({ type }) => type === "map");
+  const boxOf = (name) => around.find(({ title }) => title === name);
+  expect(boxOf("broken")).toMatchObject({ state: "Does not answer", about: ["its key was refused"] });
+  expect(boxOf("silent")).toMatchObject({ state: "Does not answer", about: ["it did not answer"] });
   close(guri);
 }, 10_000);

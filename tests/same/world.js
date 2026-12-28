@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { keep as keepImage } from "../../src/gateway.js";
 import { servePage } from "../browser.js";
 import { SECRET, createGoogle, dataWith } from "../google.js";
-import { PASSWORD, addChats, addPlugin, addRoutine, chatWith, createGateway, newPort, provider, until } from "../setup.js";
+import { PASSWORD, addChats, addPlugin, addRoutine, chatWith, createGateway, listView, newPort, provider, until } from "../setup.js";
 
 const call = (path, input) => ["call", { path, input: JSON.stringify(input) }];
 const chat = (agent, name, goal, waits = []) => chatWith({ agent, name, goal, text: goal, waits });
@@ -33,6 +33,7 @@ async function createDemo() {
   await until(() => guri.find("c.id = ?", guri.channelId("website")).some(({ content }) => content.text === "The texts are ready, in four lines."), "the chats are shared out");
   await guri.call("POST /messages", { channel: guri.channelId("helper/emilia/test on phones"), text: "and on a tablet too, please" }, { person: "emilia" });
   await guri.call("POST /wiki/pages", { name: "lisbon trip" }, { person: "emilia" });
+  await listView(guri);
   guri.join("wiki", "ana");
   for (const [person, where] of [["emilia", "where"], ["ana", "**where**"]]) {
     const { page } = await guri.call("GET /wiki", {}, { person });

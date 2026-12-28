@@ -7,6 +7,21 @@ export const isSafe = (address) => {
   const { protocol, hostname } = new URL(address);
   return protocol === "https:" || /^(localhost|.+\.localhost|127(\.\d+){3}|\[::1\])$/.test(hostname);
 };
+/** Where the gateway of an address is, as connect() takes it. An address is an origin, or the path of the file of a gateway of this computer. */
+export const whereOf = (address) => address.startsWith("/") ? { url: "http://guri", unix: address } : { url: address };
+const HERE = "This computer";
+/** What a gateway without a name of its own is called. */
+export function nameFor(address) {
+  const { host, hostname } = new URL(whereOf(address).url);
+  return address.startsWith("/") || /^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname) ? HERE : host;
+}
+/** The workspaces as a person reads them: two of this computer without a name have their port too. It is not to be saved, because one of them can go. */
+export function tellApart(list) {
+  if (list.filter(({ name }) => name === HERE).length < 2) return list;
+  return list.map((one) => one.name === HERE ? { ...one, name: `${HERE} ${new URL(whereOf(one.address).url).port}`.trim() } : one);
+}
+/** What a person reads when something failed there. */
+export const problemAt = (name, error) => error.away ? `${name} does not answer` : error.message;
 export const UNSAFE = "goes without https, so anybody on the way could read the passwords. Put a server with https in front, like Caddy or tailscale serve";
 
 /**
@@ -66,7 +81,7 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
     /**
      * Opens GET /events. It throws if the gateway does not give it.
      * @param {(event: string, data: any, id?: number) => void} onEvent
-     * @param {number} [after] the id of the last message that arrived, for what was missed since
+     * @param {number | string} [after] the id of the last message that arrived, for what was missed since. With a colon and its `at`, `hello` says in `other` if the data is another one
      * @returns {Promise<{ cut: Promise<void> }>} once it is open, with what ends when it is cut
      */
     async listen(onEvent, after) {

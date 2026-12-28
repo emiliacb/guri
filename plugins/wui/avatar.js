@@ -6,6 +6,14 @@ import { addressOf } from "./images.js";
 /** @type {Map<string, string>} by drawing: the page only allows images of its own, so each one is a blob: */
 const addresses = new Map();
 
+/** The little animal of somebody in a color, also one that they did not choose yet. */
+export function paintAnimal(node, who, color) {
+  const svg = critterOf(who, color);
+  if (!addresses.has(svg)) addresses.set(svg, URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
+  node.style.setProperty("--color", color);
+  node.style.backgroundImage = `url("${addresses.get(svg)}")`;
+}
+
 /** Until its picture arrives, and if it cannot be read, it is the little animal. */
 function paint(app, node) {
   const { who } = node;
@@ -14,10 +22,7 @@ function paint(app, node) {
   const look = `${color} ${picture}`;
   if (node.look === look) return;
   node.look = look;
-  const svg = critterOf(who, color);
-  if (!addresses.has(svg)) addresses.set(svg, URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
-  node.style.setProperty("--color", color);
-  node.style.backgroundImage = `url("${addresses.get(svg)}")`;
+  paintAnimal(node, who, color);
   if (picture) addressOf(app, picture).then((address) => {
     if (node.look === look) node.style.backgroundImage = `url("${address}")`;
   }, () => {});

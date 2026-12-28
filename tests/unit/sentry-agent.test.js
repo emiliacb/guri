@@ -18,7 +18,7 @@ afterAll(() => {
 beforeEach(() => { fake.requests = []; });
 
 test("an agent needs the key of who asks", async () => {
-  expect(await use(guri, SEARCH)).toBe("Error: emilia has not connected Sentry. Only they can, in Accounts of the settings");
+  expect(await use(guri, SEARCH)).toBe("Error: emilia has not connected Sentry. Only they can, in Sentry of the settings");
   await emilia.ask("PUT /sentry/account", { key: KEY });
   expect(await use(guri, SEARCH, {}, "@guri", "ana")).toContain("ana has not connected Sentry");
 });

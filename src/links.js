@@ -1,5 +1,6 @@
 /** The links from a text to a page: [[page]], [[page#heading]], [[page#^block]] and [[page#heading|words]], and with a ! before what embeds.js shows. The browser loads this file too. */
 import { blockOf, blockText, blocksIn, linkableBlocks, parsePage, withoutIds } from "./blocks.js";
+import { inField } from "./editing.js";
 import { bare } from "./places.js";
 import { line, pageOf, readView } from "./view.js";
 
@@ -57,6 +58,9 @@ const isSame = (one, other) => bare(linkable(one)) === bare(linkable(other));
 
 /** Which one of the headings of a text a link goes to, or -1. */
 export const headingAt = (text, heading) => headingsOf(text).findIndex(({ title }) => isSame(title, heading));
+
+/** How many letters are before the line of a heading, where each line break is one. */
+export const headingStart = (text, which) => inField(text).split("\n").slice(0, blocksIn(text).filter(({ type }) => type === "heading")[which]?.at ?? 0).reduce((sum, line) => sum + line.length + 1, 0);
 
 /** The id of the block that a link goes to, if what it has after its # is one. */
 const blockIdIn = (heading) => heading.startsWith("^") ? heading.slice(1).trim().toLowerCase() : undefined;
@@ -160,7 +164,7 @@ export function createLinkWords(app, redraw) {
     if (words === asked.words && channel === asked.channel) return options;
     if (words === undefined || channel !== asked.channel) options = [];
     const now = asked = { words, channel };
-    if (words !== undefined) completeLink(app, words).catch(() => ({})).then((found) => {
+    if (words !== undefined) void completeLink(app, words).catch(() => ({})).then((found) => {
       if (asked !== now) return;
       options = found.options ?? [];
       redraw();

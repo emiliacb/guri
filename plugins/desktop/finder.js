@@ -1,5 +1,5 @@
 /** The fields over everything that say what fits below: the one that goes to a place or creates it, and the one that finds a key. */
-import { marked, operatorText } from "guri/ui";
+import { NOWHERE, marked, operatorText } from "guri/ui";
 import { CORNER, FLOATING, away, choiceNode, col, dialog, icon, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 
@@ -27,12 +27,12 @@ const BOX = { pad: 1, radius: CORNER.large, fill: "raised", border: "line", shad
 /**
  * @param {any} app
  * @param {{ items: any[], chosen: number }} drawer
- * @param {{ start: string, over?: boolean, missing?: boolean, heading?: string }} seeking
+ * @param {{ start: string, over?: "place" | "host", missing?: boolean, heading?: string, hint?: string, about?: string }} seeking
  * @param {string} from the key of what it opens next to
  * @param {string} [notice] what went wrong
  */
 export function finderTree(app, { items, chosen }, seeking, from, notice, written) {
-  const { over, missing, heading } = seeking;
+  const { over, missing, heading, about, list: isList } = seeking;
   const isWide = !over && from === "search";
   const hint = "Search…";
   const problem = notice && text(notice, { color: "bad", size: 13, px: 14, pt: 8, pb: over ? 8 : 0, wrap: true, role: "status" });
@@ -43,11 +43,10 @@ export function finderTree(app, { items, chosen }, seeking, from, notice, writte
   const list = col({ key: "found", scroll: "y", maxh: isWide ? 460 : 320, shrink: true, pad: 5, wide: true, role: "list" }, operators.length > 0 && row({ gap: 4, px: 9, pt: 4, pb: 4, wide: true }, operators),
     items.length ? items.flatMap((item, i) => item.writes || item.id === "filters" ? [] : node(item, i)) : text("Nothing has that name", { color: "quiet", px: 9, py: 5 }));
   const finder = (side, gap, props, ...inside) => [away(from, ["leave"]), col({ key: "finder", over: { key: from, side, align: isWide ? "end" : "start", gap, ...(over && { fit: true }) }, enter: "menu", role: "dialog", label: "Search", ...props }, inside)];
-  // The name over the field is where the next one is written, with what fits over it and the best next to it. It opens at once.
-  if (over) return finder("top", -24, { w: 260, gap: 6, enter: undefined },
-    col({ ...BOX, wide: true, shrink: true }, list), problem && col({ ...BOX, wide: true }, problem),
-    row({}, col({ radius: CORNER.small, ...(missing && { glow: "bad/18" }) }, row({ w: 240, h: 24, px: 8, radius: CORNER.small, ...(missing && { border: "bad" }), fill: missing ? MISSING : "raised" },
-      findField(seeking, "#", { label: missing ? heading : hint, size: 13, weight: 500, ...(missing && { color: "bad" }) })))));
+  // What is chosen over the field is where the next one is written, in one box with what fits, which goes over it. It opens at once.
+  if (over) return finder("top", -30, { ...BOX, w: 280, enter: undefined, ...(missing && { border: "bad" }) }, about && text(about, { size: 12.5, color: "quiet", px: 14, pt: 9, pb: 3, wrap: true }), list, problem,
+    row({ h: 34, px: 7, gap: 4, wide: true, sides: [1, 0, 0, 0], radius: [0, 0, CORNER.large - 1, CORNER.large - 1], ...(missing && { fill: MISSING }) }, over === "host" && icon("computer", { size: 14 }),
+      findField(seeking, isList ? seeking.hint : NOWHERE, { label: missing || isList ? heading : hint, size: 13, weight: 500, ...(missing && { color: "bad" }) })));
   return isWide ? finder("bottom", -32, { w: 520, ...BOX }, seekRow(seeking, hint, written), problem, list) // over what opened it
     : finder(from === "place" && app.state.channel !== null ? "top" : "bottom", 4, { w: 400, ...BOX }, seekRow(seeking, hint, written), problem, list);
 }

@@ -24,9 +24,9 @@ export function face(name, color) {
 }
 
 /** One row of the list, with its marks at the end, which do something of their own. */
-function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
+function itemRow(row, { chosen, current, held, dragged, over, onSettings }, width, on) {
   const { title, text, more, unfolded, depth = 0, header, folded, count, fresh, color, apart, does: shows } = row;
-  const style = chosen ? 7 : current ? 1 : shows && !apart ? "2;90" : header ? 36 : fresh ? 39 : 90;
+  const style = chosen ? 7 : current ? 1 : shows && !apart && !row.listed ? "2;90" : header ? 36 : fresh ? 39 : 90;
   const marks = held || dragged ? [{ text: HELD }] : [
     ...(text ? [{ text: short(clean(text), Math.floor(width / 3)) }] : []),
     ...(row.private ? [{ text: LOCK }] : []),
@@ -34,7 +34,7 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
     ...((header ? folded && count : shows && apart !== "favorite" && count) ? [{ text: String(count) }] : []),
     ...((!shows || apart === "favorite") && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
     ...(more ? [{ text: arrowOf(unfolded), run: on.unfold }] : []),
-    ...(apart === "me" ? [{ text: arrowOf(false) }] : []),
+    ...(apart === "me" ? [{ text: arrowOf(false) }, { text: "⚙", run: on.settings, look: onSettings ? 7 : 90 }] : []),
     ...(row.adds ? [{ text: "+", run: row.adds }] : []),
   ];
   const lines = ` ${"  ".repeat(depth)}`;
@@ -43,8 +43,8 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
   const does = { run: on.open, menu: on.menu, drag: on.drag };
   return rowOf(
     { text: over ? paint(4, name) : chosen ? paint(7, name) : paint(90, name.slice(0, lines.length)) + painted(style, name.slice(lines.length), color), ...does },
-    ...marks.map(({ text: mark, run }) => ({ text: paint(style, ` ${mark}`), ...does, ...(run && { run }) })),
-    { text: paint(style, " "), ...does },
+    ...marks.map(({ text: mark, run, look = style }) => ({ text: paint(look, ` ${mark}`), ...does, ...(run && { run }) })),
+    { text: paint(marks.at(-1)?.look ?? style, " "), ...does },
   );
 }
 
@@ -66,7 +66,7 @@ function jobRows({ title, text, fresh, live, agent, progress, color }, { chosen,
 const heading = (title, width) => paint(90, fit(` ${title}`, width - 1));
 
 /** The channel that has all the list: the arrow gives it back, and the marks look for what it has inside, create one more and open its options. */
-function rootRow({ id, name, title, alert, fresh }, { chosen, current }, width, on, seek) {
+function rootRow({ id, name, title, alert, fresh }, { chosen }, width, on, seek) {
   const marks = [["⌕", () => seek({ inside: id })], ["+", () => seek(`${name}/`)], [OPTIONS, on.menu]];
   const back = ` ‹${alert ? NEWS : " "}`;
   const does = { run: on.open, menu: on.menu, drag: on.drag };
@@ -124,7 +124,7 @@ function fewRows(lines, most, follow, place, inner) {
  * @param {"left" | "right"} where
  * @param {number} height
  * @param {number} width with the line that separates it
- * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: number }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any, index: number) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
+ * @param {{ small: any, colorOf: (name: string) => string | undefined, place: { top?: number, id?: any, parts?: Record<string, any> }, dragged?: { id: any, over?: any }, taken?: { id: string, spot: any, moves: boolean, near?: string[] }, rowsOf: (part: string) => number | undefined, does: (row: any) => any, adds: (id: string) => (() => void) | undefined, only: (path?: string) => void, seek: (start: any) => void, grow: () => void, home: () => void }} options
  *   `small` is what is written in a small field, `place` where the list is, `dragged` a row and `taken` a part that the mouse has, `rowsOf` says how many rows a part has while the mouse changes it, `does` what the mouse does with a row, and `adds` what makes something new in a part
  * @returns {import("./hits.js").Row[]}
  */
@@ -137,17 +137,17 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   const isNear = (ids) => Boolean(goesHere && taken.near?.some((id) => ids.includes(id)));
   const placed = (line, over) => ({ ...line, rows: line.rows.map((row) => under(row || blank, inner, { over: { side: where, ...over } })) });
 
-  function linesOf(row, index, shift) {
-    const depth = Math.max(0, (row.depth ?? 0) + shift);
+  function linesOf(row, index) {
+    const { depth = 0 } = row;
     if (row.naming) return [` ${"  ".repeat(depth)}${lineRow(small, width - 3 - 2 * depth, row.naming.hint)} `];
     if (row.apart === "whose") {
-      const { row: tabs, room } = tabsRow(row.tabs.map((tab) => ({ ...tab, front: tab.current, chosen: tab.current && index === chosen, does: { run: () => only(tab.path), ...(row.leads && { menu: does(row, index).menu }) } })), inner);
-      return [rowOf(tabs, row.leads ? { text: " ".repeat(room), menu: does(row, index).menu } : " ".repeat(room))];
+      const { row: tabs, room } = tabsRow(row.tabs.map((tab) => ({ ...tab, front: tab.current, chosen: tab.current && index === chosen, does: { run: () => only(tab.path), ...(row.leads && { menu: does(row).menu }) } })), inner);
+      return [rowOf(tabs, row.leads ? { text: " ".repeat(room), menu: does(row).menu } : " ".repeat(room))];
     }
     const isJob = row.part && !row.header;
     const color = isJob ? row.agent && colorOf(row.agent) : row.name.startsWith("@") && !row.depth ? colorOf(row.name.slice(1)) : undefined;
-    const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: index === dragged?.over };
-    const on = does(row, index);
+    const how = { chosen: index === chosen, current: index === current, held: held && index === chosen, dragged: row.id === dragged?.id, over: row.id === dragged?.over, onSettings: rows[chosen]?.apart === "settings" };
+    const on = does(row);
     if (row.back) return [rootRow(row, how, width, on, seek)];
     if (row.part === "chat") return [talkRow(row, how, width, on)];
     if (isJob) return jobRows({ ...row, color }, how, width, on);
@@ -161,9 +161,8 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
 
   /** What a part has below its title. The row after it makes it taller. */
   function bodyOf({ ids, front, titled, rows: own, most: wanted, note, failed, isShort, bare, heads }, first) {
-    const shift = (titled ? 0 : 1) - Math.min(...own.map(({ depth = 0 }) => depth));
     const says = note ? wrap(clean(note), width - 5).map((row) => paint(failed ? 31 : 90, fit(`${titled ? " " : "   "}${row}`, inner))) : [];
-    const all = [...partLines(own.map((row, i) => ({ row, index: first + i, rows: linesOf(row, first + i, shift) })), width), ...(says.length ? [{ rows: bare ? says.map((text) => rowOf({ text, menu: does(heads[0], first).menu })) : says }] : [])];
+    const all = [...partLines(own.map((row, i) => ({ row, index: first + i, rows: linesOf(row, first + i) })), width), ...(says.length ? [{ rows: bare ? says.map((text) => rowOf({ text, menu: does(heads[0]).menu })) : says }] : [])];
     const count = countOf(all);
     const inside = (place.parts ??= {})[front] ??= {};
     if (rowsOf(front) || inside.wanted !== wanted) inside.all = false;
@@ -182,11 +181,13 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
     const { ids, front, titled, folded } = group;
     const heads = group.bare ? [] : group.heads;
     next += heads.length + group.rows.length;
+    const isLine = isNear(ids) && !taken.spot.join;
+    if (isLine && taken.spot.link) underlineLast(lines);
     if (groups[i - 1]?.folded && (groups[i - 1].titled || titled)) lines.push(placed({ rows: [""] }, { ids, is: "before" }));
-    if (isNear(ids) && !taken.spot.join) underlineLast(lines);
+    if (isLine && !taken.spot.link) underlineLast(lines);
     const title = titleRow(group, {
       isChosen: (id) => rows[chosen]?.id === id, isCurrent: (id) => rows[current]?.id === id, isHeld: (id) => heads.some((head) => head.id === id && head.of === carried), isOver: isNear(ids) && Boolean(taken.spot.join),
-    }, inner, { side: where, adds: adds(front), does(head) { const { open, menu, drag } = does(head, first + heads.indexOf(head)); return { run: open, menu, drag }; } });
+    }, inner, { side: where, adds: adds(front), does(head) { const { open, menu, drag } = does(head); return { run: open, menu, drag }; } });
     const isHere = followed >= first && followed < first + heads.length;
     if (!group.bare) lines.push(placed({ index: isHere ? followed : first, rows: [title] }, { ids, is: "before" }));
     if (!folded) lines.push(...bodyOf(group, first + heads.length));
@@ -197,9 +198,9 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   if (goesHere && !taken.near) underlineLast(lines);
   if (!groups.length) lines.push({ rows: [paint(90, fit(taken ? " Leave it here" : " Nothing here", inner))] });
 
-  const { rows: head } = placed({ rows: where === "left" ? [rowOf({ text: paint(1, " guri "), run: home }, " ".repeat(Math.max(0, inner - 6))), ""] : groups[0]?.bare ? [] : [""] }, { ids: groups[0]?.ids, is: "before" });
+  const { rows: head } = placed({ rows: where === "left" ? [rowOf({ text: paint(1, " guri "), run: home }, " ".repeat(Math.max(0, inner - 6))), ""] : groups[0]?.bare ? [] : [""] }, { ids: groups[0]?.ids, is: "before", link: where === "left" });
   if (groups.length && isNear(groups[0].ids) && !taken.spot.join) head.push(underlined(head.pop()));
-  const foot = rows.flatMap((row, index) => row.apart === "me" ? linesOf(row, index, 0) : []);
+  const foot = rows.flatMap((row, index) => row.apart === "me" ? linesOf(row, index) : []);
   const room = Math.max(0, height - head.length - foot.length);
   const isOver = () => root && root.from < place.top && place.top < root.to;
   let list = scrolled(lines, room, follow, place);

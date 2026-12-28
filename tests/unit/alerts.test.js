@@ -39,7 +39,7 @@ test("a bot changes it for the person who asks, and only for them", async () => 
   expect([levelOf(guri, "terminal"), levelOf(guri, "terminal", "ana")]).toEqual(["nothing", "mentions"]);
   provider.answers = [[["call", { path: "GET /channels" }]], "done"];
   await say(guri, "@guri what have I", "guri/emilia");
-  expect(JSON.stringify(provider.requests.at(-1).messages.at(-1))).toContain('notifies\\\\\":\\\\\"nothing'.replaceAll("\\\\", "\\"));
+  expect(JSON.stringify(provider.requests.at(-1).messages.at(-1))).toContain('notifies\\\\":\\\\"nothing'.replaceAll("\\\\", "\\"));
 });
 
 test("nobody chooses for a channel where they are not, and a bot has nobody to notify", async () => {

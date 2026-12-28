@@ -3,7 +3,7 @@
  * gateway and a UI. server.js is how the screens reach the gateway.
  */
 import { Database } from "bun:sqlite";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -23,6 +23,7 @@ import { callsOf } from "./turns.js";
 import { codeKey } from "./sealed.js";
 import { unseal } from "./vault.js";
 import { serveWeb } from "./web.js";
+import { createWorkspaces } from "./workspaces.js";
 
 const RELOAD_MS = 300; // without more changes in the code of the screens
 const CHECK_MS = 5_000;
@@ -234,13 +235,33 @@ export function openServices(guri) {
       }
     }
   };
-  for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) run(path);
+  for (const path of guri.paths.keys()) if (/^service\/[^/]+\/open$/.test(path)) void run(path);
 }
 
 /** Starts what was left, once the hosts say how many turns they take. One that does not answer stops nobody. */
 export async function startWork(guri, most = ROOMS_MS) {
   await Promise.race([readMachines(guri), Bun.sleep(most)]);
   guri.pump();
+}
+
+/**
+ * Says to the owner that this data was open before in another folder: if that one is still there, two guris do the same work. chat.db has
+ * the mark of its folder, which goes with a copy, and the mark is made of lock.db, which is never the same file in another folder. One that is only moved in its disk keeps it.
+ * @param {Guri} guri
+ * @returns {boolean} whether it was
+ */
+export function tellCopied(guri) {
+  const { ino, birthtimeMs } = statSync(join(guri.dir, "lock.db"));
+  const mark = Bun.hash.crc32(`${ino} ${birthtimeMs}`) >>> 1 || 1; // SQLite keeps 31 bits and the sign, and 0 is of one with no mark
+  const [{ application_id: before }] = guri.sql("PRAGMA application_id");
+  if (before === mark) return false;
+  if (before) {
+    const text = `This guri opened with a copy of data that was in another folder or computer, now in ${resolve(guri.dir)}. If the other one is open too, both do your routines and answer in the services that you linked, and what is said in one is not in the other. Leave only one open`;
+    console.error(text);
+    if (guri.owner()) guri.attention.fail(text, { channel: guri.channelId(guri.pathOf(`@${BOT}`, guri.owner())), author: BOT });
+  }
+  guri.db.exec(`PRAGMA application_id = ${mark}`); // after it was said, so closing in the middle says it again
+  return Boolean(before);
 }
 
 /**
@@ -259,6 +280,7 @@ export async function openGateway(guri, changeKey) {
   guri.dropKey = () => dropKey(guri.dir);
   if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");
   guri.opened = guri.config;
+  tellCopied(guri);
   serve(guri);
   await startWork(guri);
   guri.bridges.open();
@@ -417,15 +439,17 @@ function savedIn(path) {
  * @param {string} name the one of the path <name>/ui/open, which a plugin does
  * @param {string} dir
  * @param {string} [url] of a gateway on another computer, like https://guri.example.com. Without it, the one of this folder, by its file
+ * @param {typeof Bun.secrets} [secrets] where the sessions of the screens are kept
  */
-export async function openUi(name, dir, url) {
+export async function openUi(name, dir, url, secrets = Bun.secrets) {
   if (url && !isSafe(url)) throw new Fatal(`${url} ${UNSAFE}, and use that address`);
   const plugins = new Plugins(dir);
   const config = readJson(join(dir, "config.json"));
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */
   const image = (path) => (path && !Bun.which("sips") ? readFileSync(path) : reduce(path)).toString("base64");
+  const workspaces = createWorkspaces(dir, secrets, name);
   // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, state: {}, ...savedIn(join(dir, `${name}.json`)) };
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
 
   async function prepare() {
@@ -437,7 +461,7 @@ export async function openUi(name, dir, url) {
     return () => open({ ...host, page });
   }
 
-  await connect(host).call("GET /health");
+  if (url || !workspaces.front()) await connect(host).call("GET /health"); // one that is away does not stop the others
   let open = await prepare();
   let stop = await open();
 

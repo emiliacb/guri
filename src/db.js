@@ -37,6 +37,9 @@ const PRAGMAS = "PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA s
 /** The changes that can make another channel decide who reads a path: a channel or an agent that is new or gone, or a path that is another one. */
 const NAMES = /^\s*(INSERT INTO|DELETE FROM) (agents|channels)\b|^\s*UPDATE channels SET path\b/i;
 
+/** The changes of the people and the bots. One of a status is also of the agents that have it. */
+const PEOPLE = /^\s*(INSERT|UPDATE|DELETE)\b[^]*\b(agents|statuses)\b/i;
+
 const MESSAGES = `
   SELECT m.id, c.id AS channel, c.path, m.author, a.id AS writer, a.model IS NULL AS person, json(m.content) AS content, json(m.log) AS log, m.read, m.at
   FROM messages m JOIN channels c ON c.id = m.channel JOIN agents a ON a.name = m.author`;
@@ -47,6 +50,14 @@ export class Fatal extends Error {
     super(message);
     this.status = status;
   }
+}
+
+/** Throws if the input lacks something that a path needs, or has something else than the text that it takes. */
+export function need({ params = [], texts = [], tool }, input, bot = false) {
+  const missing = (bot ? tool?.params ?? params : params).find((param) => !param.endsWith("?") && [undefined, null, ""].includes(input[param]));
+  if (missing) throw new Fatal(`"${missing}" is missing`, 400);
+  const other = texts.find((name) => input[name] != null && typeof input[name] !== "string"); // or String() would save it as something else
+  if (other) throw new Fatal(`"${other}" has to be a text`, 400);
 }
 
 /** Whether the tables are the ones of before, which had the channels of each agent in a column. With a -wal it is only read, or closing it would change the file. Without one it cannot be only read, and nothing changes. */
@@ -119,15 +130,25 @@ export class Db {
 
   sql = (query, ...values) => {
     if (NAMES.test(query)) this.locks?.roots.clear();
+    if (PEOPLE.test(query)) this.kept = undefined;
     return this.db.query(query).all(...values);
   };
-  /** @returns {Member[]} in their order */
-  agents = () => this.sql("SELECT name, model, password, profile, color, picture, creator, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
-    .map((row) => ({ ...row, status: row.status ?? undefined, subscriptions: JSON.parse(row.subscriptions) }));
+  /** The people and the bots, which each message asks for many times. They are kept until sql() writes one, and frozen because everybody gets the same ones. */
+  everybody() {
+    if (this.kept) return this.kept;
+    const list = Object.freeze(this.sql("SELECT name, model, password, profile, color, picture, creator, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
+      .map((row) => Object.freeze({ ...row, status: row.status ?? undefined, subscriptions: JSON.parse(row.subscriptions, (_, value) => Object.freeze(value)) })));
+    const [first] = this.sql("SELECT name FROM agents WHERE password IS NOT NULL ORDER BY id LIMIT 1");
+    const all = { list, byName: new Map(list.map((agent) => [agent.name, agent])), owner: first?.name };
+    if (!this.db.inTransaction) this.kept = all; // or what a transaction that fails wrote would stay
+    return all;
+  }
+  /** @returns {readonly Member[]} in their order */
+  agents = () => this.everybody().list;
   /** @returns {Member | undefined} */
-  agent = (name) => this.agents().find((agent) => agent.name === name);
+  agent = (name) => this.everybody().byName.get(name);
   /** Whoever created this guri. */
-  owner = () => this.sql("SELECT name FROM agents WHERE password IS NOT NULL ORDER BY id LIMIT 1")[0]?.name;
+  owner = () => this.everybody().owner;
 
   /**
    * @param {string} where a condition on messages, as m

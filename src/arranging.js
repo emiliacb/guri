@@ -1,5 +1,5 @@
 /** What each person chose for their sidebars, in config.json: where the parts are, as arrangement.js says, and their favorites, which are channels by id. */
-import { LEAST_ROWS, PLACES, arranged, changed, sidePartsOf, withOff } from "./arrangement.js";
+import { LEAST_ROWS, PLACES, arranged, changed, joins, sidePartsOf, withOff } from "./arrangement.js";
 import { setSidebars, sidebarsOf } from "./config.js";
 import { Fatal } from "./guri.js";
 
@@ -27,8 +27,8 @@ function keep(guri, person, places) {
 /** The paths of the sidebars, which settingsPaths() adds to its own. */
 export const arrangingPaths = (guri) => ({
   "PATCH /sidebars": {
-    by: "guest", params: ["part?", "side?", "before?", "with?", "front?", "folded?", "rows?", "favorite?"],
-    help: "change a part of your sidebars, or put a channel in your favorites. part is the path of a view, favorites, channels, direct or agents. side is left, right or hidden, and before the part that it goes over, or null for the end. with is the part that it is a tab with, front puts its tab in front, folded is true or false, and rows how many are seen, or null for all. favorite is a channel, which goes before another one of them, or at the end",
+    by: "guest", params: ["part?", "side?", "before?", "with?", "link?", "front?", "folded?", "rows?", "favorite?"],
+    help: "change a part of your sidebars, or put a channel in your favorites. part is the path of a view, favorites, channels, direct or agents. side is left, right or hidden, and before the part that it goes over, or null for the end. link is true to be the last of the links that go first at the left, when before is the first list or null. with is the part that it is a tab with, and no view or link is one, front puts its tab in front, folded is true or false, and rows how many are seen, or null for all. favorite is a channel, which goes before another one of them, or at the end",
     run({ favorite, ...change }, { person }) {
       guri.readConfig();
       if (favorite !== undefined) {
@@ -37,21 +37,23 @@ export const arrangingPaths = (guri) => ({
       }
       const saved = sidebarsOf(guri.config, person).places;
       const parts = partsFor(guri, saved);
-      const { part, side, before, with: near, front, folded, rows } = change;
+      const places = arranged(saved, parts);
+      const { part, side, before, with: near, link, front, folded, rows } = change;
       const isPart = (id) => parts.some((one) => one.id === id);
       if (!isPart(part)) throw new Fatal(`there is no part called ${part}`, 404);
       check(side === undefined || PLACES.includes(side), "side is left, right or hidden");
-      check(near === undefined || (isPart(near) && near !== part), "with is another part");
+      check(near === undefined || (isPart(near) && near !== part && joins(part, [near]) && !places.links.includes(near)), "with is another part, which is not a link, and none of the two is a view");
       check(before === undefined || before === null || typeof before === "string", "before is another part, or null");
-      check([front, folded].every((one) => one === undefined || typeof one === "boolean"), "front and folded are true or false");
+      check([link, front, folded].every((one) => one === undefined || typeof one === "boolean"), "link, front and folded are true or false");
       check(rows === undefined || rows === null || (Number.isInteger(rows) && rows >= LEAST_ROWS), `rows is a whole number from ${LEAST_ROWS}, or null`);
-      keep(guri, person, changed(arranged(saved, parts), { part, side, before, with: near, front, folded, rows }));
+      keep(guri, person, changed(places, { part, side, before, with: near, link, front, folded, rows }));
       return {};
     },
   },
   "PUT /sidebars": {
-    by: "guest", params: ["places?"], help: "put all the parts of your sidebars at once, as your row of GET /agents has them in sidebars.places. Without places they are as at first. Your favorites stay",
+    by: "guest", params: ["places?"], help: "put all the parts of your sidebars at once, as your row of GET /agents has them in sidebars.places. Its links says which parts of the left are links, and without it, or without places, they are as at first. Your favorites stay",
     run({ places }, { person }) {
+      check(places == null || (typeof places === "object" && !Array.isArray(places)), "places is an object, or null");
       keep(guri, person, places && arranged(places, partsFor(guri, places)));
       return {};
     },
