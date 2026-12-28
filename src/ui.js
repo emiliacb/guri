@@ -267,7 +267,7 @@ export function createApp(where, { state, quit }) {
     if (id) last = id;
     if (event === "hello") {
       hello = data;
-      if (data.first > last) startOver(); // every message that was here is gone
+      if (last && data.first > last) startOver(); // every message that was here is gone, and with 0 none was
       if (data.last !== last) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, so each channel is asked for again
       for (const list of lists.values()) list.stale = true;
       last = data.last;

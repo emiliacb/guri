@@ -25,6 +25,9 @@ export const KNOWN = [
   { why: "the window takes away the space before the dots of a text that is cut", at: ".entry b, #recent .said, .option small", limit: 93 },
   { why: "the list of places begins between two device pixels, and each one takes another", at: ".stays ui-command", limit: 420 },
   { why: "what is picked of a line goes to the end of its last space in the page, and only to half of it in the window", at: ".body p", limit: 368 },
+  { why: "what is picked in the name over the field is as tall as its letters in the page, and as its line in the window", at: ".over ui-command", limit: 335 },
+  { why: "the page puts a dialog in a whole device pixel and then what it has, and the window puts each thing by itself, so a button can be one lower in the page, which is seen in its corners", at: ".dialog .button", limit: 39 },
+  { why: "a text in the middle begins a part of a device pixel sooner in the window, so of the letter that a menu cuts there is a line more", at: ".note-center", limit: 22 },
   { why: "a hint is in a whole device pixel in the window, and between two of them in the page", at: ".tooltip", around: 1, limit: 540 },
 ];
 
