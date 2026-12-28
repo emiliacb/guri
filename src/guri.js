@@ -78,7 +78,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 
 // ─── Types ───────────────────────────────────────────────────────────────────────────────────────
 
-/** @typedef {{ name: string, model: string | null, password: string | null, profile?: string | null, color?: string | null, picture?: string | null, creator?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot */
+/** @typedef {{ name: string, fullname?: string | null, model: string | null, password: string | null, profile?: string | null, color?: string | null, picture?: string | null, creator?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot */
 
 /**
  * What a message holds. A field that is not here is of a plugin, and the screens get it as it is. Without its text when the person deleted it:
@@ -575,11 +575,11 @@ export class Guri extends Db {
 
   /**
    * @param {number} id
-   * @param {Record<string, any>} changes the FIELDS to change, empty to remove one, `before`, as in editRow(), and `favorite`. In the conversation with an agent its status is the one of that agent
+   * @param {Record<string, any>} changes the FIELDS and the `picture` to change, empty to remove one, `before`, as in editRow(), and `favorite`. In the conversation with an agent its status is the one of that agent
    * @param {string} person who sees it
    * @param {string} [by] who does it, if it is a bot
    */
-  editChannel(id, { status, before, favorite, ...changes }, person, by = person) {
+  editChannel(id, { status, before, favorite, picture, ...changes }, person, by = person) {
     const path = this.channelPath(id);
     const other = this.agentIn(path, person);
     const given = { ...changes, ...(!other && { status }) };
@@ -591,7 +591,7 @@ export class Guri extends Db {
     if (isColumn || clean.status === "archived") this.editStatus(clean.status, {});
     if (deadline && (!/^\d{4}-\d\d-\d\d( \d\d:\d\d)?$/.test(deadline) || Number.isNaN(Date.parse(deadline.replace(" ", "T"))))) throw new Fatal("write the deadline like 2027-01-31, or 2027-01-31 18:00");
     if (isColumn) this.chats.put(id, clean.status, by);
-    this.editRow("channels", id, clean, by);
+    this.editRow("channels", id, { ...clean, picture }, by);
     if (other) this.editRow("agents", other.name, { status }, by);
     if (favorite !== undefined) setFavorite(this, person, id, favorite === true);
     if (before !== undefined && this.pair(path)) this.placeTalk(id, before, person);
@@ -686,9 +686,10 @@ export class Guri extends Db {
     const others = [person, ...(alone ? [] : this.botsIn(row.path))].filter((name) => name !== bot);
     const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
     const abouts = Object.fromEntries((alone ? [] : this.agents()).filter(({ name, password }) => password && name !== person && this.isIn(name, row.path)).map(({ name, profile }) => [name, cut(profile ?? "", ABOUT_CHARS)]));
+    const names = Object.fromEntries(this.agents().filter(({ name, fullname }) => fullname && (name === bot || others.includes(name) || name in abouts)).map(({ name, fullname }) => [name, fullname]));
     const opening = this.chats.openingOf(channel);
     const asked = this.agent(opening?.author)?.model ? `${opening.author} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${opening.author} needs: nothing else that you say gets there.` : "";
-    const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
+    const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Full names, which people see. After an @ goes the other one": names, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${indented(JSON.stringify(part))}`).join("\n");
   }
 
@@ -956,7 +957,7 @@ export class Guri extends Db {
   take = (id, person, unread) => take(this, id, person, unread);
 }
 
-export { runProgram, sizesIn } from "./gateway.js";
+export { runProgram } from "./gateway.js";
 export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";

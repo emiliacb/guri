@@ -146,8 +146,9 @@ export class Sessions {
    * @returns {Promise<{ token: string, person: string }>} the token is what says who they are from now on, and it is not saved
    */
   async open({ name, password, device }, address) {
-    await this.verify(String(name), password, { address });
-    return this.begin(name, device, true);
+    const person = String(name).toLowerCase();
+    await this.verify(person, password, { address });
+    return this.begin(person, device, true);
   }
 
   /**
@@ -267,6 +268,7 @@ export class Sessions {
         if (mine) guri.sql("UPDATE sessions SET key = '' WHERE id = ?", mine.id);
         guri.unlocked.delete(name);
       }
+      if (this.accessOf(name).since === Infinity) guri.editRow("agents", name, { fullname: "" }, name); // it was of who had the name before
       guri.editPassword(name, hash, name);
       await guri.rekey(name, String(password), checkAccess);
     });
@@ -289,6 +291,12 @@ export class Sessions {
       kept.set(name, lost < 0 ? { since: 0 } : { removed: log[lost].at, since: log.slice(lost).find(({ was }) => was.access === false)?.at ?? Infinity });
     }
     return kept.get(name);
+  }
+
+  /** Since when a name is of who has it now, if it was of somebody else before. */
+  nameSince(name) {
+    const { since } = this.accessOf(name);
+    return since && since < Infinity ? since : undefined;
   }
 
   /** When the people of a private conversation got their names, or only `reader`: what is older there is of who had a name before. 0 for any other channel. */

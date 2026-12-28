@@ -1,5 +1,5 @@
 /** The list of the /commands, the @names and the :stickers: over the field. The field always has the keys, so this only shows what createNavigation() chose. */
-import { avatar } from "./avatar.js";
+import { avatar, pictured } from "./avatar.js";
 import { element } from "./element.js";
 import { icon } from "./icon.js";
 import { stickerNode } from "./images.js";
@@ -37,10 +37,10 @@ export function createWords({ field, box, app, navigation }) {
       const words = items.every(({ word }) => word) ? items : [];
 
       keep(list, words, {
-        key: ({ title }) => title,
-        make({ title, help, sticker }) {
-          const mark = sticker ? stickerNode(app, title, sticker, 24) : title.startsWith("@") ? avatar(app, title) : title.startsWith("#") ? icon("hash", { size: 15 }) : "";
-          const text = title.startsWith("/") || sticker ? title : title.slice(1);
+        key: ({ title, help }) => `${title} ${help}`,
+        make({ title, help, sticker, picture }) {
+          const mark = sticker ? stickerNode(app, title, sticker, 24) : title.startsWith("@") ? avatar(app, title) : title.startsWith("#") ? pictured(app, picture, icon("hash", { size: 15 })) : "";
+          const text = title.replace(/^#/, "");
           return Object.assign(element("div", "option", mark, element("span", "", text), element("small", "", help)), { role: "option" });
         },
         update(node, item) {

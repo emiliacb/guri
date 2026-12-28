@@ -87,7 +87,7 @@ test("a person links their account with a code that only their screen shows, and
   const code = await codeFor(guri, "pigeon");
   expect(guri.find("TRUE").some(({ content }) => content.text.includes(code))).toBe(false);
   await arrive(guri, { name: "Emi", text: ` ${code.toUpperCase()} ` });
-  expect(texts()[0]).toContain("Here you are emilia now, and you write in @guri");
+  expect(texts()[0]).toContain("Here you are emilia now, and you write in guri");
   expect(guri.notices.at(-1)).toContain("Emi in pigeon is emilia now");
   expect(statSync(join(guri.dir, "bridges.json")).mode & 0o777).toBe(0o600);
 

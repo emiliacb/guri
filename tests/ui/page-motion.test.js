@@ -108,6 +108,43 @@ test("what a channel has inside pushes the parts below it, which turn around hal
   expect(tops.at(-1)).toBeCloseTo(tops[0], 0);
 });
 
+test("what opens in the sidebar takes 160 ms at most, and what closes 120", async () => {
+  await click("#thread"); // with the keys nothing moves
+  await still();
+  /** Presses it with a clock of its own, so a slow computer does not count. Says if it was open, how long the parts move and the longest move of a row. */
+  const folds = (selector) => value(`(async () => {
+    const real = requestAnimationFrame;
+    const parts = () => [...document.querySelectorAll("#left .part-of")].map((one) => [one.getBoundingClientRect().top, one.querySelector(".part-body")?.offsetHeight]).join();
+    const button = document.querySelector(${JSON.stringify(selector)});
+    const wasOpen = button.ariaExpanded === "true";
+    let next = [], now = 0, first, last, before = parts(), rows = 0;
+    const start = performance.now();
+    globalThis.requestAnimationFrame = (run) => next.push(run);
+    button.click();
+    for (; now < 600; now += 10) {
+      await new Promise((done) => setTimeout(done));
+      for (const run of next.splice(0)) run(start + now);
+      for (const one of document.querySelector("#left").getAnimations({ subtree: true })) if (one.constructor === Animation) rows = Math.max(rows, one.effect.getTiming().duration);
+      const after = parts();
+      if (after !== before) [first, last, before] = [first ?? now, now, after];
+    }
+    globalThis.requestAnimationFrame = real;
+    next.forEach((run) => real(run));
+    return { wasOpen, moves: last - first, rows };
+  })()`);
+  for (const selector of ['#left [aria-label="Channels"]', '#left .row [aria-label="What is inside"]']) {
+    const both = [await folds(selector)];
+    await still();
+    both.push(await folds(selector));
+    await still();
+    expect(both.map(({ wasOpen }) => wasOpen).sort()).toEqual([false, true]);
+    for (const { wasOpen, moves, rows } of both) {
+      expect(moves).toBeGreaterThan(50);
+      expect(Math.max(moves, rows)).toBeLessThanOrEqual(wasOpen ? 120 : 160);
+    }
+  }
+});
+
 test("a new channel moves the ones below it, and not what is only drawn again", async () => {
   await watch();
   guri.dispatch({ channel: guri.channelId("ideas"), author: "ana", content: { text: "something new" } });
@@ -148,6 +185,58 @@ test("with less motion a new channel only fades, and with the keys it is there a
   await guri.call("POST /channels", { channel: "news" }, { person: "emilia" });
   await has("#left .row", "news");
   expect(await moved()).toEqual([]);
+});
+
+/** How Search is now: how long it takes, how much of it is seen, how wide its box is of what it will be, and whether what is in it moved. */
+const search = () => value(`(() => {
+  const one = document.querySelector(".places");
+  const [style, box] = [getComputedStyle(one), getComputedStyle(one, "::before")];
+  return { lasts: parseFloat(box.transitionDuration), seen: one.checkVisibility() ? Number(style.opacity) : 0, wide: new DOMMatrix(box.transform).a, moved: style.transform !== "none" };
+})()`);
+const command = async (key, code, modifiers = 0) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code, modifiers }); };
+const openSearch = { mouse: () => clickNow("#header .find"), keys: () => command("k", 75, 4) };
+const escape = () => command("Escape", 27);
+
+for (const [how, opens] of [["mouse", 0.18], ["keys", 0.12]]) test(`Search grows out of its field with the ${how}, has the letters that are typed at once, and turns around halfway`, async () => {
+  await still();
+  await slowly(0.05);
+  await openSearch[how]();
+  await cdp("Input.insertText", { text: "sal" });
+  await until(async () => (await search()).seen > 0.2, "it is seen");
+  const opening = await search();
+  expect(opening).toMatchObject({ lasts: opens, moved: false });
+  expect([opening.seen < 1, opening.wide > 0.94, opening.wide < 1]).toEqual([true, true, true]);
+  expect(await value('document.querySelector(".places input").value')).toBe("sal");
+  await escape();
+  await until(async () => (await search()).lasts === 0.08, "it closes"); // Escape is a key
+  const closing = await search();
+  expect(closing.wide).toBeGreaterThanOrEqual(opening.wide - 0.01); // from where it was
+  expect(closing.wide).toBeLessThan(1);
+  await openSearch[how]();
+  await until(async () => (await search()).lasts === opens, "it opens again");
+  const again = await search();
+  expect([again.seen > 0, again.seen < 1]).toEqual([true, true]);
+  await slowly(1);
+  await until(async () => (await search()).seen === 1, "it is open");
+  await slowly(0.05);
+  await clickNow("#thread");
+  await until(async () => (await search()).lasts === 0.12, "it closes with the mouse");
+  await slowly(1);
+  await gone(".places");
+});
+
+test("with less motion Search only fades", async () => {
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await still();
+  await slowly(0.05);
+  await openSearch.keys();
+  await until(async () => (await search()).seen > 0, "it is seen");
+  const { seen, wide } = await search();
+  expect([seen < 1, wide]).toEqual([true, 1]);
+  await slowly(1);
+  await cdp("Emulation.setEmulatedMedia", { features: [] });
+  await escape();
+  await gone(".places");
 });
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));

@@ -242,7 +242,7 @@ test("the profile says what somebody is doing now, a person as an agent, and ope
 
   await terminal.press("\x1b", "#sales\r");
   await terminal.sees("Good morning");
-  await terminal.click("@ana", { after: "Good morning" });
+  await terminal.click("ana", { after: "Good morning" });
   await terminal.sees("Doing now");
   await terminal.sees("invoice  Waiting for ana");
   if (PICTURES) await Bun.write(join(PICTURES, "terminal-profile.txt"), terminal.seen());

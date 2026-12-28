@@ -62,12 +62,12 @@ const DRAW = {
   },
 };
 
-function drawProfile(node, { name, role, about, does, doing, idle }, app) {
+function drawProfile(node, { name, called, role, about, does, doing, idle }, app) {
   node.changes = undefined; // or the changes would not be drawn here again
   const lines = element("div", "goal-lines");
   drawChats(lines, doing, app);
   node.replaceChildren(button("back", "button small-button", icon("chevron-left", { size: 14 }), "Back"),
-    element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", name), element("p", "quiet", role))),
+    element("div", "profile", avatar(app, name, "big"), element("div", "", element("h1", "", called), element("p", "quiet", role))),
     element("div", "does", ...does.map(({ id, title }) => Object.assign(button(id, "button small-button", title), { who: name }))),
     element("h2", "", "Doing now"), lines, element("p", "quiet idle", idle), element("p", "about", about));
 }
@@ -149,6 +149,8 @@ export function createCenterPage({ node, app, navigation, places, on }) {
   for (const one of [node, wiki.corner]) one.addEventListener("click", clicked);
 
   return {
+    /** Chooses the file of the picture of somebody, by name, or of a channel, by id. A browser only opens it while a press lasts. */
+    pickPicture: (who) => Object.assign(files, { who }).click(),
     /** The menu of the row that the keys chose, below it. */
     showMenu(id) {
       const { x, bottom } = node.querySelector(".thin.chosen").getBoundingClientRect();

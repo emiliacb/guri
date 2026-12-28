@@ -1,6 +1,7 @@
-/** The picture of who writes, or their little animal. */
+/** The picture of who writes, or their little animal, and the one of a channel. */
 import { colorOf, critterOf, pictureOf } from "/ui.js";
 import { element } from "./element.js";
+import { icon } from "./icon.js";
 import { addressOf } from "./images.js";
 
 /** @type {Map<string, string>} by drawing: the page only allows images of its own, so each one is a blob: */
@@ -34,10 +35,22 @@ function paint(app, node) {
  * @param {"" | "big" | "medium"} [size]
  */
 export function avatar(app, name, size = "") {
-  const who = name.replace(/^@/, "").split("/")[0];
+  const who = name.replace(/^@/, "").split("/")[0].toLowerCase();
   const node = Object.assign(element("span", `avatar ${size}`), { who });
   paint(app, node);
   node.ariaHidden = "true";
+  return node;
+}
+
+/** The picture of a channel over its icon, which stays until it arrives and if it cannot be read. The one of a private channel has a small lock. */
+export function pictured(app, file, sign, isPrivate = false) {
+  if (!file) return sign;
+  const node = element("span", "avatar pictured", sign);
+  node.ariaHidden = "true";
+  addressOf(app, file).then((address) => {
+    node.style.backgroundImage = `url("${address}")`;
+    sign.replaceWith(...(isPrivate ? [element("span", "locked", icon("lock", { size: 9 }))] : []));
+  }, () => {});
   return node;
 }
 

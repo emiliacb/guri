@@ -228,8 +228,8 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Task finder ›        On,People and agents,Search inside,New channel inside,Rename,Leave the channel");
-  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Task finder,People and agents,Search inside,New channel inside,Rename,Leave the channel"); // what is inside has a button of its own
+  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Task finder ›        On,People and agents,Search inside,New channel inside,Rename,Change picture"); // the last ones are below
+  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Task finder,People and agents,Search inside,New channel inside,Rename,Change picture,Leave the channel"); // what is inside has a button of its own
 });
 
 test("in the terminal each option does what it says", async () => {
@@ -261,7 +261,7 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   const progressOf = (path) => guri.chats.rowOf(guri.channelId(path));
   await browser.press("Escape"); // a sidebar had the keys
   await browser.write("@guri/plan");
-  await browser.has(".dialog", "The goal of @guri/plan");
+  await browser.has(".dialog", "The goal of guri/plan");
   await shot("goal");
   await browser.press("Escape");
   await isClosed();
@@ -269,7 +269,7 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   await browser.clickOn("#where .place", "sales");
   await browser.has(".places .option");
   await browser.write("@guri/plan");
-  await browser.has(".dialog", "The goal of @guri/plan");
+  await browser.has(".dialog", "The goal of guri/plan");
   await browser.cdp("Input.insertText", { text: "the plan is written" });
   await browser.has(".option", "the plan is written");
   await browser.press("Enter", "\r");
@@ -277,11 +277,11 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   expect(progressOf("guri/emilia/plan")).toMatchObject({ by: "emilia", agent: "guri" });
 
   await terminal.press("@guri/trip\r");
-  await terminal.sees("The goal of @guri/trip");
+  await terminal.sees("The goal of guri/trip");
   await terminal.press("the hotel is booked");
-  await terminal.sees("Create @guri/trip");
+  await terminal.sees("Create @Guri/trip");
   await terminal.press("\r");
-  await until(() => terminal.shown().split("\n").at(-1).includes("@guri/trip"), terminal.shown);
+  await until(() => terminal.shown().split("\n").at(-1).includes("guri/trip"), terminal.shown);
   expect(progressOf("guri/emilia/trip")).toMatchObject({ by: "emilia", agent: "guri" });
 });
 
@@ -290,7 +290,7 @@ test("in the browser the plus of an agent asks for a name, and then for the goal
   await browser.click(".menu .item", "inside");
   await browser.has("#left .naming .small");
   await browser.write("menu");
-  await browser.has(".dialog", "The goal of @guri/menu");
+  await browser.has(".dialog", "The goal of guri/menu");
   await browser.write("the menu is chosen");
   await browser.opens("menu");
   expect(guri.chats.has(guri.channelId("guri/emilia/menu"))).toBe(true);

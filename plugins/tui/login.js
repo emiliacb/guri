@@ -47,8 +47,8 @@ export async function chat(app, ask) {
     const messages = app.messages(state.channel);
     if (state.notice) console.error(state.notice);
     state.notice = "";
-    for (const { id, author, person, content } of messages) {
-      if (!person && id > (shown.get(state.channel) ?? Infinity)) console.log(`\n${content.system ? "system" : author}: ${content.text || "(no reply)"}\n`);
+    for (const { id, called, person, drawn, content } of messages) {
+      if (!person && id > (shown.get(state.channel) ?? Infinity)) console.log(`\n${content.system ? "system" : called}: ${drawn || "(no reply)"}\n`);
     }
     shown.set(state.channel, messages.at(-1)?.id ?? 0);
   }
@@ -58,7 +58,7 @@ export async function chat(app, ask) {
   while (line !== "/quit") {
     if (line) await app.send(line, state.channel);
     while (app.work(state.channel) || app.messages(state.channel).some(({ waiting }) => waiting)) await Bun.sleep(20);
-    line = (await ask(`${app.placeName(state.channel)}> `)).trim();
+    line = (await ask(`${app.titleOf(state.channel)}> `)).trim();
   }
   app.quit();
 }

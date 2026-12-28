@@ -66,22 +66,22 @@ test("Ctrl+K searches from any part, and what needs the person goes first, and t
   await press("another draft");
   const searches = async () => {
     await press("\x0b");
-    await chooses("@guri/prices");
+    await chooses("@Guri/prices");
   };
   await searches();
   await sees("Enter goes");
   expect(seen()).toMatch(/prices +Needs attention[^\n]*\n[^\n]*header +Working now/);
   await press("sal", "\x0b"); // it starts again
-  await chooses("@guri/prices");
+  await chooses("@Guri/prices");
   await press("\r");
   await goes("/prices", "another draft");
   await press("\x05\x15", LEFT);
   await press("\x0b");
-  await chooses("@guri/header"); // the other one is open
+  await chooses("@Guri/header"); // the other one is open
   await press(ESCAPE, "\x14");
   await sees("How others see you here");
   await press("\x0b");
-  await chooses("@guri/header");
+  await chooses("@Guri/header");
   await press(ESCAPE);
   await click("Board");
   await sees("Blocked");
@@ -105,7 +105,7 @@ test("? shows all the keys by parts from any of them, and what is written leaves
   await press(LEFT, "?");
   await click("Ctrl+K");
   await sees("Enter goes");
-  await chooses("@guri/prices");
+  await chooses("@Guri/prices");
   await press(ESCAPE, "why?");
   await goes("#sales", "why?");
   expect(listed()).toBe("");

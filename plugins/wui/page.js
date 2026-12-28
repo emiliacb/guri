@@ -171,7 +171,7 @@ function openChat(app) {
   }
 
   const both = () => [sidebars.left, sidebars.column, sidebars.right];
-  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
+  const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), pickPicture: (id) => over.pickPicture(id), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
     form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
   /** What was done with the sidebars, which can be taken back for a while. */
@@ -185,6 +185,7 @@ function openChat(app) {
     if (taken) release();
     navigation.press(combination);
     if (["ctrl+k", "ctrl+g"].includes(shortcut) && !page.hidden) leave(); // they are of the chat
+    places.update(); // without waiting for all the rest to be drawn, or the letters typed next would go to the message
   });
 
   /** Writes the chosen message again in its place. False if it cannot be changed, or if none is chosen. */
@@ -214,6 +215,7 @@ function openChat(app) {
     places.from(from);
     sides.close();
     navigation.seek(start);
+    places.update();
   }
 
   /**
@@ -356,6 +358,8 @@ function openChat(app) {
   const toasts = createToasts(state, navigation);
   const away = Object.assign(element("div", "away", element("span"), Object.assign(element("button", "", "Retry"), { type: "button" })), { role: "status", hidden: true });
 
+  const foot = createFoot({ app, mine: workspaces.options, openMenu, settings: () => address.go("settings"), close: focusField });
+
   function fillSidebars() {
     const home = button("start", "start", element("b", "", "guri"));
     home.addEventListener("click", goHome);
@@ -365,7 +369,7 @@ function openChat(app) {
       hide.addEventListener("click", () => sides.toggle(where));
       nodes[where].querySelector(".top").append(named(hide, text));
     }
-    nodes.left.append(createFoot({ app, mine: workspaces.options, openMenu, settings: () => address.go("settings"), close: focusField }));
+    nodes.left.append(foot.node);
   }
 
   const clearRead = showNotifications(app, (channel) => {
@@ -423,6 +427,7 @@ function openChat(app) {
     quoting.update();
     composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways());
     if (!selecting && !full && !view && !isHome) conversation.update(); // after what is below it has its height
+    foot.update();
     words.update();
     stickers.update();
     places.update();

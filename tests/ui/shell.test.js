@@ -54,7 +54,7 @@ test("everything can be done with only the mouse", async () => {
   provider.answers = ["hello, person"];
   await click("#field");
   await type("@");
-  await click(".option", "guri");
+  await click(".option", "@Guri");
   await type("hi");
   await click("#box .send");
   await until(async () => (await thread()).includes("hello, person"), "the answer");
@@ -141,7 +141,7 @@ test("without messages people go before the agents, with the same shape of avata
   const [person, agent] = await value('[...document.querySelectorAll("#left .list .avatar")].map((one) => (({ borderRadius, cornerShape }) => [borderRadius, cornerShape].join())(getComputedStyle(one)))');
   expect(person).toBe(agent);
   await click("#left .channel .open", "ana");
-  await opens("@ana");
+  await opens("ana");
   await write("#sales");
   await opens("#sales");
   const dots = () => value(`[...document.querySelectorAll("#left .row .news")].filter((one) => one.checkVisibility()).map((one) => one.parentNode.querySelector(".name").textContent).join()`);
@@ -154,7 +154,7 @@ test("without messages people go before the agents, with the same shape of avata
   await write("@ana");
   await until(async () => await dots() === "console", "it was seen");
   await ofPart("Direct messages", "Write to somebody");
-  await has(".places .option", "ana");
+  await has(".places .option", "@Ana");
   expect(await value('[...document.querySelectorAll(".places .option")].every((one) => !one.textContent.includes("sales"))')).toBe(true);
   await press("Escape");
   await gone(".places .small");
@@ -187,7 +187,8 @@ test("on a phone everything to press is big enough, and nothing is out of the pa
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
   await gone("#left");
-  const small = () => value('[...document.querySelectorAll("button")].filter((one) => one.checkVisibility({ visibilityProperty: true }) && !one.closest(".message")).map((one) => [one.className, one.offsetWidth, one.offsetHeight]).filter(([, width, height]) => Math.min(width, height) < 40).join(" · ")');
+  /** Without the options of the rows and the titles of the left sidebar, which are 1 point there because a finger holds the row: they are only for the keys and for who does not see. */
+  const small = () => value('[...document.querySelectorAll("button")].filter((one) => one.checkVisibility({ visibilityProperty: true }) && !one.closest(".message") && !(one.matches("#left :is(.part-more, .extra)") && one.offsetWidth === 1 && one.offsetHeight === 1)).map((one) => [one.className, one.offsetWidth, one.offsetHeight]).filter(([, width, height]) => Math.min(width, height) < 40).join(" · ")');
   expect(await small()).toBe("");
   await tap('#header [aria-label="Show the left sidebar"]');
   await has("#left .channel");

@@ -61,11 +61,11 @@ test("the ones of a channel are in its options, only if there is one", async () 
 test("the private conversation of an agent has the ones of the agent", async () => {
   await guri.call("PATCH /agents/:name", { name: "guri", profile: "short answers" }, { person: "emilia" });
   await press("@guri\r");
-  await sees("@guri  ");
+  await sees("guri …");
   await press(LEFT, "\x0f");
   await sees("Changes");
   await click("Changes");
-  await sees("Changes of @guri");
+  await sees("Changes of guri");
   await sees("emilia set the profile");
 });
 
