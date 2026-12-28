@@ -52,6 +52,7 @@ export function drawHead(part, group, { coming, isAway = false, now, wide, chose
 
   if (isNew(head, "kind", titled ? "tabs" : [front.of, front.title, front.icon])) build(part, group);
   head.row = front;
+  head.classList.toggle("bare", Boolean(group.bare));
   part.isFull = isFull;
   part.cameWith = coming;
   if (titled) {
