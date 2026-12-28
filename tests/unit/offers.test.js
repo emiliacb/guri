@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { offerOf as lineOf } from "../../src/thread.js";
-import { PASSWORD, addPlugin, client, close, createData, createGateway, provider, settle } from "../setup.js";
+import { PASSWORD, addPlugin, client, close, createData, createGateway, provider, settle, until } from "../setup.js";
 
 const heard = globalThis.heardForTests = { got: [], run: undefined };
 const USES = ["message/before", "message/offer"];
@@ -489,4 +489,35 @@ test("the line of an offer says who suggests it and who is asked, until it is an
   expect(["guri", "emilia"].map((to) => line({ to, offered: "guri" }))).toEqual(["guri suggests this for guri: it is sent", "guri suggests this for emilia: it is sent"]);
   expect(line({ to: "ana", plugin: "ears" })).toBe("ana: it is sent");
   expect(line({ to: "ana", offered: "guri", answer: { by: "emilia", accepted: true, channel: 1 } })).toBe("ana: it is sent");
+
+test("who is taken out of a channel and added again is not heard until they turn it on again", async () => {
+  const { emilia, ana } = await enter();
+  const channel = idOf("terminal"), emilias = { person: "emilia", by: "emilia" };
+  for (const name of guri.offers.of(channel)[0].people) if (name !== "emilia") guri.members.remove(channel, name, emilias);
+  guri.members.add(channel, "ana", emilias);
+  await turn(emilia, "terminal");
+  await turn(ana, "terminal");
+  await write(ana, "terminal", "one");
+  guri.members.remove(channel, "ana", emilias);
+  guri.members.add(channel, "ana", emilias);
+  await write(ana, "terminal", "two");
+  await write(emilia, "terminal", "three");
+  expect(said()).toEqual(["one"]);
+  await turn(ana, "terminal");
+  await write(ana, "terminal", "four");
+  expect(said()).toEqual(["one", "four"]);
+});
+
+test("a message that changed while it was heard gets no offer", async () => {
+  const { emilia, ana } = await enter();
+  await turn(emilia, "@ana");
+  await turn(ana, "@emilia");
+  let answer;
+  heard.run = async ({ message, call }) => {
+    await ana.ask(`PATCH /messages/${message.id}`, { text: "never mind", from: 1 });
+    answer = await call("message/offer", { message: message.id, to: "ana", goal: "the contract is sent" }).catch(({ status }) => status);
+  };
+  const id = await write(ana, "@emilia", "I will send the contract");
+  await until(() => answer);
+  expect([answer, offerOf(id)]).toEqual([409, undefined]);
 });
