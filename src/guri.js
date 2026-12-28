@@ -237,6 +237,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
  * @property {string} [kind] for a view: "list", "board" or "pages", as what it returns
  * @property {string} [icon] for a view: the name of its icon, like clock. A UI that does not know it shows only the title
+ * @property {ViewAction[]} [adds] for a view: what the menu of its part makes, like a new folder
  * @property {"center"} [place] for a view: it is a link over the channels, and opens in the centre. Without it, it is a tab of a sidebar
  * @property {number} [order] for a view: the lower ones go first
  * @property {string} [short] for a view: the path that gives a few rows of it, as a list, for a sidebar. A list and the pages are their own
@@ -266,10 +267,11 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 /**
  * `id` is another one for each row, `status` the name of a group, of the ones of guri or not, and `inside` the rows below it. A `text`
  * can be a list of parts, where { at }, { time } and { day } are times in milliseconds, which each screen writes in its own clock.
+ * With `folds`, a click on the row shows or hides what is `inside`, and all its `actions` are only in its menu.
  * With `beside`, a click on the row opens the conversation of its `channel` with the rest next to it: `about` whole, `groups` of
  * [name, value] and its own `actions`. There the messages are the ones between each two ids of `only`, without the second for the ones
  * that go on, and the ones that come later.
- * @typedef {{ id: string | number, title: string, text?: string | any[], count?: number, status?: string, inside?: ViewRow[], actions?: ViewAction[], beside?: { channel: number, about: string, only: [number, number?][], groups: { title?: string, empty?: string, facts: [any, any][] }[], actions: ViewAction[] } }} ViewRow
+ * @typedef {{ id: string | number, title: string, text?: string | any[], count?: number, status?: string, inside?: ViewRow[], folds?: boolean, actions?: ViewAction[], beside?: { channel: number, about: string, only: [number, number?][], groups: { title?: string, empty?: string, facts: [any, any][] }[], actions: ViewAction[] } }} ViewRow
  */
 /**
  * Something to do with a row: the first one is what Enter or a click does. It runs `path` for the person who is looking, so it has to be
@@ -443,7 +445,7 @@ export class Guri extends Db {
 
   /** What the plugins have to show, besides the channels, in their `order`. */
   views = () => [...this.paths.values()].filter(({ view }) => view).sort((a, b) => (a.order ?? LAST) - (b.order ?? LAST))
-    .map(({ path, view, kind = "list", icon, place, channel, short, in: word }) => ({ path, title: view, kind, icon, place, channel, short, in: word }));
+    .map(({ path, view, kind = "list", icon, place, channel, short, adds, in: word }) => ({ path, title: view, kind, icon, place, channel, short, adds, in: word }));
 
   // The agents and the settings
 
@@ -957,4 +959,4 @@ export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
 export { LOAD, LOAD_MS, loadOf } from "./load.js";
 export { WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, readJson, writeWhole };
+export { Fatal, NAMES, isPath, readJson, writeWhole };

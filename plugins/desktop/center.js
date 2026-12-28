@@ -90,7 +90,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     },
     run(id, i) {
       const { title, actions, beside } = find(id);
-      if (!i && beside) return center.run(id);
+      if (!i && (beside || actions[0]?.folds)) return center.run(id);
       if (actions[i]) ask(title, actions[i]);
     },
     /** Does the first thing of what the arrows chose. A message is written again in its place, if it can be. */

@@ -28,6 +28,13 @@ const DOES = {
     await inMachine(run, "share", { path, put: far.presign(key, { method: "PUT", expiresIn: PUT_S }), limit });
     return { id, size: (await soon(s3.stat(key))).size };
   },
+  async list(_, who) {
+    const shares = await sharesOf(who);
+    return (await listed(shares, shares.folder)).map(({ key, size, lastModified }) => {
+      const [id, bot, ...rest] = key.slice(shares.folder.length).split("/");
+      return { id, bot, name: rest.join("/"), size, at: Date.parse(lastModified) || 0 };
+    });
+  },
   /** The link is made when it is asked for, so it has its whole hour. */
   async open({ id }, who) {
     const shares = await sharesOf(who);

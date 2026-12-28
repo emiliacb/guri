@@ -12,10 +12,10 @@ export const WIDTH = 640; // as .page in the browser
 const PAGE = { scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 };
 
 /** The first action is a click, and the others have a button. All of them are in one box. */
-function rowNode({ id, title, text: about, actions, news, parent }, first, last, isChosen) {
+function rowNode({ id, title, text: about, actions, news, depth, unfolded }, first, last, isChosen) {
   const radius = [first, first, last, last].map((is) => is ? CORNER.large - 1 : 0);
-  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { hover: "hover", role: "button", label: title, do: ["center", "run", id, 0] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
-    col({ gap: 2, grow: 1, basis: 0, shrink: true, ...(parent !== undefined && { pl: 14 }) }, text(title, { weight: 500, cut: true }), about && text(about, { size: 13, tabular: true, color: "quiet", wrap: true })),
+  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { hover: "hover", role: "button", label: title, ...(unfolded !== undefined && { expanded: unfolded }), do: ["center", "run", id, 0] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
+    col({ gap: 2, grow: 1, basis: 0, shrink: true, ...(depth && { pl: 18 * depth }) }, row({ gap: 6 }, unfolded !== undefined && arrow(unfolded, { size: 13 }), text(title, { weight: 500, cut: true, shrink: true })), about && text(about, { size: 13, tabular: true, color: "quiet", wrap: true })),
     row({ gap: 6, pl: 14, pr: news ? 10 : 0 }, actions.slice(1).map((action, i) => button(titled(action.title), ["center", "run", id, i + 1], "", { small: true, key: `${action.title} ${id}` }))),
     news && dot("accent", { label: "Something new", role: "status" }));
 }

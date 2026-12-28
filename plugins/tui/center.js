@@ -24,14 +24,15 @@ const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(
 const said = ({ note, failed }, width) => note ? [{ rows: [...wrap(clean(note), width - 1).map((row) => paint(failed ? 31 : 90, ` ${row}`)), ""] }] : [];
 
 /** One thing in two rows: its name, and what it says with what else can be done with it. */
-function itemLines({ id, title, text, actions, header, news }, width, { chosen, run }) {
+function itemLines({ id, title, text, actions, header, news, depth, unfolded }, width, { chosen, run }) {
   if (header) return { rows: ["", paint(36, fit(` ${clean(header)}`, width))] };
+  const indent = " ".repeat(1 + 2 * (depth ?? 0));
   const others = actions.slice(1).map((action) => ({ text: paint(4, short(clean(action.title), 20)), run: () => run(id, action.key) }));
   const room = width - 2 - others.map((one) => sizeOf(one) + 2).reduce((a, b) => a + b, 0);
   const does = actions.length ? { run: () => run(id) } : {};
   return { index: id, rows: [
-    rowOf({ text: paint(id === chosen ? 7 : 1, fit(` ${clean(title)}`, width - 3)) + (news ? " ●" : ""), ...does }),
-    rowOf({ text: paint(90, fit(` ${clean(text)}`, Math.max(1, room))), ...does }, ...others.flatMap((one) => ["  ", one])),
+    rowOf({ text: paint(id === chosen ? 7 : 1, fit(`${indent}${unfolded === undefined ? "" : `${arrowOf(unfolded)} `}${clean(title)}`, width - 3)) + (news ? " ●" : ""), ...does }),
+    rowOf({ text: paint(90, fit(`${indent}${clean(text)}`, Math.max(1, room))), ...does }, ...others.flatMap((one) => ["  ", one])),
   ] };
 }
 

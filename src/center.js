@@ -222,8 +222,16 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   }
 
   /** What each kind of view has, and how many things there are in it. */
+  /** As the same row of a sidebar, whose id has the one of its view. */
+  const isUnfolded = (path, id) => Boolean(state.unfolded[`${path} ${id}`]?.open);
+
   const READ = {
-    list({ items }) {
+    list({ items: all, path }) {
+      const items = all.reduce((seen, one) => { // each one comes after what it is inside of
+        const above = byId(seen, one.parent);
+        if (one.parent === undefined || (above && above.unfolded !== false)) seen.push({ ...one, depth: above ? above.depth + 1 : 0, ...(one.actions[0]?.folds && { unfolded: isUnfolded(path, one.id) }) });
+        return seen;
+      }, []);
       const rows = [...new Set([undefined, ...items.map(({ status }) => status)])].flatMap((header) => [...(header ? [{ header }] : []), ...items.filter(({ status }) => status === header)]);
       return [{ rows: rows.map((one) => one.header ? one : { ...one, news: app.unseen(channelIn(one)) > 0 }) }, rows.length];
     },
@@ -334,7 +342,11 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   const stop = (id, title, run, more) => ({ id, ...more, does: [{ title, run }] });
   const codeStops = (text, of) => picksCodes ? codesOf(parseMarkdown(text)).map((code, i) => ({ id: `code ${of} ${i}`, does: [{ title: "copies it", name: "Copy", key: "c", run: () => copy(copiedCode(code.text)) }] })) : [];
   const stopsOf = (rows, path, column) => rows.filter(({ actions }) => actions?.length).map((row) => ({
-    id: row.id, column, does: row.actions.map((action, i) => ({ title: action.title, key: action.key, run: () => !i && row.beside ? openBeside(path, row) : perform(path, action, i > 0) })),
+    id: row.id, column, does: row.actions.map((action, i) => ({ title: action.title, key: action.key, run() {
+      if (action.folds) state.unfolded[`${path} ${row.id}`] = { open: !isUnfolded(path, row.id), channel: state.channel };
+      else if (!i && row.beside) openBeside(path, row);
+      else perform(path, action, i > 0);
+    } })),
   }));
 
   /** What there is to choose in the page that is open. */
@@ -437,6 +449,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   return {
     shown,
     beside,
+    perform,
     covers,
     hasInput,
     /** Whether the keys choose there, and are not for the input. */
