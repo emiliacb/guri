@@ -185,6 +185,7 @@ function openChat(app) {
     if (taken) release();
     navigation.press(combination);
     if (["ctrl+k", "ctrl+g"].includes(shortcut) && !page.hidden) leave(); // they are of the chat
+    places.update(); // without waiting for all the rest to be drawn, or the letters typed next would go to the message
   });
 
   /** Writes the chosen message again in its place. False if it cannot be changed, or if none is chosen. */
@@ -214,6 +215,7 @@ function openChat(app) {
     places.from(from);
     sides.close();
     navigation.seek(start);
+    places.update();
   }
 
   /**
