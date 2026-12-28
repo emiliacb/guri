@@ -12,13 +12,13 @@
 
 @supports (animation-timeline: scroll()) {
   :root { --fade: 24px; }
-  :where(#scroll, .page, .list, .options, .picker, .outline-list, .part-body.rolls, #door, #field, ui-toast-title, [data-phone] .views) {
-    --down: linear-gradient(transparent var(--covered, 0px), #000 calc(var(--covered, 0px) + var(--fade-start)), #000 calc(100% - var(--fade-end)), transparent);
+  :where(#scroll, .page, .list, .options, .picker, .outline-list, .part-body.rolls, #door, #field, ui-toast-title) {
+    --down: linear-gradient(transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
     mask: var(--down);
     animation: fade-start linear both, fade-end linear both;
     animation-timeline: scroll(self y);
     animation-range: 0px var(--fade), calc(100% - var(--fade)) 100%;
-    scroll-padding-block: calc(var(--covered, 0px) + var(--fade)) var(--fade); /* what the keys choose is whole */
+    scroll-padding-block: var(--fade); /* what the keys choose is whole */
   }
   :where(.agents, .part-tabs, .formats, .dialog code, .wide:not(.places), .rubric-wide, .of-board) {
     --fade: 16px;
@@ -74,7 +74,7 @@
   .filters { --above: 10px; --beside: 10px; --below: 20px; }
   .sheet .filters { --ground: var(--raised); --above: 0px; --beside: 14px; --below: calc(20px + env(safe-area-inset-bottom)); }
   @media (max-width: 759.98px) { #beside { --above: 10px; --beside: 14px; --below: 14px; } }
-  .keys::before, .keys::after, [data-phone] .views::before, [data-phone] .views::after { content: none; }
+  .keys::before, .keys::after { content: none; }
 
   [data-phone] {
     .menu { --above: 8px; --beside: 8px; --below: 8px; }

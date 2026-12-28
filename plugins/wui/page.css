@@ -46,7 +46,7 @@
 }
 /* A circle or a capsule has to be here, or it would be a squircle too. */
 .pulse, .news, .dot, .badge, [role="radio"] .tick, .switch, .switch::after, .dot-choice, .shades i, .handle, #latest, .rubric .rubric-bullet::before,
-[data-phone] :is(#header .icon-button, .filter-button, .row.channel, .row.channel .open, .views .item) { corner-shape: round; }
+[data-phone] :is(#header .icon-button, .filter-button, .row.channel, .row.channel .open) { corner-shape: round; }
 
 body {
   height: var(--height);
@@ -239,7 +239,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   html { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
   :root:not([data-bigger]) :is(#conversation, #scroll, .page:not(.of-board)) { touch-action: pan-y pinch-zoom; } /* or the browser would take the swipe that sides.js attends. A bigger page has to move to the sides */
   button, .item, .option { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  :is(.open, .item, .option, .goal-card, .opened-go, .goal-line, .linked, .me, .here, .chooser, .tab, .agent, .up, .act, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
+  :is(.open, .item, .option, .goal-card, .opened-go, .goal-line, .linked, .me, .chooser, .agent, .up, .act, button.setting):active { background-image: linear-gradient(var(--hover), var(--hover)); }
 }
 
 /* The goal begins where the column does. */
