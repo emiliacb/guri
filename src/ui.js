@@ -290,11 +290,11 @@ export function createApp(where, { state, quit }) {
   function onEvent(event, data, id) {
     if (id) [last, lastAt] = [id, data.at];
     if (event === "hello") {
-      hello = data;
-      if (data.other) startOver();
-      if (data.last !== last) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, so each channel is asked for again
+      if (data.last !== last || data.names !== hello.names) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, or it names somebody by a user name of before, so each channel is asked for again
       for (const list of lists.values()) list.stale = true;
-      [last, lastAt] = [data.last, data.at];
+      [hello, app.holder, last, lastAt] = [data, data.holder, data.last, data.at];
+      if (state.person) state.person = data.person;
+      if (data.other) startOver();
       alerts.open(data.screen);
       resettled(data.name);
       for (const known of Object.values(rows)) known.clear();

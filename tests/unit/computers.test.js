@@ -108,7 +108,7 @@ test("wrong codes do not end the one that there is, and what a computer says of 
   }
   await guri.call("POST /computers/results", { token, events: [], machines: [{ ...good, until: 1, evil: "x", text: "y".repeat(1_000) }] });
   await until(() => guri.machines.length);
-  expect(guri.machines[0]).toEqual({ ...good, host: "computer", place: expect.any(String), text: "y".repeat(300) });
+  expect(guri.machines[0]).toEqual({ ...good, holder: "emilia", host: "computer", place: expect.any(String), text: "y".repeat(300) });
   end(guri);
 });
 

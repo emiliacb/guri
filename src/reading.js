@@ -77,7 +77,7 @@ export function readingPaths(guri) {
   }
   const attachmentOf = (message, who) => {
     const { id, channel, path, at, content: { attached } } = message;
-    return { id, channel, place: placeName(guri, path, personOf(who)), at, data: attached.data };
+    return { id, channel, place: placeName(guri, path, personOf(who)), at, asked: attached.asked, data: attached.data };
   };
   function oneAttached(id, who) {
     const [message] = Number.isSafeInteger(Number(id)) ? attachedTo(who, Number(id)) : [];
@@ -156,8 +156,7 @@ export function readingPaths(guri) {
         const now = withIds(text, had, marks);
         const whole = guri.edit(message, { text: had, from: versions, by: read.at(-1).author, person: personOf(who), page: true }); // so what was in more than one message is in its versions too
         if (guri.edit(whole, { text: now, from: whole.edited?.versions ?? 1, by, person: personOf(who), page: true }) === whole) verify(whole, who); // the same text has no version of its own
-        const [saved] = guri.find("m.id = ?", message.id);
-        guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(text, id) && blockOf(now, id)), quiet: true } });
+        guri.alter(message.id, { upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(text, id) && blockOf(now, id)), quiet: true });
         guri.refreshViewOf(path);
         return { id: message.id };
       },
