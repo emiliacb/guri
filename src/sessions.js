@@ -239,10 +239,9 @@ export class Sessions {
     if (String(password ?? "").length < MIN_PASSWORD) throw new Fatal(`a password needs ${MIN_PASSWORD} characters or more`, 400);
     const removals = this.removals.get(name);
     const checkAccess = () => {
-      if (this.removals.get(name) === removals) return;
-      guri.unlocked.delete(name);
-      throw new Fatal(`${name} lost their access meanwhile. Ask for an invitation`, 403);
+      if (this.removals.get(name) !== removals) throw new Fatal(`${name} lost their access meanwhile. Ask for an invitation`, 403);
     };
+    const current = guri.agent(name)?.password; // an invitation that ends while the old one is checked wins
     if (code) {
       const invite = this.invited(code, name);
       if (!invite.name && guri.agent(name)) throw new Fatal("that name already exists", 409);
@@ -256,6 +255,7 @@ export class Sessions {
     await this.alone(async () => {
       const hash = await Bun.password.hash(String(password));
       checkAccess();
+      if (!code && guri.agent(name).password !== current) throw new Fatal("your password changed meanwhile. Log in again", 403);
       if (code) { // here and not before the wait, or a request of an old session would open again what the old password did
         this.close(name, { keep: mine?.id });
         if (mine) guri.sql("UPDATE sessions SET key = '' WHERE id = ?", mine.id);

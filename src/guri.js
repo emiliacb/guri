@@ -502,8 +502,9 @@ export class Guri extends Db {
   async connect(person, model, secret) {
     const { account } = this.models.find(({ name }) => name === model) ?? {};
     if (!account) throw new Fatal(`${model} does not use the account of anybody`);
-    if (secret !== null && !this.unlocked.has(person)) throw new Fatal("log in again to connect an account", 401);
-    const whole = secret === null ? null : await this.call(account.path, { text: String(secret) }, { person });
+    const opened = this.unlocked.get(person) ?? null;
+    const whole = secret === null ? null : opened && await this.call(account.path, { text: String(secret) }, { person });
+    if (secret !== null && this.unlocked.get(person) !== opened) throw new Fatal("log in again to connect an account", 401); // or an old session would save it under a new key
     this.keepAccount(person, model, whole);
     this.onSettings();
   }
