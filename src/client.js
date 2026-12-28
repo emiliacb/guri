@@ -2,6 +2,29 @@
 
 const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
 
+const ROWS = ["channel", "agent", "work", "view"]; // the events that are a row
+
+/**
+ * Makes whole what comes in GET /events. A row that was sent before has only what changed in it, and in `without` the fields that it does not have anymore.
+ * @returns {(event: string, data: any) => any} for only one stream, because it keeps the rows of it
+ */
+export function createJoin() {
+  const known = Object.fromEntries(ROWS.map((name) => [name, new Map()]));
+  return (event, data) => {
+    const rows = known[event];
+    if (!rows) return data;
+    if (data.gone) {
+      rows.delete(data.id);
+      return data;
+    }
+    const { without = [], ...changed } = data;
+    const row = { ...rows.get(data.id), ...changed };
+    for (const field of without) delete row[field];
+    rows.set(data.id, row);
+    return row;
+  };
+}
+
 /** Whether nobody in the middle can read a password that goes there: by https, or without leaving this computer. */
 export const isSafe = (address) => {
   const { protocol, hostname } = new URL(address);
@@ -102,6 +125,7 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let pending = "";
+      const join = createJoin();
       let silent;
 
       stream = stop;
@@ -117,7 +141,7 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
             for (const part of parts) {
               const { event, data, id } = Object.fromEntries(part.split("\n").filter((line) => !line.startsWith(":")).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 2)]));
               if (!event) continue;
-              const row = JSON.parse(data);
+              const row = join(event, JSON.parse(data));
               if (event === "hello") ahead = Date.now() - row.now;
               onEvent(event, row, id && Number(id));
             }

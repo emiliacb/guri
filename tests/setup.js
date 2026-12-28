@@ -2,6 +2,7 @@
 import { mkdirSync, writeFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "./folders.js";
+import { createJoin } from "../src/client.js";
 import { Guri, runProgram } from "../src/guri.js";
 import { servePlugins } from "../src/programs.js";
 import { SOCKET, serve } from "../src/server.js";
@@ -179,12 +180,12 @@ export function createGateway(dir, port = newPort(), key) {
 
 /**
  * The gateway as a script uses it, with nothing of ui.js: `ask("PATCH /channels/3", { goal })` returns what it answers, or throws the
- * error with its `status`. `events` is what its stream brought since `listen()`.
+ * error with its `status`. `events` is what its stream brought since `listen()`, with each row whole, and `came` the same as it was sent.
  * @param {Guri | string} to a guri, by its file, or the address of a port
  */
 export function client(to, token) {
   const [base, unix] = typeof to === "string" ? [to] : ["http://guri", join(to.dir, SOCKET)];
-  const me = { token, events: [], of: (event) => me.events.filter((one) => one.event === event).map(({ data }) => data) };
+  const me = { token, events: [], came: [], of: (event) => me.events.filter((one) => one.event === event).map(({ data }) => data) };
 
   me.raw = (route, body, headers = {}) => {
     const [method, path] = route.split(" ");
@@ -206,6 +207,7 @@ export function client(to, token) {
     const stop = new AbortController();
     const response = await fetch(`${base}/events`, { unix, signal: stop.signal, headers: { authorization: `Bearer ${me.token}`, ...(after !== undefined && { "last-event-id": String(after) }) } });
     if (!response.ok) throw Object.assign(new Error((await response.json()).error), { status: response.status });
+    const join = createJoin();
     me.ended = (async () => {
       let pending = "";
       try {
@@ -214,7 +216,10 @@ export function client(to, token) {
           pending = parts.pop();
           for (const part of parts) {
             const { event, data, id } = Object.fromEntries(part.split("\n").filter((line) => !line.startsWith(":")).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 2)]));
-            if (event) me.events.push({ event, data: JSON.parse(data), id: id && Number(id) });
+            if (!event) continue;
+            const came = JSON.parse(data);
+            me.came.push({ event, data: came });
+            me.events.push({ event, data: join(event, came), id: id && Number(id) });
           }
         }
       } catch {} // it was stopped
