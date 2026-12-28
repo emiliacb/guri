@@ -33,8 +33,10 @@ async function offers(emilia, ...inputs) {
 
 test("an agent offers to ask somebody outside of its conversation, and only learns if it was accepted", async () => {
   const { emilia, ana } = await enter();
+  const before = Date.now();
   const id = await offers(emilia, { to: "@Ana", until: "2030-01-31T18:00" });
-  expect(offerOf(id)).toEqual({ to: "ana", goal: "the contract is sent", until: Date.UTC(2030, 0, 31, 18), offered: "guri" });
+  expect(offerOf(id)).toEqual({ to: "ana", goal: "the contract is sent", until: Date.UTC(2030, 0, 31, 18), offered: "guri", at: expect.any(Number) });
+  expect(offerOf(id).at).toBeGreaterThanOrEqual(before);
   const turns = provider.requests.length;
   await settle(guri);
   expect(provider.requests.length).toBe(turns);

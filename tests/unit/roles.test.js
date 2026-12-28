@@ -45,7 +45,7 @@ test("each path is closed to who is below its role, from a screen, a /command, a
   const screens = {};
   for (const [role, name] of Object.entries(names)) screens[role] = name ? await client(guri).login(name) : client(guri);
   const call = guri.paths.get("path/call").run;
-  for (const one of guri.paths.values()) if (one.path !== "path/call") Object.assign(one, { params: [], tool: undefined, run: () => "it ran" });
+  for (const one of guri.paths.values()) if (one.path !== "path/call") guri.paths.set(one.path, { ...one, params: [], tool: undefined, run: () => "it ran" }); // a copy: some are the same object in every guri of this process
 
   const wrong = [];
   let tried = 0;
@@ -384,7 +384,7 @@ test("an invitation with a lower role works, and going down to guest with it end
   const guri = await gateway();
   const owner = await client(guri).login("emilia");
   const removed = [];
-  guri.paths.get("person/removed").run = ({ name }) => { removed.push(name); };
+  guri.paths.get("person/removed").run = ({ holder }) => { removed.push(guri.heldBy(holder)); };
   for (const role of ["member", "guest"]) {
     guri.people.give("bea", "admin", "emilia");
     const { code } = await owner.ask("POST /invites", { name: "bea", role });
