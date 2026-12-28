@@ -2,14 +2,14 @@
 import { inksOf } from "guri/ui";
 
 const NAMES = { 31: "bad", 32: "good", 33: "warn", 35: "accent", 36: "lead", 90: "quiet" };
-const { COLORTERM = "", TERM = "" } = process.env;
-const FORMAT = /truecolor|24bit/.test(COLORTERM) ? "ansi-16m" : TERM.includes("256") ? "ansi-256" : undefined; // with fewer there are only the ones of the terminal itself
+const { COLORTERM = "", NO_COLOR } = process.env;
+const FORMAT = /truecolor|24bit/.test(COLORTERM) ? "ansi-16m" : "ansi-256"; // over ssh a terminal with all of them does not say it
 
 let worn;
 let inks = {};
 
-/** What paints with a color, as in \x1b[…m, or nothing where it cannot be shown. */
-export const codeOf = (color, isBack) => FORMAT && color ? Bun.color(color, FORMAT)?.slice(2, -1).replace(/^38/, isBack ? "48" : "38") : undefined;
+/** What paints with a color, as in \x1b[…m, or nothing for who asked for no colors. */
+export const codeOf = (color, isBack) => !NO_COLOR && color ? Bun.color(color, FORMAT)?.slice(2, -1).replace(/^38/, isBack ? "48" : "38") : undefined;
 
 /** @param {any} [colors] the ones of the person, or nothing for the usual ones */
 export function wear(colors) {

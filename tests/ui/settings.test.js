@@ -15,7 +15,7 @@ addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((do
 });
 const guri = createGateway(dir);
 const terminal = createTerminal(guri);
-const { chooses, chosen, copied, open, press, rows, sees, shown } = terminal;
+const { chooses, chosen, click, copied, open, press, rows, sees, shown } = terminal;
 const gone = (text) => until(() => !shown().includes(text), () => `${text} is still in:\n${shown()}`);
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
 const title = (text) => until(() => shown().split("\n")[0].trim() === text, () => `${text} and not ${shown().split("\n")[0]}`);
@@ -128,6 +128,15 @@ test("the colors are three, seen in the whole screen before they are saved, and 
   await press("\r");
   await until(() => now());
   expect(now()).toEqual(plum);
+
+  await press("\r");
+  await chooses("Plum");
+  await next(DOWN);
+  await looks(PRESETS.find(({ title: name }) => name === "Ink").colors);
+  terminal.output = "";
+  await click("Your own: Accent");
+  await looks(plum); // only what is chosen there is tried
+  await press(ESCAPE);
 
   const seen = () => shown().match(/● (#\w{6})/)?.[1];
   let mine = plum;

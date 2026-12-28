@@ -172,7 +172,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     }
     const all = [
       ...choices.map((one) => ({ ...one, end: lookOf(one.value), run: () => save(one.value) })),
-      ...own.parts.map(({ name, title: said }) => ({ title: `${own.title}: ${said}`, end: tint(value[name], "●"), run: () => shade(name, said, cellOf(value[name])) })),
+      ...own.parts.map(({ name, title: said }) => ({ title: `${own.title}: ${said}`, end: tint(value[name], "●"), run: () => { leaves(); shade(name, said, cellOf(value[name])); } })),
     ];
     const at = choices.findIndex((one) => isPalette(one.value, value));
     ask({ type: "choose", title, now: choices[at]?.value, at: at < 0 ? choices.length : at, choices: all, leaves, sees: (one) => tryColors(app, one.value) });

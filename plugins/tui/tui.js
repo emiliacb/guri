@@ -17,7 +17,7 @@ import { hitsOf, rowOf, textOf } from "./hits.js";
 import { attachImages, imagePath, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { paint, wrap } from "./markdown.js";
-import { TOKEN, choosersOf, loading, messageRows, pinnedRows, quoteRow, startRows } from "./message.js";
+import { choosersOf, loading, messageRows, pinnedRows, quoteRow, startRows, tokenLabel } from "./message.js";
 import { createMouse } from "./mouse.js";
 import { openWorkspaces } from "./open.js";
 import { nameOf } from "./pressed.js";
@@ -278,7 +278,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
       const columns = Math.min(most - before.length, Bun.stringWidth(line.text || small.hint)) + 1; // the last one is of the cursor, where the space before the arrow is
       return paint(36, before) + paint(small.missing ? "4;31" : 39, lineRow(line, columns, small.hint));
     });
-    const label = choosers.length ? textOf(rowOf(...choosers)) : asking ? TOKEN : `${field}  `;
+    const label = choosers.length ? textOf(rowOf(...choosers)) : asking ? tokenLabel() : `${field}  `;
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
     if (places.column.of !== column?.id) places.column = { of: column?.id };

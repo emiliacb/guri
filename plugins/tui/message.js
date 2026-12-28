@@ -122,7 +122,7 @@ export function pinnedRows(asked, first, room, width) {
   return rows.slice(0, next ? next.start - first : rows.length);
 }
 
-export const TOKEN = fill(idle, "token", paint(36, "token> "));
+export const tokenLabel = () => fill(idle, "token", paint(36, "token> "));
 
 /** One of what is chosen before the input. Each one says what it has now, or `none` in gray while it has nothing, or has the field of its name. */
 const chooser = (value, style, run, none, field, opens = true) => {
