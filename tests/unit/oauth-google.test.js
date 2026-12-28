@@ -239,3 +239,30 @@ test("the settings say each step to the owner, with its link and the exact addre
   for (const [route, body] of [["GET /logins/google/setup"], ["GET /logins/google/setup/client"], ["PUT /logins/google/client", { id: "" }]]) await refuses(ana.ask(route, body), 403, "");
   none.close();
 });
+
+test("who loses their access while Google is asked who they are neither comes in nor links their account", async () => {
+  const other = open({}, {}, newPort());
+  const [emilia, ana] = [await client(other).login("emilia"), await client(other).login("ana")];
+  /** A login whose person loses their access while Google answers. */
+  const losing = async (me, input) => {
+    const { url, ticket } = await me.ask(WAY, { at: other.url, ...input });
+    const { answer } = await comeBack(client(other), google.choose(url));
+    google.sign = (text) => {
+      other.sessions.remove("ana", "emilia");
+      google.sign = sign;
+      return sign(text);
+    };
+    return me.ask(WAY, { ticket, answer });
+  };
+  await refuses(losing(ana, { password: PASSWORD }), 401, "closed");
+  expect(other.logins.of("ana", "google")).toBeUndefined();
+
+  const { code } = await emilia.ask("POST /invites", { name: "ana" });
+  await client(other).ask("PUT /agents/ana/password", { code, password: "a long password" });
+  const again = await client(other).login("ana", "a long password");
+  const { url, ticket } = await again.ask(WAY, { at: other.url, password: "a long password" });
+  await again.ask(WAY, { ticket, answer: (await comeBack(client(other), google.choose(url))).answer });
+  await refuses(losing(client(other), {}), 403, "nobody here has linked");
+  expect(other.sql("SELECT id FROM sessions WHERE agent = 'ana'")).toEqual([]);
+  other.close();
+});

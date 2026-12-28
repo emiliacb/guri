@@ -1,6 +1,6 @@
 /** When the plugin boat starts machines, and what it does if there is no start or no place left. */
 import { afterEach, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { linkSync, readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { at, lines, openBoat, renew, runs, turnOn, wake, watch } from "../boat.js";
 import { close, until } from "../setup.js";
@@ -107,6 +107,20 @@ test("when it cannot be asked whether a machine is busy, the start waits for a p
   close(guri);
 });
 
+test("a machine that cannot be stopped gives no place, and the next idle one does", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  boat.room = 2;
+  await wake(guri);
+  await wake(guri, "helper");
+  const [first] = boat.boxes;
+  boat.fail = ({ path }) => path === `/sandboxes/${first.id}/stop` ? { status: 500, code: "internal_error" } : undefined;
+  await wake(guri, "guri", "guri/emilia");
+  expect(boat.boxes.map(({ state }) => state)).toEqual(["ready", "archived", "ready"]);
+  expect(sentTo(`/${first.id}/stop`).length).toBeGreaterThan(0);
+  close(guri);
+});
+
 test("each start is told to boat once, and it is saved why it was", async () => {
   boat = openBoat();
   const guri = createOn();
@@ -118,6 +132,24 @@ test("each start is told to boat once, and it is saved why it was", async () => 
   expect(sentTo("/resume")).toHaveLength(1);
   const { starts } = JSON.parse(readFileSync(join(guri.dir, "boat.json"), "utf8"));
   expect(starts.map(({ cause, machine }) => [cause, machine.split("/")[0]])).toEqual([["new", "guri"], ["woken", "guri"]]);
+  close(guri);
+});
+
+test("what the plugin remembers is never half written: each time is another file", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const [path, link] = ["boat.json", "before.json"].map((name) => join(guri.dir, name));
+  const saves = async (does) => {
+    linkSync(path, link); // the file of now, which a write in its place would change
+    const before = readFileSync(link, "utf8");
+    await does();
+    expect(readFileSync(path, "utf8")).not.toBe(before);
+    expect(readFileSync(link, "utf8")).toBe(before);
+    unlinkSync(link);
+  };
+  await guri.call("boat/reset");
+  await saves(() => wake(guri));
+  await saves(() => guri.call("boat/reset"));
   close(guri);
 });
 

@@ -115,9 +115,6 @@ export function startWindow({ root, program = findProgram(root), args = [] } = {
     window.onEnd();
   }
 
-  listen().catch((error) => {
-    console.error(error);
-    process.exit(1);
-  });
+  void listen();
   return Object.assign(window, { close: () => child.stdin.end() });
 }

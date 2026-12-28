@@ -441,6 +441,17 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     });
   };
 
+  const isBack = ({ text }) => field.text().trim() === text;
+  /** What came back and had arrived leaves the field, unless the person changed it. */
+  app.onArrived = (message) => {
+    if (!isBack(message)) return;
+    field.set("");
+    if (message.quoted) quoting.leave();
+    redraw();
+  };
+  /** What came back is another message once its text changes, even if it is written again as it was. Enter empties the field just before it sends it. */
+  const forgetBack = () => { if (state.unsure && !isBack(state.unsure)) queueMicrotask(() => { if (state.unsure && !isBack(state.unsure)) state.unsure = undefined; }); };
+
   /** What was written goes to who has asked for it, or to the conversation. */
   function submit(text) {
     if (!secrets.asking()) Object.assign(state, { notice: "", scroll: 0 });
@@ -566,7 +577,10 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     /** What is over the field while no conversation is open. */
     greeting: "What are we working on?",
     /** What to choose from. `chosen` is -1 when there is nothing to choose. */
-    drawer: () => openList().shown(),
+    drawer() {
+      forgetBack(); // every screen draws this after each key
+      return openList().shown();
+    },
     /** What createSidebars() says of a side. */
     sidebar: sides.sidebar,
     parts: sides.parts, moving: sides.moving,
