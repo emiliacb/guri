@@ -144,7 +144,7 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
   }
 
   return {
-    all, now, places, joins, favored, favorite, titleOf, favors, saysAt, put, change, options, resets: resetOption,
+    all, now, places, joins, favored, favorite, titleOf, favors, saysAt, put, change, options,
     /** What can go in a sidebar that has nothing. */
     door: (side) => inGroups([shows(side), [resetOption]]),
     carried: carrying,

@@ -16,7 +16,7 @@ beforeEach(() => {
     places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); return Promise.resolve(); };
-  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), pages: { add() {}, naming: () => undefined }, mine: () => [[{ title: "Settings", run: say("settings") }], [{ title: "Log out", run: say("quit") }]] });
+  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), pages: { add() {}, naming: () => undefined }, mine: () => [[{ title: "Log out", run: say("quit") }]] });
 });
 const PARTS = ["part", "whose", "me"];
 /** The rows without the titles of the parts. */
@@ -112,8 +112,7 @@ test("the arrows go through the titles and the person, and Enter opens each one"
   expect(sides.press("m")).toBe(false); // nothing moves it, so it is for the text
   sides.enter("left", "me");
   sides.press("enter");
-  expect(sides.question().items.map(({ title }) => title)).toEqual(["Settings", "Put all as at first", "Log out"]);
-  sides.press("up");
+  expect(sides.question().items.map(({ title }) => title)).toEqual(["Log out"]);
   sides.press("enter");
   expect(did.at(-1)).toBe("quit");
 });
@@ -129,7 +128,7 @@ test("a click does the same, and the keys stay in the text", () => {
   expect(did).toEqual(["view GET /board"]);
   sides.click("left", "me");
   sides.pick(0);
-  expect([did.at(-1), sides.isOpen()]).toEqual(["settings", false]);
+  expect([did.at(-1), sides.isOpen()]).toEqual(["quit", false]);
   sides.click("left", "me");
   sides.press("escape");
   expect(sides.isOpen()).toBe(false);

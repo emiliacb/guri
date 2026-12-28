@@ -10,6 +10,7 @@
  * A path without `by` spends or gives what is not of who asks, like a key or an account, so only code can run it.
  */
 import { commandOf } from "./bash.js";
+import { retitle } from "./titles.js";
 import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { ALONE, heardAlone } from "./alone.js";
@@ -479,7 +480,7 @@ export function createPaths(guri) {
         const given = Object.fromEntries(Object.entries(changes).filter(([one]) => FIELDS.includes(one)));
 
         if (given.status !== undefined && guri.agentIn(guri.channelPath(id), personOf(who))) needAdmin(who, "change the status of an agent");
-        if (name) guri.rename(id, String(name), actorOf(who));
+        if (name && !retitle(guri, id, String(name), actorOf(who))) guri.rename(id, String(name), actorOf(who));
         guri.editChannel(id, { ...given, favorite, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
         return show(id, personOf(who));
       },

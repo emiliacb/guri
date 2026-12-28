@@ -3,7 +3,7 @@ import { afterEach, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { lines, openBoat, turnOn, watch } from "../boat.js";
-import { addPlugin, close, createData, provider, say, settle, until } from "../setup.js";
+import { addPlugin, close, createData, say, settle, until } from "../setup.js";
 
 const KEY = "sk-owner-0123456789";
 let boat;

@@ -284,7 +284,7 @@ export function createStage({ navs, byKeys, draw, also, still }) {
   }
 
   function move(part, seconds) {
-    const { node, inside, body, y, press, folds, turn, total } = part;
+    const { node, inside, y, press, folds, turn, total } = part;
     const isOn = [y.step(seconds), press.step(seconds), folds.step(seconds)].includes(true);
     const by = y.x - part.top;
     const drawn = [by, press.x, folds.x].join();

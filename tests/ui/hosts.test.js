@@ -28,7 +28,7 @@ async function shot(name) {
   await browser.still();
   await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
 }
-const named = (name) => until(() => value(`document.querySelector("#where .host").getAttribute("aria-label") === "${name}"`), name);
+const named = (name) => until(() => value(`document.querySelector("#where .host").getAttribute("aria-label").replace("Auto. ", "") === "${name}"`), name);
 const runsIn = (place) => named(`Runs in ${place}`);
 const shotOfTerminal = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.txt`, terminal.seen()); };
 
@@ -52,10 +52,12 @@ test("with only one place there is nothing to choose, and with more it is next t
   setFar({});
   await runsIn("Far server");
   await shot("web-closed");
+  expect(await value('[...document.querySelectorAll("#where .chooser")].map((one) => one.textContent.trim())')).toEqual(["#terminal", "Auto"]);
   await click("#where .host");
-  await has(".menu .item", "Gateway computer");
+  await has(".places .option", "Gateway computer");
+  await has(".places .explains", "Auto runs in Far server now");
   await shot("web-open");
-  await click(".menu .item", "Gateway computer");
+  await click(".places .option", "Gateway computer");
   await runsIn("Gateway computer");
   await until(() => value('document.activeElement.id === "field"'), "the keys are in the field");
   await write("one");
@@ -87,7 +89,7 @@ test("without choosing one it is sent also if the usual one cannot be used, beca
   await opens("#sales");
   await named("Runs in Far server"); // the one of the settings cannot be used, so another one that a plugin adds
   await click("#where .host");
-  await has(".menu .item", "Auto: Far server, as Shut server cannot be used now");
+  await has(".places .explains", "Auto: Far server, as Shut server cannot be used now");
   await press("Escape");
   await write("good morning");
   await wrote("good morning", "far");
@@ -118,7 +120,7 @@ test("on the home the usual one is seen, and what is chosen there is used for th
   const [height, corner] = await value('(box => [box.getBoundingClientRect().height, getComputedStyle(box).borderTopLeftRadius === getComputedStyle(box).borderTopRightRadius])(document.querySelector("#box"))');
   expect([height > 80, corner]).toEqual([true, true]);
   await click("#where .host");
-  await click(".menu .item", "Gateway computer");
+  await click(".places .option", "Gateway computer");
   await runsIn("Gateway computer");
   await click(".place");
   await click(".places .option", "sales");
@@ -135,7 +137,7 @@ test("on the home the usual one is seen, and what is chosen there is used for th
   await click("#left .start");
   await has("#chat.home #box");
   await click("#where .host");
-  await click(".menu .item", "Gateway computer");
+  await click(".places .option", "Gateway computer");
   await click(".place");
   await click(".places .option", "ana");
   await until(() => value('document.querySelector(".place").textContent === "@ana"'), "the place is chosen");
@@ -151,11 +153,11 @@ test("on a phone", async () => {
   expect(await value('document.querySelector("#where .host").getBoundingClientRect().height')).toBeGreaterThanOrEqual(40);
   await shot("phone-closed");
   await click("#where .host");
-  await has(".menu .item", "Far server");
-  await has(".menu .item", "Auto");
-  expect(await value('document.querySelector(".menu").textContent.includes("Shut server")')).toBe(false);
+  await has(".places .option", "Far server");
+  await has(".places .option", "Auto");
+  expect(await value('document.querySelector(".places").textContent.includes("Shut server")')).toBe(false);
   await shot("phone-open");
-  await click(".menu .item", "Gateway computer");
+  await click(".places .option", "Gateway computer");
   await runsIn("Gateway computer");
   expect(await value("document.documentElement.scrollWidth")).toBe(390);
 }, 30_000);
@@ -168,8 +170,12 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await type("sales");
   await Bun.sleep(200);
   await type("\r");
-  await sees("Far server ▾");
-  await clickOn("Far server ▾");
+  await sees("Auto ▾");
+  await clickOn("Auto ▾");
+  await sees("Auto runs in Far server now");
+  await clickOn("Where it runs", { after: "├" });
+  await Bun.sleep(200);
+  expect(seen()).toContain("Auto runs in Far server now"); // a click in its field does not close it
   await clickOn("Gateway computer");
   await sees("Gateway computer ▾");
   await type("\r");
@@ -179,10 +185,11 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await type("it is done\r");
   await wrote("it is done", "here");
   await type("#terminal\r");
-  await sees("Far server ▾");
+  await until(() => /#terminal ▾ .*(Auto|Far server) ▾/.test(seen()), "both choosers, one beside the other");
   await shotOfTerminal("terminal-closed");
-  await clickOn("Far server ▾");
+  await clickOn("▾", { after: "#terminal ▾" });
   await sees("Gateway computer");
+  expect(seen()).toMatch(/╭─+╮[^]*Gateway computer[^]*├─+┤[^]*Where it runs[^]*╰─+╯/); // the list and its field are one box
   await shotOfTerminal("terminal-open");
   await clickOn("Gateway computer");
   await sees("Gateway computer ▾");
@@ -193,7 +200,7 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await shotOfTerminal("terminal-keys");
   await type("\x1b");
   setFar(undefined);
-  await until(() => !seen().includes("server ▾") && !seen().includes("computer ▾"), "nothing to choose");
+  await until(() => !/(server|computer|Auto) ▾/.test(seen()), "nothing to choose");
 }, 60_000);
 
 test("an agent with a profile that the owner has not accepted says it there, also with only one place", async () => {
@@ -202,17 +209,18 @@ test("an agent with a profile that the owner has not accepted says it there, als
   guri.onChange();
   await named("Gateway computer cannot be used now");
   await click("#where .host");
-  await has(".menu .item", "Auto: nothing runs, as Gateway computer cannot be used now");
+  await has(".places .explains", "Auto: nothing runs, as Gateway computer cannot be used now");
   await browser.still();
-  await click(".menu .item", "Auto: nothing runs, as Gateway computer cannot be used now");
+  await click(".places .option", "Auto");
   await until(() => value(`document.body.innerText.includes("${why}")`), "why");
-  await terminal.sees("Gateway computer cannot be used now ▾");
-  await terminal.click("Gateway computer cannot be used now ▾");
-  await terminal.click("Auto: nothing runs");
+  await until(() => [...terminal.rows.values()].some((row) => /\x1b\[31m[^\x1b]*Gateway computer ▾/.test(row)), "it is red");
+  await terminal.click("Gateway computer ▾");
+  await terminal.sees("Auto: nothing runs, as Gateway computer cannot be used now");
+  await terminal.click("Auto", { after: "╭" });
   await terminal.sees("you have not accepted");
   guri.people.accept("guri", "emilia");
   guri.onChange();
-  await until(() => !terminal.seen().includes("Gateway computer cannot be used now ▾"), "it runs there again");
+  await until(() => !terminal.seen().includes("Gateway computer ▾"), "it runs there again");
 }, 30_000);
 
 test("a chosen place that cannot be used any more sends in Auto, and says so", async () => {
@@ -220,7 +228,7 @@ test("a chosen place that cannot be used any more sends in Auto, and says so", a
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
   setFar({});
   await click("#where .host");
-  await click(".menu .item", "Far server");
+  await click(".places .option", "Far server");
   await runsIn("Far server");
   globalThis.farGone = true;
   guri.keys["shut-key"] = "a key"; // Auto then has another place to take

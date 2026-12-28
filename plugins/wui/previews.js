@@ -118,7 +118,7 @@ function create(app) {
     /** Of a page that is read: a link, until there is something to show. */
     node(address, words) {
       const node = newLink(address, words);
-      show(node, words, address);
+      void show(node, words, address);
       return node;
     },
     /**
@@ -153,7 +153,7 @@ function create(app) {
           const node = newLink(address, words);
           node.dataset.words = words; // what turns.js says of it, once the link is a card or a picture
           if (previews.known(address) !== undefined) {
-            show(node, words, address);
+            void show(node, words, address);
             return node;
           }
           node.classList.add("waits");
