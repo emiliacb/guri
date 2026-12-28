@@ -24,7 +24,8 @@ const whatOf = ({ url }) => url ?? NO_PROGRAM;
 
 /** GET /mcp/servers */
 export function list(_, who) {
-  const servers = serversOf(who.dir, personOf(who), who.removed).map((server) => ({ name: server.name, what: whatOf(server), open: isOpen(who, server) }));
+  personOf(who);
+  const servers = serversOf(who.dir, who.holder, who.removed).map((server) => ({ name: server.name, what: whatOf(server), open: isOpen(who, server) }));
   const lines = servers.map(({ name, what, open }) => `${name}: ${what}${open ? " (open)" : ""}`);
   return { servers, text: [lines.join("\n") || "There are no MCP servers.", ...(who.tool ? [HELP] : [])].join("\n\n") };
 }
@@ -35,7 +36,7 @@ export const reset = ({ owner }, { dir }) => keepOnly(dir, owner);
 /** GET /mcp/keys, what a person gave to their servers */
 export async function keys(_, who) {
   const optionsFor = (server) => server.url ? optionOf(who, server) : { name: server.name, type: "text", title: server.name, value: "", help: "A server that is a program cannot run on the computer of the gateway, only one with a url" };
-  return { options: (await Promise.all(serversOf(who.dir, who.person, who.removed).map(optionsFor))).filter(Boolean) };
+  return { options: (await Promise.all(serversOf(who.dir, who.holder, who.removed).map(optionsFor))).filter(Boolean) };
 }
 
 async function drop(who, server) {

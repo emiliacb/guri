@@ -104,7 +104,7 @@ test("a copy that fails while room is made leaves the stop that was coming, whic
   await guri.call("agent/stops", { seconds: 0.5, again: 0.2 }, { ...at(guri), host: "boat" });
   bucket.fail = { kind: "500" };
   const { channel } = at(guri);
-  expect(await guri.call("agent/stops", { seconds: 0, bot: "guri", channel, person: "emilia" }, { ...at(guri, "helper"), host: "boat" })).toEqual({ stop: false });
+  expect(await guri.call("agent/stops", { seconds: 0, bot: "guri", channel, holder: "emilia" }, { ...at(guri, "helper"), host: "boat" })).toEqual({ stop: false });
   bucket.fail = undefined;
   await until(() => stops() === 1, "the stop", 10_000);
   expect(records()).toBe(1);

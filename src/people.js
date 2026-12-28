@@ -84,7 +84,7 @@ export function peoplePaths(guri) {
   }
   async function give(name, role, who) {
     guri.people.give(name, role, who.person);
-    if (role === "guest") await guri.call("person/removed", { name }, who);
+    if (role === "guest") await guri.call("person/removed", { holder: guri.holderOf(name) }, who);
   }
   return {
     "POST /invites": {
@@ -122,7 +122,7 @@ export function peoplePaths(guri) {
         const name = personOf(written);
         if (name !== guri.owner()) guri.people.check(who.person, name);
         guri.sessions.remove(name, who.person);
-        await guri.call("person/removed", { name }, who);
+        await guri.call("person/removed", { holder: guri.holderOf(name) }, who);
         await readMachines(guri);
         return `${name} cannot log in anymore.`;
       },

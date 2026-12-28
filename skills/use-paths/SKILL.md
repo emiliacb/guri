@@ -139,12 +139,12 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | agent/machines/refresh | plugin | That it changed |
 | agent/heard | plugin | listener, line. A line that the program of a turn wrote in its machine, for who runs that turn |
 | program/turn | plugin | command, listener. The program that does a whole turn in the machine of a bot, in the host of its turn. A plugin replaces it to do something around the turn |
-| agent/stops | plugin | seconds, again?, bot?, channel?, person?. The computer of a bot stops in these seconds, or now with 0, after agent/closing. A host says it, and has `host/<name>/stop` and `host/<name>/stay` |
+| agent/stops | plugin | seconds, again?, bot?, channel?, holder?. The computer of a bot stops in these seconds, or now with 0, after agent/closing. A host says it, and has `host/<name>/stop` and `host/<name>/stay` |
 | agent/closing | plugin | last?. A computer is going to stop. A plugin replaces it to do something first, and answers `done` or `failed` |
 | agent/working | plugin | The agents that are in a turn, each with its channel |
 | bucket/find | plugin | The bucket that a plugin offers, with its key: endpoint, bucket, access_key_id, key, region, url, where who is not the gateway reaches it, and full. Nothing if there is none. A plugin replaces it to offer one |
-| person/access | plugin | name. Whether a person can log in, in `access`, their `role`, and in `since` when that was last given |
-| person/removed | code | name. A person lost their access, got a new password or became a guest. A plugin replaces it to end what it let them have, after `before` |
+| person/access | plugin | name?, holder?. Whether a person can log in, in `access`, their `holder`, their `role`, and in `since` when that was last given |
+| person/removed | code | holder. A person lost their access, got a new password or became a guest. A plugin replaces it to end what it let them have, after `before` |
 | plugin/notice | plugin | text, mine?. Tells the owner of something that they have to know of, or with mine, whoever it works for, in that channel |
 | model/ask | plugin | model, system, messages, tools, effort, maxTokens, seconds, whole. The next step, from the provider or the agent that has the model. A plugin can only ask the models that spend a key of guri |
 | model/offered | plugin | The models that spend a key of guri, each with whether guri has it |

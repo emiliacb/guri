@@ -52,6 +52,7 @@ import { createQuotes } from "./quotes.js";
 import { createPrograms, pluginPaths } from "./programs.js";
 import { createScreens } from "./server.js";
 import { Sessions } from "./sessions.js";
+import { checkUserName, finishRenaming } from "./username.js";
 import { fold, pathAmong, whole, wrongName, wrongPath } from "./places.js";
 import { editStatus, statusNamed } from "./statuses.js";
 import { byActivity, byTime } from "./rows.js";
@@ -242,7 +243,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  */
 
 /**
- * Something that guri does. What a plugin does runs in its program, as programs.js says: its `who` has what fits in JSON, a `call(path, input)`, in `settings` what config.json has under the name in `when`, and in `removed` when the person lost their access last: who has their name after is somebody else, and until then `out` is true.
+ * Something that guri does. What a plugin does runs in its program, as programs.js says: its `who` has what fits in JSON, a `call(path, input)`, in `settings` what config.json has under the name in `when`, and in `removed` when the person lost their access last: who has their name after is somebody else, and until then `out` is true. `holder` is who the person is also after they change their user name: what is kept of somebody goes by it.
  * @typedef {object} Path
  * @property {string} [by] who can reach it from outside, with spaces between: the lowest role that can, "guest", "member", "admin" or "owner", or "anyone" who has not logged in, a "bot" that uses it as a tool, or with `call`, for a person with that role, or for a member if it says none, and a "plugin" while it does something. Without it, or with another word, only the code of guri, and the plugin that has it
  * @property {string} [direct] for a route: what a person writes in a screen to ask for it, like "roll sides?". It is not a command, because the answer of one stays in the channel
@@ -377,6 +378,7 @@ export class Guri extends Db {
    */
   constructor(dir, key) {
     super(dir, key);
+    const kept = finishRenaming(this, dir);
     this.plugins = new Plugins(dir);
     this.programs = createPrograms(this);
     this.dir = dir;
@@ -410,6 +412,7 @@ export class Guri extends Db {
     }
     this.load(...this.agents().filter(({ model }) => model).map(({ name }) => name));
     if (this.sealed) this.locks.settle(); // config.json can have changed while it was closed
+    if (kept) this.attention.fail(kept.text, { channel: this.channelId(this.pathOf(`@${BOT}`, kept.person)), author: BOT });
   }
 
   // The paths
@@ -466,11 +469,12 @@ export class Guri extends Db {
 
   /** @param {Member} agent the `creator` is only written when it is new */
   saveAgent({ name, model, password, creator = null }) {
-    if (!/^[a-z0-9_-]+$/.test(name)) throw new Fatal("the name of an agent can only have lowercase letters, numbers, - and _");
-    if (name === "system" && !this.agent(name)) throw new Fatal("system is how guri signs what it says itself: choose another name");
-    if (!this.agent(name) && this.channels().some((path) => fold(path.split("/")[0]) === name)) throw new Fatal(`there is already a channel called ${name}`, 409);
+    const isNew = !this.agent(name);
+    if (isNew) checkUserName(this, name);
+    const wasTaken = isNew && this.everybody().held.has(name); // by somebody who has another one now, whose things are not theirs
     this.checkModel(model);
-    this.sql("INSERT INTO agents (name, model, password, creator) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password, creator);
+    const log = wasTaken ? JSON.stringify([{ at: Date.now(), by: name, was: { name: null } }]) : null;
+    this.sql("INSERT INTO agents (name, model, password, creator, log) VALUES (?1, ?2, ?3, ?4, jsonb(?5)) ON CONFLICT (name) DO UPDATE SET model = ?2, password = ?3", name, model, password, creator, log);
     this.attention.start(name);
     if (model) this.load(name);
     this.onSettings();
@@ -490,7 +494,7 @@ export class Guri extends Db {
   open(person, key) {
     const accounts = {};
     for (const [model, sealed] of Object.entries(this.agent(person).subscriptions)) {
-      try { accounts[model] = unseal(key, `${person}/${model}`, sealed); } catch {} // of another password: it has to be connected again
+      try { accounts[model] = unseal(key, `${this.holderOf(person)}/${model}`, sealed); } catch {} // of another password: it has to be connected again
     }
     if (this.sealed) this.openLocks(person, key);
     this.unlocked.set(person, { key, accounts });
@@ -507,7 +511,7 @@ export class Guri extends Db {
     const salt = newSalt();
     const key = await keyOf(password, salt).finally(checkAccess);
     const names = Object.keys(this.agent(person).subscriptions).filter((name) => name in accounts || name.includes("/"));
-    const sealed = Object.fromEntries(names.map((name) => [name, accounts[name] ? seal(key, `${person}/${name}`, accounts[name]) : ""]));
+    const sealed = Object.fromEntries(names.map((name) => [name, accounts[name] ? seal(key, `${this.holderOf(person)}/${name}`, accounts[name]) : ""]));
     this.sql("UPDATE agents SET salt = ?, subscriptions = ? WHERE name = ?", salt, JSON.stringify(sealed), person);
     if (this.sealed && this.unlocked.has(person)) this.locks.repass(person, key);
     else if (this.sealed) this.openLocks(person, key);
@@ -531,7 +535,7 @@ export class Guri extends Db {
     const { key, accounts = {} } = this.unlocked.get(person) ?? {};
     if (secret) accounts[name] = secret;
     else delete accounts[name];
-    if (secret !== null) others[name] = secret === "" ? "" : seal(key, `${person}/${name}`, secret);
+    if (secret !== null) others[name] = secret === "" ? "" : seal(key, `${this.holderOf(person)}/${name}`, secret);
     this.sql("UPDATE agents SET subscriptions = ? WHERE name = ?", JSON.stringify(others), person);
     this.onChange();
   }

@@ -50,7 +50,7 @@ test("/settings opens them in the place of the conversation, and the arrows go t
   await title("Settings › Profile");
   await chooses("Profile");
   expect(shown()).not.toContain("#sales");
-  for (const name of ["You", "This guri", "Accounts", "Team", "Plugins", "Advanced", "Encryption", "It cannot be changed yet"]) expect(shown()).toContain(name);
+  for (const name of ["You", "This guri", "Accounts", "Team", "Plugins", "Advanced", "Encryption", "which is what others write to mention you"]) expect(shown()).toContain(name);
   await press(DOWN);
   await title("Settings › Accounts");
   await press(UP, UP);

@@ -16,21 +16,22 @@ const LOOK_MS = 15_000;
 
 /** @typedef {{ name: string, title: string, owner?: boolean, people?: string[], missing?: string }} Host `owner` if only the owner can use it, `people` who can if it is not everybody, and `missing` why it cannot be used now */
 
-/** The name of the computer of an agent: the channel by its id, because its name can change, and when its person was removed, because who has that name after is somebody else. */
-export function computerKey({ bot, channel, starter, person, removed }) {
-  if (!bot || !channel || !(starter ?? person)) throw new Fatal("it is not known who a computer is for"); // without all of them, two people could get the same one
-  return [bot, channel, starter ?? person, removed].filter(Boolean).join("/");
+/** The name of the computer of an agent: the channel by its id, because its name can change, its person by their holder, which is what is the `person` of computerOf(), and when they were removed, because who has that name after is somebody else. */
+export function computerKey({ bot, channel, holder, starter, person, removed }) {
+  const whose = holder ?? starter ?? person;
+  if (!bot || !channel || !whose) throw new Fatal("it is not known who a computer is for"); // without all of them, two people could get the same one
+  return [bot, channel, whose, removed].filter(Boolean).join("/");
 }
 /** Whose the computer with that name is. */
 export function computerOf(key) {
-  const [bot, channel, person, removed] = key.split("/");
-  return { bot, channel: Number(channel), person, removed: removed && Number(removed) };
+  const [bot, channel, holder, removed] = key.split("/");
+  return { bot, channel: Number(channel), holder, person: holder, removed: removed && Number(removed) };
 }
 
 /** @param {import("./guri.js").Guri} guri */
 export function createHosts(guri) {
   let people = new Map(); // by host
-  let called = new Map(); // by host, what `host/<name>/called` says
+  let called = new Map(); // by host, what `host/<name>/called` says: the ones of each person by their holder
   let absent = new Map(); // by host, what `host/<name>/missing` says
   let looking; // the timer that asks it again
   const personOf = ({ starter, person }) => starter ?? person;
@@ -38,7 +39,7 @@ export function createHosts(guri) {
   const all = (person = guri.owner()) => [...guri.paths.values()].filter(({ path }) => NAME.test(path)).map(({ path, title, owner, key }) => {
     const [, name] = path.match(NAME);
     const its = called.get(name);
-    return { name, title: (typeof its === "string" ? its : its?.[person]) || (title ?? name), owner, people: people.get(name), missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
+    return { name, title: (typeof its === "string" ? its : its?.[guri.holderOf(person)]) || (title ?? name), owner, people: people.get(name), missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
   });
   const find = (name, person) => all(person).find((one) => one.name === name);
   const titleOf = (name, person) => find(name, person)?.title ?? name;
@@ -96,7 +97,7 @@ export function createHosts(guri) {
     all, of, find, titleOf, usual, check, hostOf, forChats, isUsable,
     async readPeople() {
       const asked = async (what) => new Map(await Promise.all([...guri.paths.values()].filter(({ path }) => new RegExp(`^host/[^/]+/${what}$`).test(path)).map(async ({ path, run }) => [path.split("/")[1], await run({})])));
-      [people, called, absent] = await Promise.all([asked("people"), asked("called"), asked("missing")]);
+      [people, called, absent] = await Promise.all([asked("people").then((all) => new Map([...all].map(([name, some]) => [name, some?.map(guri.heldBy)]))), asked("called"), asked("missing")]);
       // A program can be closed or opened at any time, and nothing says it.
       clearTimeout(looking);
       if (absent.size && !guri.stopped) looking = setTimeout(() => readMachines(guri), LOOK_MS).unref();
@@ -112,6 +113,9 @@ export function createHosts(guri) {
       return check(host, personOf(who)) && path;
     },
 
+    /** What a plugin says of a computer has the holder of its person, and here it gets their name. */
+    withPerson: (one) => one.person ? { ...one, holder: one.person, person: guri.heldBy(one.person) } : one,
+
     /** Whether the machine of the host of a bot is made. The first time it can take minutes, and a turn that needs no command does not wait for it. */
     isMade: async (who) => await guri.paths.get(`host/${hostOf(who)}/made`)?.run({}, who) ?? true,
 
@@ -120,7 +124,7 @@ export function createHosts(guri) {
     /** Whether a bot can run a whole turn in a machine of its host that is on now. */
     async awake(who) {
       if (!guri.paths.has(`host/${hostOf(who)}/turn`)) return false;
-      const machines = await guri.paths.get(`host/${hostOf(who)}/list`)?.run({});
+      const machines = (await guri.paths.get(`host/${hostOf(who)}/list`)?.run({}))?.map(api.withPerson);
       return !machines || machines.some(({ bot, channel, person, removed, state }) => state === "on" && bot === who.bot && channel === who.channel && person === personOf(who) && api.isTheirs({ person, removed }));
     },
 
@@ -264,9 +268,9 @@ export function hostsPaths(guri) {
       run: (said, who) => ask("note", said, who),
     },
     "agent/stops": {
-      by: "plugin", params: ["seconds", "again?", "bot?", "channel?", "person?", "removed?"], help: "the computer of a bot stops in these seconds, or now with 0: what is done before is done, and if it fails it stays on for longer",
-      async run({ seconds, again = seconds, bot, channel, person, removed }, who) {
-        const its = bot ? { bot, channel, person, removed, host: who.host } : { person: who.person, starter: who.starter, removed: who.removed, bot: who.bot, channel: who.channel, host: who.host };
+      by: "plugin", params: ["seconds", "again?", "bot?", "channel?", "holder?", "removed?"], help: "the computer of a bot stops in these seconds, or now with 0: what is done before is done, and if it fails it stays on for longer",
+      async run({ seconds, again = seconds, bot, channel, holder, removed }, who) {
+        const its = bot ? { bot, channel, person: guri.heldBy(holder), removed, host: who.host } : { person: who.person, starter: who.starter, removed: who.removed, bot: who.bot, channel: who.channel, host: who.host };
         const one = closingOf(its);
         if (one.closing) return { stop: false }; // also what is done before asks the computer for things
         if (seconds) {
@@ -285,7 +289,7 @@ export function hostsPaths(guri) {
       help: "what the machine of each bot does, in each channel and for each person, also one who was removed. Machine in rows.js says what each one has",
       async run() {
         const lists = [...guri.paths.values()].filter(({ path }) => /^host\/[^/]+\/list$/.test(path));
-        return (await Promise.all(lists.map(async ({ path, run }) => (await run({})).map((one) => ({ ...one, host: path.split("/")[1] }))))).flat();
+        return (await Promise.all(lists.map(async ({ path, run }) => (await run({})).map((one) => ({ ...guri.hosts.withPerson(one), host: path.split("/")[1] }))))).flat();
       },
     },
     "agent/machines/refresh": { by: "plugin", help: "say that what agent/machines returns changed, so the screens get it. It returns `closing` if the gateway is closing", run: async () => {

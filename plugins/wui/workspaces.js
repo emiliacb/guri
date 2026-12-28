@@ -16,7 +16,7 @@ function originOf(text) {
 /** @param {{ app: any, copy: (text: string) => Promise<boolean> }} options */
 export function createWorkspaces({ app, copy }) {
   const here = { get name() { return app.name; }, address: location.origin };
-  const placeOf = () => `${KEPT} ${app.state.person}`; // another person can use this browser
+  const placeOf = () => `${KEPT} ${app.holder}`; // another person can use this browser
   /** With the last name that each one said, if it has one. @returns {{ name?: string, address: string }[]} */
   function read() {
     try { return JSON.parse(localStorage.getItem(placeOf()) ?? "[]").filter(({ address }) => originOf(address) === address).map(({ address, name }) => ({ address, name: ownName(name) })); } catch { return []; }
