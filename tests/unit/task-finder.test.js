@@ -94,12 +94,11 @@ afterEach(() => {
   guri = undefined;
 });
 
-/** Two people who turned it on in their conversation. @returns what offers the messages of one of them have, in order */
+/** Two people talk. @returns what offers the messages of one of them have, in order */
 async function talk(one, other, ...lines) {
   guri = createGateway(createData());
   const people = { [one]: await client(guri).login(one), [other]: await client(guri).login(other) };
   const to = (name) => `@${name === one ? other : one}`;
-  for (const name of [one, other]) await people[name].ask(`PUT /channels/${encodeURIComponent(to(name))}/hearers/task-finder`, { on: true });
   const ids = [];
   for (const [name, text] of lines) {
     ids.push((await people[name].ask("POST /messages", { channel: to(name), text })).id);

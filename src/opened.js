@@ -32,9 +32,10 @@ const isOfTurn = ({ type, message }, first) => type === "message" && !message.pe
  * @param {any[]} places what app.places() gives
  * @param {(id: string) => boolean} isOpen
  * @param {string} [me] who looks
+ * @param {number} [now] the time in the gateway
  * @returns {any[]}
  */
-export function withOpened(items, places, isOpen, me) {
+export function withOpened(items, places, isOpen, me, now) {
   const isAsking = ({ progress }) => Boolean(progress) && isFor(progress, me);
   const joined = [];
   for (const item of items) {
@@ -63,7 +64,7 @@ export function withOpened(items, places, isOpen, me) {
       const asks = isAsking(place);
       const waits = asks || (!open && below.some((one) => needs(one, path)));
       const title = titleOf(place);
-      const text = place.progress ? plainText(lineOf(place.progress, place.progress.state === "working" ? "Working now" : undefined)) : "";
+      const text = place.progress ? plainText(lineOf(place.progress, now, place.progress.state === "working" ? "Working now" : undefined)) : "";
       return [{ id, channel: place.id, title, text, asks, waits, open, depth, label: said(text ? `${title}: ${text}` : title, waits && !asks && "one inside waits for you") }, ...(open ? rowsOf(below, id, depth + 1, path) : [])];
     });
   }

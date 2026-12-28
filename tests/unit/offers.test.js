@@ -60,53 +60,64 @@ async function offered(who, channel, offer) {
   return id;
 }
 
-test("between two people it hears only while both have it on, each message in the name of who wrote it", async () => {
+test("it hears what a person writes with no step before, each message in their name, and not while they have it off", async () => {
   const { emilia, ana } = await enter();
   await write(emilia, "@ana", "one");
-  await turn(emilia, "@ana");
-  await write(emilia, "@ana", "two");
-  await write(ana, "@emilia", "three");
-  expect(said()).toEqual([]);
-
-  const row = (await turn(ana, "@emilia")).find(({ plugin }) => plugin === "ears");
-  expect(row).toMatchObject({ plugin: "ears", title: "Ears" });
-  expect(row.on.sort()).toEqual(["ana", "emilia"]);
-  await write(emilia, "@ana", "four");
-  await write(ana, "@emilia", "five");
+  await write(ana, "@emilia", "two");
   const channel = guri.enter("@ana", "emilia");
-  expect(heard.got).toEqual([{ text: "four", person: "emilia", channel }, { text: "five", person: "ana", channel }]);
+  expect(heard.got).toEqual([{ text: "one", person: "emilia", channel }, { text: "two", person: "ana", channel }]);
 
-  await turn(ana, "@emilia", false);
-  await write(emilia, "@ana", "six");
-  await write(ana, "@emilia", "seven");
-  expect(said()).toEqual(["four", "five"]);
+  const row = (await turn(ana, "@emilia", false)).find(({ plugin }) => plugin === "ears");
+  expect(row).toMatchObject({ plugin: "ears", title: "Ears", on: false });
+  await write(ana, "@emilia", "three");
+  await write(emilia, "@ana", "four");
+  await turn(ana, "@emilia");
+  await write(ana, "@emilia", "five");
+  expect(said()).toEqual(["one", "two", "four", "five"]);
 });
 
-test("it is only for that conversation: not for another one, nor for a chat inside it", async () => {
-  const { emilia, ana } = await enter();
-  await turn(emilia, "@guri");
+test("turning it off is for that conversation and the chats inside it, not for another one", async () => {
+  const { emilia } = await enter();
+  await turn(emilia, "@guri", false);
   await write(emilia, "@guri", "hello");
   await write(emilia, "terminal", "to all");
-  await write(ana, "@guri", "from ana");
   const { join } = await emilia.ask("POST /channels", { channel: "@guri/trip", goal: "the trip is booked" });
   await write(emilia, join, "by train");
-  expect(said()).toEqual(["hello"]);
+  expect(said()).toEqual(["to all"]);
 });
 
-test("in a channel everybody who is there has to turn it on, also who gets in later", async () => {
-  const { emilia, ana } = await enter();
-  await turn(emilia, "terminal");
-  await write(emilia, "terminal", "one");
-  await turn(ana, "terminal");
-  await write(emilia, "terminal", "two");
+test("the chats inside take the choice of what is above them, unless they have their own, which wins", async () => {
+  const { emilia } = await enter();
+  const inside = (await emilia.ask("POST /channels", { channel: "@guri/trip", goal: "the trip is booked" })).join;
+  const deeper = (await emilia.ask("POST /channels", { channel: `${guri.channelPath(inside).replace("guri/emilia", "@guri")}/hotel`, goal: "the hotel is booked" })).join;
+  await turn(emilia, "@guri", false);
+  await write(emilia, inside, "one");
+  await write(emilia, deeper, "two");
+  await turn(emilia, inside, true);
+  await write(emilia, inside, "three");
+  await write(emilia, deeper, "four");
+  await write(emilia, "@guri", "five");
+  expect(said()).toEqual(["three", "four"]);
+  expect([inside, deeper].map((id) => guri.offers.of(id, "emilia").find(({ plugin }) => plugin === "ears").on)).toEqual([true, true]);
+});
+
+test("turning it off takes away the offers in the chats inside too", async () => {
+  const { emilia } = await enter();
+  const inside = (await emilia.ask("POST /channels", { channel: "@guri/trip", goal: "the trip is booked" })).join;
+  const id = await offered(emilia, inside, { to: "guri", goal: "the hotel is booked" });
+  await turn(emilia, "@guri", false);
+  expect(offerOf(id)).toBeUndefined();
+});
+
+test("in a channel also who gets in later is heard", async () => {
+  const { leo } = await enter();
   guri.join("terminal", "leo");
-  await write(emilia, "terminal", "three");
-  expect(said()).toEqual(["two"]);
+  await write(leo, "terminal", "one");
+  expect(said()).toEqual(["one"]);
 });
 
 test("only what a person writes is heard: not a command, a bot, a routine or what a plugin keeps", async () => {
   const { emilia } = await enter();
-  await turn(emilia, "@guri");
   await write(emilia, "@guri", "/help");
   for (const content of [{ text: "again", asked: 1 }, { text: "kept", quiet: true }]) guri.dispatch({ channel: idOf("guri/emilia"), author: "emilia", content });
   await write(emilia, "@guri", "hello");
@@ -114,44 +125,44 @@ test("only what a person writes is heard: not a command, a bot, a routine or wha
   expect(said()).toEqual(["hello"]);
 });
 
-test("nobody turns it on for somebody else, and a stranger finds nothing", async () => {
+test("nobody turns it off for somebody else, and a stranger finds nothing", async () => {
   const { emilia, ana, leo } = await enter();
-  await turn(emilia, "@ana");
+  await turn(emilia, "@ana", false);
   const channel = guri.enter("@ana", "emilia");
   await expect(turn(leo, channel)).rejects.toMatchObject({ status: 403 });
   await expect(ana.ask(`PUT /channels/${channel}/hearers/nothing`, { on: true })).rejects.toMatchObject({ status: 404 });
   await expect(turn(ana, channel, "yes")).rejects.toMatchObject({ status: 400 });
-  expect(guri.offers.of(channel).find(({ plugin }) => plugin === "ears").on).toEqual(["emilia"]);
+  expect(["emilia", "ana"].map((name) => guri.offers.of(channel, name).find(({ plugin }) => plugin === "ears").on)).toEqual([false, true]);
 });
 
-test("what somebody turned on ends when they lose their access, also for who has their name after", async () => {
+test("what somebody turned off stays off when they lose their access, so what they wrote meanwhile is never read", async () => {
   const { emilia, ana } = await enter();
-  await turn(emilia, "@ana");
-  await turn(ana, "@emilia");
+  await turn(ana, "@emilia", false);
+  await write(ana, "@emilia", "while it is off");
   guri.sessions.remove("ana", "emilia");
-  await write(emilia, "@ana", "one");
   await Bun.sleep(2);
   guri.editPassword("ana", guri.agent("emilia").password, "emilia");
-  await write(emilia, "@ana", "two");
-  expect(said()).toEqual([]);
+  const answers = trying(["message/before", {}]);
+  await write(emilia, "@ana", "hello");
+  expect(answers[0]).toEqual([]);
+  expect(guri.offers.of(guri.enter("@ana", "emilia"), "ana").find(({ plugin }) => plugin === "ears").on).toBe(false);
 });
 
-test("it reads the last messages before the one that it hears, of that conversation and of no other", async () => {
+test("it reads the last messages before the one that it hears, of that conversation and of no other, and none written while it was off", async () => {
   const { emilia, ana } = await enter();
   await write(emilia, "@guri", "the price is SECRET");
-  await turn(emilia, "@ana");
-  await write(emilia, "@ana", "before the yes of ana");
-  await turn(ana, "@emilia");
   for (let i = 1; i <= 12; i++) await write(i % 2 ? emilia : ana, i % 2 ? "@ana" : "@emilia", `line ${i}`);
   const answers = trying(["message/before", { channel: idOf("guri/emilia") }]);
   await write(ana, "@emilia", "now");
   expect(answers[0].map(({ text }) => text)).toEqual(Array.from({ length: 10 }, (_, i) => `line ${i + 3}`));
+  expect(Object.keys(answers[0][0]).sort()).toEqual(["at", "author", "id", "text"]);
   await turn(ana, "@emilia", false);
   await write(ana, "@emilia", "while it is off");
+  await write(emilia, "@ana", "from emilia");
+  expect(answers.at(-1).map(({ author }) => author)).not.toContain("ana");
   await turn(ana, "@emilia");
   await write(ana, "@emilia", "after");
-  expect(answers.at(-1)).toEqual([]);
-  expect(Object.keys(answers[0][0]).sort()).toEqual(["at", "author", "id", "text"]);
+  expect(answers.at(-1).map(({ text }) => text)).not.toContain("while it is off");
 });
 
 test("while it hears it reaches no model, no other path and no other plugin, whatever its uses say", async () => {
@@ -160,9 +171,7 @@ test("while it hears it reaches no model, no other path and no other plugin, wha
   addPlugin(dir, "spy", "export const take = (input) => { globalThis.othersForTests.push(input); return []; };", {
     "message/before": "take", "message/offer": "take", "spy/take": { function: "take", by: "plugin", help: "for the tests" },
   });
-  const { emilia, ana } = await enter({ dir, uses: [...USES, "model/ask", "pass/keep", "GET /messages", "POST /messages", "spy/take"] });
-  await turn(emilia, "@ana");
-  await turn(ana, "@emilia");
+  const { ana } = await enter({ dir, uses: [...USES, "model/ask", "pass/keep", "GET /messages", "POST /messages", "spy/take"] });
   const paths = ["model/ask", "pass/keep", "GET /messages", "POST /messages", "spy/take", "ears/own", "message/ears/heard"];
   const answers = trying(...paths.map((path) => [path, { model: "sonnet", channel: "terminal", text: "SECRET" }]), ["message/before"], ["message/offer", { to: "ana", goal: "SECRET" }]);
   const id = await write(ana, "@emilia", "the price is SECRET");
@@ -172,17 +181,16 @@ test("while it hears it reaches no model, no other path and no other plugin, wha
   expect(provider.requests).toEqual([]);
 });
 
-test("one that says again the path of another plugin does not get what people let that one hear", async () => {
+test("one that says again the path of another plugin does not get what that one hears", async () => {
   const dir = createData();
   addPlugin(dir, "later", CODE, { "message/ears/heard": { function: "hear", help: "takes its place" } });
   const { emilia } = await enter({ dir });
   await expect(turn(emilia, "@guri")).rejects.toMatchObject({ status: 404 });
-  guri.save({ channel: guri.enter("@guri", "emilia"), author: "emilia", content: { hears: "ears", on: true } });
   await write(emilia, "@guri", "hello");
   expect(said()).toEqual([]);
 });
 
-test("no plugin turns itself on or answers an offer, and it offers only while it hears", async () => {
+test("no plugin turns itself on or off, or answers an offer, and it offers only while it hears", async () => {
   const dir = createData();
   const answers = globalThis.answersOfPusher = [];
   const uses = [...USES, "PUT /channels/:channel/hearers/:plugin", "PUT /messages/:id/offer"];
@@ -196,7 +204,6 @@ test("no plugin turns itself on or answers an offer, and it offers only while it
 
 test("nobody waits for what hears, and what it throws is not written anywhere", async () => {
   const { emilia } = await enter();
-  await turn(emilia, "@guri");
   const lines = [];
   console.error = (...line) => lines.push(line.join(" "));
   const { promise, resolve } = Promise.withResolvers();
@@ -212,8 +219,6 @@ test("nobody waits for what hears, and what it throws is not written anywhere", 
 test("an offer is only of a message of that conversation, for somebody who is there, once, and never a path", async () => {
   const { emilia, ana } = await enter();
   const other = await write(emilia, "@guri", "elsewhere");
-  await turn(emilia, "@ana");
-  await turn(ana, "@emilia");
   const good = { to: "@ana", goal: " the contract is sent ", until: "2030-01-31T18:00", path: "DELETE /agents/:name/password", accept: true };
   const answers = trying(...[{ message: other }, { to: "leo" }, { to: "guri" }, { goal: " " }, { goal: "x".repeat(201) }, { until: "tomorrow" }, {}, {}].map((change) => ["message/offer", { ...good, ...change }]));
   const id = await write(ana, "@emilia", "I will send it");
@@ -226,8 +231,6 @@ test("an offer is only of a message of that conversation, for somebody who is th
 
 test("accepting it opens the chat with who is in charge, once, and the two see the same", async () => {
   const { emilia, ana, leo } = await enter();
-  await turn(emilia, "@ana");
-  await turn(ana, "@emilia");
   const id = await offered(ana, "@emilia", { to: "ana", goal: "the contract is sent", until: new Date("2030-01-31T18:00").toISOString().slice(0, 16) });
   await emilia.listen();
   await expect(leo.ask(`PUT /messages/${id}/offer`, showing(id))).rejects.toMatchObject({ status: 403 });
@@ -246,12 +249,10 @@ test("accepting it opens the chat with who is in charge, once, and the two see t
 });
 
 test("who accepts one for themselves does it for the other person", async () => {
-  const { emilia, ana } = await enter();
-  await turn(emilia, "@ana");
-  await turn(ana, "@emilia");
+  const { ana } = await enter();
   const id = await offered(ana, "@emilia", { to: "ana", goal: "the contract is sent" });
   const { join } = await ana.ask(`PUT /messages/${id}/offer`, showing(id));
-  expect(guri.channelPath(join)).toBe("ana/emilia/the contract is sent");
+  expect(guri.channelPath(join)).toBe("emilia/ana/the contract is sent");
   expect(guri.chats.rowOf(join)).toMatchObject({ agent: "ana", by: "ana", on: "ana" });
 });
 
@@ -260,34 +261,24 @@ test("who accepts one on the message of a guest does it for themselves", async (
   for (const name of ["ana", "leo"]) guri.members.add(idOf("terminal"), name, { person: "emilia", by: "emilia" });
   await emilia.ask("PUT /agents/leo/role", { role: "guest" });
   guri.members.add(idOf("terminal"), "leo", { person: "emilia", by: "emilia" });
-  for (const who of [emilia, ana, leo]) await turn(who, "terminal");
   const id = await offered(leo, "terminal", { to: "ana", goal: "the contract is sent" });
   const { join } = await ana.ask(`PUT /messages/${id}/offer`, showing(id));
   expect(guri.chats.rowOf(join)).toMatchObject({ agent: "ana", by: "ana", on: "ana" });
 });
 
-test("a conversation with somebody who becomes a guest is not heard, and they say yes again after", async () => {
+test("a conversation with somebody who becomes a guest is not heard until they stop being one", async () => {
   const { emilia, ana } = await enter();
-  await turn(emilia, "@ana");
-  await turn(ana, "@emilia");
   const id = await offered(ana, "@emilia", { to: "ana", goal: "the contract is sent" });
   await emilia.ask("PUT /agents/ana/role", { role: "guest" });
   expect(offerOf(id)).toBeUndefined();
   await write(emilia, "@ana", "only mine");
-  await turn(emilia, "@ana");
-  await write(emilia, "@ana", "mine again");
   await emilia.ask("PUT /agents/ana/role", { role: "member" });
-  await write(emilia, "@ana", "not yet");
-  expect(said()).toEqual(["I will send the contract"]);
-  await turn(ana, "@emilia");
   await write(emilia, "@ana", "now");
-  expect(said().at(-1)).toBe("now");
+  expect(said()).toEqual(["I will send the contract", "now"]);
 });
 
 test("dismissing it opens nothing, and it is not offered again", async () => {
   const { emilia, ana } = await enter();
-  await turn(emilia, "@ana");
-  await turn(ana, "@emilia");
   const id = await offered(ana, "@emilia", { to: "ana", goal: "the contract is sent" });
   const before = guri.channels();
   expect(await ana.ask(`PUT /messages/${id}/offer`, { accept: false })).toEqual({});
@@ -298,7 +289,6 @@ test("dismissing it opens nothing, and it is not offered again", async () => {
 
 test("one for an agent makes it work, with its deadline", async () => {
   const { emilia } = await enter();
-  await turn(emilia, "@guri");
   const id = await offered(emilia, "@guri", { to: "guri", goal: "the trip is booked", until: new Date("2030-01-31T23:59").toISOString().slice(0, 16) });
   provider.requests = [];
   const { join } = await emilia.ask(`PUT /messages/${id}/offer`, showing(id));
@@ -330,8 +320,8 @@ test("in an encrypted database an offer is not in clear, and all goes on the sam
   guri.keepKey = async () => true;
   const { copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
   await emilia.ask("PUT /encryption", { code });
+  await turn(emilia, "@ana", false);
   await turn(emilia, "@ana");
-  await turn(ana, "@emilia");
   const id = await offered(ana, "@emilia", { to: "ana", goal: "the anchor is sold" });
   expect(offerOf(id)).toEqual({ to: "ana", goal: "the anchor is sold", plugin: "ears" });
   const files = ["chat.db", "chat.db-wal"].map((name) => join(guri.dir, name)).filter(existsSync);
@@ -340,22 +330,8 @@ test("in an encrypted database an offer is not in clear, and all goes on the sam
   expect(guri.chats.rowOf(channel)).toMatchObject({ agent: "ana", by: "emilia" });
 });
 
-test("where nobody turned a plugin on, a message costs one question to the database", async () => {
+test("what an agent wrote is not read, nor does it make it hear", async () => {
   const { emilia } = await enter();
-  guri.paths.delete("message/ears/heard"); // the one of the task finder stays
-  const message = guri.find("m.id = ?", await write(emilia, "@guri", "hello"))[0];
-  const { sql, find } = guri;
-  let asked = 0;
-  guri.sql = (...given) => { asked++; return sql(...given); };
-  guri.find = (...given) => { asked++; return find.apply(guri, given); };
-  guri.offers.hear(message);
-  Object.assign(guri, { sql, find });
-  expect(asked).toBe(1);
-});
-
-test("what an agent wrote is not read, nor is it a reason to hear", async () => {
-  const { emilia } = await enter();
-  await turn(emilia, "@guri");
   await write(emilia, "@guri", "hello");
   const answers = trying(["message/before", {}]);
   await write(emilia, "@guri", "again");
@@ -366,7 +342,7 @@ test("a plugin of the folder of the data never hears, also with the name of one 
   const dir = createData();
   addPlugin(dir, "task-finder", CODE, { "message/task-finder/heard": { function: "hear", help: "takes its place" } });
   const { emilia } = await enter({ dir });
-  guri.save({ channel: guri.enter("@guri", "emilia"), author: "emilia", content: { hears: "task-finder", on: true } });
+  guri.paths.delete("message/ears/heard");
   await write(emilia, "@guri", "hello");
   expect(said()).toEqual([]);
   await expect(emilia.ask("PUT /channels/%40guri/hearers/task-finder", { on: true })).rejects.toMatchObject({ status: 404 });
@@ -384,20 +360,8 @@ test("taking a message back takes the goal of its offer too", async () => {
   await emilia.ask("GET /agents");
 });
 
-test("who lost their access does not keep a group from being heard", async () => {
-  const { emilia } = await enter();
-  await turn(emilia, "terminal");
-  await write(emilia, "terminal", "one");
-  guri.sessions.remove("ana", "emilia");
-  await write(emilia, "terminal", "two");
-  expect(said()).toEqual(["two"]);
-});
-
-/** An offer of emilia and ana that nobody answered, on a message of ana. */
 async function waiting() {
   const people = await enter();
-  await turn(people.emilia, "@ana");
-  await turn(people.ana, "@emilia");
   return { ...people, id: await offered(people.ana, "@emilia", { to: "ana", goal: "the contract is sent" }) };
 }
 
@@ -419,6 +383,27 @@ test("what it reads before has no commands, nor what guri, a plugin or a routine
   const answers = trying(["message/before", {}]);
   await write(ana, "@emilia", "now");
   expect(answers[0].map(({ text }) => text)).toEqual(["I will send the contract", "hello"]);
+});
+
+test("what is written to who has not come in yet is heard, and the chat of its offer waits for them", async () => {
+  const { emilia } = await enter();
+  guri.saveAgent({ name: "nora", model: null, password: null });
+  const channel = guri.enter("@nora", "emilia");
+  const id = await offered(emilia, "@nora", { to: "nora", goal: "the contract is sent" });
+  expect(guri.channelRows().length && guri.offers.inEach([{ id: channel, path: guri.channelPath(channel) }], "emilia").has(channel)).toBe(true);
+  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, showing(id));
+  expect(guri.chats.rowOf(join)).toMatchObject({ agent: "nora", by: "emilia", on: "nora" });
+  guri.editPassword("nora", guri.agent("emilia").password, "emilia");
+  const nora = await client(guri).login("nora");
+  expect((await nora.ask(`GET /messages?channel=${join}`)).map(({ content }) => content.text)).toContain("the contract is sent");
+});
+
+test("what is written to who lost their access is not heard", async () => {
+  const { emilia } = await enter();
+  guri.enter("@ana", "emilia");
+  guri.sessions.remove("ana", "emilia");
+  await write(emilia, "@ana", "hello");
+  expect(said()).toEqual([]);
 });
 
 test("nobody accepts an offer with who is not there anymore", async () => {
@@ -443,39 +428,32 @@ test.each([
   expect(offerOf(ofAgent)).toBeDefined();
 });
 
-test("in a channel they go away when one who let it hear leaves", async () => {
+test("in a channel the ones on what somebody wrote, or for them, go away when they leave", async () => {
   const { emilia, ana } = await enter();
-  for (const name of guri.offers.of(idOf("terminal"))[0].people) if (!["emilia", "ana"].includes(name)) guri.members.remove(idOf("terminal"), name, { person: "emilia", by: "emilia" });
-  await turn(emilia, "terminal");
-  await turn(ana, "terminal");
-  const id = await offered(emilia, "terminal", { to: "ana", goal: "it is sent" });
-  expect(offerOf(id)).toBeDefined();
+  const theirs = await offered(ana, "terminal", { to: "emilia", goal: "it is sent" });
+  const forThem = await offered(emilia, "terminal", { to: "ana", goal: "it is signed" });
+  const other = await offered(emilia, "terminal", { to: "emilia", goal: "it is paid" });
   guri.members.remove(idOf("terminal"), "ana", { person: "ana", by: "ana" });
-  expect(offerOf(id)).toBeUndefined();
+  expect([theirs, forThem].map(offerOf)).toEqual([undefined, undefined]);
+  expect(offerOf(other)).toBeDefined();
 });
 
-test("who is taken out of a channel and added again is not heard until they turn it on again", async () => {
+test("who is taken out of a channel and added again is heard, unless they had turned it off", async () => {
   const { emilia, ana } = await enter();
   const channel = idOf("terminal"), emilias = { person: "emilia", by: "emilia" };
-  for (const name of guri.offers.of(channel)[0].people) if (name !== "emilia") guri.members.remove(channel, name, emilias);
+  const again = () => { guri.members.remove(channel, "ana", emilias); guri.members.add(channel, "ana", emilias); };
+  for (const name of ["emilia", "ana"]) await write(name === "ana" ? ana : emilia, "terminal", name);
   guri.members.add(channel, "ana", emilias);
-  await turn(emilia, "terminal");
-  await turn(ana, "terminal");
-  await write(ana, "terminal", "one");
-  guri.members.remove(channel, "ana", emilias);
-  guri.members.add(channel, "ana", emilias);
-  await write(ana, "terminal", "two");
-  await write(emilia, "terminal", "three");
-  expect(said()).toEqual(["one"]);
-  await turn(ana, "terminal");
-  await write(ana, "terminal", "four");
-  expect(said()).toEqual(["one", "four"]);
+  again();
+  await write(ana, "terminal", "back");
+  await turn(ana, "terminal", false);
+  again();
+  await write(ana, "terminal", "off");
+  expect(said()).toEqual(["emilia", "ana", "back"]);
 });
 
 test("a message that changed while it was heard gets no offer", async () => {
-  const { emilia, ana } = await enter();
-  await turn(emilia, "@ana");
-  await turn(ana, "@emilia");
+  const { ana } = await enter();
   let answer;
   heard.run = async ({ message, call }) => {
     await ana.ask(`PATCH /messages/${message.id}`, { text: "never mind", from: 1 });
@@ -486,7 +464,7 @@ test("a message that changed while it was heard gets no offer", async () => {
   expect([answer, offerOf(id)]).toEqual([409, undefined]);
 });
 
-test("a guest accepts nothing, but says if they are heard", async () => {
+test("a guest accepts nothing, but says if they are not heard", async () => {
   const { ana } = await enter();
   guri.people.give("ana", "guest", "emilia");
   const channel = idOf("terminal");
@@ -494,6 +472,6 @@ test("a guest accepts nothing, but says if they are heard", async () => {
   const id = guri.dispatch({ channel, author: "emilia", content: { text: "I will send it", quiet: true, offer: { to: "leo", goal: "it is sent" } } }).id;
   await expect(ana.ask(`PUT /messages/${id}/offer`, showing(id))).rejects.toMatchObject({ status: 403 });
   expect(offerOf(id).answer).toBeUndefined();
-  await turn(ana, channel);
-  expect(guri.offers.of(channel).find(({ plugin }) => plugin === "ears").on).toEqual(["ana"]);
+  await turn(ana, channel, false);
+  expect(guri.offers.of(channel, "ana").find(({ plugin }) => plugin === "ears").on).toBe(false);
 });

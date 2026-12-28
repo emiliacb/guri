@@ -65,17 +65,15 @@ test("one that is dismissed goes away for both, and nobody is notified of any", 
   expect(guri.logOf("messages", id)).toEqual([]);
 });
 
-test("the options of the conversation turn it on, say what it does and what the other one chose", async () => {
+test("the options of the conversation say what it does and turn it off for what a person writes", async () => {
   await click('#header [aria-label="What to do with it"]');
   await click(".menu .item", "Task finder");
   await has(".explains", "nothing leaves it");
-  await has(".explains", "ana has it off.");
   expect(await value('(({ scrollWidth, clientWidth, offsetHeight }) => [scrollWidth <= clientWidth, offsetHeight > 40, getComputedStyle(document.querySelector(".menu .explains")).whiteSpace])(document.querySelector(".menu .explains"))')).toEqual([true, true, "pre-line"]); // all of it is read
   await inThemes("page-switch");
-  await click(".menu .item", "On");
-  await until(() => guri.offers.of(channel)[0].on.includes("emilia"), "it is on");
-  await ana.ask(`PUT /channels/${channel}/hearers/task-finder`, { on: true });
-  await until(() => guri.offers.of(channel)[0].on.length === 2, "it hears");
+  await click(".menu .item", "Off");
+  await until(() => !guri.offers.of(channel, "emilia")[0].on, "it is off");
+  expect(guri.offers.of(channel, "ana")[0].on).toBe(true);
 });
 
 test("a phone has the same, large enough for a finger", async () => {
@@ -87,7 +85,7 @@ test("a phone has the same, large enough for a finger", async () => {
   await inThemes("phone-offer");
   await click('#header [aria-label="What to do with it"]');
   await click(".menu .item", "Task finder");
-  await has(".explains", "ana has it on.");
+  await has(".explains", "nothing leaves it");
   await inThemes("phone-switch");
   expect(errors).toEqual([]);
 });
@@ -145,4 +143,34 @@ test("in the three screens the offer of an agent says that it suggests to ask, a
   await until(() => answerOf(id)?.accepted, "it is added");
   expect(guri.chats.rowOf(answerOf(id).channel)).toMatchObject({ agent: "ana", by: "emilia" });
   await terminal.sees("→ ana: Send the signed contract");
+});
+
+test("what is written to who has not come in yet gets its task, which the three screens show and add", async () => {
+  guri.saveAgent({ name: "nora", model: null, password: null });
+  const emilia = await client(guri).login("emilia");
+  const send = async (text) => (await emilia.ask("POST /messages", { channel: "@nora", text })).id;
+  const offerOf = (id) => guri.find("m.id = ?", id)[0].content.offer;
+  const added = async (id, to) => {
+    await until(() => offerOf(id)?.answer?.accepted, "it is added");
+    expect(guri.chats.rowOf(offerOf(id).answer.channel)).toMatchObject({ agent: to, by: "emilia" });
+  };
+  const first = await send("you need to get the price for Acme");
+  await write("@nora");
+  await opens("@nora");
+  await has(".offer", "nora: Get the price for Acme");
+  await click(".offer-act", "Add");
+  await added(first, "nora");
+  await has(".offer-go", "nora: Get the price for Acme");
+
+  const second = await send("I will get the price for Globex");
+  await desktop.press("@nora");
+  await desktop.sees("emilia: Get the price for Globex");
+  await desktop.press(`Add ${second}`);
+  await added(second, "emilia");
+
+  const third = await send("voy a conseguir el precio de Initech");
+  await terminal.press("\x0b", "@nora\r");
+  await terminal.sees("emilia: Conseguir el precio de Initech");
+  await terminal.click("Add", { after: "Conseguir el precio de Initech" });
+  await added(third, "emilia");
 });

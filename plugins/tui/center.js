@@ -17,7 +17,7 @@ const TEXT = 56; // of a page beside them. With less, they are behind a row that
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, menu: (id: any) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, me?: string, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string, row?: any }, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, menu: (id: any) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, now: number, me?: string, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string, row?: any }, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
@@ -129,8 +129,8 @@ function changeLines({ id, title, open, opens, versions, changes, restores }, wi
   return [{ index: id, rows: [rowOf(name), ...had] }, ...(changes ? textLines(id, changes, width, on) : []), { rows: last }];
 }
 
-function cardLines({ id, title, text, note, agent, mark, since, live, held, image, link }, width, { chosen, run, colorOf, dragged }, drag) {
-  const clock = held || (dragged && dragged.id === id) ? " ↔" : live && since ? ` ${lasted(Date.now() - since)}` : "";
+function cardLines({ id, title, text, note, agent, mark, since, live, held, image, link }, width, { chosen, run, colorOf, now, dragged }, drag) {
+  const clock = held || (dragged && dragged.id === id) ? " ↔" : live && since ? ` ${lasted(now - since)}` : "";
   const name = fit(` ${clean(title)}`, Math.max(1, width - 5 - clock.length - (mark ? 2 : 0)));
   const says = wrap(clean(note || text), width - 2);
   const rows = [
@@ -268,7 +268,7 @@ function titleName(title, width, { retitle, retitled }) {
 function chatLine({ id, name, progress }, width, on) {
   const index = `chat ${id}`;
   const title = short(` ${clean(name.split("/").at(-1))} `, Math.max(1, width - 5));
-  const says = clean(plainText(lineOf(progress, progress.state === "working" ? "Working now" : undefined))).replace(/\n/g, " ");
+  const says = clean(plainText(lineOf(progress, on.now, progress.state === "working" ? "Working now" : undefined))).replace(/\n/g, " ");
   return { index, rows: [rowOf({ text: ` ${face(progress.agent, on.colorOf(progress.agent))}${paint(index === on.chosen ? 7 : 1, title)}${paint(isFor(progress, on.me) ? 39 : 90, short(` ${says}`, Math.max(1, width - 5 - Bun.stringWidth(title))))}`, run: () => on.run(index) })] };
 }
 

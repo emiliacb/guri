@@ -152,6 +152,11 @@ test("each plugin has a view of its own, where a person only finds what they can
   expect(await option(emilia, "plugin.wiki")).toMatchObject({ value: true, to: "plugins/wiki" });
   expect((await option(emilia, "plugin.routines")).to).toBeUndefined();
   expect((await view(emilia, "cloud")).part).toBeUndefined(); // it can only be taken away
+  expect((await view(emilia, "sentry")).part).toBeUndefined(); // it is off
+  expect(await option(emilia, "plugin.sentry")).toMatchObject({ value: false, to: "plugins/sentry" });
+  await change(emilia, await option(emilia, "plugin.sentry"), true);
+  expect((await view(emilia, "sentry")).part).toBe("Plugins");
+  await change(emilia, await option(emilia, "plugin.sentry"), false);
   await change(emilia, await option(emilia, "plugin.wiki"), false);
   expect([await view(emilia, "wiki"), await view(ana, "wiki"), (await option(emilia, "plugin.wiki")).to]).toEqual([undefined, undefined, undefined]);
   await change(emilia, await option(emilia, "plugin.wiki"), true);
@@ -273,7 +278,7 @@ test("when it cannot be written, config.json is the one of before", async () => 
 
 test("a plugin waits for the gateway to open again, and until then nothing says that it changed", async () => {
   const pigeon = () => option(emilia, "plugin.pigeon");
-  expect(await pigeon()).toMatchObject({ title: "Pigeon", help: "Letters", value: false, note: "It needs loft", opens: true });
+  expect(await pigeon()).toMatchObject({ title: "Pigeon", help: "Letters", value: false, note: "It needs loft, Pigeon key", opens: true });
   await expect(emilia.ask("PUT /plugins/pigeon", { on: true })).rejects.toMatchObject({ status: 409 });
   writeFileSync(path, JSON.stringify({ ...config(), plugins: { pigeon: { enabled: false, loft: "roof" } } }));
   expect((await change(emilia, await pigeon(), true)).text).toContain("still off");

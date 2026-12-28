@@ -54,8 +54,11 @@ export function offerOf({ author, content: { offer, nowhere, attached } }) {
   return { text: [`${offer.offered && !answer ? offeredText(offer, author) : to}: ${goal}`, until && untilText(until)].filter(Boolean).join(" · "), isOpen: !answer, channel: answer?.channel };
 }
 
-/** What a bot is doing, with a mark that moves. */
-export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.queued ? queueText(work.queued) : work.machine ? machineText(work.machine) : `${work.tool ? `using ${work.tool}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s`} · Esc stops it`;
+/** What a bot is doing, with a mark that moves. `now` is the time in the gateway. */
+export function loadingText(work, now) {
+  const ms = Math.max(0, now - (work.since ?? 0));
+  return `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.queued ? queueText(work.queued, now) : work.machine ? machineText(work.machine, now) : `${work.tool ? `using ${work.tool}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s`} · Esc stops it`;
+}
 
 /** Each reply goes after the last message it had read, and not after the ones that arrived while it was made. */
 function inOrder(messages) {
