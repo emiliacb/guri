@@ -50,9 +50,9 @@ test("in the browser an agent is subscribed with the mouse, and its level change
   await browser.has(".menu .item", "@helper");
   expect(await browser.value('[...document.querySelectorAll(".menu .item")].find((one) => one.innerText.startsWith("@helper")).innerText')).toContain("Nothing");
   await browser.click(".menu .item", "@helper");
-  await browser.has(".menu .item", "Only when named");
+  await browser.has(".menu .item", "Only what is for me");
   await shot("web-agents");
-  await browser.click(".menu .marked", "Only when named");
+  await browser.click(".menu .marked", "Only what is for me");
   await isNow("mentions");
 
   await browser.gone(".menu");
@@ -77,13 +77,13 @@ test("in the terminal the same", async () => {
   await terminal.sees("People and agents");
   await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("People and agents"); });
   await terminal.press("\r");
-  await terminal.sees("Only when named");
+  await terminal.sees("Only what is for me");
   text("terminal-agents");
   await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("@helper"); });
   await terminal.press("\r");
   await terminal.sees("✓ All messages");
   text("terminal-level");
-  await terminal.click("Nothing", { after: "Only when named" });
+  await terminal.click("Nothing", { after: "Only what is for me" });
   await isNow("nothing");
 });
 
@@ -94,7 +94,7 @@ test("in the window the same, and one that answers with the account of who asks 
   await desktop.press("channel options");
   await desktop.press("People and agents");
   await desktop.press("@mine");
-  await desktop.sees("Only when named");
+  await desktop.sees("Only what is for me");
   expect(desktop.shown()).not.toContain("All messages");
   await desktop.key("escape");
   await desktop.press("channel options");
@@ -112,7 +112,7 @@ test("in the same place another person is added, once, and who is there can be w
   await browser.click(".menu .item", "People and agents");
   await browser.has(".menu .item", "@bea");
   expect(await browser.value('[...document.querySelectorAll(".menu .item")].filter((one) => /^@/.test(one.innerText)).map((one) => one.innerText.replace(/\\s+/g, " ").trim())'))
-    .toEqual(expect.arrayContaining(["@guri Only when named", "@emilia Only when named", "@ana Is not here", "@bea Is not here"]));
+    .toEqual(expect.arrayContaining(["@guri Only what is for me", "@emilia Only what is for me", "@ana Is not here", "@bea Is not here"]));
   await shot("web-people");
   await browser.click(".menu .item", "@ana");
   await browser.has(".menu .item", "Add to the channel");
@@ -144,6 +144,69 @@ test("in the same place another person is added, once, and who is there can be w
   await desktop.press("@ana");
   await desktop.press("Write to ana");
   await until(() => desktop.said("title") === "@ana");
+});
+
+test("in the same menus a person is taken out, and who looks leaves", async () => {
+  const isOut = (name, path) => until(() => !guri.isIn(name, path), `${name} is out of ${path}`);
+  for (const path of ["trips", "books", "music"]) guri.create(path, "emilia");
+  guri.members.add(guri.channelId("trips"), "ana", { person: "emilia", by: "emilia" });
+  await browser.write("#trips");
+  await browser.opens("#trips");
+  await browser.clickOn("#left .channel", "trips", "right");
+  await browser.has(".menu .item", "Leave the channel");
+  await shot("web-options");
+  await browser.click(".menu .item", "People and agents");
+  await browser.click(".menu .item", "@ana");
+  await browser.has(".menu .item", "Take out of the channel");
+  await shot("web-take-out");
+  await browser.click(".menu .item", "Take out of the channel");
+  await isOut("ana", "trips");
+  await browser.has(".message .text", "emilia took ana out.");
+  await shot("web-line");
+  await browser.clickOn("#left .channel", "trips", "right");
+  await browser.click(".menu .item", "Leave the channel");
+  await isOut("emilia", "trips");
+  await until(() => browser.value('![...document.querySelectorAll("#left .channel")].some((one) => one.innerText.includes("trips"))'), "it is not in the sidebar");
+
+  await terminal.press("#books\r", LEFT);
+  await terminal.chooses("#books");
+  await terminal.press("\x0f");
+  await terminal.sees("Leave the channel");
+  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("Leave the channel"); });
+  text("terminal-options");
+  await terminal.press("\r");
+  await isOut("emilia", "books");
+
+  await desktop.press("#music");
+  await until(() => desktop.said("title") === "#music");
+  await desktop.press("channel options");
+  await desktop.press("Leave the channel");
+  await isOut("emilia", "music");
+  await until(() => desktop.said("title") !== "#music");
+});
+
+test("a person that nobody wrote to yet has the options of the others", async () => {
+  guri.saveAgent({ name: "leo", model: null, password: null });
+  guri.onChange();
+  await browser.has("#left .channel", "leo");
+  await browser.clickOn("#left .channel", "leo", "right");
+  await browser.has(".menu .item", "Add to favorites");
+  await shot("web-new-person");
+  await browser.click(".menu .item", "Notify me of");
+  await browser.click(".menu .item", "Nothing");
+  await until(() => guri.attention.levels("emilia", "leo/emilia").alerts === "nothing", "the level");
+
+  guri.saveAgent({ name: "zoe", model: null, password: null });
+  guri.onChange();
+  await terminal.press(LEFT);
+  await until(async () => { await terminal.press(DOWN); return terminal.chosen().includes("@zoe"); });
+  await terminal.press("\x0f");
+  await terminal.sees("Add to favorites");
+  text("terminal-new-person");
+  await terminal.press("\x1b");
+  await desktop.press("more @zoe");
+  await desktop.sees("Notify me of");
+  await desktop.key("escape");
 });
 
 test("a person subscribes to a channel by its name, after they say yes", async () => {

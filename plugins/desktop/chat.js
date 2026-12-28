@@ -439,7 +439,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
         navigation.close();
         return actions.me();
       } else if (key === "ctrl+o" && where) {
-        if (row && ["part", "page", "favorite", undefined].includes(row.apart) && !row.empty) openOptions(row.id, where, { key: row.apart === "part" ? row.id : keyOf(row) });
+        if (row && ["part", "page", "favorite", undefined].includes(row.apart) && !(row.empty && row.does)) openOptions(row.id, where, { key: row.apart === "part" ? row.id : keyOf(row) });
         return;
       }
       keys.press(key);

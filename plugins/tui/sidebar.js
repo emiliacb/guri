@@ -30,7 +30,7 @@ function itemRow(row, { chosen, current, held, dragged, over }, width, on) {
     ...(text ? [{ text: short(clean(text), Math.floor(width / 3)) }] : []),
     ...(fresh ? [{ text: NEWS }] : []),
     ...((header ? folded && count : shows && apart !== "favorite" && count) ? [{ text: String(count) }] : []),
-    ...((!shows || apart === "favorite") && !header && !row.empty && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
+    ...((!shows || apart === "favorite") && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
     ...(more ? [{ text: arrowOf(unfolded), run: on.unfold }] : []),
     ...(apart === "me" ? [{ text: arrowOf(false) }] : []),
     ...(row.adds ? [{ text: "+", run: row.adds }] : []),
