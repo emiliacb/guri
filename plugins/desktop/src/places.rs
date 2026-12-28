@@ -363,8 +363,14 @@ impl Places {
 
     /// Where what scrolls in a sidebar starts.
     pub fn top(&self, side: usize) -> f32 {
-        let has_faces = || self.groups.iter().find(|group| group.side == 1).is_some_and(|group| group.bare && group.front == "agents");
-        if side == 1 && (!self.sides[1].over || has_faces()) { BARE } else { TOP }
+        let is_lined = || self.groups.iter().find(|group| group.side == 1).is_some_and(|group| !group.bare || group.front == "agents");
+        if side == 1 && (!self.sides[1].over || is_lined()) { BARE } else { TOP }
+    }
+
+    /// What the button of a sidebar over the conversation takes of the line of its first title.
+    pub fn taken(&self, group: &Group) -> f32 {
+        let is_first = group.side == 1 && self.groups.iter().find(|one| one.side == 1).is_some_and(|one| one.ids == group.ids);
+        if is_first && self.sides[1].over { BUTTON + GAP } else { 0.0 }
     }
 
     /// Where the button and the name of the header are, with this much of each sidebar beside the conversation.
@@ -437,7 +443,7 @@ impl Places {
                 self.keys += 1;
                 Part::new(self.keys, group.clone())
             });
-            let tabs = tabs_of(&group, room);
+            let tabs = tabs_of(&group, room - self.taken(&group));
             let coming = (group.ids.len() > 1).then(|| group.ids.iter().find(|id| self.is_flying(id)).cloned()).flatten();
             if coming != part.coming {
                 if let Some(before) = part.coming.take().filter(|before| !group.has(before)) {

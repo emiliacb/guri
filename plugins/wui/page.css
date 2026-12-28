@@ -165,7 +165,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #header h1 > :first-child:not(.last) { flex-shrink: 0; max-width: 12em; } /* the one above all is the last to be cut */
 #header .last { min-width: 3ch; font-weight: 600; }
 #header h1 .part > *, #header > .more > .icon { translate: 0 1px; } /* or they look higher than the middle of their boxes */
-#header h1 .part { display: flex; align-items: center; height: 32px; margin: 0; padding: 0 6px; border-radius: var(--corner); letter-spacing: inherit; }
+#header h1 .part { display: flex; align-items: center; height: 32px; margin: 0; padding: 0 6px; border-radius: var(--corner); color: var(--quiet); letter-spacing: inherit; }
 #header h1 .said { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #header h1 .last { color: var(--text); }
 #header .joined { display: contents; }
