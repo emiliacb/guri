@@ -11,7 +11,7 @@ import { readPlace } from "./places.js";
 import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
-export { addressOf, pageOf, pickedIn, stepped, titleOf, viewOf } from "./view.js";
+export { addressOf, pageOf, pickedIn, signedOf, stepped, titleOf, viewOf } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
 

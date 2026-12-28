@@ -5,7 +5,7 @@ mod table;
 use std::cell::Cell;
 
 use rune::rune_json::{Value, json};
-use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
+use rune::{Align, Anim, AnimExt, CaretStyle, Color, Cursor, Curve, Cx, Cycle, Easing, El, Image, KeyEvent, Link, ScrollFade, ScrollSpec, Shadow, Side, Span, SpanBox, SurfaceFit, TextDecoration, TextStyle, Transition, Tx};
 
 use rubric_window::{HAS_CORE, cards, field::{self, HasField}, options};
 
@@ -345,7 +345,7 @@ impl Drawing<'_> {
             made = if key == "selection" {
                 made.anchored_rect(self.ui.selected.get(), side, align, gap)
             } else if over.get("fit") == Some(&Value::Bool(true)) {
-                made.anchored_fit(key.to_string(), side, align, gap).anchored_flip(false) // it stays on that side, and what scrolls in it gets shorter
+                made.anchored_fit(key.to_string(), side, align, gap).anchored_flip(false).anchored_flip_align(false) // it stays on that side, and what scrolls in it gets shorter
             } else {
                 made.anchored(key.to_string(), side, align, gap)
             };
@@ -358,7 +358,8 @@ impl Drawing<'_> {
             "xy" => (made.scroll_xy().min_w(0.0).min_h(0.0), 24.0),
             _ => return made,
         };
-        made.scroll_fade(ScrollFade::feather(fade)).scroll_margin(fade + f32::from(u8::from(node.get("border").is_some()))).scroll_mouse_drag(is(node, "drags"))
+        let edges = ScrollFade::feather(fade);
+        made.scroll_fade(if is(node, "sharp") { edges.with_end(ScrollFade::feather(0.0)) } else { edges }).scroll_margin(fade + f32::from(u8::from(node.get("border").is_some()))).scroll_mouse_drag(is(node, "drags"))
     }
 
     fn look(&self, node: &Value, mut made: El) -> El {
@@ -379,7 +380,7 @@ impl Drawing<'_> {
             made = made.border(number(node.get("thick")).unwrap_or(1.0), line);
         }
         if let Some(line) = color("focused") {
-            made = made.focus_within_ring(1.0, -1.0, line).focus_within_ring_except(string(node, "except"));
+            made = made.focus_within_ring(1.0, -1.0, line);
         }
         if let Some(line) = color("glow") {
             made = made.focus_within_ring(3.0, 0.0, line);
@@ -399,8 +400,8 @@ impl Drawing<'_> {
         if let Some(ink) = color("lit") {
             made = if self.chosen { made.color(ink) } else { made.group_color(ink) };
         }
-        if let Some([y, blur, light, dark]) = node.get("shadow").and_then(Value::as_array).map(|shadow| [0, 1, 2, 3].map(|i| number(shadow.get(i)).unwrap_or(0.0))) {
-            made = made.shadow(y, blur, Color::srgb(0).alpha(if self.dark { dark } else { light }));
+        if let Some([y, blur, light, dark, spread]) = node.get("shadow").and_then(Value::as_array).map(|shadow| [0, 1, 2, 3, 4].map(|i| number(shadow.get(i)).unwrap_or(0.0))) {
+            made = made.box_shadow(Shadow { x: 0.0, y, blur, spread, color: Color::srgb(0).alpha(if self.dark { dark } else { light }), inset: false });
         }
         if is(node, "select") {
             made = made.selectable(true).selection_color(self.color("picked"));

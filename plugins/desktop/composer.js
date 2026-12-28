@@ -1,6 +1,6 @@
 /** Where the person writes: the place that it goes to, the field with its buttons, and the row under it. */
-import { NOWHERE } from "guri/ui";
-import { CORNER, FLOATING, arrow, button, choiceNode, col, dot, icon, iconButton, part, quoteNode, row, text } from "./elements.js";
+import { NOWHERE, signedOf } from "guri/ui";
+import { CORNER, FLOATING, arrow, avatar, button, choiceNode, col, dot, icon, iconButton, part, quoteNode, row, text } from "./elements.js";
 import { WORDS } from "./thread.js";
 
 /** The commands and the names that fit what is written. */
@@ -11,25 +11,41 @@ function wordsNode(app, { items, chosen }) {
 
 const MARKS = { failed: "bad", starting: "accent", waking: "accent" };
 
-/** One of what is chosen over the field, which says what it has now. */
-const chooser = ({ value, mark, color = "text", weight = 500, opens = true, ...props }) => row({ h: 24, gap: 4, px: 8, radius: CORNER.small, hover: "hover", sinks: true, role: "button", ...props },
-  mark, text(value, { size: 13, weight, color, cut: true, shrink: true }), opens && arrow(false, { size: 13 }));
+const PARTS = { place: 0.6, host: 0.4 }; // of the bar, at most
+/** How wide the value of a chooser can be in a bar: all of it but its icon, its arrow and the spaces around them. */
+const roomOf = (over, bar) => Math.floor((bar - 16) * PARTS[over]) - 51;
+/** What keeps the room of the name while it is written, so the field that goes over it is as wide. A space at the end would take none. */
+export const roomNode = ({ over, hint }, written, bar, props) => text((written || (over === "place" ? NOWHERE : hint)).replaceAll(" ", "\xa0"), { size: 13, weight: written ? 500 : 400, color: "text/0", cut: true, maxw: roomOf(over, bar), ...props });
 
-/** The button of the computer, apart from the rest because its words count the seconds while one starts. */
-export function machineTree(app) {
-  const computer = app.computer();
+/** One of what is chosen over the field, which says what it has now. While it is written finder.js draws the field over its name. */
+const chooser = ({ key, value, mark, color = "read", weight = 500, opens = true, ...props }, { small, written, bar }) => {
+  const isOpen = small?.over === key;
+  const named = { key: `value of ${key}`, shrink: true };
+  return row({ key, h: 24, gap: 4, px: 8, radius: CORNER.small, hover: "hover", group: true, sinks: true, role: "button", ...(opens && { expanded: isOpen }), ...(isOpen && { fill: "hover" }), ...props },
+    mark, isOpen ? roomNode(small, written, bar, named) : text(value, { size: 13, weight, color, cut: true, maxw: roomOf(key, bar), ...(color === "read" && { lit: "text" }), ...named }), opens && arrow(isOpen, { size: 13 }));
+};
+
+/** The button of the place, apart from the rest because it changes with each letter that is written in it. @param {{ small?: any, written: string, bar: number }} how the small field that is open, what it has, and how wide the bar is */
+export function placeTree(app, how) {
+  const { title, name, icon: own } = signedOf(app, app.state.channel ?? app.state.to);
+  return chooser({ key: "place", label: "Go to another place, or create one", do: ["seek", undefined, "place"], shrink: true, value: name || NOWHERE, ...(!name && { color: "quiet", weight: 400 }),
+    mark: own ? icon(own, { size: 14 }) : avatar(app, title, 14) }, how);
+}
+
+/** The button of the `computer`, apart too because its words count the seconds while one starts. */
+export function machineTree(computer, how) {
   if (!computer) return undefined;
   const { host, value, says, mark } = computer;
   const color = host?.missing && "bad";
   return chooser({ key: "host", label: says.join(". "), help: says.join("\n"), do: ["host"], value, opens: Boolean(host), ...(color && { color }),
-    mark: [icon("computer", { size: 14, ...(color && { color }) }), mark && dot(MARKS[mark] ?? "quiet", { pin: [4, null, null, 18], w: 6, h: 6, radius: 3 })] });
+    mark: [icon("computer", { size: 14, ...(color && { color }) }), mark && dot(MARKS[mark] ?? "quiet", { pin: [4, null, null, 18], w: 6, h: 6, radius: 3 })] }, how);
 }
 
 /**
  * @param {any} app
- * @param {{ written: string, words?: any, waiting: any[], far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when a sidebar has them, and how `wide` it can be, `tall` on the home
+ * @param {{ computer?: any, written: string, words?: any, waiting: any[], far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when a sidebar has them, and how `wide` it can be, `tall` on the home
  */
-export function composerTree(app, { written, words, waiting, far, hint, quoted, over, ways = [], away, wide, tall }) {
+export function composerTree(app, { computer, written, words, waiting, far, hint, quoted, over, ways = [], away, wide, tall }) {
   const { state } = app;
   const name = app.titleOf(state.channel ?? state.to);
   const work = app.work(state.channel);
@@ -41,19 +57,19 @@ export function composerTree(app, { written, words, waiting, far, hint, quoted, 
   const input = { t: "field", key: "draft", away, long: true, wide: true, minh: tall ? 46 : 22.5, maxh: 304 /* as HIGHEST in ui.rs */, size: 15, color: "text", label: "Message", submit: ["send"], hint: hint ?? `Message ${name}` };
   const send = row({ key: "send", w: 32, h: 32, radius: CORNER.small, center: true, sinks: !off, role: "button", label, ...(stops && waiting.length > 0 && { help: "Send now", helpkeys: ["Esc"] }), fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },
     icon(stops ? "stop" : "arrow-up", { size: 17, color: off ? "quiet" : stops ? "back" : "onaccent" }));
-  return col({ wide: true, middle: true, px: 20, pt: 6, pb: 12, drop: ["attach"] },
+  return col({ wide: true, middle: true, px: 20, pb: 12, drop: ["attach"] },
     far && row({ pin: [-42, null, null, null], wide: true, center: true }, button("Latest messages", ["end"], "", { radius: 16, round: true })),
     col({ maxw: wide, wide: true },
       over && col({ wide: true, pb: 6 }, over),
       // What is chosen for the next message has a box of its own that goes behind the field, so the field keeps its corners.
       col({ h: 32, wide: true }, col({ pin: [0, 0, -14, 0], radius: [CORNER.large, CORNER.large, 0, 0], border: "line", fill: "side" }),
         // The name and the + begin to be seen in the same line, 16 from the border of the field.
-        row({ pin: [1, 8, null, 8], h: 31, gap: 2 }, chooser({ key: "place", label: "Go to another place, or create one", do: ["seek", undefined, "place"], shrink: true, value: name || NOWHERE, ...(!name && { color: "quiet", weight: 400 }) }),
-          app.computer() && part("machines"),
+        row({ pin: [1, 8, null, 8], h: 31, gap: 2 }, part("place", { shrink: true }),
+          computer && part("machines"),
           col({ grow: 1, basis: 0 }),
           waits && text("Waits until the work ends", { size: 12, color: "quiet" }),
           ways.length > 0 && text(ways.map((way) => way.text).join(" · "), { size: 12, color: "quiet", cut: true, shrink: true, keyed: true }))),
-      col({ wide: true }, col({ key: "box", wide: true, radius: CORNER.large, border: "strong", focused: "focus", except: "draft", fill: "raised", shadow: [1, 3, 0.06, 0.06], pad: 1 }, col({ pin: [0, 0, 0, 0], radius: CORNER.large, border: "focus", with: "draft" }),
+      col({ wide: true }, col({ key: "box", wide: true, radius: CORNER.large, border: "field", fill: "raised", shadow: [1, 3, 0.06, 0.06], pad: 1 }, col({ pin: [0, 0, 0, 0], radius: CORNER.large, border: "focus", with: "draft" }),
         quoted && row({ wide: true, gap: 4, pl: WORDS - 1, pr: 8, pt: 8 }, quoteNode(quoted, { grow: 1, basis: 0 }), iconButton("x", "Do not quote it", ["unquote"], { size: 14, w: 26, h: 26 })),
         // On the home it is taller: what is written has all the width, from where the name begins, and the buttons go below it.
         tall ? [col({ wide: true, pl: 15, pr: 6, pt: 12 }, input), row({ wide: true, px: 7, pb: 7 }, add, col({ grow: 1, basis: 0 }), send)]
