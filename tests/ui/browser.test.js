@@ -291,7 +291,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
 }, 15_000);
 
 test("the routines open in the center from their link, with an address, and are not with the channels", async () => {
-  const seesEntries = (text) => until(async () => await value('[...document.querySelectorAll("#center .entry b")].map((one) => one.textContent).join()') === text, text);
+  const seesEntries = (text) => until(async () => await value('[...document.querySelectorAll(".column .channel .name")].map((one) => one.textContent).join()') === text, text);
   await addRoutine(guri);
   guri.create("routines/check-mail-1", "emilia");
   expect(await rows("left")).not.toContain("#routines");
@@ -302,25 +302,28 @@ test("the routines open in the center from their link, with an address, and are 
   expect(await value('document.querySelector("#view").checkVisibility() + location.hash')).toBe("true#/channels/sales");
   await value("history.back()");
   await seesEntries("check the mail,check-mail-1");
-  await clickOn("#center .open", "check-mail-1");
+  await clickOn(".column .open", "check-mail-1");
   await opens("#routines/check-mail-1");
   expect(await value('document.querySelector("#view").checkVisibility() + location.hash')).toBe("true#/channels/routines/check-mail-1");
+  await press("ArrowLeft"); // to the column, and then to the sidebar
   await press("ArrowLeft");
   while (!await value('Boolean(document.querySelector(".view-link.chosen")?.textContent.includes("Routines"))')) await press("ArrowUp");
   await press("Enter", "\r");
   await seesEntries("check the mail,check-mail-1");
-  while (!await value('document.querySelector(".entry.chosen").textContent.includes("check the mail")')) await press("ArrowUp");
+  while (!await value('document.querySelector(".column .chosen")?.textContent.includes("check the mail")')) await press("ArrowUp");
   await press("Enter", "\r");
   await opens("#routines");
   guri.dispatch({ channel: guri.channelId("routines"), author: "emilia", content: { text: "@guri check the mail", asked: 1 } });
   await until(async () => await value('[...document.querySelectorAll(".message.person .who small")].map((one) => one.textContent).join()') === "for later,automatic", "what nobody wrote at that moment");
   await value("history.back()");
   await seesEntries("check the mail,check-mail-1");
-  await clickOn("#center .button", "Stop");
+  while (!await value('document.querySelector(".column .chosen")?.textContent.includes("check the mail")')) await press("ArrowUp");
+  await press("s", "s");
   await until(() => value('document.querySelector("ui-dialog")?.innerText.includes("It will not be written again")'), "the question");
   await still();
   await clickOn("ui-dialog .button", "Stop");
   await seesEntries("check-mail-1");
+  await press("Escape"); // out of the column, and then of the view
   await press("Escape");
 });
 

@@ -15,7 +15,7 @@ import { createSidebars, withPeople } from "./sidebar.js";
 import { createTelling } from "./telling.js";
 import { channelText } from "./thread.js";
 import { byId } from "./view.js";
-import { createLinkWords, markChosen } from "./links.js";
+import { createLinkWords, markChosen, pagesPath } from "./links.js";
 import { isAgent } from "./who.js";
 import { linksFor, wordsFor } from "./words.js";
 
@@ -85,7 +85,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, download, redraw, adds, told, resize, sure, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), asks: (path, action) => center.perform(path, action), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming()?.fields ? undefined : center.naming() },
+    app, go, edit, download, redraw, adds, told, resize, sure, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), openRow: (path, row) => center.openRow(path, row), asks: (path, action) => center.perform(path, action), askPage, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => askPage(), naming: () => center.naming()?.fields ? undefined : center.naming() },
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -104,8 +104,15 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     const { channel, body } = center.shown()?.page ?? {};
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
+  /** Asks for the name of a page in the tree where it goes, which has to be on the screen. */
+  function askPage(options) {
+    sides.close();
+    const path = pagesPath(app);
+    if (sides.hasView(path) && (state.isNarrow || sides.column()?.id !== path)) center.open(path);
+    center.ask(options);
+  }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture });
+  const center = createCenter({ app, column: () => sides.column(), changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture });
   const question = createQuestion({ app, field, edit });
   const telling = createTelling({ app, field, edit, go, warn, write: release, isAsked: () => Boolean(question.shown()) });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
@@ -351,7 +358,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
    */
   function turn(step) {
     const now = above?.hasKeys() ? "above" : sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: center.hasInput(), left: !sides.isBare("left"), center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: !sides.isBare("right"), above: Boolean(above?.isThere()) };
+    const has = { text: center.hasInput(), left: !sides.isBare("left"), column: Boolean(sides.column()?.isBeside) || center.shown()?.kind === "places", center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: !sides.isBare("right"), above: Boolean(above?.isThere()) };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts.at((parts.indexOf(now) + step) % parts.length);
     release();
@@ -410,13 +417,17 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       removeSticker(word.slice(1, -1));
       return true;
     }
+    if (center.shown() && !center.stops().length && (sides.column()?.isBeside || center.shown().kind === "places") && (STEP[key] || key === "enter")) {
+      sides.enter("column");
+      return true;
+    }
     const attended = center.press(key);
     if (attended !== undefined) return attended;
     if (ACROSS[key]) {
       if (turnPicked(key)) return true;
       if (field.text() && center.hasInput()) return false;
       release();
-      sides.enter(key);
+      sides.enter(key === "left" && sides.column()?.isBeside ? "column" : key);
       state.notice = "";
     } else if (key === "ctrl+x") center.pick();
     else if (key === "ctrl+o" && !covers) {
@@ -548,6 +559,12 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       pressOpened(one);
     },
     turnOpened,
+    /** Hides the column of what is in the center, or shows it. Without room for both it goes back to what the column has. */
+    turnColumn() {
+      if (center.goesBack() && state.isNarrow) return center.back();
+      sides.close();
+      state.hidesColumn = sides.column().isBeside;
+    },
     /** A click on one of the things in the drawer: an option of a row, a place, or a word to complete. */
     pick(index) { if (index >= 0) openList().pick(index); },
     /** What is written in the small field now, or a step up or down in what fits. */
@@ -605,6 +622,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     parts: sides.parts, moving: sides.moving,
     alone: sides.alone,
     news: sides.news,
+    /** What createSidebars() says of the navigation of what is in the center. */
+    column: sides.column, hasView: sides.hasView,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
     options,
     center,

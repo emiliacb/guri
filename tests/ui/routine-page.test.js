@@ -30,7 +30,7 @@ afterAll(() => page.close());
 test("in a channel that others use, only the runs are there, however old, and what is not shown stays new", async () => {
   const before = unseen();
   await page.value('location.hash = "/routines"');
-  await page.click(".entry .open", "website");
+  await page.click(".column .open", "website");
   await page.has("#thread", "The website answers.");
   expect(await thread()).not.toContain("something older");
   expect(await thread()).not.toContain("talk");
@@ -38,7 +38,7 @@ test("in a channel that others use, only the runs are there, however old, and wh
   expect(unseen()).toBe(before);
 });
 
-test("the keys reach its actions, and Back goes to the list", async () => {
+test("the keys reach its actions, and the list stays beside it until there is no room for both", async () => {
   const focused = (name) => page.value(`document.activeElement.closest("#beside") && document.activeElement.textContent.trim() === "${name}"`);
   const tabTo = async (name) => {
     for (let i = 0; i < 60 && !await focused(name); i++) await page.press("Tab");
@@ -47,13 +47,17 @@ test("the keys reach its actions, and Back goes to the list", async () => {
   await tabTo("Pause");
   await page.press("Enter", "\r");
   await page.has("#beside", "Paused");
-  await tabTo("Back");
-  await page.press("Enter", "\r");
-  await page.has(".entry", "website");
+  await page.has(".column .current", "website");
+  await page.cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 1, mobile: false });
+  await page.gone(".column");
+  await page.click(".listing-button");
+  await page.has(".entry .open", "website");
+  await page.gone("#beside");
+  await page.cdp("Emulation.clearDeviceMetricsOverride");
 });
 
 test("it says that not all of the channel is there, and opens the whole of it", async () => {
-  await page.click(".entry .open", "website");
+  await page.click(".column .open", "website");
   await page.has("#beside", "Not all of this channel is shown.");
   await page.click("#beside button", "Show the whole channel");
   await page.has("#thread", "talk 509");
@@ -62,7 +66,7 @@ test("it says that not all of the channel is there, and opens the whole of it", 
 
 test("who does it is chosen from a list with people and agents", async () => {
   await page.value('location.hash = "/routines"');
-  await page.click(".entry .open", "website");
+  await page.click(".column .open", "website");
   await page.click("#beside button", "Edit");
   await page.has("ui-dialog-content", "Who does it");
   const names = await page.value('[...document.querySelectorAll("ui-dialog select option")].map((one) => one.textContent).join()');
@@ -74,8 +78,7 @@ test("who does it is chosen from a list with people and agents", async () => {
   await until(() => routine().content.text === "@ana check the website");
   await guri.call("POST /routines/:id/runs", { id: routine().id }, person);
   await page.value('location.hash = "/routines"');
-  await page.has(".entry", "not answered yet");
-  await page.click(".entry .open", "website");
+  await page.click(".column .open", "website");
   await page.has("#telling", "Waiting for ana");
   await page.has("#thread", "check the website");
 });
@@ -88,7 +91,7 @@ test("a finished one is edited in a long field and a date picker, and only what 
   await until(() => guri.find("m.content ->> '$.text' = ?", "Called.").length);
   guri.amend(routine(), "emilia", { first: "2020-01-01T09:00:00.000Z" });
   await page.value('location.hash = "/routines"');
-  await page.click(".entry .open", "bank");
+  await page.click(".column .open", "bank");
   await page.has("#beside", "Finished");
   await page.has("#beside", "Remove");
   await page.click("#beside button", "Edit");

@@ -20,6 +20,7 @@ const EMPTY = {
   pages: "Nothing here yet.",
 };
 const HIDDEN = "No chat fits these filters.";
+const CHOOSE = "Choose one at the left.";
 const BAR = "bar"; // the column of the stops over a board, whose cards have the number of theirs
 const PANEL = -1; // the one of its filters
 const FILTERS = "filters";
@@ -56,9 +57,10 @@ function aboutOf({ changed, verified }) {
  * @param {boolean} [options.showsHalf] whether a page has on the screen what is half written in it, and not what is saved
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
  * @param {(path: string) => string} [options.readPicture] for createNavigation()
+ * @param {() => { id: string, title: string, isBeside: boolean } | undefined} options.column what createSidebars() says of the navigation of what is here
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture }) {
+export function createCenter({ app, column, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -240,15 +242,23 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     redraw();
   }
 
-  /** As the same row of a sidebar, whose id has the one of its view. */
-  const isUnfolded = (path, id) => Boolean(state.unfolded[`${path} ${id}`]?.open);
+  /** Shows a row of a list: its conversation, or what it has inside. */
+  function openRow(path, row) {
+    at = marked = undefined;
+    if (row.beside) openBeside(path, row);
+    else Object.assign(state, { center: { path, inside: row.id }, notice: "" });
+  }
 
   /** What each kind of view has, and how many things there are in it. */
   const READ = {
     list({ items: all, path, about = "" }) {
-      const items = nested(all, (id) => isUnfolded(path, id));
+      const inside = byId(all, state.center?.inside);
+      const { isBeside, isPlace } = column() ?? {};
+      const isInColumn = (one) => isBeside && isPlace(one);
+      const items = nested(all, inside?.id).filter((one) => !isInColumn(one));
       const rows = [...new Set([undefined, ...items.map(({ status }) => status)])].flatMap((header) => [...(header ? [{ header }] : []), ...items.filter(({ status }) => status === header)]);
-      return [{ rows: rows.map((one) => one.header ? one : { ...one, news: app.unseen(channelIn(one)) > 0 }), about, adds: actionsOf(app.views().find((one) => one.path === path)?.adds) }, rows.length];
+      const adds = actionsOf(app.views().find((one) => one.path === path)?.adds);
+      return [{ ...(inside && { title: inside.title }), rows: rows.map((one) => one.header ? one : { ...one, news: app.unseen(channelIn(one)) > 0 }), about: inside ? "" : about, adds: inside ? [] : adds }, inside || !all.some(isInColumn) ? rows.length : all.length, rows.length ? "" : CHOOSE];
     },
     board(view) {
       const { all, seen } = boardOf(view);
@@ -271,9 +281,11 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     if (state.center?.profile) return profileShown(state.center.profile);
     const path = state.center?.path ?? keeper()?.path;
     if (!path) return;
+    const open = column();
+    if (state.center?.path && open && (open.list || open.kind === "pages")) return { path, kind: "places", title: open.title, isBeside: open.isBeside, note: open.isBeside ? CHOOSE : "", failed: false };
     const { kind = "list", title, loaded, error, ...view } = app.view(path, true);
     const [what, count, hidden = ""] = READ[kind]({ ...view, path });
-    const note = !loaded || count === undefined ? "…" : count ? hidden : EMPTY[kind];
+    const note = !loaded || count === undefined ? "…" : count ? hidden : state.center?.inside === undefined ? EMPTY[kind] : EMPTY.pages;
     return { path, kind, title: title || app.views().find((one) => one.path === path)?.title || "", ...what, note: error || note, failed: Boolean(error) };
   }
 
@@ -361,8 +373,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   const codeStops = (text, of) => picksCodes ? codesOf(parseMarkdown(text)).map((code, i) => ({ id: `code ${of} ${i}`, does: [{ title: "copies it", name: "Copy", key: "c", run: () => copy(copiedCode(code.text)) }] })) : [];
   const stopsOf = (rows, path, column) => rows.filter(({ actions }) => actions?.length).map((row) => ({
     id: row.id, column, does: row.actions.map((action, i) => ({ title: action.title, key: action.key, run() {
-      if (action.folds) state.unfolded[`${path} ${row.id}`] = { open: !isUnfolded(path, row.id), channel: state.channel };
-      else if (!i && row.beside) openBeside(path, row);
+      if (action.folds || (!i && row.beside)) openRow(path, row);
       else perform(path, action, i > 0, row.id);
     } })),
   }));
@@ -404,7 +415,11 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     list: ({ rows, adds, path }) => [...(adds.length ? [{ id: ADDS, does: adds.map((action) => ({ title: action.title, key: action.key, run: () => perform(path, action, true, ADDS) })) }] : []), ...stopsOf(rows, path)],
     board: ({ columns, filters, path }) => [...(filters ? stopsOfFilters(filters) : []), ...columns.flatMap(({ cards }, column) => stopsOf(cards, path, column))],
     pages: ({ page, path }) => page ? stopsIn(page, path) : [],
+    places: () => [],
   };
+
+  /** Whether the way to the places around this one is to go back to them. */
+  const goesBack = () => Boolean(state.center?.inside !== undefined || (!state.center && column() && !column().isBeside));
 
   /** @returns {Stop[]} */
   function stops() {
@@ -503,10 +518,19 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     takesLetters,
     open(path) {
       const view = app.views().find((one) => one.path === path);
+      const was = state.center;
       at = held = marked = undefined;
-      if (view?.kind === "pages") go(`#${view.channel}`);
-      else Object.assign(state, { center: { path }, notice: "" });
+      state.notice = "";
+      state.center = { path };
+      if (view?.kind === "pages" && column()?.isBeside !== false) {
+        state.center = was;
+        go(`#${view.channel}`);
+      } else if (!view && column()?.isBeside) {
+        state.center = undefined; // what a view covered can be one of that list
+        if (column()?.id !== path) state.center = { path };
+      }
     },
+    openRow,
     openLog,
     openProfile,
     setPicture,
@@ -553,16 +577,19 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
         return true;
       }
       const had = hasKeys() || Boolean(by);
-      if (!had && beside() && !app.work(state.channel)) return this.back(), true;
+      if (state.center?.inside !== undefined || (!by && (state.isNarrow || beside()) && goesBack() && !app.work(state.channel))) return this.back(), true;
       rest();
       at = state.center = undefined;
       return had;
     },
     run,
     openBeside,
-    /** From a row that is open to its list. */
+    goesBack,
+    /** From what is open to the places around it. */
     back() {
-      Object.assign(state, { center: { path: state.beside.path }, beside: undefined });
+      const { path, inside } = state.center ?? { path: column().id };
+      const above = inside === undefined ? undefined : byId(app.view(path).items, inside)?.parent;
+      Object.assign(state, { center: { path, ...(above !== undefined && { inside: above }) }, beside: undefined });
       rest();
       at = undefined;
     },

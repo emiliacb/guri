@@ -50,11 +50,11 @@ test("each part has its title and what it lists, and only what can be seen is as
   expect([did, titles(), asked]).toEqual([["view GET /notes", "view GET /wiki", "view GET /wiki", "view GET /board"], before, []]);
 });
 
-test("the first page of a wiki where nobody wrote yet opens its view", () => {
+test("the first page of a wiki where nobody wrote yet opens its channel", () => {
   lists["GET /wiki"] = { ...lists["GET /wiki"], pages: [{ channel: null, title: "Wiki", depth: 0 }] };
   run("left", "part GET /wiki", "To the right sidebar");
   sides.click("right", "home GET /wiki");
-  expect(did.at(-1)).toBe("view GET /wiki");
+  expect(did.at(-1)).toBe("go #wiki");
 });
 
 test("a view is never a tab, and a tab comes to the front unfolded", () => {
@@ -302,21 +302,59 @@ test("a part is a link among the links and a list out of them, and never in two 
   }
 });
 
-test("a list among the links unfolds in place, one level inside, and the same click folds it", async () => {
+test("a list among the links is a row that opens it in the center, with what it has in the column", () => {
   const lists = { favorites: ["@guri", "Trip"], channels: ["#sales", "#zoo"] };
   const links = VIEWS.map(({ path }) => path);
   for (const [id, wanted] of Object.entries(lists)) {
     me = { ...me, sidebars: { ...me.sidebars, places: { left: [[id], ...links.map((path) => [path])], links: [id, ...links] } } };
     const seen = () => { const { titled, bare, rows, heads: [{ folded, says }] } = sides.sidebar("left").groups.find(({ front }) => front === id); return [titled, bare, folded, says, rows.map(({ title, depth }) => [title, depth])]; };
-    const shut = [false, false, true, "unfolds it", []];
-    expect(seen()).toEqual(shut);
     sides.click("left", `part ${id}`);
-    await Bun.sleep(0);
-    expect(seen()).toEqual([false, false, false, "folds it", wanted.map((title) => [title, 1])]);
-    sides.click("left", `part ${id}`);
-    await Bun.sleep(0);
-    expect(seen()).toEqual(shut);
+    expect([seen(), did.at(-1)]).toEqual([[false, false, undefined, "opens it", []], `view ${id}`]);
+    app.state.center = { path: id };
+    const { rows, current } = sides.sidebar("left");
+    expect([rows[current].of, sides.column(), titles("column")]).toMatchObject([id, { id, isBeside: true }, wanted]);
+    app.state.center = undefined;
   }
+});
+
+test("the column has the places around what is open, and a list of a side has none", () => {
+  const seen = () => { const { rows, current } = sides.sidebar("column"); return [sides.column()?.title, rows.map(({ title }) => title).join(), rows[current]?.title]; };
+  const none = [undefined, "", undefined];
+  expect(seen()).toEqual(none); // Channels is a list of the left
+  app.state.channel = 4;
+  expect(seen()).toEqual(["Wiki", "Home,Trip", "Trip"]); // also the pages that are a favorite
+  run("left", "part GET /wiki", "To the right sidebar");
+  expect(seen()).toEqual(none);
+  app.state.channel = 2;
+  const views = VIEWS.map(({ path }) => path);
+  me.sidebars.places = { left: [["channels"], ...views.map((path) => [path])], links: ["channels", ...views] };
+  sides = createSidebars({ app, edit() {}, view() {}, mine: () => [] });
+  expect(seen()).toEqual(["Channels", "#sales,may,#zoo", "may"]);
+  app.state.hidesColumn = true;
+  expect(sides.column().isBeside).toBe(false);
+  sides.enter("column");
+  expect([sides.column().isBeside, chosen("column")]).toEqual([true, "may"]); // the keys show it
+  sides.press("left");
+  expect(chosen("column")).toBe("#sales");
+  sides.press("left");
+  sides.press("left");
+  expect(sides.where()).toBe("left");
+  Object.assign(app.state, { hidesColumn: false, isNarrow: true });
+  expect(sides.column().isBeside).toBe(false);
+});
+
+test("any list of a plugin has in the column its conversations and its folders, and the rest stays in the center", () => {
+  const folder = (id, title, parent) => ({ id, title, parent, actions: [{ title: "show what is inside", folds: true }] });
+  views = [{ path: "GET /things", title: "Things", channel: "zoo" }];
+  lists["GET /things"] = { loaded: true, items: [folder("a", "first"), folder("b", "second", "a"), { id: "c", title: "a file", parent: "b", actions: [{ title: "open", path: "x" }] }, { id: "d", title: "talk", beside: { channel: 5 }, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: 5 } }] }, { id: "e", title: "away", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: 1 } }] }] };
+  const opened = [];
+  sides = createSidebars({ app, edit() {}, view() {}, openRow: (path, { id }) => opened.push(`${path} ${id}`), mine: () => [] });
+  app.state.center = { path: "GET /things", inside: "b" };
+  expect(titles("column")).toEqual(["first", "second", "talk"]);
+  for (const id of ["a", "d"]) sides.click("column", `GET /things ${id}`);
+  expect(opened).toEqual(["GET /things a", "GET /things d"]);
+  lists["GET /things"] = { loaded: true, items: [{ id: "f", title: "only text", actions: [] }] };
+  expect(sides.column()).toBe(undefined);
 });
 
 test("where the links end, the menu and the keys give one form and then the other, and no part goes with a link", async () => {
@@ -336,12 +374,14 @@ test("where the links end, the menu and the keys give one form and then the othe
   expect(sides.parts.options("channels").flat().map(({ title }) => title)).not.toContain("Together with Favorites");
 });
 
-test("a new page is asked for from both forms, and a link shows only its field", () => {
+test("a new page is asked for from both forms, and its field is in the tree and never under a link", () => {
   const wiki = (where) => sides.sidebar(where, true).groups.find(({ front }) => front === "GET /wiki");
   const add = (where) => sides.options(where, "part GET /wiki").flat().filter(({ title }) => title === "New page").length;
   expect(add("left")).toBe(1);
   naming = {};
-  expect(wiki("left").rows.map((row) => Boolean(row.naming))).toEqual([true]);
+  expect(wiki("left").rows).toEqual([]);
+  app.state.channel = 4;
+  expect(sides.sidebar("column").rows.at(-1).naming).toBe(naming);
   naming = undefined;
   run("left", "part GET /wiki", "To the right sidebar");
   expect(add("right")).toBe(1);

@@ -12,6 +12,7 @@ import { createFoot } from "./foot.js";
 import { followSelected } from "./format.js";
 import { createEditor } from "./editor.js";
 import { button, capital, element, named } from "./element.js";
+import { NARROW } from "./column.js";
 import { createFilters } from "./filters.js";
 import { formDialog } from "./form.js";
 import { createHeader } from "./header.js";
@@ -40,10 +41,11 @@ import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 import { createWorkspaces } from "./workspaces.js";
 
-const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "token", "person", "folded", "unfolded", "only"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "token", "person", "folded", "unfolded", "only", "hidesColumn"]; // of the state, when the page is loaded again
 const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
+const LEAST = 568; // pixels of the center, below which there is no room for a column and what is beside it
 
 async function copy(text) {
   if (navigator.clipboard) return navigator.clipboard.writeText(text);
@@ -167,7 +169,7 @@ function openChat(app) {
     setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden])"))?.click());
   }
 
-  const both = () => [sidebars.left, sidebars.right];
+  const both = () => [sidebars.left, sidebars.column, sidebars.right];
   const navigation = createNavigation({ app, field: editor, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
     form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
@@ -250,8 +252,10 @@ function openChat(app) {
   }
 
   /** Of the view in the center, or else of the conversation. */
-  const wanted = () => state.center?.path ? state.center.path.replace("GET /", "")
-    : navigation.center.beside() ? `${state.beside.path.replace("GET /", "")}/${state.beside.id}` : addressOf(app.placeName(state.channel));
+  function wanted() {
+    const { path, inside, id = inside } = state.center?.path ? state.center : navigation.center.beside() ? state.beside : {};
+    return path ? [path.replace("GET /", ""), ...(id === undefined ? [] : [encodeURIComponent(id)])].join("/") : addressOf(app.placeName(state.channel));
+  }
 
   /** Goes back to the conversation from a page or a view. */
   function leave() {
@@ -271,26 +275,30 @@ function openChat(app) {
   /** What is on the screen and the address say the same: the one that changed since the last time changes the other. */
   function followAddress() {
     const here = address.here();
-    const viewAt = (path) => app.views().find((one) => one.kind !== "pages" && one.path === path)?.path;
+    const viewAt = (name) => app.views().find(({ path }) => path === `GET /${name}`);
+    const pathAt = (name) => viewAt(name)?.path ?? (navigation.parts.places().links.includes(name) ? name : undefined);
     let lost = false;
     if (here !== shown?.address) {
       const [, list, row] = here.match(/^([^/@]+)\/([^/]+)$/) ?? [];
-      const beside = viewAt(`GET /${list}`);
-      const path = viewAt(`GET /${here}`);
+      const path = pathAt(here);
       const id = app.places().find(({ name }) => addressOf(name) === here)?.id ?? null;
+      const beside = row && viewAt(list)?.kind !== "pages" ? viewAt(list)?.path : undefined;
       lost = Boolean(here) && !path && !beside && id === null;
       if (beside) {
         const { items, loaded } = app.view(beside, true);
         if (!loaded) return void (state.center = { path: beside }); // the address stays until its rows are here
         const one = items.find((item) => String(item.id) === decodeURIComponent(row));
-        if (one?.beside) navigation.center.openBeside(beside, one);
+        if (one?.beside || one?.actions[0]?.folds) navigation.center.openRow(beside, one);
         else state.center = { path: beside };
-      } else if (path) Object.assign(state, { center: { path }, beside: undefined });
+      } else if (path) {
+        state.beside = undefined;
+        navigation.center.open(path);
+      }
       else if (!shown) state.channel = id; // the page was loaded again: the one that was kept is only for what closes a page or a view
       else if (id !== state.channel || state.center || state.beside) navigation.open(id);
       if (lost) state.notice = "There is nothing at that address, or you cannot read it";
-    } else if (state.center?.path && !viewAt(state.center.path)) state.center = undefined;
-    const now = { address: wanted(), channel: state.channel, center: state.center?.path };
+    } else if (state.center?.path && !pathAt(state.center.path.replace("GET /", ""))) state.center = undefined;
+    const now = { address: wanted(), channel: state.channel, center: state.center && [state.center.path, state.center.inside].join() };
     const renamed = shown && now.channel === shown.channel && now.center === shown.center;
     if (now.address !== here) address.show(now.address, lost || renamed);
     shown = now;
@@ -326,7 +334,7 @@ function openChat(app) {
 
   const address = createAddress(redraw);
   const beside = createBeside(document.getElementById("beside"), navigation, redraw);
-  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, on: { redraw, close: focusField, menu: (id, place, from) => showMenu("", id, place, from, { where: "center" }) } });
+  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, places: () => sidebars.places, on: { redraw, close: focusField, menu: (id, place, from) => showMenu("", id, place, from, { where: "center" }) } });
   const filters = createFilters({ board: document.getElementById("center"), app, center: navigation.center, on: { redraw, byKeys: keys.are } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave, copy: copied } }) };
@@ -341,7 +349,7 @@ function openChat(app) {
     },
   } });
   const sidebars = createSidebars({
-    navs: nodes, app, navigation, sides, byKeys: keys.are,
+    navs: nodes, conversation: document.getElementById("conversation"), app, navigation, sides, byKeys: keys.are,
     on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
       if (isLate) redraw();
       isLate = false;
@@ -354,7 +362,7 @@ function openChat(app) {
   }
 
   const top = createHeader({
-    header, goal, app, navigation, filters: filters.bar,
+    header, goal, app, navigation, presses: [filters.bar, sidebars.press],
     on: {
       side(where, from) {
         if (sidebars[where].isEmpty()) showDoor(where, from);
@@ -405,6 +413,16 @@ function openChat(app) {
     if (leaving) return;
     state.draft = field.value;
     sessionStorage.setItem("guri", JSON.stringify(Object.fromEntries(KEPT.map((key) => [key, state[key]]))));
+  }
+
+  /** The column needs room, and what covers the chat has none. */
+  function measure() {
+    const wide = document.getElementById("conversation").clientWidth;
+    if (!wide) return;
+    const isNarrow = NARROW.matches || wide < LEAST;
+    if (isNarrow === state.isNarrow) return;
+    state.isNarrow = isNarrow;
+    redraw();
   }
 
   function draw() {
@@ -529,6 +547,8 @@ function openChat(app) {
   addTooltip();
   fillSidebars();
   chat.hidden = false; // before the field gets its height
+  measure();
+  new ResizeObserver(measure).observe(document.getElementById("conversation"));
   editor.open(state.draft ?? "");
   draw();
 }

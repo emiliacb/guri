@@ -11,7 +11,7 @@ const NARROW = { left: 760, right: 1100 }; // pixels of the page, below which ea
 const EDGE = 24; // pixels at each side of the screen, where the gestures of the phone begin
 const KEPT = "guri.hidden"; // apart from the session, so it is the same the next day
 const INSTANT = { response: 0.001 };
-const BETWEEN = "#header, #goal, #center, footer"; // what is between the sidebars, whose content moves when one comes or goes
+const BETWEEN = "#header, #goal, #beside, #center, .column, footer"; // what is between the sidebars, whose content moves when one comes or goes
 const boxesIn = (node) => [...node.children].flatMap((child) => getComputedStyle(child).display === "contents" ? boxesIn(child) : child);
 
 /** The drawers leave room for the keyboard, which the library measures when the screen changes. Then the sidebars are still beside the conversation, so the page is wider than a phone and that is wrong until it looks again. */
