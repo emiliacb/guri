@@ -33,6 +33,19 @@ test("a folder with the name of an included plugin replaces it", async () => {
   for (const name of ["../tui", "nothing", ""]) expect(plugins.has(name)).toBe(false);
 });
 
+test("what goes in the + of the field needs a route that a person can reach, and a shortcut that is not only a letter", () => {
+  const guri = createGuri();
+  const read = (path, more) => {
+    addPlugin(guri.dir, "dice", "export const roll = () => 'rolled';", { [path]: { function: "roll", help: "roll a die", plus: "Roll a die", ...more } });
+    guri.readPaths();
+  };
+  expect(() => read("POST /dice", {})).toThrow('is in the + of the field, so it needs a role in "by"');
+  expect(() => read("dice/roll", { by: "member" })).toThrow("and a route");
+  expect(() => read("POST /dice", { by: "member", shortcut: "d" })).toThrow('has a "shortcut" that is not');
+  read("POST /dice", { by: "member", shortcut: "main+shift+d" });
+  expect(guri.additions("emilia")).toEqual([{ id: "POST /dice", title: "Roll a die", keys: "main+shift+d" }]);
+});
+
 test("the plugin of the guide does it all at once: a provider, an agent, a path of its own, a view, one that it replaces and a UI from scratch", async () => {
   const [manifest, code] = blocksOf("make-plugin", "json", "js");
   const dir = createData();

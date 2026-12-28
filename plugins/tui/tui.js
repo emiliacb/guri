@@ -84,14 +84,11 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   const navigation = createNavigation({
     titles: () => toggleTitles(places.center, { saved, save }, navigation.center.went()),
     app, sends: () => long.toEnd(),
-    adds: () => [
-      { title: "Image from the clipboard", run: () => paste("") },
-      ...(editor.line ? [] : [{ title: "Sticker", run: () => keys.write(":") }]), // only what is alone in the field names a sticker
-    ],
+    adds: () => ({ images: () => paste(""), stickers: editor.line ? undefined : () => keys.write(":") }), // only what is alone in the field names a sticker
     field: {
       text: () => closed ? "" : editor.line.replaceAll(NEWLINE, "\n"),
       before: () => editor.line.slice(0, editor.cursor).replaceAll(NEWLINE, "\n"),
-      replace: (typed, word) => keys.write("\x7f".repeat(typed.length) + word), // backspaces over what was typed
+      replace: (typed, word) => keys.write("\x7f".repeat(typed.length) + word.replaceAll("\n", NEWLINE)), // backspaces over what was typed
       set: (text) => closed ? workspaces.giveBack(text) : keys.write(`\x05\x15${text.replaceAll("\n", NEWLINE)}`), // to the end, and everything before out
     },
     cards: () => cards,
