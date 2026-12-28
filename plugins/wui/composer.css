@@ -44,6 +44,12 @@ footer { --edge: 8px; --start: calc(var(--edge) + var(--icon-button) / 2 - 6px);
 
 /* ─── What a chat asks ─── */
 
+#telling { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 26px; margin-bottom: 8px; padding: 0 1px 0 var(--words); }
+#telling span { flex: 1; min-width: 0; overflow: hidden; color: var(--quiet); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 759.98px), (pointer: coarse) {
+  #telling { gap: 6px 4px; padding: 0; }
+  #telling span { flex: 1 0 100%; }
+}
 #question { overflow: clip; margin-bottom: 12px; padding: 14px; border: 1px solid var(--strong); border-radius: var(--corner-huge); background: var(--raised); box-shadow: var(--shadow); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
 #question header { display: flex; align-items: center; gap: 8px; color: var(--quiet); font-size: 13px; }
 #question header span { flex: 1; }

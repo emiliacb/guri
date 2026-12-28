@@ -98,7 +98,7 @@ function profile(guri, { person }) {
     { options: [
       text("profile.name", "Name", "It cannot be changed yet", { value: `@${person}` }),
       choice("profile.color", "Color", "Of your name", { value: color, choices: colors, other: "a color in English, or like #ff8800", change: mine("color") }),
-      write("profile.about", "About you", "People see it in your profile, and agents read it to know who they talk to", { kind: "long", value: about ?? "", change: mine("profile") }),
+      write("profile.about", "About you", "People see it in your profile, and agents read it to know who they talk to and what you can be asked for", { kind: "long", value: about ?? "", change: mine("profile") }),
     ] },
   ];
 }
@@ -446,6 +446,7 @@ export const settingsPaths = (guri) => ({
     by: "person", params: ["code"], help: "bring back, with your recovery code, what you held before an invitation gave you another password",
     run({ code }, who) {
       guri.locks.recover(who.person, String(code), passOf(guri, who));
+      guri.chats.load();
       guri.onChange();
       return { text: "What you held is open again." };
     },
