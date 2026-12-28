@@ -25,14 +25,14 @@ const wordsOf = ([field, was]) => DOES[field]?.(was) ?? `${isEmpty(was) ? "set" 
  * @returns {{ id: number, title: string, before?: string, versions: { title: string, text: string }[], texts?: { before: string, after: string } }[]} what to show when it is opened: in `versions` what each field had, and in `texts` what is seen of a text before and after. `before` is all what it said. Without any, the title says it all
  */
 export const changesOf = (log, text, read = (one) => one) => log.map(({ at, by, was }, id) => {
-  const fields = Object.entries(was).filter(([field]) => !DOES[field] && field !== "text");
-  const after = log.slice(id + 1).find((one) => "text" in one.was)?.was.text ?? text;
+  const after = "text" in was ? log.slice(id + 1).find((one) => "text" in one.was)?.was.text ?? text : undefined;
+  const fields = Object.entries(was).filter(([field]) => !DOES[field] && !(field === "text" && after !== undefined));
   return {
     id,
     title: `${by} ${Object.entries(was).map(wordsOf).join(" and ")}, ${when(at)}`,
     before: was.text,
     versions: fields.map(([field, had]) => ({ title: fields.length > 1 ? `The ${field} before` : "Before", text: isEmpty(had) ? "It had nothing" : String(had) })),
-    ...("text" in was && { texts: { before: read(was.text ?? ""), after: read(after ?? "") } }),
+    ...(after !== undefined && { texts: { before: read(was.text ?? ""), after: read(after) } }),
   };
 }).reverse();
 
