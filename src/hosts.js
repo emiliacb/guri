@@ -22,11 +22,12 @@ const TRIES = 3; // of what is done before a computer stops
 /** @param {import("./guri.js").Guri} guri */
 export function createHosts(guri) {
   let people = new Map(); // by host
+  let absent = new Map(); // by host, what `host/<name>/missing` says
   const personOf = ({ starter, person }) => starter ?? person;
   /** @returns {Host[]} */
   const all = () => [...guri.paths.values()].filter(({ path }) => NAME.test(path)).map(({ path, title, owner, key }) => {
     const [, name] = path.match(NAME);
-    return { name, title: title ?? name, owner, people: people.get(name), missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : undefined };
+    return { name, title: title ?? name, owner, people: people.get(name), missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
   });
   const find = (name) => all().find((one) => one.name === name);
   const titleOf = (name) => find(name)?.title ?? name;
@@ -87,8 +88,8 @@ export function createHosts(guri) {
     all, of, find, titleOf, usual, check, hostOf, forChats, keepOut,
 
     async readPeople() {
-      const asked = [...guri.paths.values()].filter(({ path }) => /^host\/[^/]+\/people$/.test(path));
-      people = new Map(await Promise.all(asked.map(async ({ path, run }) => [path.split("/")[1], await run({})])));
+      const asked = async (what) => new Map(await Promise.all([...guri.paths.values()].filter(({ path }) => new RegExp(`^host/[^/]+/${what}$`).test(path)).map(async ({ path, run }) => [path.split("/")[1], await run({})])));
+      [people, absent] = await Promise.all([asked("people"), asked("missing")]);
     },
 
     /** Whether there is one where a whole turn can run. */

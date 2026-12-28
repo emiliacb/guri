@@ -28,7 +28,7 @@ const DELETED = "the one before was deleted, with its files";
  * @type {Map<string, { last: Promise<any>, running: number, idle?: any, stopsAt?: number, gone?: string, now?: { state: string, at: number, text?: string } }>}
  */
 const containers = new Map();
-const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
+export const settingsOf = ({ settings }) => ({ ...SETTINGS, ...settings });
 
 /** The place of a container in containers.json: the channel by its id, because its name can change. */
 function keyOf({ bot, channel, starter, person }) {
@@ -224,10 +224,16 @@ export function list(_, who) {
   });
 }
 
+/** Why `program` cannot have containers in this computer, with what to do, or nothing if it can. */
+export const lacks = (program) => Bun.which(program) ? undefined : `${program} is not installed: install Docker, Podman or the container of Apple, and name it in "program" if it is not docker`;
+
+/** host/containers/missing */
+export const missingHere = (_, who) => lacks(settingsOf(who).program);
+
 /** host/containers/status. To run in a container that is on does not count as use of it. */
 export async function status({ load }, who) {
   const { program, image, idle_seconds: idle } = settingsOf(who);
-  const missing = Bun.which(program) ? undefined : `${program} is not installed in the gateway computer`;
+  const missing = lacks(program);
   const places = [{ missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
   if (!load || missing) return { places };
   const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {

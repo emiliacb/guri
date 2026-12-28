@@ -431,7 +431,12 @@ export function createApp(where, { state, quit }) {
     /** @returns {Promise<boolean | void>} when it was attended, and false if there is no gateway, so the screen keeps what was written */
     send: (text, channel, quoted) => {
       const before = moves;
-      const host = app.host(channel) && state.hosts[channel];
+      let host = app.host(channel) && state.hosts[channel];
+      const gone = host && host !== "auto" && !app.me().hosts.some(({ name, missing }) => name === host && !missing);
+      if (gone) {
+        tell(`${app.host(channel).title} cannot be used now, so this is Auto again`);
+        host = state.hosts[channel] = "auto";
+      }
       return turn = turn.then(() => submit(text, channel, before, quoted, host));
     },
   };
