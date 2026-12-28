@@ -207,11 +207,23 @@ test("the key of a channel changes when a person leaves it, and nobody leaves on
   expect(guri.find("c.path = 'trips'").at(-1).content.text).toBe("ana left.");
 });
 
+test("a guest who leaves a channel keeps the keys of their private conversations, which they read when they are a member again", async () => {
+  const root = guri.channelId("ana/emilia");
+  await emilia.ask(`PUT /channels/${guri.channelId("trips")}/members/ana`);
+  await emilia.ask("PUT /agents/ana/role", { role: "guest" });
+  expect([guri.isIn("ana", "trips"), guri.locks.rowOf("ana").keys[guri.channelId("trips")]]).toEqual([false, undefined]);
+  await emilia.ask(`PUT /channels/${guri.channelId("trips")}/members/ana`);
+  await emilia.ask(`DELETE /channels/${guri.channelId("trips")}/members/ana`);
+  expect([guri.isIn("ana", "ana/emilia"), guri.locks.rowOf("ana").keys[root] !== undefined, guri.locks.rowOf("ana").keys[guri.channelId("trips")]]).toEqual([false, true, undefined]);
+  await emilia.ask("PUT /agents/ana/role", { role: "member" });
+  expect(guri.isIn("ana", "ana/emilia")).toBe(true);
+});
+
 test("who loses their access holds nothing, and who comes back with another password is named in the channel", async () => {
   const root = guri.channelId("ana/emilia");
   const had = Buffer.from(guri.locks.open.get(root));
   const hers = (await options(emilia, "people")).find(({ name }) => name === "people").items.find(({ name }) => name === "ana").options;
-  expect(hers.map(({ confirm }) => confirm)).toEqual([expect.stringContaining("without one it is lost"), expect.stringContaining("without one it is lost")]);
+  expect(hers.slice(1).map(({ confirm }) => confirm)).toEqual([expect.stringContaining("without one it is lost"), expect.stringContaining("without one it is lost")]);
   await emilia.ask("DELETE /agents/ana/password");
   expect(guri.locks.rowOf("ana").keys).toEqual({});
   expect(guri.locks.open.get(root)).not.toEqual(had);

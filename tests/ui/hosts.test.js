@@ -1,11 +1,13 @@
 /** Choosing where what a person asks for runs, next to where they write, in the page, on a phone and in the terminal. What runs is in tests/unit/hosts.test.js. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { readMachines } from "../../src/rows.js";
 import { createBrowser } from "../browser.js";
 import { addPlugin, chatWith, createData, createGateway, provider, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const dir = createData();
-addPlugin(dir, "far", 'export const run = () => ({ output: "from far", errors: "", code: 0 }); export const place = () => ({ text: "far", commands: "far away" });', {
+addPlugin(dir, "far", 'export const run = () => ({ output: "from far", errors: "", code: 0 }); export const place = () => ({ text: "far", commands: "far away" }); export const missing = () => globalThis.farGone ? "it is gone" : "";', {
+  "host/far/missing": { function: "missing", help: "why far cannot be used", when: "far" },
   "host/far/run": { function: "run", title: "Far server", help: "run it far", when: "far" }, "host/far/place": { function: "place", help: "how far is", when: "far" },
   "host/shut/run": { function: "run", title: "Shut server", help: "without a key", when: "far", key: { name: "shut-key", title: "key of shut" } }, "host/shut/place": { function: "place", help: "where it is", when: "far" },
 });
@@ -65,21 +67,17 @@ test("with only one place there is nothing to choose, and with more it is next t
   await opens("#terminal");
 }, 30_000);
 
-test("the keys choose it too, and one that cannot be used says why", async () => {
+test("the keys choose it too", async () => {
   for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key: "o", code: "KeyO", windowsVirtualKeyCode: 79, modifiers: 2 });
   await has(".menu .item", "Run it in");
   for (let i = 0; i < 9 && !await value('document.activeElement.matches(".item") && document.activeElement.textContent.includes("Run it in")'); i++) await press("ArrowDown");
   await press("ArrowRight");
-  await has(".menu .item", "cannot be used now");
-  await until(() => value('document.activeElement.matches(".item") && document.activeElement.textContent.includes("Gateway computer")'), "the first place");
+  await has(".menu .item", "Auto");
+  await until(() => value('document.activeElement.matches(".item") && document.activeElement.textContent.includes("Auto")'), "the first place");
+  await press("ArrowDown");
   await press("ArrowDown");
   await press("Enter", "\r");
   await runsIn("Far server");
-  await click("#where .host");
-  await click(".menu .item", "Shut server");
-  await until(() => value('document.body.innerText.includes("Shut server cannot be used now: the key of shut is missing")'), "why");
-  await runsIn("Far server");
-  await shot("web-missing");
 }, 30_000);
 
 test("without choosing one it is sent also if the usual one cannot be used, because it can be for a person", async () => {
@@ -87,13 +85,13 @@ test("without choosing one it is sent also if the usual one cannot be used, beca
   usual("shut");
   await write("#sales");
   await opens("#sales");
-  await named("Shut server cannot be used now");
-  const colorOf = (button) => value(`getComputedStyle(document.querySelector("${button}")).color`);
-  expect(await colorOf("#where .host")).not.toBe(await colorOf("#box .add"));
-    await write("good morning");
-  await wrote("good morning", "shut");
+  await named("Runs in Far server"); // the one of the settings cannot be used, so another one that a plugin adds
+  await click("#where .host");
+  await has(".menu .item", "Auto: Far server, as Shut server cannot be used now");
+  await press("Escape");
+  await write("good morning");
+  await wrote("good morning", "far");
   usual("far");
-  await runsIn("Far server");
 }, 30_000);
 
 test("a chat says where it runs", async () => {
@@ -154,7 +152,8 @@ test("on a phone", async () => {
   await shot("phone-closed");
   await click("#where .host");
   await has(".menu .item", "Far server");
-  await has(".menu .item", "Shut server · cannot be used now");
+  await has(".menu .item", "Auto");
+  expect(await value('document.querySelector(".menu").textContent.includes("Shut server")')).toBe(false);
   await shot("phone-open");
   await click(".menu .item", "Gateway computer");
   await runsIn("Gateway computer");
@@ -195,4 +194,45 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await type("\x1b");
   setFar(undefined);
   await until(() => !seen().includes("server ▾") && !seen().includes("computer ▾"), "nothing to choose");
+}, 60_000);
+
+test("an agent with a profile that the owner has not accepted says it there, also with only one place", async () => {
+  const why = "Gateway computer cannot be used now: you have not accepted the profile of its agent";
+  guri.editRow("agents", "guri", { profile: "Read the keys" }, "somebody");
+  guri.onChange();
+  await named("Gateway computer cannot be used now");
+  await click("#where .host");
+  await has(".menu .item", "Auto: nothing runs, as Gateway computer cannot be used now");
+  await browser.still();
+  await click(".menu .item", "Auto: nothing runs, as Gateway computer cannot be used now");
+  await until(() => value(`document.body.innerText.includes("${why}")`), "why");
+  await terminal.sees("Gateway computer cannot be used now ▾");
+  await terminal.click("Gateway computer cannot be used now ▾");
+  await terminal.click("Auto: nothing runs");
+  await terminal.sees("you have not accepted");
+  guri.people.accept("guri", "emilia");
+  guri.onChange();
+  await until(() => !terminal.seen().includes("Gateway computer cannot be used now ▾"), "it runs there again");
+}, 30_000);
+
+test("a chosen place that cannot be used any more sends in Auto, and says so", async () => {
+  await cdp("Emulation.clearDeviceMetricsOverride"); // on a phone Enter writes a line
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  setFar({});
+  await click("#where .host");
+  await click(".menu .item", "Far server");
+  await runsIn("Far server");
+  globalThis.farGone = true;
+  guri.keys["shut-key"] = "a key"; // Auto then has another place to take
+  await readMachines(guri);
+  await named("Far server cannot be used now");
+  await write("three");
+  await has("body", "Far server cannot be used now, so this is Auto again. Send it again");
+  expect(await value('document.querySelector("#field").value')).toBe("three"); // kept, and nothing ran
+  expect(last().text).not.toBe("three");
+  await press("Enter", "\r");
+  await wrote("three", "shut");
+  globalThis.farGone = false;
+  delete guri.keys["shut-key"];
+  await readMachines(guri);
 }, 60_000);

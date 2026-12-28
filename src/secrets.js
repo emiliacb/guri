@@ -11,8 +11,8 @@ export const waysOf = (paths) => paths.flatMap(({ login, path }) => login ? { na
  * @param {{ url?: string, unix?: string }} where the gateway of this screen, as connect() takes it
  */
 export function invitationOf(text, { url, unix }) {
-  if (!/#invite=/i.test(text)) return /^[\w-]{43}$/.exec(text.trim())?.[0];
-  const [, link, code] = /(https?:\/\/\S*?)#invite=([\w-]{43})(?![\w-])/i.exec(text) ?? [];
+  if (!/#invite=/i.test(text)) return /^(?:(?:guest|admin)-)?[\w-]{43}$/.exec(text.trim())?.[0];
+  const [, link, code] = /(https?:\/\/\S*?)#invite=((?:(?:guest|admin)-)?[\w-]{43})(?![\w-])/i.exec(text) ?? [];
   const origin = link && URL.parse(link)?.origin;
   if (!origin) throw new Error("That is not an invitation. Paste only its link or its code.");
   if (!unix && origin !== new URL(url).origin) throw new Error(`That link is for ${origin}. Open guri with --url ${origin}, or paste only its code.`);
