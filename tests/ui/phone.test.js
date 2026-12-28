@@ -576,4 +576,10 @@ test("a button of a page of the settings is 44 points", async () => {
   await has("#header");
 });
 
+test("what is pressed around the field is 44 points, and does not make it taller", async () => {
+  await visit("sales");
+  expect(await value('[...document.querySelectorAll("#where .place, #where .host, #box .add, #box .send")].filter((one) => one.checkVisibility()).map((one) => Math.min(one.offsetWidth, one.offsetHeight) >= 44)')).not.toContain(false);
+  expect(await value('document.querySelector("#box").offsetHeight - document.querySelector("#field").offsetHeight')).toBeLessThanOrEqual(2);
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
