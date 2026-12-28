@@ -124,6 +124,12 @@ test("the shortcuts that are used most are seen, the rest is folded, and only a 
   expect(folded((await groups(true))[2].options)).toContain("keys.next-part");
 });
 
+test("keys that a shortcut of the terminal has say so, because no other screen shows it", async () => {
+  const search = await option(ana, "keys.search");
+  await expect(change(ana, search, "main+r")).rejects.toThrow("of a shortcut of the terminal, the one that renames. Choose others, or change that one first in the settings of a terminal");
+  await expect(change(ana, search, "main+b")).rejects.toThrow("already of the one that shows or hides the left sidebar");
+});
+
 test("the sessions are a section under the profile, which says how many are open", async () => {
   expect(await option(ana, "security.sessions")).toMatchObject({ type: "text", value: String(guri.sessions.list("ana").length), to: "sessions" });
   expect((await read(ana)).find(({ name }) => name === "sessions").under).toBe("profile");

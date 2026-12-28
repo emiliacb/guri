@@ -252,6 +252,7 @@ test("a view opens from its top, also when the one before was scrolled", async (
   await click("#page .setting button", "See all");
   await has("#page h1", "Open sessions");
   expect(await value('document.querySelector("#page .page").scrollTop')).toBe(0);
+  expect(await value('document.querySelector("#page .page > .top").offsetHeight')).toBe(52);
   await size(1300);
 });
 
