@@ -16,6 +16,12 @@ export function createDrag({ navigation }) {
   let dragged; // with the one that it is `over`: the id of a row, because others can come before it, the number of a column, or for a part a place of a sidebar
   const { parts, moving } = navigation;
 
+  /** Whether a row that is left there is a favorite. Where Favorites is a tab of the part that has the row, only its title is for that, and the rest puts the row in order. */
+  function isFavoring({ where, id }, below, ids = []) {
+    const own = navigation.sidebar(where).groups.find(({ rows }) => rows.some((row) => row.id === id));
+    return ids.includes("favorites") && (!own?.ids.includes("favorites") || moving.isOver() || below?.row?.of === "favorites");
+  }
+
   /** The part that is taken, with what targetOf() says of where it is now. Its plugin can go off in the middle. */
   function part() {
     const carried = dragged?.part && parts.carried();
@@ -25,7 +31,7 @@ export function createDrag({ navigation }) {
   return {
     /** What a side, or the center, has to draw of it. */
     in(where) {
-      if (dragged?.favors) return { id: dragged.id, over: dragged.line?.where === where ? dragged.line.id : undefined };
+      if (dragged?.favors) return { id: dragged.id, wasPart: dragged.wasPart, over: dragged.line?.where === where ? dragged.line.id : undefined };
       return dragged?.where === where ? dragged : undefined;
     },
     /** What leaving a row there does to the favorites. */
@@ -45,7 +51,7 @@ export function createDrag({ navigation }) {
         if (dragged?.part) parts.leave(true);
         if (!dragged?.favors) moving.take(taken.row);
         moving.over();
-        dragged = { ...taken, part: undefined, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
+        dragged = { ...taken, part: undefined, favors: true, wasPart: true, line: below?.row?.apart === "favorite" ? below : undefined };
         return;
       }
       if (taken.part) {
@@ -56,7 +62,7 @@ export function createDrag({ navigation }) {
       }
       if (!dragged && taken.where !== "center") moving.take(taken.row);
       const isFavorite = taken.where !== "center" && taken.row.apart === "favorite";
-      if (taken.where !== "center" && !isFavorite && place?.ids?.includes("favorites")) {
+      if (taken.where !== "center" && !isFavorite && isFavoring(taken, below, place?.ids)) {
         moving.over();
         dragged = { ...taken, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
         return;

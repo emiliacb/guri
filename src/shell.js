@@ -47,13 +47,3 @@ export function scriptOf({ command, input, seconds, maxChars, home, under }, pla
 
 /** What a program returned, which was `stopped` if it took all its time. @returns {import("./gateway.js").Ran} */
 export const ranOf = (ran, code, began, seconds) => ({ ...ran, ...((code ?? KILLED) === KILLED && Date.now() - began >= seconds * 1_000 - LATE_MS ? { stopped: seconds } : { code: code ?? KILLED }) });
-
-/** Gives whole lines of a text that comes in pieces. */
-export function linesTo(heard) {
-  let rest = "";
-  return (text) => {
-    const lines = (rest + text).split("\n");
-    rest = lines.pop();
-    lines.forEach((line) => heard(line));
-  };
-}

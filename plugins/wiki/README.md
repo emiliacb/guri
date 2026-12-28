@@ -11,6 +11,6 @@ Pages that people and agents write together. The link Wiki opens them.
 - The agents find, read and save the pages from any conversation, and only the ones that everybody there can read.
 - A page is archived, and brought back, from its options. An archived one and the ones inside it are not in the pages, the search or the links, and the list of the pages has them at its end.
 - A person deletes a page from its options, after a confirmation. Its text and all its versions go, and cannot be brought back. The pages inside it go one level up. An agent cannot delete one.
-- The link Wiki opens the list of the pages, and a new wiki has none. Below the list of the pages are the last ones that you opened and the last ones that somebody changed.
+- The link Wiki, and its name in the top bar, open its start: the last pages that you opened and the last ones that somebody changed. It is no page, so there is nothing to edit in it. A new wiki has no pages, and there is what makes the first one.
 - A page is a channel inside `#wiki`, which is not a page and is not shown, and its text is one message there, so there is nothing else to keep. What is written in the channel in another way goes below the text, until somebody saves the page.
 - With the plugin off the pages are channels like the others.

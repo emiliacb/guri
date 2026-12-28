@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync 
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
-import { PASSWORD, ROOT, addPlugin, close, createData, createGuri, newPort, until } from "../setup.js";
+import { PASSWORD, ROOT, addPlugin, close, createData, createGuri, newPort, turnOffMachine, until } from "../setup.js";
 
 // A copy of guri, because these tests change its code.
 const code = newFolder();
@@ -45,6 +45,7 @@ beforeAll(async () => {
     return { content: [{ type: "tool_use", id: "call_1", name: "call", input: { path: "GET /channels" } }], stop: "tool_use" };
   };`, { "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"] } });
   close(createGuri(dir));
+  turnOffMachine(dir);
   // Never the port of the real one, or it would take it while that one is opening again.
   gateway = Bun.spawn([process.execPath, "--preload", ORPHAN, main, "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}` } });
   for (const stream of [gateway.stdout, gateway.stderr]) void (async () => { for await (const part of stream) printed += new TextDecoder().decode(part); })();

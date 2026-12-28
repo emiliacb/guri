@@ -246,7 +246,8 @@ impl Places {
         let joins = |id: &str| self.groups.iter().flat_map(|group| &group.heads).any(|head| string(head, "id") == id && crate::draw::is(head, "joins"));
         let is_link = |ids: &Vec<&str>| self.part_of(ids[0]).is_some_and(|part| !part.group.titled);
         let links = rest.iter().filter(|ids| is_link(ids)).count();
-        let is_last = |i: usize, bottom: f32| side == 0 && i == links && at < bottom + if i > 0 { (SPACE + AIR + ROW) / 2.0 } else { ROW / 4.0 };
+        let over = if links > 0 { SPACE + AIR } else if aim.is_some_and(|(to, ..)| to.link) { AIR } else { 0.0 };
+        let is_last = |i: usize, bottom: f32| side == 0 && i == links && at < bottom + (over + ROW) / 2.0; // where the row in the hand goes past the divider, which is under its place while it is a link
         let (mut y, mut before): (f32, Option<bool>) = (0.0, None);
         for (i, ids) in rest.iter().enumerate() {
             let Some(part) = self.part_of(ids[0]) else { continue };

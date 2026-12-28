@@ -108,4 +108,24 @@ test("the button that closes the right sidebar over the conversation is in the l
   expect(faces.right).toBeLessThanOrEqual(hides.left);
 });
 
+test("that button is in the line of the first title when the agents have one, and what the title has is beside it", async () => {
+  const boxes = () => value(`[".hide", ".part-top.first .part-tabs", ".part-top.first .part-more"].map((one) => { const { left, right, top, bottom } = document.querySelector("#right " + one).getBoundingClientRect(); return { left, right, middle: (top + bottom) / 2 }; })`);
+  const isBeside = async () => {
+    await still();
+    const [hides, ...rest] = await boxes();
+    for (const { middle, right } of rest) {
+      expect(Math.abs(middle - hides.middle)).toBeLessThanOrEqual(2);
+      expect(right).toBeLessThanOrEqual(hides.left);
+    }
+  };
+  await guri.call("PATCH /sidebars", { part: "favorites", side: "right", before: null }, { person: "emilia" });
+  await until(() => value('document.querySelectorAll("#right .part-top:not(.bare)").length === 2'), "both have a title");
+  await isBeside();
+  for (const part of ["favorites", "channels", "direct"]) await guri.call("PATCH /sidebars", { part, with: "agents" }, { person: "emilia" });
+  await until(() => value('document.querySelectorAll("#right .part-tab").length === 4'), "they are together");
+  await isBeside();
+  await click("#right .hide");
+  await until(() => value('!document.querySelector("#right").checkVisibility()'), "it is closed");
+});
+
 test("nothing failed in the page", () => expect(errors).toEqual([]));
