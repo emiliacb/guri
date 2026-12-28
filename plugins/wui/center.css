@@ -263,6 +263,7 @@
   .linked { align-items: center; min-height: 44px; }
   .wiki header { display: contents; } /* so its buttons stay at the top, and a long title does not */
   .about { min-height: 40px; padding-top: 0; }
+  .wiki header h1 { margin-inline: var(--side); } /* the header has no box here, so its padding says nothing */
   .part .verify { margin-top: -10px; }
   .part .changed:not(.verify) { position: relative; padding-block: 6px; } /* over the room of Verify, or a tap on the end of the line verifies */
 }

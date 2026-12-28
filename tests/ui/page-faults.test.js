@@ -35,12 +35,21 @@ test("after a reload what is not saved is said to be so", async () => {
   await click(".turns button", "Cancel");
 });
 
-test("in a narrow window no format is cut", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 700, height: 700, deviceScaleFactor: 1, mobile: false });
+test("at every width the title, the bar and the text start in one column, and the formats are in one line", async () => {
   await click(".turns .mode");
   await has(".part.writable .rubric");
-  const [over, outside] = await value('(() => { const bar = document.querySelector(".page-bar"); const row = bar.querySelector(".formats"); const box = bar.getBoundingClientRect(); return [row.scrollWidth - row.clientWidth, box.left < 0 || box.right > innerWidth]; })()');
-  expect([over, outside]).toEqual([0, false]);
+  for (const [width, height, mobile] of [[1440, 900], [1024, 700], [700, 700], [390, 760, true]]) {
+    await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: Boolean(mobile) });
+    await Bun.sleep(300);
+    const measure = () => value('(() => { const x = (s) => Math.round(document.querySelector(s).getBoundingClientRect().x); const row = document.querySelector(".page-bar .formats"); const seen = [...row.querySelectorAll("button")].filter((one) => one.checkVisibility()); return [x(".wiki h1"), x(".writer > .rubric > div > div"), document.querySelector(".page-bar").checkVisibility() && x(".kind"), new Set(seen.map((one) => Math.round(one.getBoundingClientRect().y))).size, row.scrollWidth - row.clientWidth]; })()');
+    const [title, text, kind, lines, over] = await measure();
+    expect([width, title - text]).toEqual([width, 0]);
+    if (mobile) continue; // its formats are over the keyboard, in a line that is scrolled
+    expect([width, Math.abs(kind - text) <= 10, lines, over]).toEqual([width, true, 1, 0]);
+  }
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 700, height: 700, deviceScaleFactor: 1, mobile: false });
+  await click('.page-bar [aria-label="All the formats"]');
+  await has(".menu .item");
   expect(errors).toEqual([]);
 });
 
