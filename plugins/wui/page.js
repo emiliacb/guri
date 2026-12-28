@@ -27,6 +27,7 @@ import { imageFor, openMenu } from "./menu.js";
 import { showNotifications } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
+import { createSearch } from "./search.js";
 import { createPagePreviews } from "./previews.js";
 import { createQuestionCard } from "./question.js";
 import { createQuotingBar } from "./quoting.js";
@@ -327,14 +328,14 @@ function openChat(app) {
     openMenu("", [...images, [{ title: "Settings", image: "sliders", run: () => address.go("settings") }]], from, { from, close: focusField });
   }
 
+  const search = createSearch({ app, navigation, open: () => goTo(search.node, ""), close: focusField });
   const top = createHeader({
-    header, goal, app, navigation, presses: [filters.bar, sidebars.press],
+    header, goal, app, navigation, search, presses: [filters.bar, sidebars.press],
     on: {
       side(where, from) {
         if (sidebars[where].isEmpty()) showDoor(where, from);
         else sides.toggle(where);
       },
-      search: (from) => goTo(from, ""),
       menu(id, from) {
         showMenu("", id, from, from, { rename: () => top.rename(id) });
       },
@@ -351,7 +352,7 @@ function openChat(app) {
       navigation.chooseHost();
     }, attach: editor.attach, send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
   });
-  const places = createPlaces({ app, navigation, anchor: ({ start, over }) => (!start && !over && top.find()) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
+  const places = createPlaces({ app, navigation, search, anchor: ({ start, over }) => (!start && !over && search.node.offsetWidth && search.node) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });

@@ -376,7 +376,7 @@ export function createHand({ stage, parts, sides, on }) {
     const y = middle - over + at;
     const rest = stage.inSide(side).filter(({ ids }) => ids.some((one) => one !== id));
     const links = side === "left" ? rest.filter(({ group }) => !group.titled).length : -1;
-    const isLast = (i, bottom) => i === links && y < bottom + (i ? (GAP + AIR + row) / 2 : row / 4);
+    const isLast = (i, bottom) => i === links && y < bottom + (i ? GAP + AIR + row : to.link ? AIR + row : row) / 2; // where the row in the hand goes past the divider, which is under its place while it is a link
     let top = 0;
     for (const [i, part] of rest.entries()) {
       const before = rest[i - 1];

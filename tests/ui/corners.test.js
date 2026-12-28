@@ -8,7 +8,7 @@ import { createGateway } from "../setup.js";
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri);
 const SCALE = 8;
-const NAMES = '[...document.querySelectorAll("#header button")].filter((one) => one.checkVisibility()).map((one) => one.ariaLabel ?? one.className)';
+const NAMES = '[...document.querySelectorAll("#header :is(button, .search input)")].filter((one) => one.checkVisibility()).map((one) => one.ariaLabel ?? one.className)';
 const size = (width, isPhone) => Promise.all([
   cdp("Emulation.setTouchEmulationEnabled", { enabled: isPhone }), cdp("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 1, mobile: isPhone }),
 ]);

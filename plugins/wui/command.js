@@ -34,7 +34,7 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
     input.focus({ preventScroll: true });
   });
   input.addEventListener("keydown", (event) => {
-    if (event.key === "Backspace" && !input.value && asked.pieces.length) {
+    if (event.key === "Backspace" && !input.value && asked?.pieces.length) {
       event.preventDefault();
       return navigation.drop();
     }
@@ -50,6 +50,11 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
 
   return {
     node: command,
+    clear() {
+      asked = undefined;
+      pieces.replaceChildren();
+      command.query = "";
+    },
     /** @param {{ start: string, text: string }} now what is asked for */
     update(now) {
       const { items, chosen } = navigation.drawer();
