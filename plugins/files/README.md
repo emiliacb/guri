@@ -16,6 +16,8 @@ A bucket of Cloudflare R2, or of anything with the API of S3, adds a copy of the
 
 The gateway asks for the secret access key, or reads it from `FILES_SECRET_KEY`. Keep the bucket private. The computer needs `node`.
 
+Without these settings, Files uses the bucket that another plugin offers, if there is one. **If only the gateway reaches that one, the copies go through it, slowly, and a home of more than 512 MB is not copied.** What is shared stays then in the gateway, as without a bucket.
+
 ## What is kept
 
 The last 3 copies of each computer, the last one of each of the last 7 days that have copies, and every shared file until the person stops sharing it. What only an older copy had is deleted after the next one. The last copy of a computer is never deleted, so to free the space of one that is not used any more, delete its folder in the bucket.
@@ -32,7 +34,7 @@ The copies are encrypted whole, `.env` files included, with a key that the gatew
 
 ## What is not saved
 
-Logins and caches at the top of the home, `node_modules` beside a `package.json` and Python environments that git does not keep, sockets, and what cannot be read. A home of more than 5 GB is not copied.
+Logins and caches at the top of the home, `node_modules` beside a `package.json` and Python environments that git does not keep, sockets, and what cannot be read. A home of more than 5 GB is not copied, or of 512 MB if the copies go through the gateway.
 
 ## Bringing it back
 

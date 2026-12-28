@@ -65,7 +65,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## plugins
 
-What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: boat, containers, email, files, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. `join` is for the one that was added, with the same fields as containers. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
+What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: boat, containers, email, files, own-bucket, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. `join` is for the one that was added, with the same fields as containers. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
 
 | Field | What it is |
 |---|---|
@@ -76,11 +76,15 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.containers.program` | The program of containers: `"docker"`, `podman`, `container`, or the path of one |
 | `plugins.containers.image` | What a new container is made from, `"node:24"` |
 | `plugins.containers.idle_seconds` | How long an agent does nothing before its container stops, 1800 |
-| `plugins.files.endpoint` | The address of the S3 of the bucket of the copies of the computers. It is needed |
+| `plugins.files.endpoint` | The address of the S3 of the bucket of the copies of the computers. It is needed, unless a plugin offers a bucket |
 | `plugins.files.bucket`, `plugins.files.access_key_id` | The name of the bucket, and the id of its key. They are needed |
 | `plugins.files.region` | The region of the bucket, if its S3 asks for one |
 | `plugins.files.pause` | `false` to let the programs run while a copy is read. `true` |
 | `plugins.files.seconds` | How long after a command the copy is made, 60, and 600 at most |
+| `plugins.own-bucket.program` | Garage, which has the bucket in the computer of the gateway: `"garage"`, or its path |
+| `plugins.own-bucket.port` | Where it answers, 3900, only there. It also takes the next one |
+| `plugins.own-bucket.url` | An https address where the computers of the agents reach it |
+| `plugins.own-bucket.free_gb` | How much of the disk has to be free to keep more, 5 |
 | `plugins.email.address` | The address of guri. It is needed |
 | `plugins.email.imap`, `plugins.email.smtp` | The servers that its mail arrives to and goes out from. They are needed |
 | `plugins.email.authserv` | The name of the server that checks who wrote, or a list. It is needed |
