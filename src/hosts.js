@@ -40,7 +40,18 @@ export function createHosts(guri) {
   }
 
   /**
-   * The one of a channel when nobody chooses: what the settings say, and without it a plugin goes before the computer of the gateway. If the last
+   * What Auto takes: one of a plugin that can be used, before one with no starts left, and for a whole agent one where a whole turn can run. The
+   * computer of the gateway is only for when no plugin adds a place.
+   */
+  function auto(person, path) {
+    const others = of(person).filter(({ name }) => name !== HERE);
+    const whole = guri.setting("in_machine", path) === "agent";
+    const rank = ({ name, missing }) => (missing ? 4 : 0) + (api.rooms[name]?.starts === 0 ? 2 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 1 : 0);
+    return others.toSorted((a, b) => rank(a) - rank(b))[0]?.name ?? HERE;
+  }
+
+  /**
+   * The one of a channel when nobody chooses: what the settings say, and without it what Auto takes. If the last
    * one that the person used is gone it is still that one, where nothing runs, until they choose: a plugin that is turned off moves nobody.
    */
   function usual(person, path = "/") {
@@ -48,7 +59,7 @@ export function createHosts(guri) {
     const mine = of(person);
     if (!wanted && lastOf(person) && !mine.some(({ name }) => name === lastOf(person))) return lastOf(person);
     if (wanted && (!find(wanted) || mine.some(({ name }) => name === wanted))) return wanted;
-    return mine.find(({ name }) => name !== HERE)?.name ?? HERE;
+    return auto(person, path);
   }
 
   const inChannel = (person, { id, path }) => guri.chats.hostOf(id) ?? usual(person, path);
@@ -99,7 +110,9 @@ export function createHosts(guri) {
     inChannel,
     /** Where what a person writes now runs. `name` is the one that they chose, if they did. */
     choose(name, person, channel) {
-      const host = name ? check(String(name), person) : inChannel(person, channel);
+      const picked = name === "auto" && auto(person, channel?.path);
+      // With no plugin left it is what it would be with nothing chosen, so the computer of the gateway is still chosen on purpose.
+      const host = picked ? check(picked === HERE ? usual(person, channel?.path) : picked, person) : name ? check(String(name), person) : inChannel(person, channel);
       last.set(person, host);
       return host;
     },

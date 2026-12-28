@@ -390,7 +390,8 @@ export function createApp(where, { state, quit }) {
     host(channel) {
       const { hosts = [], host: usual } = app.me();
       const there = channel == null ? usual : rows.channel.get(channel)?.host; // none where no agent is, whatever was picked
-      const name = there && (state.hosts[channel ?? ""] ?? there);
+      const picked = state.hosts[channel ?? ""];
+      const name = there && (picked && picked !== "auto" ? picked : there);
       const found = hosts.find((one) => one.name === name);
       return !name || (found && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
@@ -398,12 +399,12 @@ export function createApp(where, { state, quit }) {
     hosts(channel) {
       const now = app.host(channel);
       if (!now) return [];
-      const { hosts } = app.me();
-      return [...hosts, ...(hosts.includes(now) ? [] : [now])].map((one) => ({ title: one.missing ? `${one.title} · cannot be used now` : one.title, checked: one === now, run() {
-        if (one.missing) return tell(`${one.title} cannot be used now: ${one.missing}`);
-        state.hosts[channel ?? ""] = one.name;
+      const picked = state.hosts[channel ?? ""] ?? "auto";
+      const option = (name, title) => ({ title, checked: name === picked, run() {
+        state.hosts[channel ?? ""] = name;
         tell("");
-      } }));
+      } });
+      return [option("auto", "Auto"), ...app.me().hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
     },
     last: () => last ?? 0,
     views: () => sorted("view"),
