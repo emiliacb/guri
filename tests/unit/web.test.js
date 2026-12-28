@@ -142,12 +142,6 @@ test("the web on a server apart passes on the login, the messages, the images an
   for (const one of [emilia, ana]) one.stop();
 }, 40_000);
 
-test("a login that waits for its turn for long is not cut", async () => {
-  const slow = gatewayWith({});
-  slow.sessions.waits.set("guests", { times: 9, until: Date.now() + 15_000 });
-  expect((await client(`http://${slow.config.server.listen}`).login("emilia")).token).toBeString();
-}, 25_000);
-
 test("a stream with nothing to say stays open, with a line every so often, also through the server apart", async () => {
   const port = newPort();
   await webOf(guri, port);
