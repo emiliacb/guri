@@ -272,3 +272,16 @@ test("an agent that is not connected is as it was: what these tests look at does
   await uses([bash(`git ls-remote ${github.url}/emilia-gh/site.git; printf 'protocol=http\\nhost=x\\n\\n' | git credential fill`)], { bot: "other" });
   expect([...new Set(readFileSync(touched, "utf8").trim().split("\n"))]).toEqual(["ssh", "helper"]);
 });
+
+test("who gets the name of a person who was removed has to be let again", async () => {
+  await emilia.ask("PUT /github/apps/guri/people/ana", { on: true });
+  const asks = () => guri.call("GET /github", {}, { bot: "guri", tool: true, starter: "ana", channel: guri.enter("terminal", "emilia") });
+  const isLet = async () => (await optionsOf(emilia, "guri")).find(({ name }) => name.endsWith("people.ana")).value;
+  guri.sessions.remove("ana", "emilia");
+  await guri.sessions.setPassword("ana", { password: "another one", code: guri.sessions.invite("ana").code }, {});
+  await expect(asks()).rejects.toThrow("emilia does not let ana make guri use GitHub");
+  expect(await isLet()).toBe(false);
+  await emilia.ask("PUT /github/apps/guri/people/ana", { on: true });
+  expect(await isLet()).toBe(true);
+  await expect(asks()).rejects.not.toThrow("does not let");
+});
