@@ -47,7 +47,7 @@ const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof on
 
 /** What a computer says of its containers goes in one list with the ones of everybody, and a wrong one would break it. */
 function check(machines) {
-  if (!Array.isArray(machines) || !machines.every(isMachine)) throw new Fatal("machines has to be a list of what each container does", 400);
+  if (!Array.isArray(machines) || !machines.every(isMachine)) throw new Fatal("machines has to be a list of what each environment does", 400);
 }
 
 /** Keeps what the containers of a computer do. It is also saved, so a gateway that opens again knows which turns can be running there before the computer is back. */
@@ -75,7 +75,7 @@ export function addCode(_, { dir, person, url }) {
   const code = `${letters.slice(0, 5)}-${letters.slice(5)}`;
   codes.set(code, { dir, person, until: Date.now() + CODE_MS });
   const command = joinWith(url);
-  return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri, and docker, podman or the container of Apple: ${command}` };
+  return { code, copy: command, text: `${code} is the code, which works once, in ${CODE_MS / 60_000} minutes. It is asked for when you run this on the other computer, which needs guri, and docker, podman or the program container of Apple: ${command}` };
 }
 
 /** Whether a person can have a computer: they have access, no agent runs for a guest, and it was not given again after `time`: what an older one let them have is over. */
@@ -117,7 +117,7 @@ export async function remove({ computer: id }, who) {
   if (!found) throw new Fatal("you do not have that computer", 404);
   disconnect(who.dir, [found]);
   await changed(who);
-  return { text: `${found.name} is disconnected. The containers of the agents stay in it, with their files: guri join turns them off there as soon as it hears of this, or when it runs there again.` };
+  return { text: `${found.name} is disconnected. The environments of the agents stay in it, with their files: guri join turns them off there as soon as it hears of this, or when it runs there again.` };
 }
 
 /** person/removed */
@@ -342,5 +342,5 @@ export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ id, pe
 /** host/computer/place */
 export function placeFar(_, who) {
   const { name = "a computer" } = choose(who, keyOf(who)) ?? {};
-  return { text: describe(`in ${name}, a computer of the person`), commands: `in a container of ${who.bot}, in ${name}` };
+  return { text: describe(`in ${name}, a computer of the person`), commands: `in an environment of ${who.bot}, in ${name}` };
 }

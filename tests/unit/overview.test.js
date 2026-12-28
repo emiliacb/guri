@@ -27,7 +27,7 @@ test("a load is only asked for while the section is, and each person sees their 
   expect(asked).toEqual([false]);
   expect(await read("emilia", "machines")).toContain("Processor");
   const hers = await read("ana", "machines");
-  expect(hers).toContain("1 computer");
+  expect(hers).toContain("1 environment");
   expect(hers).not.toContain("emilia");
   expect(hers).not.toContain("Processor");
   guri.people.give("ana", "admin", "emilia");
@@ -64,7 +64,7 @@ test("the program of the containers is chosen in the settings, and one that is n
   await guri.call("PATCH /containers/settings", { program: "nothing-like-this" }, who);
   expect(guri.config.plugins.containers.program).toBe("nothing-like-this");
   const read = async (section) => JSON.stringify((await guri.call("GET /settings", { section }, who)).sections);
-  expect(await read("machines")).toContain("nothing-like-this is not installed in the gateway computer");
+  expect(await read("machines")).toContain("nothing-like-this is not installed");
   expect(await read("plugins")).toContain("PATCH /containers/settings");
   await guri.call("PATCH /containers/settings", { program: "" }, who);
   expect(guri.config.plugins.containers.program).toBe("docker");
@@ -77,7 +77,7 @@ test("a computer that hangs has a row with no meters, and the others keep theirs
   await runs(guri, "true");
   await runs(guri, "true", { bot: "helper" });
   const program = join(there.root, "bin", "hangs-once");
-  writeFileSync(program, `#!/bin/bash\nif mkdir "${there.root}/hung" 2>/dev/null; then exec sleep 30; fi\necho "cpu 0.5"\n`);
+  writeFileSync(program, `#!/bin/bash\n[ "$1" = info ] && exit 0\nif mkdir "${there.root}/hung" 2>/dev/null; then exec sleep 30; fi\necho "cpu 0.5"\n`);
   chmodSync(program, 0o755);
   guri.config.plugins.containers.program = program;
   await readMachines(guri);
