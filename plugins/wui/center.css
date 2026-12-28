@@ -224,7 +224,7 @@
 .wiki article:has(.writable) > .note-center:not(.problem) { display: none; }
 [data-by="keys"] .part.chosen:not(:focus-within) { border-radius: var(--corner-mark); outline: 2px solid var(--accent); outline-offset: 2px; }
 .page-link { display: inline; text-align: inherit; white-space: normal; border-radius: var(--corner-mark); }
-.page-link.missing { color: var(--faint); }
+.page-link.missing, :root .writer .rubric-link.rubric-missing { color: var(--faint); }
 [data-by="keys"] .page-link.chosen { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* The buttons of a page and the list of its titles stay in the corner of its place. Their edge is the one of the drawing on the right sidebar's button. */
 .corner { position: relative; z-index: 2; height: 0; }

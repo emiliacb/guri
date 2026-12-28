@@ -77,6 +77,9 @@ export function pagesOf(app) {
 
 /** Whether a link goes to a page that is not there. Until the `pages` arrive nobody knows. */
 export const isMissing = (pages, { name }) => Boolean(name && pages && !pageOf(pages, name));
+export const MISSING = "There is no page with this name. A click makes it";
+/** Where the links of a text go that have no page, each with what is said of it, as Rubric takes them. */
+export const missingIn = (pages, text) => new Map(linksIn(text).filter((link) => isMissing(pages, link)).map(({ to }) => [to, MISSING]));
 
 const PATH = "/links/find?q=";
 /** The plugin of Rubric that completes them. What it asks for never leaves the screen, which gives it what completeLink() says. */
