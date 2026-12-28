@@ -1,4 +1,4 @@
-// Rubric ae403653c1e87f3a598aba6b264c5a016644677a, MIT (LICENSE). Made by build.js
+// Rubric ee23bc64f8abe8be5e2ccad211fd28656282e805, MIT (LICENSE). Made by build.js
 //! What the plugins complete: it asks them for what is being written, and shows what they answer in a list beside the cursor.
 use rune::rune_json::{Value, parse_owned};
 use rune::{Align, Cx, El, Key, KeyEvent, ScrollSpec, Side, TextStyle, Tx};
@@ -43,6 +43,8 @@ struct Choice {
     title: String,
     text: String,
     insert: String,
+    /// The path that is asked with POST when it is chosen, if it has one.
+    post: String,
 }
 
 /// Adds a plugin by its manifest, in JSON, or says why it cannot be used.
@@ -77,7 +79,7 @@ fn read(answer: &str) -> Option<Answer> {
         return Some(Answer { list: choices_of(&answer)?, ..Answer::default() });
     }
     let Some(options) = answer.get("options") else {
-        let said = Choice { title: text(&answer, "title")?, text: text_or(&answer, "text", "")?, insert: String::new() };
+        let said = Choice { title: text(&answer, "title")?, text: text_or(&answer, "text", "")?, insert: String::new(), post: String::new() };
         return is_line(&said.title).then_some(()).filter(|_| said.text.is_empty() || is_line(&said.text)).map(|()| Answer { said: Some(said), ..Answer::default() });
     };
     let help = text_or(&answer, "help", "")?;
@@ -94,7 +96,7 @@ fn choices_of(answer: &Value) -> Option<Vec<Choice>> {
     let mut choices = Vec::new();
     for one in answer.as_array()? {
         let title = text(one, "title")?;
-        choices.push(Choice { text: text_or(one, "text", "")?, insert: text_or(one, "insert", &title)?, title });
+        choices.push(Choice { text: text_or(one, "text", "")?, insert: text_or(one, "insert", &title)?, post: text_or(one, "post", "")?, title });
     }
     let shown = Note::shown_of(choices.iter().flat_map(|choice| [&choice.title, &choice.text, &choice.insert]))?;
     choices.truncate(shown);
@@ -201,15 +203,24 @@ pub(crate) fn pressed<S: HasField>(state: &mut S, event: &KeyEvent, tx: &mut Tx)
 }
 
 fn choose<S: HasField>(state: &mut S, at: usize, tx: &mut Tx) {
+    let mut post = String::new();
     edit(state, tx, |field, tx| {
         let options = &mut field.options;
         let (Some((plugin, _)), true) = (&options.asked, at < options.list.len()) else { return false };
-        let insert = options.list.swap_remove(at).insert;
-        field.note.choose(&options.plugins[*plugin], &insert);
+        let chosen = options.list.swap_remove(at);
+        post = chosen.post;
+        field.note.choose(&options.plugins[*plugin], &chosen.insert);
         options.shut();
         field.changed(tx);
         true
     });
+    if !post.is_empty() {
+        let options = &mut state.field_mut().options;
+        options.number += 1; // what it answers is of no question
+        let number = options.number;
+        options.number += 1;
+        state.request(number, "POST", &post, "", tx);
+    }
 }
 
 /// Whether a list or what an answer says is seen, which has Enter, Tab, Escape and the arrows before the app.
