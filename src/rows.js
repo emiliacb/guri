@@ -29,7 +29,8 @@ const HIDDEN = ["sent", "start", "via", "blocks", "began", "inside", "call", "re
 function shownOf(guri, content, reads) {
   if (content.closed) return { text: CLOSED, system: true };
   const images = sizesIn(content.text, guri.images);
-  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(Object.keys(images).length && { images }) };
+  const { answer } = content.offer ?? {};
+  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, reads) }), ...(answer && !reads(answer.channel) && { offer: { ...content.offer, answer: { ...answer, channel: undefined } } }), ...(Object.keys(images).length && { images }) };
 }
 
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
