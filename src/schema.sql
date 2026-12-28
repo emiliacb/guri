@@ -138,6 +138,7 @@ CREATE TABLE IF NOT EXISTS messages (
   --   {"text": "hello"}                                         what somebody said
   --   {"text": "@helper look for it", "sent": true, "asked": 8}  what a bot wrote in another channel, with the id of the message that made it do it
   --   {"text": "and the dates?", "quote": 7}                    what a person answered to the message 7. If that one is in another channel, this one starts a thread of it
+  --   {"text": "hello", "once": 5021738}                        with the number that its screen gave it, to know it if it comes again
   --   {"text": "opened a subchannel", "child": 9}               with the id of the channel that was created
   --   {"text": "opened a chat", "child": 31}                    the same for a chat, which is a channel with a goal where one agent works
   --   {"text": "Write the page", "sent": true, "asked": 8, "task": {"from": 4, "waits": [30]}}
@@ -178,6 +179,9 @@ CREATE TABLE IF NOT EXISTS messages (
 
 -- What people let the plugins hear is asked for each time that something changes.
 CREATE INDEX IF NOT EXISTS hears ON messages (channel) WHERE content ->> '$.hears' IS NOT NULL;
+
+-- Each message that a screen sends is looked for, in case it is already here.
+CREATE INDEX IF NOT EXISTS once ON messages (content ->> '$.once') WHERE content ->> '$.once' IS NOT NULL;
 
 -- What each person or bot has in each channel, or in 0, which is for all the ones where they have nothing seen: what was already there when they
 -- arrived is not new for them. The private conversations have no row of who is in them, because their path says it.

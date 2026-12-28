@@ -251,6 +251,7 @@ export function createChats(guri) {
 
   /** Makes a chat: a channel, with what has to be done in it. The one above has to be there. Between people, `to` is who is in charge and `offered` the bot that proposed it, if one did. With `isLinked` a message there leads to it already. */
   function start(path, author, goal, { text, from, waits = [], to, offered, isLinked, ...sent }) {
+    guri.clearSettings(path);
     // Together, so closing in the middle does not leave a channel without what has to be done in it.
     const channel = guri.db.transaction(() => {
       const id = guri.channelId(path);

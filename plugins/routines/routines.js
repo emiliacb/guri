@@ -9,6 +9,7 @@ const CHANNEL = "routines";
 const UNITS = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 };
 const UNIT_NAMES = { m: "minute", h: "hour", d: "day", w: "week" };
 const MIN_MS = 5 * UNITS.m;
+const AHEAD_MS = 5 * UNITS.m; // a clock that goes back less than this was only corrected, and does no time again
 const WAIT_MS = UNITS.m; // the longest timer: one does not count while the computer sleeps, and above 24.8 days it ends at once
 
 const lengthOf = (every) => {
@@ -58,7 +59,7 @@ export async function attend(_, { call }) {
   const times = routines.map(({ content }) => timesOf(content, now).next);
   for (const { id, content } of routines) {
     const { last } = timesOf(content, now);
-    if (last) await call("later/again", { id, since: last, name: nameOf(content.text) }).catch((error) => {
+    if (last) await call("later/again", { id, since: last, until: content.every === "once" ? undefined : now + AHEAD_MS, name: nameOf(content.text) }).catch((error) => {
       if (error.status !== 423) throw error;
       times.push(now + WAIT_MS);
     });
@@ -72,8 +73,12 @@ export async function open(_, who) {
   while (!who.signal.aborted) {
     const { promise, resolve } = Promise.withResolvers();
     waits.set(who.dir, resolve); // before it looks, so one that is saved in the middle is not missed
+    let [now, before] = [Date.now(), 0];
     const next = await attend(_, who);
-    for (let woken = false; !woken && Date.now() < next;) woken = await Promise.race([promise, Bun.sleep(Math.min(next - Date.now(), WAIT_MS))]);
+    while (now >= before && now < next) { // if the clock goes back, `next` can be far away
+      if (await Promise.race([promise, Bun.sleep(Math.min(next - now, WAIT_MS))])) break;
+      [now, before] = [Date.now(), now];
+    }
   }
 }
 
@@ -186,7 +191,7 @@ export async function change({ id, text, first, every: written, paused, who: doe
 /** POST /routines/:id/runs */
 export async function run({ id }, who) {
   const { content } = await find(id, who);
-  const { done } = await who.call("later/again", { id: Number(id), since: Date.now() + 1, name: nameOf(content.text) });
+  const { done } = await who.call("later/again", { id: Number(id), since: Date.now() + 1, until: 0, name: nameOf(content.text) });
   if (!done) throw new Fatal("it was not written: the last time is still being answered", 409);
   return {};
 }
