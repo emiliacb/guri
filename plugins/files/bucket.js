@@ -3,7 +3,7 @@
  * It is read with a link that lasts an hour, and whoever has the link can read it.
  */
 import { randomBytes } from "node:crypto";
-import { bucketFor, bucketOf, filesOf, inMachine, listed } from "./files.js";
+import { FULL, bucketFor, bucketOf, filesOf, inMachine, listed } from "./files.js";
 import { isId } from "./folder.js";
 import { placeOf } from "./owners.js";
 
@@ -19,7 +19,7 @@ async function sharesOf(who) {
 const DOES = {
   async add({ path, name, limit }, who) {
     const { found, far, folder } = await sharesOf(who);
-    if (found.full) throw new Error("the disk of the bucket is almost full");
+    if (found.full) throw new Error(FULL);
     const key = `${folder}${randomBytes(8).toString("hex")}/${who.bot}/${name}`;
     const run = (program) => who.call("program/run", program);
     await run({ command: ["true"], seconds: 60 }); // a new computer gets its files first

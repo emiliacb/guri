@@ -40,4 +40,4 @@ A guri that starts from zero leaves the whole folder in its copy, and makes a ne
 
 ## Trying it for real
 
-`tests/real/own-bucket.sh` does it in a Linux with docker, bun and curl: it downloads a fixed version of Garage, and says its checksum.
+`tests/real/own-bucket.sh` does it in a Linux with docker, bun and curl: it downloads a fixed version of Garage, and runs it only if its checksum is the one that `GARAGE_SHA256` says, because its site gives none.

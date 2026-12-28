@@ -101,7 +101,7 @@ function pause() {
  * Reads what changed while the programs go on, and then, with them stopped, what changed meanwhile: they stop only for a moment. It writes to
  * files of its own, which it sends after, or leaves there for the gateway to take if it gets no addresses.
  */
-async function copy({ id, last, key, part, limit, put, indexPut, pause: stops }) {
+async function copy({ id, last, key, part, limit, put, indexPut, full, pause: stops }) {
   if (!fs.existsSync(READY)) throw new Error("the files of this computer are not back yet");
   const temp = OUT;
   const most = 2 * Math.ceil(limit / part);
@@ -159,6 +159,7 @@ async function copy({ id, last, key, part, limit, put, indexPut, pause: stops })
 
     const listed = JSON.stringify(files);
     if (before.id === last && listed === JSON.stringify(before.files)) return { same: true };
+    if (full) throw new Error("the disk of the bucket is almost full");
     const sent = async (url, bytes) => {
       if (url) await ask(url, { method: "PUT", body: bytes });
       return { size: bytes.length, md5: createHash("md5").update(bytes).digest("hex") };
@@ -204,7 +205,10 @@ const partAt = async (url, name) => url ? ask(url) : fs.readFileSync(join(IN, na
 
 /** The parts that back() is going to ask for, for the gateway to hand them over. */
 async function wants({ record, skel }) {
-  if (fs.existsSync(READY)) return { wants: [] };
+  if (fs.existsSync(READY)) {
+    fs.rmSync(IN, { recursive: true, force: true });
+    return { wants: [] };
+  }
   const names = new Set();
   for (const one of await indexOf(record)) {
     if (one.type !== "f" || !one.size || stays(one, statOf(one.path), skel)) continue;

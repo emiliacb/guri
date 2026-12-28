@@ -19,6 +19,7 @@ const KEPT = 3; // the last copies of each computer
 const DAYS = 7; // and the last one of each of the last days that have copies
 const COPY_AFTER_S = 60;
 const COPY_AFTER_MOST_S = 600; // the pass of pass/keep ends after 15 minutes
+export const FULL = "the disk of the bucket is almost full";
 const NEW = "guri-files: this computer is new";
 const GUARD = ["/bin/bash", "-c", `[ -e "$HOME/.guri-files/ready" ] || { echo "${NEW}"; exit 97; }; exec "$@"`, "files"];
 /** Of each computer: its copies and returns go one after another, `waits` if a copy will be made, and `said` is the last thing that its person was told. */
@@ -133,9 +134,16 @@ export function filesOf({ settings, key, dir, url, full, run, part = PART, limit
   const addressOf = (name, method) => far?.presign(name, { method, expiresIn: ADDRESS_S });
   const partsOf = (pack, count, method) => far && Array.from({ length: count }, (_, n) => addressOf(`${pack.name}/${n}`, method));
 
+  /** Deletes what arrived of a copy that will not have a record, or a computer could fill the bucket with them. */
+  async function discard(pack, index) {
+    try {
+      for (const { key } of await listed({ s3, soon }, `${pack.name}/`)) await soon(s3.delete(key));
+      await soon(s3.delete(index));
+    } catch {} // the bucket fails, and why the copy failed is what its person has to read
+  }
+
   /** @returns {Promise<object | undefined>} the record of the copy, or nothing if nothing changed */
   async function copy(who) {
-    if (full) throw new Error("the disk of the bucket is almost full");
     await check();
     const last = (await recordsOf(who)).at(-1);
     const before = last ? await read(last) : undefined;
@@ -145,16 +153,27 @@ export function filesOf({ settings, key, dir, url, full, run, part = PART, limit
     const pack = { name: `${folderOf(who)}/packs/${id}`, key: newKey() };
     const index = `${folderOf(who)}/index/${id}`;
     const most = 2 * Math.ceil(limit / part);
-    const done = await machine("copy", { id, last: before?.id ?? "", key: pack.key, part, limit, pause, put: partsOf(pack, most, "PUT"), indexPut: addressOf(index, "PUT") });
-    if (done.same) return;
-    if (!far) await takeCopy({ machine, write: (name, bytes) => soon(s3.write(name, bytes)), done, pack, index, part, most });
+    let packs;
+    try {
+      const done = await machine("copy", { id, last: before?.id ?? "", key: pack.key, part, limit, pause, full, put: full ? undefined : partsOf(pack, most, "PUT"), indexPut: full ? undefined : addressOf(index, "PUT") });
+      if (done.same) {
+        if (far && !full) await discard(pack, index); // it had the addresses, and what it says is not believed
+        return;
+      }
+      if (full) throw new Error(FULL);
+      if (!far) await takeCopy({ machine, write: (name, bytes) => soon(s3.write(name, bytes)), done, pack, index, part, most });
 
-    for (const [name, { size, md5 }] of [...done.parts.map((one, n) => [`${pack.name}/${n}`, one]), [index, done.index]]) {
-      const there = await soon(s3.stat(name));
-      if (there.size !== size || there.etag.replaceAll('"', "") !== md5) throw new Error("a part of the copy did not arrive whole");
+      for (const [name, { size, md5 }] of [...done.parts.map((one, n) => [`${pack.name}/${n}`, one]), [index, done.index]]) {
+        const there = await soon(s3.stat(name));
+        if (there.size !== size || there.etag.replaceAll('"', "") !== md5) throw new Error("a part of the copy did not arrive whole");
+      }
+      packs = Object.fromEntries(done.packs.map((one) => [one, one === id ? { ...pack, parts: done.parts.length } : before?.packs[one]]));
+      if (Object.values(packs).includes(undefined)) throw new Error("the computer names a copy that is not there");
+    } catch (error) {
+      await discard(pack, index);
+      throw error;
     }
-    const packs = Object.fromEntries(done.packs.map((one) => [one, one === id ? { ...pack, parts: done.parts.length } : before?.packs[one]]));
-    if (Object.values(packs).includes(undefined)) throw new Error("the computer names a copy that is not there");
+    // Out of there: a record that says that it failed can have arrived, and it needs its parts.
     const record = { id, part, index: { name: index, key: pack.key }, packs };
     await write(`${folderOf(who)}/records/${id}`, record);
     await forget(who, `${folderOf(who)}/records/${id}`).catch(() => {}); // the copy is made; the next one tries again

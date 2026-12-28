@@ -76,6 +76,7 @@ function writeConfig(dir, port) {
 data_dir = ${text(join(folderOf(dir), "data"))}
 db_engine = "sqlite"
 metadata_fsync = true
+data_fsync = true
 replication_factor = 1
 rpc_bind_addr = "127.0.0.1:${port + 1}"
 rpc_public_addr = "127.0.0.1:${port + 1}"
