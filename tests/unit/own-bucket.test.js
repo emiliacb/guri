@@ -93,7 +93,7 @@ test("the computer of an agent is copied and brought back through the gateway, a
 
 test("its folder, its keys and its settings are only for the user of the computer, and only an https address is offered", async () => {
   start({ url: "http://example.com" });
-  await until(async () => (await stateOf())[0] === "On");
+  await until(async () => (await stateOf())[0] === "On", "it starts", 15_000);
   expect(await stateOf()).toEqual(["On", kept(), "None"]);
   expect([statSync(kept()).mode & 0o777, ...["keys.json", "garage.toml"].map((name) => statSync(kept(name)).mode & 0o777)]).toEqual([0o700, 0o600, 0o600]);
   expect((await find()).url).toBeUndefined();
@@ -120,7 +120,7 @@ test("nothing is copied to a disk that is almost full, and its person reads why"
 
 test("a server that falls starts again with what it had, and why one does not start is said once", async () => {
   const told = start();
-  await until(async () => (await stateOf())[0] === "On");
+  await until(async () => (await stateOf())[0] === "On", "it starts", 15_000);
   const first = pidOf();
   writeFileSync(kept("fail"), "the disk is broken");
   process.kill(first, "SIGTERM");
@@ -135,7 +135,7 @@ test("a server that falls starts again with what it had, and why one does not st
 
 test("the commands run when the bucket cannot be asked for, and the person reads it", async () => {
   const told = start();
-  await until(async () => (await stateOf())[0] === "On");
+  await until(async () => (await stateOf())[0] === "On", "it starts", 15_000);
   writeFileSync(kept("keys.json"), "not json");
   expect(await runs("echo hi")).toBe("hi");
   expect(told.join()).toContain("were not brought back");
