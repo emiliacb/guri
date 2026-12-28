@@ -13,6 +13,7 @@ import { askedIn, isCommand } from "./turns.js";
 
 const HEARD = /^message\/[^/]+\/heard$/;
 const BEFORE = 10; // the messages that it can read before the one that it hears
+const WAITING = 3; // offers of agents in a conversation that nobody answered yet
 
 /** @typedef {{ to: string, goal: string, until?: string, offered?: string, answer?: { by: string, accepted: boolean, channel?: number } }} Offer `to` is who would be in charge, `until` the deadline, `offered` the agent that offers it, if it was not a plugin, and `channel` the chat that was opened */
 
@@ -47,7 +48,8 @@ export function createOffers(guri) {
     guri.sessions.needOpen(who, bots);
     guri.needAccounts(person, bots);
     const inside = pathFrom(guri, guri.pathOf(`@${other}`, person), goal);
-    const made = guri.chats.ask(inside, person, goal, { text: goal.replace(/^\//, " /"), from: channel, offered: offer.offered, mine, place: { id: channel, path } });
+    const offered = guri.isIn(offer.to, path) ? offer.offered : undefined; // an agent can write in the chats that it offered and wait for them: not in one with somebody outside
+    const made = guri.chats.ask(inside, person, goal, { text: goal.replace(/^\//, " /"), from: channel, offered, mine, place: { id: channel, path } });
     if (offer.until) guri.editChannel(made, { deadline: offer.until }, person);
     return made;
   }
@@ -74,10 +76,14 @@ export function createOffers(guri) {
       if (!message) throw new Fatal("there is no message with that id in this conversation", 404);
       if (message.content.offer) throw new Fatal("that message has an offer already", 409);
       const name = String(to).replace(/^@/, "");
-      if (![...peopleIn(message.path), ...guri.botsIn(message.path)].includes(name)) throw new Fatal(`${name} is not in this conversation`, 400);
+      const isPrivate = tool && guri.pair(message.path)?.some((one) => one.name === who.starter);
+      const isOther = isPrivate && guri.agent(name) && !guri.agent(name).model;
+      if (!isOther && ![...peopleIn(message.path), ...guri.botsIn(message.path)].includes(name)) throw new Fatal(`${name} is not in this conversation`, 400);
       const wanted = String(goal).trim();
       if (!wanted) throw new Fatal("the goal is missing", 400);
       if (until) checkDeadline(until);
+      const waiting = () => guri.find("c.id = ? AND m.content ->> '$.offer' IS NOT NULL", channel).filter(({ content: { offer } }) => offer?.offered && !offer.answer);
+      if (tool && waiting().length >= WAITING) throw new Fatal(`${WAITING} offers of agents wait for an answer here. Wait for one before you offer another`, 429);
       guri.alter(message.id, { offer: { to: name, goal: wanted, until: until || undefined, offered: tool ? bot : undefined } });
       guri.onChange(message);
       return {};
@@ -118,7 +124,7 @@ export const offersPaths = (guri, messageOf) => ({
   "message/offer": {
     by: "plugin bot", params: ["message", "to", "goal", "until?"], tool: { params: ["message?", "to", "goal", "until?"] },
     help: "offer a task on a message of the conversation that it hears. It is only a chat that a person there can open",
-    call: "{to, goal, until?, message?}: offers a task here, which only starts if a person accepts it. to is who would do it, a person or an agent of this channel, goal what has to be true to end it, in one sentence, and until its deadline, like 2027-01-31 or 2027-01-31 18:00. message is the id of the one that it comes from, or without it the one that you answer.",
+    call: `{to, goal, until?, message?}: offers a task here, which only starts if a person accepts it. to is who would do it, a person or an agent of this channel. In a private conversation it can also be any other person: only the person you work for sees the offer, and if they accept it, the chat with the other one opens in their name. goal what has to be true to end it, in one sentence, and until its deadline, like 2027-01-31 or 2027-01-31 18:00. message is the id of the one that it comes from, or without it the one that you answer. At most ${WAITING} wait for an answer in a channel. read says if one was accepted or dismissed.`,
     run: (input, who) => guri.offers.offer(input, who),
   },
   "PUT /messages/:id/offer": {

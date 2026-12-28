@@ -314,3 +314,44 @@ test("without a plugin that hears nothing is asked of the database", async () =>
   Object.assign(guri, { sql, find });
   expect(asked).toBe(0);
 });
+
+/** What an agent gets for each offer that it makes in one turn of the conversation of emilia with it. */
+async function offers(emilia, ...inputs) {
+  provider.at["guri/emilia"] = [inputs.map((input) => ["call", { path: "message/offer", input: JSON.stringify({ to: "ana", goal: "the contract is sent", ...input }) }]), "ok"];
+  return write(emilia, "@guri", "ask them");
+}
+
+test("an agent offers to ask somebody outside of its conversation, and only learns if it was accepted", async () => {
+  const { emilia, ana } = await enter();
+  const id = await offers(emilia, { until: "2030-01-31" });
+  expect(offerOf(id)).toEqual({ to: "ana", goal: "the contract is sent", until: "2030-01-31", offered: "guri" });
+  expect(guri.channels().filter((path) => path.startsWith("ana/"))).toEqual([]);
+  await expect(ana.ask(`PUT /messages/${id}/offer`, { accept: true })).rejects.toMatchObject({ status: 403 });
+
+  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, { accept: true });
+  expect(guri.chats.rowOf(join)).toMatchObject({ agent: "ana", by: "emilia", on: "ana", offered: undefined });
+  await write(ana, join, "the price is SECRET");
+  provider.requests = [];
+  provider.at["guri/emilia"] = [[["read", {}]], "ok"];
+  await write(emilia, "@guri", "what did they say?");
+  expect(JSON.stringify(provider.requests)).toContain("guri offered ana a task here: accepted");
+  expect(JSON.stringify(provider.requests)).not.toContain("SECRET");
+});
+
+test("an agent offers outside only in a private conversation, and only to a person", async () => {
+  const { emilia } = await enter();
+  guri.saveAgent({ name: "helper", model: "sonnet", password: null });
+  const other = await offers(emilia, { to: "helper" }, { to: "nobody" });
+  provider.at.terminal = [[["call", { path: "message/offer", input: JSON.stringify({ to: "leo", goal: "g" }) }]], "ok"];
+  const common = await write(emilia, "terminal", "@guri ask leo");
+  expect([offerOf(other), offerOf(common)]).toEqual([undefined, undefined]);
+});
+
+test("only a few offers of an agent wait for an answer at the same time", async () => {
+  const { emilia } = await enter();
+  const ids = [];
+  for (let i = 0; i < 4; i++) ids.push(await offers(emilia, {}));
+  expect(ids.map((id) => Boolean(offerOf(id)))).toEqual([true, true, true, false]);
+  await emilia.ask(`PUT /messages/${ids[0]}/offer`, { accept: false });
+  expect(offerOf(await offers(emilia, {}))).toBeDefined();
+});
