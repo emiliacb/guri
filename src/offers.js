@@ -43,7 +43,7 @@ export function createOffers(guri) {
     const yeses = yesesIn(channel, plugin);
     if (!yeses.length) return undefined;
     const path = guri.channelPath(channel);
-    const isAlone = guri.pair(path)?.some(({ model, password }) => !model && !password); // the other one lost their access
+    const isAlone = guri.pair(path)?.some(({ name, model, password }) => !model && (!password || guri.people.isGuest(name))); // the other one cannot read it anymore
     return !isAlone && yeses.length === peopleIn(path).length ? Math.max(...yeses.map(({ id }) => id)) : undefined;
   }
 
@@ -67,7 +67,8 @@ export function createOffers(guri) {
     const { goal } = offer;
     const { person } = who;
     const mine = offer.to === person;
-    const other = mine ? guri.pair(path)?.find(({ name, model }) => !model && name !== person)?.name ?? (isPerson ? author : person) : offer.to;
+    const asks = guri.pair(path)?.find(({ name, model }) => !model && name !== person)?.name ?? (isPerson ? author : person);
+    const other = !mine ? offer.to : guri.people.isGuest(asks) ? person : asks; // a guest is in no chat with another person
     if (![...peopleIn(path), ...guri.botsIn(path)].includes(other)) throw new Fatal(`${other} is not in this conversation anymore`, 409);
     const bots = guri.agent(other).model ? [other] : [];
     guri.sessions.needOpen(who, bots);
