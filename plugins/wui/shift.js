@@ -62,19 +62,18 @@ export function createShift({ navigation, stage, rowsOf, on }) {
     on.draw(); // Favorites comes, if it was hidden
   }
 
-  /** The list that is under the mouse where the row can be left, with its rows. */
+  /** The list that is under the mouse where the row can be left, with its rows. Any other place of a sidebar takes a favorite out, and has no rows. */
   function listAt(x, y) {
-    const isOver = (part) => {
-      const { left, right, top, bottom } = part.node.getBoundingClientRect();
-      return stage.sides[part.side].isSeen && x >= left && x <= right && y >= top && y <= bottom;
-    };
+    const isIn = ({ left, right, top, bottom }) => x >= left && x <= right && y >= top && y <= bottom;
+    const isOver = (part) => stage.sides[part.side].isSeen && isIn(part.node.getBoundingClientRect());
     const favorites = stage.partOf("favorites");
     if (favorites && isOver(favorites)) {
       if (moving.over()) on.draw();
       return { isFavorites: true, all: favoriteRows(stage) };
     }
     const own = stage.parts.find(({ content }) => content.contains(carried.list));
-    return own && isOver(own) ? { all: canStay(carried.list, carried.row) } : undefined;
+    if (own && isOver(own)) return { all: canStay(carried.list, carried.row) };
+    return ["left", "right"].some((side) => stage.sides[side].isSeen && isIn(document.getElementById(side).getBoundingClientRect())) ? { all: [] } : undefined;
   }
 
   function move(x, y) {
@@ -108,7 +107,7 @@ export function createShift({ navigation, stage, rowsOf, on }) {
     }
     if (isLeft && to?.isSame) moving.leave();
     else if (isLeft && to?.isFavorites) moving.leave({ before: to.next?.row.channel ?? null });
-    else moving.leave({ out: isLeft });
+    else moving.leave({ out: isLeft && Boolean(to) });
     const lands = copy.animate([{ transform: copy.style.transform }, { transform: goes, opacity: 0.4 }], { duration: isCalm() ? 0 : LANDS_MS, easing: "ease-out" });
     lands.onfinish = () => copy.remove();
     on.redraw();

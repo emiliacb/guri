@@ -55,7 +55,7 @@ export function createDrag({ navigation }) {
         return;
       }
       if (isFavorite && below?.row?.apart !== "favorite") {
-        dragged = { ...taken, isOut: !place?.ids?.includes("favorites") };
+        dragged = { ...taken, isOut: Boolean(place) && !place.ids?.includes("favorites") };
         return;
       }
       const indexOf = (one) => taken.where === "center" ? one.index : navigation.sidebar(taken.where).rows.findIndex(({ id }) => id === one.id); // Favorites can have come over it

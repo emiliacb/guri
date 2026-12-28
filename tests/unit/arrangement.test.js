@@ -69,11 +69,13 @@ test("two screens of a person show the same, nobody else sees it, and two change
 
 test("the part of a plugin that is off keeps its place", async () => {
   const guri = createGuri();
-  const saved = { left: [["GET /gone", "channels"], ["direct"]], right: [["GET /away"]], on: ["GET /gone"] };
+  const saved = { left: [["GET /gone", "channels"], ["direct"]], right: [["GET /away"]] };
   await ask(guri, "PUT /sidebars", { places: saved });
   await ask(guri, "PATCH /sidebars", { part: "direct", folded: true });
   const { places } = guri.config.sidebars.emilia;
-  expect([places.left.find((ids) => ids.includes("channels")), places.on, places.right[0], places.folded]).toEqual([["GET /gone", "channels"], ["GET /gone"], ["GET /away"], { direct: true }]);
+  expect([places.left[0], places.left.find((ids) => ids.includes("channels")), places.right[0], places.folded]).toEqual([["GET /gone"], ["channels"], ["GET /away"], { direct: true }]); // and a view is never a tab
+  await ask(guri, "PATCH /sidebars", { part: "GET /gone", with: "channels" });
+  expect(guri.config.sidebars.emilia.places).toEqual(places); // and it is refused
   await close(guri);
 });
 
