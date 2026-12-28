@@ -248,18 +248,22 @@ export class Sessions {
       if (!invite.name && guri.agent(name)) throw new Fatal("that name already exists", 409);
       if (!invite.name) guri.saveAgent({ name, model: null, password: null });
       guri.sql("DELETE FROM invites WHERE code = ?", invite.code);
-      guri.unlocked.delete(name);
     } else {
       if (who.person !== name) throw new Fatal("a password is chosen with an invitation, or changed by its person", 403);
       await this.verify(name, old, who);
     }
+    const mine = who.person === name ? who.screen : undefined;
     await this.alone(async () => {
       const hash = await Bun.password.hash(String(password));
       checkAccess();
+      if (code) { // here and not before the wait, or a request of an old session would open again what the old password did
+        this.close(name, { keep: mine?.id });
+        if (mine) guri.sql("UPDATE sessions SET key = '' WHERE id = ?", mine.id);
+        guri.unlocked.delete(name);
+      }
       guri.editPassword(name, hash, name);
       await guri.rekey(name, String(password), checkAccess);
     });
-    const mine = who.person === name ? who.screen : undefined;
     guri.logins.forget(name); // with the sessions, after the waits: one of them could link an account meanwhile
     this.close(name, { keep: mine?.id });
     if (mine) guri.sql("UPDATE sessions SET key = ? WHERE id = ?", this.sealFor(mine.token, name), mine.id);

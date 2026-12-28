@@ -36,6 +36,27 @@ const statusOf = async (who, route, body) => {
   return response.status;
 };
 
+test("an invitation loses the accounts, also when an old session is used while the password is hashed", async () => {
+  // Who sends the code is a guest, or that same session.
+  for (const [name, isLoggedIn] of [["fay", false], ["gus", true]]) {
+    await invite(name, "the old password");
+    const old = await client(guri).login(name, "the old password");
+    await guri.connect(name, "mine", "token-SECRET");
+    const { code } = await emilia.ask("POST /invites", { name });
+    const { hash } = Bun.password;
+    Bun.password.hash = (...args) => {
+      Bun.password.hash = hash;
+      guri.sessions.find(old.token);
+      return hash.apply(Bun.password, args);
+    };
+    try {
+      await (isLoggedIn ? old : guest).ask(`PUT /agents/${name}/password`, { code, password: "a new password" });
+    } finally { Bun.password.hash = hash; }
+    expect([guri.agent(name).subscriptions, guri.unlocked.get(name).accounts]).toEqual([{}, {}]);
+    expect(await statusOf(old, "GET /sessions")).toBe(isLoggedIn ? 200 : 401);
+  }
+});
+
 test("who loses their access while they log in or change their password does not keep it", async () => {
   await invite("bea", "the password of bea");
   guri.unlocked.delete("bea"); // or the login would not have to open it
