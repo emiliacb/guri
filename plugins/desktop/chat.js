@@ -393,7 +393,6 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       navigation.close();
     },
     ...shift.does,
-    "land into": (id, row) => actions.center("into", id, row),
     halt: (id) => navigation.edit("DELETE /channels/:channel/turn", { channel: id }),
     opened: (id, to) => navigation.pressOpened({ id, channel: to }),
     turn: navigation.turnOpened,

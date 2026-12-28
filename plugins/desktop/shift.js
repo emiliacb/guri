@@ -52,6 +52,8 @@ export function createShift(navigation) {
     does: {
       land,
       "land in favorites": () => moving.leave({ before: null }),
+      /** A row of the center is left in the one with the id `to`. */
+      "land into": (to, { id }) => void navigation.center.moveInto(id, to),
       "take out": () => moving.leave({ out: true }),
       /** @param {"start" | "end"} step What was left somewhere was said before its end, and the rest goes back. */
       carry(side, id, step) {

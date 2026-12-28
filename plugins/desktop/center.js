@@ -81,8 +81,6 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     },
     /** Leaves a card in the column `to`, before the one that is `below` there, or after all of them. */
     move: (to, { id }, below) => center.move(id, to, center.takesPlace(id, to) ? placeBefore(center.shown().columns[to].cards, id, below) : undefined),
-    /** Leaves a row in the one with the id `to`. */
-    into: (to, { id }) => void center.moveInto(id, to),
     /** @param {"start" | "end"} step What was left somewhere was said before its end. */
     carry(id, step) {
       carried = step === "start" ? id : undefined;
