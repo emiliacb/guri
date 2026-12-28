@@ -663,8 +663,7 @@ export class Guri extends Db {
     if (name === WORKING && (remove || (rename && rename !== name))) throw new Fatal(`${WORKING} is always there, with that name`);
     if (rename && rename !== name && this.statuses().some((one) => one.name === rename)) throw new Fatal(`there is already a status called ${rename}`);
     if (remove && !this.sql("DELETE FROM statuses WHERE name = ? RETURNING name", name).length) throw new Fatal(`there is no status called ${name}`, 404);
-    if (remove) return this.onChange();
-    else this.sql("INSERT OR IGNORE INTO statuses (name, position) SELECT ?, coalesce(max(position), 0) + 1 FROM statuses", name);
+    if (!remove) this.sql("INSERT OR IGNORE INTO statuses (name, position) SELECT ?, coalesce(max(position), 0) + 1 FROM statuses", name);
     if (before !== undefined) this.place("statuses", name, before);
     if (rename) this.sql("UPDATE statuses SET name = ? WHERE name = ?", rename, name);
     this.onChange();

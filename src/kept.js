@@ -13,6 +13,12 @@ const titleOf = (name) => name.replace("/", "-");
 /** Whether that is the name of a secret that a plugin keeps or asked for, and not of a model. */
 export const isKept = (guri, person, name) => NAME.test(name) && name in guri.agent(person).subscriptions && !guri.models.some((model) => model.name === name);
 
+/** @returns {string} the person, who has something with that name to remove */
+export function needKept(guri, person, name) {
+  if (!guri.agent(person).subscriptions[name]) throw new Fatal(`you have not connected ${name}`, 404);
+  return person;
+}
+
 /** @param {string | null} secret empty to ask the person for it, or null to forget it */
 export function save(guri, person, name, secret) {
   if (!NAME.test(name)) throw new Fatal("the name of a secret is like <plugin>/<what>");

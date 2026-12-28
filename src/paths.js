@@ -23,7 +23,7 @@ import { hostsPaths } from "./hosts.js";
 import { laterPaths } from "./later.js";
 import { modelPaths } from "./models.js";
 import { readingPaths } from "./reading.js";
-import { isKept, keptPaths, save } from "./kept.js";
+import { isKept, keptPaths, needKept, save } from "./kept.js";
 import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
 import { resetPaths } from "./reset.js";
@@ -376,12 +376,7 @@ export function createPaths(guri) {
         return isKept(guri, name, model) ? giveSecret(name, model, whole) : guri.connect(name, model, whole);
       },
     },
-    "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps",
-      run({ name, model }, who) {
-        if (!guri.agent(own(name, who)).subscriptions[model]) throw new Fatal(`you have not connected ${model}`, 404);
-        return isKept(guri, name, model) ? giveSecret(name, model, "") : guri.connect(name, model, null);
-      },
-    },
+    "DELETE /agents/:name/accounts/:model": { by: "person", params: ["name", "model"], help: "remove your account for a model, or a secret that a plugin keeps", run: ({ name, model }, who) => isKept(guri, needKept(guri, own(name, who), model), model) ? giveSecret(name, model, "") : guri.connect(name, model, null), },
     ...keptPaths(guri),
     ...bridgesPaths(guri),
     ...laterPaths(guri),
