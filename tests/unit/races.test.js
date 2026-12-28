@@ -7,31 +7,51 @@ afterAll(() => guri.close());
 const guest = client(guri);
 const emilia = await client(guri).login("emilia");
 
-/** The statuses of requests that are sent at the same time, each one as [who, route, body]. */
-const atOnce = (...requests) => Promise.all(requests.map(async ([who, route, body]) => {
-  const response = await who.raw(route, body);
-  await response.body.cancel();
-  return response.status;
-}));
-
 async function invite(name, password) {
   const { code } = await emilia.ask("POST /invites", { name });
   await guest.ask(`PUT /agents/${name}/password`, { code, password });
 }
 const hasNothing = (name) => [guri.agent(name).password, guri.sql("SELECT id FROM sessions WHERE agent = ?", name), guri.unlocked.has(name)];
 
+/** Does `work` with the owner taking the access of a person away just before a step of it, and says what was opened after that. */
+async function losing(name, [of, step], work) {
+  const [real, { open }] = [of[step], guri];
+  const opened = [];
+  of[step] = async (...args) => {
+    of[step] = real;
+    await emilia.ask(`DELETE /agents/${name}/password`);
+    guri.open = (...given) => { opened.push(given[0]); return open.apply(guri, given); };
+    return real.apply(of, args);
+  };
+  try {
+    return [await work(), ...opened];
+  } finally {
+    of[step] = real;
+    guri.open = open;
+  }
+}
+const statusOf = async (who, route, body) => {
+  const response = await who.raw(route, body);
+  await response.body.cancel();
+  return response.status;
+};
+
 test("who loses their access while they log in or change their password does not keep it", async () => {
   await invite("bea", "the password of bea");
-  expect(await atOnce([guest, "POST /sessions", { name: "bea", password: "the password of bea" }], [emilia, "DELETE /agents/bea/password"])).toEqual([401, 200]);
+  guri.unlocked.delete("bea"); // or the login would not have to open it
+  expect(await losing("bea", [guri, "unlock"], () => statusOf(guest, "POST /sessions", { name: "bea", password: "the password of bea" }))).toEqual([401]);
   expect(hasNothing("bea")).toEqual([null, [], false]);
 
   guri.sessions.waits.clear();
   await invite("carl", "the password of carl");
   const carl = await client(guri).login("carl", "the password of carl");
-  expect(await atOnce([carl, "PUT /agents/carl/password", { old: "the password of carl", password: "another of carl" }], [emilia, "DELETE /agents/carl/password"])).toEqual([401, 200]);
+  expect(await losing("carl", [guri, "rekey"], () => statusOf(carl, "PUT /agents/carl/password", { old: "the password of carl", password: "another of carl" }))).toEqual([403]);
   expect(hasNothing("carl")).toEqual([null, [], false]);
 
-  const { code } = await emilia.ask("POST /invites", { name: "dan" });
-  expect(await atOnce([guest, "PUT /agents/dan/password", { code, password: "the password of dan" }], [emilia, "DELETE /agents/dan/password"])).toEqual([403, 200]);
-  expect(hasNothing("dan")).toEqual([null, [], false]);
+  // With a code, while the password is hashed and while its key is made.
+  for (const [name, step] of [["dan", [Bun.password, "hash"]], ["eve", [guri, "rekey"]]]) {
+    const { code } = await emilia.ask("POST /invites", { name });
+    expect(await losing(name, step, () => statusOf(guest, `PUT /agents/${name}/password`, { code, password: "a long password" }))).toEqual([403]);
+    expect(hasNothing(name)).toEqual([null, [], false]);
+  }
 });

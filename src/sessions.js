@@ -75,14 +75,13 @@ export class Sessions {
     const now = Date.now();
     for (const [key, { until }] of this.waits) if (now - until > FORGET_MS) this.waits.delete(key);
     const removals = this.removals.get(name); // one that comes while the password is checked wins
+    const isLost = () => this.removals.get(name) !== removals;
     const check = () => this.alone(async () => {
       // Somebody who is not there takes as long as somebody who is, so the time does not say which names exist.
       const hash = this.guri.agent(name)?.password ?? (this.nobody ??= await Bun.password.hash(newSecret()));
       if (!password || !await Bun.password.verify(String(password), hash)) return false;
-      await this.guri.unlock(name, String(password));
-      if (this.removals.get(name) === removals) return true;
-      this.guri.unlocked.delete(name);
-      return false;
+      await this.guri.unlock(name, String(password), isLost);
+      return !isLost();
     });
     if (!await (screen ? this.checkOpen(`session ${screen.id}`, check) : this.checkInLine(address, check))) throw new Fatal("Wrong username or password.", 401);
   }
@@ -258,9 +257,8 @@ export class Sessions {
       const hash = await Bun.password.hash(String(password));
       checkAccess();
       guri.editPassword(name, hash, name);
-      await guri.rekey(name, String(password));
+      await guri.rekey(name, String(password), checkAccess);
     });
-    checkAccess();
     const mine = who.person === name ? who.screen : undefined;
     guri.logins.forget(name); // with the sessions, after the waits: one of them could link an account meanwhile
     this.close(name, { keep: mine?.id });
