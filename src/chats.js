@@ -251,6 +251,7 @@ export function createChats(guri) {
 
   /** Makes a chat: a channel, with what has to be done in it. The one above has to be there. Between people, `to` is who is in charge and `offered` the bot that proposed it, if one did. With `isLinked` a message there leads to it already. */
   function start(path, author, goal, { text, from, waits = [], to, offered, isLinked, ...sent }) {
+    guri.clearSettings(path);
     // Together, so closing in the middle does not leave a channel without what has to be done in it.
     const channel = guri.db.transaction(() => {
       const id = guri.channelId(path);
@@ -303,7 +304,7 @@ export function createChats(guri) {
     const person = who.starter ?? who.person;
     const path = guri.pathOf(channel, person);
     if (path.includes("/") && !String(goal ?? "").trim()) throw new Fatal(`${path} is inside another channel, so it needs a goal: send in goal, in one sentence, what has to be true to end it. If there is nothing to end, write in the channel above`, 400);
-    if (isPeoples(path)) throw new Fatal("only a person asks something of another one. Say to the person what they could ask", 403);
+    if (isPeoples(path)) throw new Fatal("only a person asks something of another one. Offer it to the person with the call message/offer", 403);
     return isInside(channel, person) ? open(input, who) : guri.create(channel, person, who.bot, String(goal ?? ""));
   }
 

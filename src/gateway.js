@@ -3,7 +3,7 @@
  * gateway and a UI. server.js is how the screens reach the gateway.
  */
 import { Database } from "bun:sqlite";
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -244,6 +244,26 @@ export async function startWork(guri, most = ROOMS_MS) {
 }
 
 /**
+ * Says to the owner that this data was open before in another folder: if that one is still there, two guris do the same work. chat.db has
+ * the mark of its folder, which goes with a copy, and the mark is made of lock.db, which is never the same file in another folder. One that is only moved in its disk keeps it.
+ * @param {Guri} guri
+ * @returns {boolean} whether it was
+ */
+export function tellCopied(guri) {
+  const { ino, birthtimeMs } = statSync(join(guri.dir, "lock.db"));
+  const mark = Bun.hash.crc32(`${ino} ${birthtimeMs}`) >>> 1 || 1; // SQLite keeps 31 bits and the sign, and 0 is of one with no mark
+  const [{ application_id: before }] = guri.sql("PRAGMA application_id");
+  if (before === mark) return false;
+  if (before) {
+    const text = `This guri opened with a copy of data that was in another folder or computer, now in ${resolve(guri.dir)}. If the other one is open too, both do your routines and answer in the services that you linked, and what is said in one is not in the other. Leave only one open`;
+    console.error(text);
+    if (guri.owner()) guri.attention.fail(text, { channel: guri.channelId(guri.pathOf(`@${BOT}`, guri.owner())), author: BOT });
+  }
+  guri.db.exec(`PRAGMA application_id = ${mark}`); // after it was said, so closing in the middle says it again
+  return Boolean(before);
+}
+
+/**
  * @param {Guri} guri
  * @param {boolean} changeKey
  */
@@ -259,6 +279,7 @@ export async function openGateway(guri, changeKey) {
   guri.dropKey = () => dropKey(guri.dir);
   if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");
   guri.opened = guri.config;
+  tellCopied(guri);
   serve(guri);
   await startWork(guri);
   guri.bridges.open();

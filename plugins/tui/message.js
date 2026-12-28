@@ -66,7 +66,7 @@ export function messageRows({ person, author, content, waiting, color, edited, t
   if (says) rows.push(paint(90, says));
   if (edited) rows.push(paint(90, clean(editedBy(edited))));
   if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
-  const offer = !drawn && offerOf({ content });
+  const offer = !drawn && offerOf({ author, content });
   if (offer?.isOpen) rows.push(...offerRows(clean(offer.text), room));
   else if (offer) rows.push(paint(90, short(`${offer.channel ? "→ " : ""}${clean(offer.text)}`, room)));
 

@@ -9,9 +9,9 @@
  *
  * If boat fails, the bot gets the error, and nothing runs in another place.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, LOAD, LOAD_MS, WORKSPACE, loadOf, quote, scriptOf } from "guri";
+import { Fatal, LOAD, LOAD_MS, WORKSPACE, loadOf, quote, scriptOf, writeWhole } from "guri";
 import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, linesOf, send, settingsOf } from "./api.js";
 
 const HOME = "/home/user"; // boat saves all of /home when a machine stops
@@ -74,7 +74,7 @@ function accountOf(who) {
 /** What is saved in the folder of the data: the id of this guri, which tells its machines from the ones of others with the same key, the id of each machine with when boat stops it, the starts of the last day with why each one was, and the limit of the `day` with how many `others` made with the same account. */
 function memoryOf(dir) {
   const path = join(dir, "boat.json");
-  if (!existsSync(path)) writeFileSync(path, JSON.stringify({ guri: crypto.randomUUID(), machines: {} }));
+  if (!existsSync(path)) writeWhole(path, JSON.stringify({ guri: crypto.randomUUID(), machines: {} }));
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
@@ -83,7 +83,7 @@ function remember(who, id, until) {
   const key = keyOf(who);
   const before = memory.machines[key];
   const now = id && { id, until: until ?? (before?.id === id ? before.until : undefined) };
-  if (before?.id !== now?.id || before?.until !== now?.until) writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: now } }));
+  if (before?.id !== now?.id || before?.until !== now?.until) writeWhole(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: now } }));
 }
 
 /** Says what a machine does now to the screens of its person. */
@@ -186,7 +186,7 @@ function countStart({ who, cause }, day) {
   const at = Date.now();
   const memory = memoryOf(who.dir);
   const starts = [...(memory.starts ?? []).filter((one) => one.at > at - DAY_MS), { at, cause, machine: keyOf(who) }];
-  writeFileSync(join(who.dir, "boat.json"), JSON.stringify({ ...memory, starts, day: day && { limit: day.limit, others: day.used + 1 - starts.length } }));
+  writeWhole(join(who.dir, "boat.json"), JSON.stringify({ ...memory, starts, day: day && { limit: day.limit, others: day.used + 1 - starts.length } }));
   console.log(`Boat: start ${day ? `${day.used + 1} of ${day.limit}` : starts.length} of the last day, ${cause}: ${who.bot} in the channel ${who.channel}`);
 }
 
@@ -448,7 +448,7 @@ export async function wake(_, who) {
 /** boat/reset: the machines stay in boat, and with another id of this guri none is used again. The starts count for the account all the same. */
 export function reset(_, { dir }) {
   const { starts, day } = memoryOf(dir);
-  writeFileSync(join(dir, "boat.json"), JSON.stringify({ guri: crypto.randomUUID(), machines: {}, starts, day }));
+  writeWhole(join(dir, "boat.json"), JSON.stringify({ guri: crypto.randomUUID(), machines: {}, starts, day }));
 }
 
 /** host/boat/list. It asks nothing to boat: what is not starting is on until boat stops it. */

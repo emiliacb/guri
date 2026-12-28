@@ -73,6 +73,7 @@ export function createApp(where, { state, quit }) {
   let hello = {}; // who the stream is for
   let commands = [];
   let last; // the id of the last message that arrived
+  let lastAt; // and its `at`, which tells it from the one that another copy of the data has with that id
   let arrived = () => {}; // everything that the stream has to say first
   let waiters = []; // who waits for a message to arrive
   let looking; // the channel that the UI asked for last
@@ -81,6 +82,7 @@ export function createApp(where, { state, quit }) {
   let turn = Promise.resolve(); // the lines go one at a time
   let tries = 0; // to reach the gateway since it went away
   let wake = () => {}; // ends the wait before the next one
+  let going; // the message that is on its way
   let moves = 0; // how many of them changed the channel
 
   const memo = (key, make) => made.has(key) ? made.get(key) : made.set(key, make()).get(key);
@@ -114,6 +116,7 @@ export function createApp(where, { state, quit }) {
     const { messages } = thread; // another one takes its place when a jump leaves what it had
     const old = [...messages.keys()]; // they stay on the screen until the new ones are here
     return thread.loaded = gateway.call("GET /messages", { channel }).then((found) => {
+      found.forEach(arrive);
       thread.arrived = true;
       if (thread.messages !== messages) return;
       Object.assign(thread, { isWhole: false, isCut: false }); // whether nothing is above what it has, and whether something is below
@@ -129,6 +132,15 @@ export function createApp(where, { state, quit }) {
       state.channel = null;
       tell(message);
     }).then((cut) => cut || changed()); // not drawn again after a cut, which would ask at once, over and over
+  }
+
+  /** A message of this screen is known by its `once`. If its answer was lost, now it is known that it arrived. */
+  function arrive({ content }) {
+    for (const one of [going, state.unsure]) if (one && content?.once === one.once) one.arrived = true;
+    const { unsure } = state;
+    if (!unsure?.arrived) return;
+    state.unsure = undefined;
+    app.onArrived(unsure);
   }
 
   /** Asks for the messages before the ones that are here until one of them is. @returns {Promise<boolean>} whether it is there */
@@ -256,7 +268,7 @@ export function createApp(where, { state, quit }) {
     changed();
   }
 
-  /** The gateway started from zero: nothing that this screen has is there anymore. */
+  /** The gateway started from zero, or with another copy of the data: nothing that this screen has is good anymore. */
   function startOver() {
     for (const kept of [threads, lists, taken]) kept.clear();
     Object.assign(state, { channel: null, to: undefined, beside: undefined, center: undefined, scroll: 0, hosts: {}, draft: "", quoting: undefined, history: [], half: undefined, only: undefined, notice: "" });
@@ -266,13 +278,13 @@ export function createApp(where, { state, quit }) {
   }
 
   function onEvent(event, data, id) {
-    if (id) last = id;
+    if (id) [last, lastAt] = [id, data.at];
     if (event === "hello") {
       hello = data;
-      if (last && data.first > last) startOver(); // every message that was here is gone, and with 0 none was
+      if (data.other) startOver();
       if (data.last !== last) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, so each channel is asked for again
       for (const list of lists.values()) list.stale = true;
-      last = data.last;
+      [last, lastAt] = [data.last, data.at];
       alerts.open(data.screen);
       app.onSettings();
       for (const known of Object.values(rows)) known.clear();
@@ -294,6 +306,7 @@ export function createApp(where, { state, quit }) {
       const { messages, isCut } = thread ?? {};
       const isBelow = isCut && !messages.has(data.id) && data.id > Math.max(...messages.keys()); // it is asked for with the rest that is there
       if (isBelow) thread.missed = true;
+      arrive(data);
       if (data.gone) taken.add(data.id);
       if (data.gone) messages?.delete(data.id);
       else if (messages && !isBelow && (!messages.size || data.id >= Math.min(...messages.keys()))) messages.set(data.id, data); // one before all that is loaded would leave a gap, and reach() would stop at it
@@ -310,7 +323,7 @@ export function createApp(where, { state, quit }) {
   /** Opens the stream and waits for all that it has to say first. When it is cut, it opens again. */
   async function listen() {
     const all = new Promise((done) => { arrived = done; });
-    const { cut } = await gateway.listen(onEvent, last);
+    const { cut } = await gateway.listen(onEvent, lastAt ? `${last}:${lastAt}` : last);
     await Promise.race([all, cut.then(() => { throw new Error("the gateway stopped"); })]);
     live = true;
     void cut.then(async () => {
@@ -382,16 +395,20 @@ export function createApp(where, { state, quit }) {
     move(join);
   }
 
-  async function submit(text, channel, before, quoted, host) {
+  async function submit(text, channel, before, quoted, host, once) {
+    going = { once, text, channel, quoted };
     try {
       const place = readPlace(text);
       const to = quoted || moves === before ? channel : state.channel;
       await latest(to); // what is written is read at the end
-      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: to, text, quote: quoted?.id, thread: quoted?.thread, host: to === channel ? host : state.hosts[to] }))); // what was typed after "@guri" is for guri
+      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: to, text, quote: quoted?.id, thread: quoted?.thread, host: to === channel ? host : state.hosts[to], once }))); // what was typed after "@guri" is for guri
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
-      else if (error.away) return false;
-      else tell(error.message);
+      else if (error.away) {
+        if (going.arrived) return;
+        state.unsure = going;
+        return false;
+      } else tell(error.message);
     }
   }
 
@@ -406,6 +423,8 @@ export function createApp(where, { state, quit }) {
     },
     onChange: () => {},
     onReconnect: () => {},
+    /** Gets the `text` and the `quoted` of a message that send() gave back, when it is known that it had arrived. */
+    onArrived: () => {},
     /** Picks the place that the next message goes to. What was chosen before there was one goes with it. */
     aim(channel) {
       if (state.hosts[""]) state.hosts[channel] = state.hosts[""];
@@ -529,7 +548,7 @@ export function createApp(where, { state, quit }) {
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     colorOf,
     master: () => hello.master,
-    /** @returns {Promise<boolean | void>} when it was attended, and false if it was not sent, so the screen keeps what was written */
+    /** @returns {Promise<boolean | void>} when it was attended, and false if it was not sent, so the screen keeps what was written. While it is not known whether it arrived it is in `state.unsure`: the same one again is not written twice, so a screen forgets it when the text changes */
     send: (text, channel, quoted) => {
       const before = moves;
       let host = app.host(channel) && state.hosts[channel];
@@ -539,7 +558,11 @@ export function createApp(where, { state, quit }) {
         state.hosts[channel] = "auto";
         return Promise.resolve(false);
       }
-      return turn = turn.then(() => submit(text, channel, before, quoted, host));
+      const { unsure } = state;
+      state.unsure = undefined;
+      const isAgain = unsure?.text === text && unsure.channel === channel && unsure.quoted?.id === quoted?.id && unsure.quoted?.thread === quoted?.thread;
+      const once = isAgain ? unsure.once : Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
+      return turn = turn.then(() => submit(text, channel, before, quoted, host, once));
     },
   };
   return app;

@@ -390,7 +390,7 @@ test("the only reader of a private channel does not become a guest", async () =>
   const failed = await admin.raw("PUT /agents/ana/role", { role: "guest" });
   const { error } = await failed.json();
   expect([failed.status, error.includes("private channel"), error.includes("notes")]).toEqual([409, true, false]);
-  expect(told).toEqual([["ana", expect.stringContaining("the only one who reads #notes")]]);
+  expect(told).toEqual([["ana", expect.stringContaining("the only one in #notes")]]);
   expect([guri.people.givenTo("ana"), guri.isIn("ana", "notes")]).toEqual(["member", true]);
   guri.addMember("notes", "emilia");
   await admin.ask("PUT /agents/ana/role", { role: "guest" });
