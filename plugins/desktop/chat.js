@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { LINK, MODES, blockOf, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
+import { KEEPS_NAME, LINK, MODES, blockOf, canEdit, createNavigation, createTwice, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, renamesHere, threadOf } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter, withAbout } from "./center.js";
 import { titled } from "./views.js";
@@ -321,9 +321,16 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   /** Who goes to the channel where they are sees its end. */
   const again = (id) => { if (id === state.channel) window.send({ end: `thread ${id}` }); };
 
+  const twice = createTwice();
+
   const actions = {
     rename: (id) => naming.ask({ at: "header", ...renameOf(app, id, navigation.edit) }),
-    retitle: (id) => naming.ask({ at: "page title", ...renameOf(app, id, navigation.edit) }),
+    retitle(id) {
+      if (navigation.center.shown().page.mode === "preview" && !twice(id)) return;
+      if (renamesHere(app.placeName(id), app.views())) return naming.ask({ at: "page title", ...renameOf(app, id, navigation.edit) });
+      state.notice = KEEPS_NAME;
+      redraw();
+    },
     row(id, where) {
       again(id);
       navigation.click(where, id);

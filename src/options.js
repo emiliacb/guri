@@ -7,6 +7,19 @@ export const canRename = ({ view, header, part, name, listed = true }) => !view 
 /** Whether the channel on the screen gets another name. A channel that a view keeps never does, because the view needs its name. */
 export const renamesHere = (name, views) => /^#|\//.test(name) && !views.some(({ channel }) => `#${channel}` === name);
 
+/** Said where a title is pressed to change it and a view needs the name. */
+export const KEEPS_NAME = "This page keeps its name";
+
+/** @returns {(what: any) => boolean} whether a press is the second of two on the same thing */
+export function createTwice() {
+  let last = {};
+  return (what) => {
+    const second = last.what === what && Date.now() - last.at < 500;
+    last = second ? {} : { what, at: Date.now() };
+    return second;
+  };
+}
+
 /**
  * What the field of another name of the channel on the screen asks. A page is read by its title, and its name is in lowercase.
  * @param {(path: string, input: object) => Promise<any>} edit asks the gateway for the change

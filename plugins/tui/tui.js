@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { LINK, MODES, arrowOf, createApp, createNavigation, createPreviews, machineLines, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
+import { KEEPS_NAME, LINK, MODES, arrowOf, createApp, createNavigation, createPreviews, createTwice, machineLines, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
@@ -78,6 +78,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
   const asked = { ...saved.widths };
   const places = { left: {}, right: {}, center: {} }; // where the list of each sidebar is, and what is in the center
   let cards = []; // the channels that were opened that are on the screen
+  const twice = createTwice();
   let thread;
   let stale = true;
   let closed = false;
@@ -254,6 +255,16 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     };
   }
 
+  /** A click on the title of a page: it takes two while the page is read. */
+  function retitlePage(isWritten) {
+    if (!isWritten && !twice(state.channel)) return;
+    if (renamesHere(app.placeName(state.channel), app.views())) {
+      navigation.retitle(state.channel);
+      navigation.small().onPage = true;
+    } else state.notice = KEEPS_NAME;
+    redraw();
+  }
+
   /** What a click on the name of a key does. */
   function press(key) {
     const typed = { enter: "\r", escape: "\x1b" }[key];
@@ -351,7 +362,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const visible = view ? centerRows(view, width, room, {
       ...does, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, me: state.person, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
       retitled: small?.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined,
-      retitle: writing && renamesHere(app.placeName(state.channel), app.views()) ? () => { navigation.retitle(state.channel); navigation.small().onPage = true; redraw(); } : undefined,
+      retitle: center.shown()?.page?.archived ? undefined : () => retitlePage(Boolean(writing)),
     }) : state.channel === null ? recentRows(navigation.recent(), width, room, { picked: navigation.picked(), colorOf: app.colorOf, open: navigation.open }) : [...pinned, ...all.slice(top + pinned.length, end)];
     const lists = ["left", "right"].map((where) => ({ where, breadth: Math.min(widthOf(where).now, columns), list: navigation.sidebar(where, isBeside(where)) }));
     const focused = lists.find(({ list }) => list.focused);
