@@ -7,7 +7,7 @@ import { changesOf } from "./changes.js";
 import { canEdit, canKeep, saveText } from "./editing.js";
 import { createFiltering } from "./filtering.js";
 import { handWith, placeOf, seenOf, sorted } from "./filters.js";
-import { isOver } from "./jobs.js";
+import { doingOf, isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
 import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, placeIn } from "./links.js";
@@ -154,7 +154,8 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     const { model, profile, picture, unaccepted } = app.agents().find((one) => one.name === name) ?? {};
     const empty = model ? `Nothing is said about ${name} yet. Ask an agent to write it.` : name === state.person ? "Nothing is said about you yet. Write it in your settings, in Profile." : `Nothing is said about ${name} yet.`;
     const does = model || name === state.person ? [{ id: "picture", title: "Change picture" }, ...(picture ? [{ id: "animal", title: "Use the little animal" }] : [])] : [];
-    return { kind: "profile", title: `Profile of ${name}`, name, role: model ? `Agent · ${model}` : "Person", about: `${unaccepted ? "It does not run on the computer of the gateway until the owner accepts this profile, in Agents of the settings.\n\n" : ""}${profile || empty}`, does, note: "" };
+    const doing = doingOf(app.places(), name, state.person);
+    return { kind: "profile", title: `Profile of ${name}`, name, role: model ? `Agent · ${model}` : "Person", about: `${unaccepted ? "It does not run on the computer of the gateway until the owner accepts this profile, in Agents of the settings.\n\n" : ""}${profile || empty}`, does, doing, idle: doing.length ? "" : "No open chats that you can see", note: "" };
   }
 
   /** @param {string} [data] the bytes of an image, in base64. Without them it is the little animal again */
@@ -363,7 +364,10 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
 
   /** What there is to choose in each kind of view, in its order. */
   const STOPS = {
-    profile: ({ name, does }) => readPicture ? does.map(({ id }) => stop(id, id === "picture" ? "asks for an image" : "uses it", () => id === "picture" ? askPicture(name) : setPicture(name))) : [],
+    profile: ({ name, does, doing }) => [
+      ...(readPicture ? does.map(({ id }) => stop(id, id === "picture" ? "asks for an image" : "uses it", () => id === "picture" ? askPicture(name) : setPicture(name))) : []),
+      ...doing.map(({ id }) => stop(`chat ${id}`, "opens it", () => go(id))),
+    ],
     log: ({ rows }) => rows.map(({ id, open, versions, before, restores }) => ({ id, does: [
       versions.length && { title: open ? "hides what it had" : "shows what it had before", run: () => { if (!unfolded.delete(id)) unfolded.add(id); } },
       restores && { title: "restores what it said before", key: "r", run: () => state.center.log.restore(before) },

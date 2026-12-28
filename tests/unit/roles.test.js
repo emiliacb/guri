@@ -163,7 +163,7 @@ test("a guest only sees the channels where they are, and who is there", async ()
     expect([response.status, await response.json()], channel).toEqual([404, expect.objectContaining({ error: "that is not there, or you are not in it" })]);
   }
   expect((await gus.ask("GET /paths")).paths.filter(({ by }) => !allows("guest", by))).toEqual([]);
-  expect((await gus.ask("GET /settings")).sections.map(({ name }) => name)).toEqual(["profile", "shortcuts", "sidebars"]);
+  expect((await gus.ask("GET /settings")).sections.map(({ name }) => name)).toEqual(["profile", "sessions", "shortcuts", "sidebars"]);
 });
 
 test("where a guest is, no agent says what they cannot read, whoever asks", async () => {
@@ -337,6 +337,25 @@ test("an admin puts a guest in a channel and takes them out, and says it in the 
   await admin.ask("DELETE /channels/plans/members/gus");
   expect(guri.isIn("gus", "plans/hotel")).toBe(false);
   expect(await member.status("GET /settings?section=people")).toBe(200);
+});
+
+test("only an admin adds a guest and never a bot, a guest leaves alone, and an admin takes out who is below them", async () => {
+  const guri = await gateway();
+  guri.create("plans", "ana");
+  for (const name of ["emilia", "bea"]) guri.join("plans", name);
+  const [admin, member, guest] = [await client(guri).login("bea"), await client(guri).login("ana"), await client(guri).login("gus")];
+  const isIn = (person, name) => seenBy(guri, person).rows.channel.find(({ path }) => path === "plans").people[name];
+  expect([isIn("ana", "gus"), isIn("bea", "gus")]).toEqual([undefined, false]);
+  await expect(guri.call("PUT /channels/:channel/members/:name", { channel: "plans", name: "gus" }, { person: "bea", starter: "bea", tool: true, bot: "guri", channel: guri.channelId("plans") })).rejects.toThrow("only an admin adds them");
+  await admin.ask("PUT /channels/plans/members/gus");
+  expect(Object.keys(seenBy(guri, "gus").rows.channel[0].people).sort()).toEqual(["ana", "bea", "emilia", "gus"]);
+  expect(await guest.status("DELETE /channels/plans/members/ana")).toBe(403);
+  await guest.ask("DELETE /channels/plans/members/gus");
+  expect(await guest.status("PUT /channels/plans/members/gus")).toBe(403);
+  expect(await member.status("DELETE /channels/plans/members/bea")).toBe(403);
+  expect(await admin.status("DELETE /channels/plans/members/emilia")).toBe(403);
+  await admin.ask("DELETE /channels/plans/members/ana");
+  expect(["emilia", "ana", "bea", "gus"].map((name) => guri.isIn(name, "plans"))).toEqual([true, false, true, false]);
 });
 
 test("what somebody left for later does not run once they are a guest", async () => {

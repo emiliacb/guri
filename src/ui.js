@@ -11,7 +11,7 @@ import { readPlace } from "./places.js";
 import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView, titleOf } from "./view.js";
-export { addressOf, pageOf, stepped } from "./view.js";
+export { addressOf, pageOf, pickedIn, stepped } from "./view.js";
 
 export { arrowOf, turnOf } from "./arrows.js";
 
@@ -22,7 +22,7 @@ export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./e
 export { LINKS, completeLink, headingsOf, isMissing, linksIn, mapLinks, markChosen, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
 export { createWriting } from "./writing.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
-export { machineLines, machineText } from "./machines.js";
+import { machineLines } from "./machines.js";
 export { KEYS } from "./keys.js";
 export { codesOf, copiedCode, isAddress, parseMarkdown, plainText } from "./markdown.js";
 export { createNavigation } from "./navigation.js";
@@ -32,7 +32,7 @@ export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
-export { FIRST, WEEK, checkedOf, placeBefore, seenOf } from "./filters.js";
+export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.js";
 export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
 export { optionsHere, renameOf, renamesHere } from "./options.js";
@@ -387,6 +387,14 @@ export function createApp(where, { state, quit }) {
     },
     /** What the machines of the agents do there for this person, as `Machine` in rows.js says. */
     machines: (channel) => (rows.channel.get(channel)?.machines ?? []).filter(({ state: is, host }) => is !== "asleep" || !host || host === (app.host(channel)?.name ?? host)),
+    /** What the button of the computer says, over the field: where what is written runs, and how the computers are while no agent works. Nothing if there is nothing to choose or to tell. */
+    computer() {
+      const host = app.host(state.channel ?? state.to);
+      const lines = app.work(state.channel) ? [] : machineLines(app.machines(state.channel));
+      if (!host && !lines.length) return undefined;
+      const where = host && (host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
+      return { host, where, lines: lines.map(({ text }) => text), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
+    },
     /**
      * Where what is written in a channel runs, or with no channel yet: the place that the person chose there, or the one that the gateway says. Nothing if there is only one.
      * @returns {{ name: string, title: string, missing?: string } | undefined} `missing` is why it cannot be used now

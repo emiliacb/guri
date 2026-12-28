@@ -42,7 +42,7 @@ test("each path of the core says who can reach it", () => {
   expect(core).toEqual([
     "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest",
     "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
-    "PUT /agents/:name/role | admin", "DELETE /agents/:name/password | admin", "DELETE /channels/:channel/members/:name | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
+    "PUT /agents/:name/role | admin", "DELETE /agents/:name/password | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
     "pass/keep | plugin", "view/refresh | plugin", "path/call | guest bot call", "GET /messages | guest bot read", "GET /preview | guest", "GET /search | guest",
     "POST /messages | guest bot", "PATCH /messages/:id | guest bot", "GET /messages/:id/log | guest bot", "DELETE /messages/:id | guest", "DELETE /channels/:channel/turn | guest bot", "POST /images | guest",
     "GET /images/:name | guest", "GET /stickers | guest bot", "POST /stickers | guest", "DELETE /stickers/:name | guest", "GET /agents | guest", "POST /agents | admin bot agent",
@@ -57,7 +57,7 @@ test("each path of the core says who can reach it", () => {
     "chat/ask | bot", "chat/wait | bot", "POST /channels/:channel/answers | member", "POST /channels/:channel/progress | member", "POST /channels/:channel/archive | member bot", "program/run | plugin", "program/turn | plugin",
     "agent/stops | plugin", "agent/closing | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/heard | plugin",
     "agent/working | plugin", "agent/place | code", "host/here/run | code", "host/here/place | code", "GET /channels | guest bot", "GET /channels/:channel | guest",
-    "PUT /channels/:channel/members/:name | member bot", "POST /channels | member bot", "PATCH /channels/:channel | member bot", "GET /channels/:channel/log | member bot", "PUT /channels/:channel/subscription | guest bot", "GET /statuses | guest",
+    "PUT /channels/:channel/members/:name | member bot", "DELETE /channels/:channel/members/:name | guest bot", "POST /channels | member bot", "PATCH /channels/:channel | member bot", "GET /channels/:channel/log | member bot", "PUT /channels/:channel/subscription | guest bot", "GET /statuses | guest",
     "PUT /statuses/:name | admin bot", "DELETE /statuses/:name | admin", "session/quit | guest bot /quit quit", "bash/run | bot bash", "model/ask | plugin", "model/read | code",
   ]);
 });
@@ -75,7 +75,6 @@ const ROUTES = {
   "POST /invites": [undefined, 401, 403, 200],
   "PUT /agents/nobody/role": [{ role: "guest" }, 401, 403, 404],
   "DELETE /agents/nobody/password": [undefined, 401, 403, 404],
-  "DELETE /channels/terminal/members/nobody": [undefined, 401, 403, 404],
   "GET /events": [undefined, 401, 200, 200],
   "PUT /screens/999999": [{ channel: "terminal", message: 1 }, 401, 404, 404],
   "GET /messages": [undefined, 401, 200, 200],
@@ -125,6 +124,7 @@ const ROUTES = {
   "GET /channels": [undefined, 401, 200, 200],
   "GET /channels/terminal": [undefined, 401, 200, 200],
   "PUT /channels/terminal/members/ana": [undefined, 401, 200, 200],
+  "DELETE /channels/terminal/members/nobody": [undefined, 401, 403, 404],
   "POST /channels": [(name) => ({ channel: `room-of-${name}` }), 401, 200, 200],
   "PATCH /channels/terminal": [{ goal: "a goal" }, 401, 200, 200],
   "GET /channels/terminal/log": [undefined, 401, 200, 200],

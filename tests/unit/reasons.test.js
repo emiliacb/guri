@@ -36,6 +36,17 @@ test("the level of the channel decides the rest", async () => {
   expect(reasons(guri, "guri/emilia")).toBe("- -");
 });
 
+test("what an agent says of its chat is told as that, like the one of a person", async () => {
+  const guri = createGuri();
+  const path = "guri/emilia/page";
+  const uses = (name, input) => [[["call", { path: name, input: JSON.stringify(input) }]], "I looked at it"];
+  provider.at = { [path]: [...uses("chat/ask", { questions: ["Is it blue?"] }), ...uses("chat/failed", { why: "no paint" }), ...uses("chat/done", {})] };
+  guri.create(path, "emilia", "emilia", "the page is there");
+  await settle(guri);
+  for (const text of ["yes", "try again"]) await say(guri, text, path);
+  expect(reasons(guri, path)).toBe("- question - refused - done");
+});
+
 test("a person who writes in private notifies, and nobody else gets to know", async () => {
   const guri = createGuri();
   guri.send("hello @bea", { channel: guri.channelId("emilia/ana"), author: "ana" });
