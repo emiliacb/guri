@@ -25,7 +25,7 @@ import { createSelection } from "./selection.js";
 import { createSettings } from "./settings.js";
 import { sidebarRows } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
-import { createDrawnThread, threadRows } from "./thread.js";
+import { createDrawnThread, holdScroll, threadRows } from "./thread.js";
 import { createUndo, hintsNow } from "./undo.js";
 
 const WHEEL_ROWS = 3;
@@ -37,7 +37,6 @@ const IDLE_MS = 60_000; // without a key
 const STEP = 2; // columns that a key moves the edge of a sidebar
 const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
 const PLACE_FIELD = 36; // columns
-const PINNED = 4; // rows that the last question can have over the conversation
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
 
 const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
@@ -330,18 +329,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     const extra = thread.isCut ? [] : (reply ? messageRows(reply, width) : []).map((text) => rowOf({ text, run: stop }));
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
     const asked = thread.asked.map((one) => one.start > thread.split ? { ...one, start: one.start + extra.length } : one);
-    const fromEnd = ({ start }) => all.length - start - (start > thread.split ? extra.length : 0);
-    const read = thread.written.find(({ id }) => id === thread.read?.id);
-    if ((state.scroll || thread.wasCut) && thread.total !== undefined) state.scroll += read ? fromEnd(read) - thread.read.fromEnd : all.length - thread.total; // what is being read stays still, also when something above it changes
-    thread.total = all.length;
-    thread.wasCut = thread.isCut;
-    const followed = following !== thread.followed && [...thread.written, ...thread.codes].find(({ id }) => id === chosenId);
-    if (followed) { // so all of it is seen, under what the top can have over it
-      const by = all.length - (followed.start > thread.split ? extra.length : 0);
-      state.scroll = Math.max(Math.min(state.scroll, by - followed.end), by - room - followed.start + 1 + PINNED);
-    }
-    thread.followed = following;
-    state.scroll = Math.max(0, Math.min(state.scroll, all.length - room));
+    const fromEnd = holdScroll(thread, { state, all, under: extra.length, room, chosenId, following });
     const end = all.length - state.scroll;
     const top = Math.max(0, end - room);
     for (const { addresses, start, end: last } of thread.shown) if (start < end + room && last > top - room) addresses.forEach(previews.ask);

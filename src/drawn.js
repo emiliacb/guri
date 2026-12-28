@@ -32,6 +32,7 @@ export function createDrawn({ app, redraw, center, beside, end }) {
     /** The conversation that is on the screen from now on, at its end. */
     of(id) {
       [channel, size, until] = [id, PAGE, undefined];
+      return id;
     },
     slice,
     /** The same of what threadTree() draws, which has other items than messages. */
