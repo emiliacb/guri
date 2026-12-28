@@ -128,12 +128,12 @@ function changeLines({ id, title, open, opens, versions, changes, restores }, wi
   return [{ index: id, rows: [rowOf(name), ...had] }, ...(changes ? textLines(id, changes, width, on) : []), { rows: last }];
 }
 
-function cardLines({ id, title, text, note, agent, mark, since, live, held, image, link }, width, { chosen, run, colorOf, now, dragged }, drag) {
+function cardLines({ id, title, text, note, agent, mark, needs, since, live, held, image, link }, width, { chosen, run, colorOf, now, dragged }, drag) {
   const clock = held || (dragged && dragged.id === id) ? " ↔" : live && since ? ` ${lasted(now - since)}` : "";
   const name = fit(` ${clean(title)}`, Math.max(1, width - 5 - clock.length - (mark ? 2 : 0)));
   const says = wrap(clean(note || text), width - 2);
   const rows = [
-    `${agent ? face(agent, colorOf(agent)) : "   "}${paint(id === chosen ? 7 : 1, name)}${mark ? " ●" : ""}${paint(33, clock)}`,
+    `${agent ? face(agent, colorOf(agent)) : "   "}${paint(id === chosen ? 7 : 1, name)}${needs ? paint(35, " ●") : mark ? " ●" : ""}${paint(33, clock)}`,
     ...says.slice(0, NOTE_ROWS).map((row, i) => paint(note ? 39 : 90, i === NOTE_ROWS - 1 && says.length > NOTE_ROWS ? fit(`${row}…`, width - 2) : row)),
     ...(image ? [paint(90, "▣ An image")] : link ? [paint(90, short(clean(link), width - 2))] : []),
   ];

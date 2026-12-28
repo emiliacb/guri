@@ -2,10 +2,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { PARTS, PRESETS } from "../../src/palette.js";
 import { placeOf, shadeAt } from "../../src/shades.js";
 import { colorOf } from "../../src/who.js";
 import { PASSWORD, addPlugin, client, createData, createGateway, provider, say, until } from "../setup.js";
-import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
+import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, inkOf, plain } from "../terminal.js";
 
 const dir = createData();
 const pigeon = (name) => ({ function: name, help: "is for the tests", when: "pigeon" });
@@ -14,7 +15,7 @@ addPlugin(dir, "pigeon", "export const open = (_, { signal }) => new Promise((do
 });
 const guri = createGateway(dir);
 const terminal = createTerminal(guri);
-const { chooses, chosen, copied, open, press, rows, sees, shown } = terminal;
+const { chooses, chosen, click, copied, open, press, rows, sees, shown } = terminal;
 const gone = (text) => until(() => !shown().includes(text), () => `${text} is still in:\n${shown()}`);
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
 const title = (text) => until(() => shown().split("\n")[0].trim() === text, () => `${text} and not ${shown().split("\n")[0]}`);
@@ -100,6 +101,81 @@ test("a color is chosen from a few, or in a grid of all of them with the name in
   await press("\r", UP, UP, "\r", RIGHT, UP, "\r");
   await until(() => guri.agent("emilia").color === colorAt());
   await sees(`emilia  ● ${colorAt()}`);
+});
+
+test("the colors are three, seen in the whole screen before they are saved, and there when it opens again", async () => {
+  const now = () => guri.config.colors?.emilia;
+  const looks = (colors) => until(() => terminal.output.includes(`\x1b[${inkOf("quiet", colors)}m${"─".repeat(10)}`), () => `the line in the colors of ${JSON.stringify(colors)}`);
+  const next = async (...keys) => {
+    terminal.output = "";
+    await press(...keys);
+  };
+  const plum = PRESETS.find(({ title: name }) => name === "Plum").colors;
+  await go("colors");
+  await press("\r");
+  await chooses("Brown");
+  await next(DOWN);
+  await chooses("Plum");
+  await looks(plum);
+  expect(now()).toBeUndefined();
+  await next(ESCAPE);
+  await looks();
+  await chooses("Colors");
+  await press("\r");
+  await chooses("Brown");
+  await press(DOWN);
+  await chooses("Plum");
+  await press("\r");
+  await until(() => now());
+  expect(now()).toEqual(plum);
+
+  await press("\r");
+  await chooses("Plum");
+  await next(DOWN);
+  await looks(PRESETS.find(({ title: name }) => name === "Ink").colors);
+  terminal.output = "";
+  await click("Your own: Accent");
+  await looks(plum); // only what is chosen there is tried
+  await press(ESCAPE);
+
+  const seen = () => shown().match(/● (#\w{6})/)?.[1];
+  let mine = plum;
+  for (const { name, title: said } of PARTS) {
+    const choose = async () => {
+      await chooses("Colors");
+      await press("\r");
+      for (let n = 0; n < 7 && !chosen().includes(`Your own: ${said}`); n++) await press(DOWN);
+      await press("\r");
+      await sees("Enter saves");
+    };
+    await choose();
+    await press("\r");
+    await chooses("Colors");
+    expect(now()).toEqual(mine); // nothing moved
+    await choose();
+    const before = seen();
+    await next(RIGHT, UP);
+    await until(() => seen() !== before);
+    const color = seen();
+    if (name === "start") await looks({ ...mine, start: color }); // the only one of the three that this view paints with
+    expect(now()).toEqual(mine);
+    await next(ESCAPE);
+    if (name === "start") await looks(mine); // it stays as it was
+    await choose();
+    await press(RIGHT, UP, "\r");
+    mine = { ...mine, [name]: color };
+    await until(() => now()[name] === color);
+  }
+  expect(now()).toEqual(mine);
+  terminal.screen.kill();
+  terminal.output = "";
+  rows.clear();
+  await terminal.launch(); // with the session that it had
+  await sees("What are we working on?");
+  await press("#terminal\r");
+  await go("profile");
+  await looks(mine);
+  await press(DOWN, DOWN);
 });
 
 test("a long text keeps its line breaks, the arrows move in it, and Escape leaves it as it was", async () => {

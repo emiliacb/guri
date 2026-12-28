@@ -2,11 +2,12 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, createNavigation, createRetitle, besideText, linkText, shownName, stepped, widthsOf, withoutSpaces } from "guri/ui";
+import { MODES, colorsIn, createNavigation, createRetitle, besideText, linkText, shownName, stepped, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { dataRows, moveField, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, followPage, panelRows, roomOf, toggleTitles } from "./center.js";
 import { copy } from "./clipboard.js";
+import { wear } from "./colors.js";
 import { COLUMN, LEAST, columnRows, hasRoom } from "./column.js";
 import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, pieceRows, questionRows, tellingRows } from "./drawer.js";
@@ -16,7 +17,7 @@ import { hitsOf, rowOf, textOf } from "./hits.js";
 import { attachImages, imagePath, makeSticker } from "./images.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { paint, wrap } from "./markdown.js";
-import { TOKEN, choosersOf, loading, messageRows, pinnedRows, quoteRow, startRows } from "./message.js";
+import { choosersOf, loading, messageRows, pinnedRows, quoteRow, startRows, tokenLabel } from "./message.js";
 import { createMouse } from "./mouse.js";
 import { openWorkspaces } from "./open.js";
 import { nameOf } from "./pressed.js";
@@ -243,6 +244,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   }
 
   function draw() {
+    if (app.me().name) wear(colorsIn(app));
     if (writesPage()) followPage(center.shown(), editor, editing);
     app.look(isFocused() && !center.covers());
     if (selection.isDragged()) return show();
@@ -276,7 +278,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
       const columns = Math.min(most - before.length, Bun.stringWidth(line.text || small.hint)) + 1; // the last one is of the cursor, where the space before the arrow is
       return paint(36, before) + paint(small.missing ? "4;31" : 39, lineRow(line, columns, small.hint));
     });
-    const label = choosers.length ? textOf(rowOf(...choosers)) : asking ? TOKEN : `${field}  `;
+    const label = choosers.length ? textOf(rowOf(...choosers)) : asking ? tokenLabel() : `${field}  `;
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
     if (places.column.of !== column?.id) places.column = { of: column?.id };

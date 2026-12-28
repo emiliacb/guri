@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { MARKDOWN, WORDS } from "../markdown.js";
 import { addViews, createGateway, listView, provider, settle, until, views } from "../setup.js";
-import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
+import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, inkOf, plain } from "../terminal.js";
 
 const guri = createGateway();
 const terminal = createTerminal(guri);
@@ -341,7 +341,7 @@ test("it draws the Markdown of a message, and nothing in it can send codes to th
   await until(() => words().includes(WORDS), `${WORDS}\nin:\n${words()}`);
   expect(shown()).toContain("guide (https://example.com/a_b)");
   expect(terminal.output).toContain("\x1b[1mbold\x1b[0m");
-  expect(terminal.output).toContain("\x1b[36m    run(");
+  expect(terminal.output).toContain(`\x1b[${inkOf("lead")}m    run(`);
   expect(terminal.output).not.toMatch(/\x1b\]0|\x1b\[31m|\x9b/);
 });
 

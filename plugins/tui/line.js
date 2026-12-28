@@ -1,4 +1,6 @@
 /** The small fields: one line that is edited in the place of a name, while the input keeps what was written in it. */
+import { inked } from "./colors.js";
+
 const segmenter = new Intl.Segmenter();
 export const NEWLINE = "\u{e000}"; // a line break inside the editor, which would take a real one as Enter
 const ERASERS = ["\x7f", "\b", "\x1b[3~", "\x15", "\x17"];
@@ -89,5 +91,5 @@ export function lineRow({ text, at, selected }, width, hint = "") {
   let room = width - Bun.stringWidth(shown.join("") + under);
   const rest = after.filter((segment) => (room -= Bun.stringWidth(segment)) >= 0).join("");
   const space = " ".repeat(Math.max(0, width - Bun.stringWidth(shown.join("") + under + rest)));
-  return `${shown.join("")}\x1b[7m${under}\x1b[27m${text || !rest ? rest : `\x1b[90m${rest}\x1b[39m`}${space}`;
+  return `${shown.join("")}\x1b[7m${under}\x1b[27m${text || !rest ? rest : `\x1b[${inked(90)}m${rest}\x1b[39m`}${space}`;
 }

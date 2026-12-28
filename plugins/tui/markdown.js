@@ -1,4 +1,5 @@
 /** The rows of a text with Markdown. */
+import { inked } from "./colors.js";
 import { codesOf, parseMarkdown, parsePage, partsOf } from "guri/ui";
 
 export const HANG = "\x1b[0;0m"; // invisible: after the indent of a row, which is not copied
@@ -6,7 +7,7 @@ export const SOFT = "\x1b[0;0;0m"; // the same, in a row that continues the one 
 const NARROW = 10; // columns that a text keeps, even without its indent
 const CELL = 6; // the narrowest column of a table, and with less each cell goes in a row of its own
 
-export const paint = (code, text) => `\x1b[${code}m${text}\x1b[0m`;
+export const paint = (style, text) => `\x1b[${inked(style)}m${text}\x1b[0m`;
 export const wrap = (text, width) => Bun.wrapAnsi(text, width, { hard: true, trim: false }).split("\n");
 
 /** @typedef {{ lead: string, body: string, soft: boolean }} Row the `lead` is the part of the indent that is not copied */
