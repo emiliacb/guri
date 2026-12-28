@@ -12,7 +12,6 @@
 import { commandOf } from "./bash.js";
 import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
-import { favoritePaths } from "./arranging.js";
 import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
 import { fullNameFor } from "./fullname.js";
@@ -444,8 +443,7 @@ export function createPaths(guri) {
       },
     },
 
-    ...settingsPaths(guri),
-    ...favoritePaths(guri, { channelOf, needPlace, personOf }),
+    ...settingsPaths(guri, { channelOf, needPlace, personOf }),
     ...resetPaths(guri),
     ...usernamePaths(guri),
     ...guidesPaths(guri),

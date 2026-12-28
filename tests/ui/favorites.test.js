@@ -34,6 +34,7 @@ beforeAll(async () => {
   await guri.call("POST /files/folders", { name: "invoices" }, { person: "emilia" });
   await addRoutine(guri);
   await browser.open();
+  await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 1728, height: 900, deviceScaleFactor: 1, mobile: false }); // the column has room
   await browser.login();
 }, 60_000);
 afterAll(async () => {

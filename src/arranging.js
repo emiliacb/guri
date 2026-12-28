@@ -27,7 +27,7 @@ function keep(guri, person, places) {
 }
 
 /** The paths of the sidebars, which settingsPaths() adds to its own. */
-export const arrangingPaths = (guri) => ({
+export const arrangingPaths = (guri, { channelOf, needPlace, personOf }) => ({
   "PATCH /sidebars": {
     by: "guest", params: ["part?", "side?", "before?", "with?", "link?", "front?", "folded?", "rows?"],
     help: "change a part of your sidebars. part is the path of a view, favorites, channels, direct or agents. side is left, right or hidden, and before the part that it goes over, or null for the end. link is true to be the last of the links that go first at the left, when before is the first list or null. with is the part that it is a tab with, and no view or link is one, front puts its tab in front, folded is true or false, and rows how many are seen, or null for all",
@@ -56,10 +56,6 @@ export const arrangingPaths = (guri) => ({
       return {};
     },
   },
-});
-
-/** The path of the favorites, with what paths.js knows of who asks. */
-export const favoritePaths = (guri, { channelOf, needPlace, personOf }) => ({
   "PATCH /favorites": {
     by: "guest bot", params: ["favorite", "before?", "out?"],
     help: "put something in your favorites, order it or take it out. favorite is a channel, or a row of a view as the path of the view and the id of the row, like GET /files folder 12. before is another favorite, which it goes over, or null for the end: without it, one that is there stays where it is. With out true it leaves them",
