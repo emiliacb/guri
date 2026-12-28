@@ -33,6 +33,8 @@ async function middleOf(image) {
   return imageOf(SIDE, SIDE, square);
 }
 
+export const EMPTY = "that file is empty";
+
 /**
  * @param {string} folder of the images
  * @param {string} data any image, in base64
