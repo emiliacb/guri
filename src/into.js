@@ -13,7 +13,7 @@ export function createInto({ app, edit, redraw, rows: shown, path: at }) {
   /** Whether a row can be left in another one, where it is not already. */
   function takes(rows, id, to) {
     const row = byId(rows, id);
-    return Boolean(row && !row.actions[0]?.folds && row.parent !== to && byId(rows, to)?.drop);
+    return Boolean(row && !row.stays && !row.actions[0]?.folds && row.parent !== to && byId(rows, to)?.drop);
   }
   const canTake = (rows, id) => rows.some((one) => takes(rows, id, one.id));
 

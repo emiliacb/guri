@@ -119,7 +119,9 @@ nav:not(.drawer > nav) .hide { display: none; }
 .part-of.leaves { z-index: 0 !important; pointer-events: none; }
 .part-air { position: absolute; right: 0; bottom: 100%; left: 0; height: 14px; transform-origin: 0 100%; background: var(--side); pointer-events: none; }
 .parts-end { position: absolute; z-index: 80; top: 0; right: 0; left: 0; height: 2400px; background: var(--side); pointer-events: none; }
-.parts-move :is(.part-of, .parts-end) { will-change: transform; }
+.parts-divider { position: absolute; z-index: 81; top: 0; right: 0; left: 0; height: 2px; border-radius: 1px; background: var(--faint); opacity: 0; transition: opacity 150ms ease; pointer-events: none; }
+.parts-divider.seen { opacity: 1; }
+.parts-move :is(.part-of, .parts-end, .parts-divider) { will-change: transform; }
 .part-in { position: relative; }
 .part-body { margin-top: var(--gap); overflow: hidden; }
 .part-top.bare { display: none; }

@@ -3,7 +3,7 @@
  * any screen draws it. The browser loads this file too.
  */
 
-import { whole } from "./places.js";
+import { fold } from "./places.js";
 import { when } from "./thread.js";
 
 /** How a time in a list of parts is written, in the clock of who looks. */
@@ -60,12 +60,14 @@ export const byId = (list, id) => list.find((one) => one.id === id);
 /** The view that keeps a channel, by its name, and then it is not with the others. */
 export const viewOf = (views, name) => views.find(({ channel }) => channel && `${name}/`.startsWith(`#${channel}/`));
 
+/** The name of a page as a person reads it: as it was written, or with a first capital letter if it has none. */
+export const pageTitle = (name) => /\p{Lu}/u.test(name) ? name : capital(name);
+
 /** How a person reads the name of a channel. A page is its title, and nobody has to know that it is a channel. */
 export function titleOf(views, name) {
   const view = viewOf(views, name);
   if (view?.kind !== "pages") return name;
-  const last = name.slice(1).split("/").at(-1);
-  return last[0].toUpperCase() + last.slice(1);
+  return pageTitle(name.slice(1).split("/").at(-1));
 }
 
 /** How a place is said where its # or @ is not: its `name` alone with the `icon` of what it is, or the `face` of who a private conversation is with, its whole `title`, and the `picture` that a channel has over its icon. */
@@ -103,9 +105,9 @@ const besideOf = ({ about, groups = [], actions, ...beside }) => ({
 });
 
 /** All the rows in one list, each one with the id of its `parent`. */
-const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions = [], beside, folds, drop, icon, facts = [], at }) => {
+const rowsOf = (rows, parent) => listed(rows, "rows").flatMap(({ id, title, text, count, status, inside = [], actions = [], beside, folds, drop, stays, icon, facts = [], at }) => {
   if (id === undefined || !line(title)) throw new Error("each row needs an id and a title");
-  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(folds ? [{ title: "show what is inside", folds: true }, ...actions] : actions), parent, ...(drop && { drop }), ...(beside && { beside: besideOf(beside) }), ...(icon && { icon: line(icon), facts: listed(facts, "facts of a row").map(line), at: Number.isFinite(at) ? when(at) : "" }) }, ...rowsOf(inside, id)];
+  return [{ id, title: line(title), name: line(title), text: line(text), count: Number.isInteger(count) ? count : undefined, status: line(status) || undefined, actions: actionsOf(folds ? [{ title: "show what is inside", folds: true }, ...actions] : actions), parent, ...(drop && { drop }), ...(stays && { stays }), ...(beside && { beside: besideOf(beside) }), ...(icon && { icon: line(icon), facts: listed(facts, "facts of a row").map(line), at: Number.isFinite(at) ? when(at) : "" }) }, ...rowsOf(inside, id)];
 });
 
 const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = [], drop }) => ({
@@ -119,13 +121,14 @@ const columnsOf = (columns) => listed(columns, "columns").map(({ title, cards = 
 /** The tree in one list, each page with its `depth`, its `version`, which is another one when what it says changes, and `where` it is: the titles of the ones that it is inside of. */
 const pagesOf = (pages, root, above = []) => listed(pages, "pages").flatMap(({ name, title, channel, link, version, also = [], inside = [] }) => {
   if (channel === undefined || !line(name)) throw new Error("each page needs a channel and a name");
-  return [{ name: line(name), title: line(title) || line(name), channel, link: line(link ?? name).toLowerCase(), version, also, depth: above.length, where: [root, ...above].filter(Boolean).join(" / ") }, ...pagesOf(inside, root, [...above, line(title) || line(name)])];
+  return [{ name: line(name), title: line(title) || line(name), channel, link: line(link ?? name), version, also, depth: above.length, where: [root, ...above].filter(Boolean).join(" / ") }, ...pagesOf(inside, root, [...above, line(title) || line(name)])];
 });
 
 /** The page that a [[name]] goes to: the one that is called so, or else one that `also` was. */
 export function pageOf(pages, name) {
-  const word = whole(name.trim().toLowerCase());
-  return pages.find(({ link }) => link === word) ?? pages.find(({ also }) => also.includes(word));
+  const word = name.trim();
+  const isIt = (one) => fold(one) === fold(word);
+  return pages.find(({ link }) => link === word) ?? pages.find(({ link }) => isIt(link)) ?? pages.find(({ also }) => also.some(isIt));
 }
 
 const listsOf = (lists = []) => lists.map(({ rows, ...list }) => ({ ...list, rows: rows.map(({ text, at, ...row }) => ({ ...row, text: [text, at && when(at)].filter(Boolean).join(", ") })) }));

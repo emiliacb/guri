@@ -56,8 +56,13 @@ test("a file of a channel is of who can read it, when they ask for it, and only 
   expect([await rows(ana), await download(ana, row)]).toEqual([[], 404]);
 });
 
-test("who asked and left stops sharing it, without reading it, and nobody else does", async () => {
+for (const isSealed of [false, true]) test(`who asked and left stops sharing it, without reading it, and nobody else does${isSealed ? ", also encrypted" : ""}`, async () => {
   const { emilia, ana, share } = await start();
+  if (isSealed) {
+    const { copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
+    await emilia.ask("PUT /encryption", { code });
+    ana.token = (await client(guri).login("ana")).token;
+  }
   await emilia.ask("POST /channels", { channel: "plans" });
   const channel = guri.channelId("plans");
   await emilia.ask(`PATCH /channels/${channel}`, { private: true });
@@ -67,8 +72,14 @@ test("who asked and left stops sharing it, without reading it, and nobody else d
   await expect(emilia.ask(`DELETE /files/${row.id}`)).rejects.toThrow("only who asked");
   await emilia.ask(`DELETE /channels/${channel}/members/ana`);
   expect([await rows(ana), await download(ana, row), await download(emilia, row)]).toEqual([[], 404, 200]);
-  await ana.ask(`DELETE /files/${row.id}`);
+  const view = async (screen) => (await screen.ask("GET /files")).rows;
+  const [left] = await view(ana);
+  expect([left.id, left.title, left.status, left.facts, titles(left)]).toEqual([row.id, "secret-plan.txt", "Where you are not anymore", ["", "", "4 B"], ["stop sharing it"]]);
+  expect((await view(emilia)).map(({ status }) => status)).toEqual([undefined]); // not of who did not ask for it
+  await expect(ana.ask(`POST /files/${row.id}/move`, { folder: "mine" })).rejects.toThrow("no file");
+  await ana.ask(left.actions[0].path.replace(":id", left.actions[0].input.id));
   expect([await rows(emilia), await download(emilia, row), message()]).toEqual([[], 404, undefined]);
+  expect((await view(ana)).map(({ id }) => id)).toEqual(["none"]);
 });
 
 test("a file of a direct message is only of the two", async () => {
@@ -94,21 +105,21 @@ test("each person has their own folders, and deleting one leaves its files", asy
   await share("ana", "terminal");
   const [file] = await rows(ana);
   await ana.ask(`POST /files/${file.id}/move`, { folder: "Trips/lisbon" });
-  expect((await rows(ana)).map(({ title, inside }) => [title, inside[0].title, inside[0].inside[0].title])).toEqual([["trips", "lisbon", "secret-plan.txt"]]);
+  expect((await rows(ana)).map(({ title, inside }) => [title, inside[0].title, inside[0].inside[0].title])).toEqual([["Trips", "lisbon", "secret-plan.txt"]]);
   expect((await rows(emilia)).map(({ title }) => title)).toEqual(["secret-plan.txt"]);
-  expect((await ana.ask("GET /files")).rows.map(({ title, facts }) => [title, facts])).toEqual([["trips", ["", "", "1 file"]]]);
+  expect((await ana.ask("GET /files")).rows.map(({ title, facts }) => [title, facts])).toEqual([["Trips", ["", "", "1 file"]]]);
 
   const [trips] = await rows(ana);
   const id = folderId(trips);
   const change = (name) => ana.ask(`PATCH /files/folders/${id}`, { name });
   await ana.ask("POST /files/folders", { name: "other" });
   await expect(change("other")).rejects.toThrow("already a folder");
-  await expect(change("a/b")).rejects.toThrow("can only have");
+  await expect(change("a/b")).rejects.toThrow("cannot have /");
   await expect(emilia.ask(`PATCH /files/folders/${id}`, { name: "mine" })).rejects.toThrow("no folder");
   await expect(emilia.ask(`DELETE /files/folders/${id}`)).rejects.toThrow("no folder");
   await expect(emilia.ask("POST /files/folders", { name: "mine", inside: id })).rejects.toThrow("no folder");
   await change("Travel");
-  expect((await rows(ana)).map(({ title }) => title)).toEqual(["other", "travel", ...[]]);
+  expect((await rows(ana)).map(({ title }) => title)).toEqual(["other", "Travel", ...[]]);
 
   const travel = (await rows(ana))[1];
   expect(travel.actions.at(-1).confirm).toContain("Its 1 file stay");

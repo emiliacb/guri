@@ -1,6 +1,6 @@
 /** What ![[page]], ![[page#heading]] and ![[page#^block]] show of a page inside of a text, as every screen has it. The browser loads this file too. */
 import { withoutIds } from "./blocks.js";
-import { pagesOf, pagesPath, sectionOf } from "./links.js";
+import { pagesOf, pagesPath, pathsOf, sectionOf } from "./links.js";
 import { pageOf } from "./view.js";
 
 const PATH = "/embeds/page?of=";
@@ -23,7 +23,7 @@ function ask(app, { channel, version = "" }) {
   const { asked, bodies } = store;
   if (asked.get(channel) === version) return;
   asked.set(channel, version);
-  app.call(`${pagesPath(app)}/pages`, { of: channel }).then(({ text, images }) => ({ text, images }), ({ status }) => status === 404 ? null : undefined).then((body) => {
+  app.call(pathsOf(app).list, { of: channel }).then(({ text, images }) => ({ text, images }), ({ status }) => status === 404 ? null : undefined).then((body) => {
     if (asked.get(channel) !== version) return; // a newer one was asked for
     if (body === undefined) return void asked.set(channel, undefined);
     if (JSON.stringify(body) === JSON.stringify(bodies.get(channel))) return;
