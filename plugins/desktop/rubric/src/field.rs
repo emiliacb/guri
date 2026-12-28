@@ -1,4 +1,4 @@
-// Rubric 1ae9277, MIT (LICENSE). Made by build.js
+// Rubric 5309372, MIT (LICENSE). Made by build.js
 //! The field where a note is written. Rune draws and gives the keys, and the core has the text.
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -341,7 +341,7 @@ impl Field {
     }
 
     fn text_selected(&self) -> String {
-        self.note.selected_text()
+        if self.shows_marks { self.note.selected_text() } else { self.note.taken_text() }
     }
 
     /// The byte of the note where a letter that is seen is.
@@ -404,7 +404,7 @@ impl Field {
     }
 
     /// What is drawn in the place of a part that hides.
-    fn sign_of(&self, piece: &Piece) -> Option<Sign> {
+    pub(crate) fn sign_of(&self, piece: &Piece) -> Option<Sign> {
         let mut style = Style::default();
         self.change(piece.style, &Colors::new(false), &mut style);
         style.sign.filter(|_| piece.hides)
@@ -468,7 +468,7 @@ impl Field {
     }
 
     /// What is drawn in a cell of a table. Its marks show only while the selection touches it.
-    fn cell_pieces(&self, line: usize, cell: &Slot, cursor: (usize, usize)) -> Vec<Piece<'_>> {
+    pub(crate) fn cell_pieces(&self, line: usize, cell: &Slot, cursor: (usize, usize)) -> Vec<Piece<'_>> {
         let (from, to) = (self.note.byte_of(line, cell.from), self.note.byte_of(line, cell.to));
         let near = self.near().filter(|&(anchor, head)| anchor.min(head) <= to && anchor.max(head) >= from);
         let text = &self.note.lines[line].text;
@@ -491,7 +491,7 @@ impl Field {
     }
 
     /// What a line is made of, with what is composed in its place.
-    fn pieces(&self, line: usize, look: Look, (cursor, at): (usize, usize)) -> Vec<Piece<'_>> {
+    pub(crate) fn pieces(&self, line: usize, look: Look, (cursor, at): (usize, usize)) -> Vec<Piece<'_>> {
         let text = &self.note.lines[line].text;
         let pictures = self.shown(line, &look);
         let mut parts = look.parts;
@@ -524,15 +524,15 @@ impl Field {
 
 /// A part of a line that has one style.
 #[derive(Clone, Copy)]
-struct Piece<'a> {
-    text: &'a str,
+pub(crate) struct Piece<'a> {
+    pub(crate) text: &'a str,
     /// Where it starts in its line, and its bytes there. What is composed has none.
-    from: usize,
-    size: usize,
-    style: u32,
-    hides: bool,
+    pub(crate) from: usize,
+    pub(crate) size: usize,
+    pub(crate) style: u32,
+    pub(crate) hides: bool,
     /// A line where everything hides is drawn without color, so it keeps its height and a place for the mouse.
-    is_drawn: bool,
+    pub(crate) is_drawn: bool,
 }
 
 fn pressed<S: HasField>(state: &mut S, event: &KeyEvent, tx: &mut Tx) -> bool {
@@ -772,7 +772,7 @@ fn select_to<S: HasField>(field: &Field, drag: &Drag, tx: &mut Tx) {
 }
 
 /// The line and the byte in it of the cursor, and of the two ends of what is selected, and how wide the columns of the tables are.
-struct Places {
+pub(crate) struct Places {
     cursor: (usize, usize),
     from: (usize, usize),
     to: (usize, usize),
@@ -786,38 +786,60 @@ struct Places {
 
 /// How wide the words of each column are, and the longest one of them. If these do not fit the table scrolls.
 #[derive(Default)]
-struct Columns {
-    whole: Vec<f32>,
-    least: Vec<f32>,
-    is_wide: bool,
+pub(crate) struct Columns {
+    pub(crate) whole: Vec<f32>,
+    pub(crate) least: Vec<f32>,
+    pub(crate) is_wide: bool,
+}
+
+impl Columns {
+    /// Makes room for the cells of one more line of the table.
+    pub(crate) fn add(&mut self, field: &Field, line: usize, whole: &Style, places: &Places, colors: &Colors) {
+        for (column, cell) in field.cells(line).iter().enumerate() {
+            let words = words(field, &field.cell_pieces(line, cell, places.cursor), whole, line, places, colors);
+            let width = |room| rune::text::measure(&words.text, &words.spans, font(whole, &field.theme), room).0.ceil();
+            if column == self.whole.len() {
+                self.whole.push(field.theme.size * NARROW);
+                self.least.push(field.theme.size * NARROW);
+            }
+            self.whole[column] = self.whole[column].max(width(None));
+            self.least[column] = self.least[column].max(width(Some(1.0)));
+        }
+    }
+
+    /// Says how much room the table has.
+    pub(crate) fn fit(&mut self, room: f32, size: f32) {
+        let least: f32 = self.least.iter().map(|width| width + size * SIDE * 2.0 + 2.0).sum();
+        self.is_wide = room > 0.0 && least > room;
+    }
 }
 
 /// What Rune needs to draw the words of some pieces.
-struct Words {
-    text: String,
-    spans: Vec<Span>,
-    decorations: Vec<TextDecoration>,
+pub(crate) struct Words {
+    pub(crate) text: String,
+    pub(crate) spans: Vec<Span>,
+    pub(crate) decorations: Vec<TextDecoration>,
     helps: Vec<TextHelp>,
-    highlights: Vec<TextHighlight>,
-    signs: Vec<(usize, Sign)>,
+    pub(crate) highlights: Vec<TextHighlight>,
+    pub(crate) signs: Vec<(usize, Sign)>,
     cursor: usize,
     /// Where what is selected starts, if it is in this line.
     start: Option<usize>,
 }
 
 impl Words {
-    fn draw(self, id: String, whole: &Style, theme: &Theme, colors: &Colors) -> El {
+    pub(crate) fn draw(self, id: String, whole: &Style, theme: &Theme, colors: &Colors) -> El {
         let ink = whole.color.unwrap_or(colors.text);
         rune::text(self.text).key(id).font(font(whole, theme)).color(ink).wrap_anywhere().spans(self.spans).text_decorations(self.decorations).text_helps(self.helps).text_highlights(self.highlights)
     }
 }
 
-fn font(whole: &Style, theme: &Theme) -> TextStyle {
+pub(crate) fn font(whole: &Style, theme: &Theme) -> TextStyle {
     let size = theme.size * whole.size;
     TextStyle::new(size, whole.weight).family(theme.font).lh(size * theme.height)
 }
 
-fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &Places, colors: &Colors) -> Words {
+pub(crate) fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &Places, colors: &Colors) -> Words {
     let ink = whole.color.unwrap_or(colors.text);
     let cursor_at = places.cursor.1;
     let low = if places.from.0 < index { 0 } else if places.from.0 == index { places.from.1 } else { usize::MAX };
@@ -883,8 +905,8 @@ fn words(field: &Field, pieces: &[Piece], whole: &Style, index: usize, places: &
 }
 
 /// How many times the size of the text are the space at the sides of a cell, the one above and below its words, and the narrowest column.
-const SIDE: f32 = 0.5;
-const ABOVE: f32 = 0.15;
+pub(crate) const SIDE: f32 = 0.5;
+pub(crate) const ABOVE: f32 = 0.15;
 const NARROW: f32 = 2.5;
 
 /// A line of a table: each cell has its borders, and is as wide as the widest one of its column, or less if they do not fit. A line is drawn only when it is near, so in a table that scrolls each one does, all at the same place.
@@ -947,25 +969,20 @@ fn columns(field: &Field, index: usize, places: &Places, colors: &Colors) -> (us
         if line == first + 1 {
             continue;
         }
-        for (column, cell) in field.cells(line).iter().enumerate() {
-            let words = words(field, &field.cell_pieces(line, cell, places.cursor), &whole, line, places, colors);
-            let width = |room| rune::text::measure(&words.text, &words.spans, font(&whole, &field.theme), room).0.ceil();
-            if column == columns.whole.len() {
-                columns.whole.push(field.theme.size * NARROW);
-                columns.least.push(field.theme.size * NARROW);
-            }
-            columns.whole[column] = columns.whole[column].max(width(None));
-            columns.least[column] = columns.least[column].max(width(Some(1.0)));
-        }
+        columns.add(field, line, &whole, places, colors);
     }
-    let least: f32 = columns.least.iter().map(|width| width + field.theme.size * SIDE * 2.0 + 2.0).sum();
-    columns.is_wide = field.width > 0.0 && least > field.width;
+    columns.fit(field.width, field.theme.size);
     let columns = Rc::new(columns);
     places.columns.borrow_mut().insert(first, columns.clone());
     (first, columns)
 }
 
 impl Places {
+    /// The ones of a note without a cursor.
+    pub(crate) fn none(is_dark: bool) -> Self {
+        Self { cursor: (usize::MAX, 0), from: (usize::MAX, 0), to: (0, 0), columns: RefCell::default(), is_dark, copy: None, over: None }
+    }
+
     /// Puts in a text what tells where the cursor is, and where what is selected starts.
     fn mark<S: HasField>(&self, field: &Field, mut drawn: El, cursor: usize, start: Option<usize>, shows_cursor: bool, tall: f32) -> El {
         if let Some(start) = start.filter(|_| field.is_focused && field.note.head != field.note.selected().start) {
@@ -1050,7 +1067,7 @@ fn line<S: HasField>(state: &S, index: usize, places: &Places, colors: &Colors) 
 }
 
 /// How wide a sign is, and what it draws.
-fn draw_sign(sign: Sign, size: f32, colors: &Colors) -> (f32, El) {
+pub(crate) fn draw_sign(sign: Sign, size: f32, colors: &Colors) -> (f32, El) {
     let (width, side) = if sign == Sign::Bullet { (size * 0.7, size * 0.3) } else { (size * 1.25, size * 0.9) };
     let shape = rune::el().size(side, side).pin(Some((width - side) / 2.0), Some((size - side) / 2.0), None, None);
     let shape = match sign {

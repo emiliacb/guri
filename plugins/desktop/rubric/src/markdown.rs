@@ -1,4 +1,4 @@
-// Rubric 1ae9277, MIT (LICENSE). Made by build.js
+// Rubric 5309372, MIT (LICENSE). Made by build.js
 //! How the styles of Markdown are drawn in a window. In a page it is markdown.css.
 use crate::style::{Colors, Sign, Style};
 

@@ -1,4 +1,4 @@
-// Rubric 1ae9277, MIT (LICENSE). Made by build.js
+// Rubric 5309372, MIT (LICENSE). Made by build.js
 //! What the keys and the writing do in a table, which is drawn with its cells also while the cursor is in it. The core says where the cells are.
 use std::ops::Range;
 
@@ -76,7 +76,8 @@ impl Field {
 
     /// It is false if the cursor is not in a table that is drawn with its cells.
     pub(crate) fn in_table(&mut self, what: InTable) -> bool {
-        !self.shows_marks && self.note.in_table(what)
+        // Enter writes over a table that is taken whole, as the other keys do.
+        !self.shows_marks && !(matches!(what, InTable::Below) && self.note.take_tables()) && self.note.in_table(what)
     }
 
     /// The lines of the table of one, with its rule.
@@ -133,6 +134,18 @@ pub(crate) fn go_to_row<S: HasField>(field: &Field, down: bool, extend: bool, tx
                 field.note.select(if extend { field.note.anchor } else { head }, head);
             } else if !extend {
                 field.in_table(if down { InTable::LeaveDown } else { InTable::LeaveUp });
+            } else {
+                // What is selected goes on out of the table.
+                let rows = field.rows_of(line);
+                let end = |line: usize| field.note.byte_of(line, field.note.lines[line].text.len());
+                let head = if !down {
+                    rows.start.checked_sub(1).map_or(0, end)
+                } else if rows.end < field.note.lines.len() {
+                    field.note.byte_of(rows.end, 0)
+                } else {
+                    end(rows.end - 1)
+                };
+                field.note.select(field.note.anchor, head);
             }
             field.changed(tx);
             field.column = Some(x);
