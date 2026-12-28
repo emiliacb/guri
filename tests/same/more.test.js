@@ -96,6 +96,8 @@ const STATES = {
   "the keys after a click in a section": [section("Profile"), press("Tab")],
   "the keys after a field and a click in a section": [section("Advanced"), click("#page input"), click(".sections .open", "People"), press("Tab")],
   "an agent of the settings": [section("Agents"), click("#page .setting", "@helper")],
+  "the view of a plugin": [section("Plugins"), click('#page [aria-label="Options of Board"]')],
+  "another color": [section("Profile"), click("#page .setting button", "Another")],
   "the choices of a setting": [section("Agents"), click("#page .setting", "@claude"), click("#page .choose")],
   "the plugins, further down": [section("Plugins"), wheel("#page .page", 200)],
   "a shortcut that waits": [section("Shortcuts"), click("#page .setting button", "⌘K")],
