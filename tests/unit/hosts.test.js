@@ -187,7 +187,7 @@ test("the settings have it, and what screens get says it, only when there is som
   const me = await client(guri).login("emilia");
   const option = async () => (await me.ask("GET /settings")).sections.flatMap(({ groups }) => groups.flatMap(({ options }) => options)).find(({ name }) => name === "default.host");
   const channel = () => seenBy(guri, "emilia").rows.channel.find(({ name }) => name === "#terminal");
-  expect(await option()).toMatchObject({ title: "Where it runs", value: "far", choices: expect.arrayContaining([{ value: "far", title: "Far server" }, { value: "here", title: "Gateway computer" }]) });
+  expect(await option()).toMatchObject({ title: "Where agents run their commands", value: "far", choices: expect.arrayContaining([{ value: "far", title: "Far server" }, { value: "here", title: "Gateway computer" }]) });
   await me.ask("PATCH /config", { host: "here" });
   expect([(await option()).value, channel().host]).toEqual(["here", "here"]);
   await expect(me.ask("PATCH /config", { host: "moon" })).rejects.toThrow("far");
