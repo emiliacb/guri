@@ -39,7 +39,7 @@ test("going up, the older ones are asked for and drawn, and never more than some
 /** Where each message that is drawn is, by its number. */
 async function places() {
   const at = new Map();
-  const walk = ({ key, bounds, name, children = [] }) => {
+  const walk = ({ bounds, name, children = [] }) => {
     const [, line] = /^line (\d+)\.$/.exec(name ?? "") ?? [];
     if (line) at.set(Number(line), bounds[1]);
     children.forEach(walk);
