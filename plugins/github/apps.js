@@ -14,7 +14,7 @@ const API_VERSION = "2026-03-10";
 const fileOf = (dir) => join(dir, "github.json");
 const read = (dir) => readJson(fileOf(dir));
 /** With when the name was taken from somebody else, because who has it after is another person. */
-export const personKey = (name, removed) => [name, removed].filter(Boolean).join("/");
+export const personKey = (holder, removed) => [holder, removed].filter(Boolean).join("/");
 /** Where GitHub is. The file only says another place for a false one. */
 export const placesOf = (dir) => ({ web: "https://github.com", api: "https://api.github.com", ...read(dir) });
 

@@ -1,13 +1,14 @@
 //! Draws the two sidebars, with their parts, what goes from one place to another, and what is between them.
 use rune::rune_json::{Value, json};
-use rune::{Align, Color, Cursor, El, Orientation, ScrollFade, ScrollSpec, Shadow, TextStyle, Tx};
+use rune::{Align, Cursor, El, Orientation, ScrollFade, ScrollSpec, Shadow, TextStyle, Tx};
 
+use super::shadows::shadows;
 use super::{Drawing, children, is};
 use crate::drag::drag;
 use crate::hand::{LEAST_ROWS, SIZE, catches, grabs, pulls, steps};
 use crate::fly::Fly;
 use crate::motion::at_once;
-use crate::places::{AIR, Group, PAD, Part, ROW, SIDE, SPACE, Side, Tab, side_name, title_font};
+use crate::places::{AIR, FRAME, Group, PAD, Part, ROW, SIDE, SPACE, Side, Tab, side_name, title_font};
 use crate::ui::{Ui, number, say, string};
 
 /// Below the last part, so what goes away from it is not seen.
@@ -30,12 +31,13 @@ impl Drawing<'_> {
         let [left, right] = &places.sides;
         let mut made = at_once(rune::row()).key("beside").w_full().h_full().clip_rounded(0.0);
         if let Some(centre) = child(node, "centre") {
-            let room = |side: &Side| Some(if side.is_in { side.wide } else { 0.0 });
-            let inside = children(centre).iter().enumerate().map(|(i, child)| self.node(child).live_offset(if i == 0 { &places.path_at } else { &places.mid_at }));
-            made = made.child(rune::col().key("centre").pin(room(left), Some(0.0), room(right), Some(0.0)).children(inside));
+            let room = |side: &Side| if side.is_in { side.wide } else { 0.0 };
+            let this = Drawing { depth: 4, ..*self };
+            let inside = children(centre).iter().enumerate().map(|(i, child)| this.node(child).live_offset(if i == 0 { &places.path_at } else { &places.mid_at }));
+            made = made.child(shadows("panel", |name| this.color(name)).into_iter().fold(rune::col().key("centre"), El::box_shadow).pin(Some(room(left) + FRAME), Some(FRAME), Some(room(right) + FRAME), Some(FRAME)).radius(12.0).continuous_corners().fill(this.color("back")).children(inside));
         }
         if places.sides.iter().any(|side| side.over) {
-            made = made.child(rune::el().key("veil").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).fill(Color::srgb(0).alpha(0.32)).live_opacity(&places.veil).paint_order(2).inert());
+            made = made.child(rune::el().key("veil").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).fill(self.color("veil")).live_opacity(&places.veil).paint_order(2).inert());
         }
         if let Some(behind) = child(node, "behind") {
             made = made.child(self.node(behind));
@@ -67,7 +69,7 @@ impl Drawing<'_> {
         let side = &places.sides[i];
         let mine = |part: &&Part| part.group.side == i;
         let parts = places.gone.iter().filter(mine).map(|part| self.group(part, true)).chain(places.parts.iter().filter(mine).map(|part| self.group(part, false)));
-        let end = at_once(rune::el()).key("below").pin(Some(0.0), Some(0.0), Some(0.0), None).h(BELOW).fill(self.color("side")).live_offset(&side.end_at).inert();
+        let end = at_once(rune::el()).key("below").pin(Some(0.0), Some(0.0), Some(0.0), None).h(BELOW).fill(self.color("back")).live_offset(&side.end_at).inert();
         let divider = (i == 0 && side.shade.x > 0.0).then(|| at_once(rune::el()).key("divider").pin(Some(0.0), Some(0.0), Some(0.0), None).h(2.0).radius(1.0).fill(self.color("faint")).live_offset(&side.divider_at).live_opacity(&side.divider_shade).role("separator").label("Between the links and the lists").inert());
         let borders = places.parts.iter().filter(mine).filter(|part| part.group.open && part.group.titled && !part.is_hole && places.hand.is_none()).map(|part| self.border(part));
         let list = at_once(rune::el()).key("parts").w_full().h(side.drawn.max(side.seen)).children(parts).child(end).children(divider).children(borders)
@@ -88,14 +90,14 @@ impl Drawing<'_> {
         }
         let held = ui.places.held.as_deref().filter(|id| part.group.has(id));
         let is_held = held.is_some() && part.group.ids.len() == 1;
-        let side = self.color("side");
+        let side = self.color("back");
         let mut inside = at_once(rune::col()).w_full().h_full().live_scale(&part.seen.press).origin(part.origin[0], part.origin[1]);
         if !part.group.bare {
             inside = inside.child(self.head(part));
         }
         if is_held {
-            inside = inside.radius(PAD).continuous_corners().fill(self.color("raised")).box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 4.0, color: self.color("raised"), inset: false })
-                .box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 5.0, color: self.color("strong"), inset: false }).shadow(8.0, 24.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
+            inside = inside.radius(PAD).continuous_corners().fill(self.color("floating")).box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 4.0, color: self.color("floating"), inset: false })
+                .box_shadow(Shadow { x: 0.0, y: 0.0, blur: 0.0, spread: 5.0, color: self.color("strong"), inset: false }).shadow(8.0, 24.0, self.color("deep"));
         }
         if part.shown > 0.0 {
             let mut body = at_once(rune::col()).key(format!("rows {}", part.group.front)).w_full().h(part.shown).clip_y();
@@ -130,9 +132,9 @@ impl Drawing<'_> {
         let mut made = at_once(rune::row()).key(format!("head {}", part.key)).w_full().h(ROW).items_center().hover_group_pointer().cursor(Cursor::Grab).live_opacity(&part.seen.head);
         if !group.titled {
             let here = is(front, "here");
-            made = self.row(front, made.radius(PAD).continuous_corners().hover_fill(self.color(if here { "selected" } else { "glance" })));
+            made = self.row(front, made.radius(PAD).continuous_corners().hover_fill(self.color(if here { "selected" } else { "hover" })));
             if here {
-                made = made.fill(self.color("selected"));
+                made = shadows("low", |name| self.color(name)).into_iter().fold(made.fill(self.color("selected")), El::box_shadow);
             }
             if is(front, "ring") && self.ui.by_keys {
                 made = made.border(2.0, self.color("accent"));
@@ -185,13 +187,13 @@ impl Drawing<'_> {
             made.child(self.name(head, color).group_color(self.color("text")))
         };
         if is(head, "news") {
-            made = made.child(at_once(rune::el()).pin(None, Some(6.0), Some(1.0), None).size(6.0, 6.0).radius(3.0).fill(self.color("accent")).role("status").label("Something new"));
+            made = made.child(at_once(rune::el()).pin(None, Some(6.0), Some(1.0), None).size(6.0, 6.0).radius(3.0).fill(self.color("quiet")).role("status").label("Something new"));
         }
         if is(head, "ring") && self.ui.by_keys {
             made = made.radius(PAD).continuous_corners().border(2.0, self.color("accent"));
         }
         if is_held {
-            made = made.radius(PAD).continuous_corners().fill(self.color("raised")).border(1.0, self.color("strong"));
+            made = made.radius(PAD).continuous_corners().fill(self.color("floating")).border(1.0, self.color("strong"));
         } else if is_coming {
             made = made.live_opacity(&part.seen.coming).live_offset(&part.seen.coming_at);
         }
@@ -235,7 +237,7 @@ impl Drawing<'_> {
         if !is(head, "news") {
             return made;
         }
-        made.child(rune::el().size(7.0, 7.0).radius(4.0).fill(self.color("accent")).role("status").label("Something new"))
+        made.child(rune::el().size(7.0, 7.0).radius(4.0).fill(self.color("quiet")).role("status").label("Something new"))
     }
 
     fn border(&self, part: &Part) -> El {
@@ -251,9 +253,13 @@ impl Drawing<'_> {
     }
 
     fn fly(&self, fly: &Fly) -> El {
-        let (line, raised) = (self.color("line"), self.color("raised"));
+        Drawing { depth: 7, ..*self }.flown(fly)
+    }
+
+    fn flown(&self, fly: &Fly) -> El {
+        let (line, raised) = (self.color("line"), self.color("back"));
         let corner = |made: El| made.pin(Some(0.0), Some(0.0), None, None);
-        let shade = corner(rune::el()).size(10.0, 10.0).radius(12.0).continuous_corners().live_rect(&fly.surface).live_opacity(&fly.shade).shadow(12.0, 32.0, Color::srgb(0).alpha(if self.dark { 0.55 } else { 0.16 }));
+        let shade = corner(rune::el()).size(10.0, 10.0).radius(12.0).continuous_corners().live_rect(&fly.surface).live_opacity(&fly.shade).shadow(12.0, 32.0, self.color("deep"));
         let back = corner(rune::el()).size(10.0, 10.0).radius(12.0).continuous_corners().fill(raised).border(1.0, line).live_rect(&fly.surface).live_opacity(&fly.back);
         let is_titled = is(&fly.head, "list");
         let head = rune::row().w_full().h(ROW).items_center();
@@ -267,7 +273,7 @@ impl Drawing<'_> {
                 }
             }
         }
-        let face = rune::el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(PAD).continuous_corners().fill(raised).border(1.0, line).shadow(6.0, 18.0, Color::srgb(0).alpha(if self.dark { 0.5 } else { 0.14 })).live_opacity(&fly.face);
+        let face = rune::el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(PAD).continuous_corners().fill(raised).border(1.0, line).shadow(6.0, 18.0, self.color("deep")).live_opacity(&fly.face);
         let pill = at_once(corner(rune::row())).w(fly.pill_wide).h(ROW).items_center().center().origin(0.0, 0.0).live_offset(&fly.pill.at).live_scale(&fly.pill.scale).live_opacity(&fly.pill.alpha).child(face).child(if fly.is_row { self.row(&fly.head, rune::row().w_full().h(ROW).items_center()) } else { self.name(&fly.head, "text").align(Align::Center) });
         let made = at_once(corner(rune::el())).key(format!("fly {}", fly.id)).w(fly.wide).h(ROW).live_offset(&fly.at).live_opacity(&fly.alpha);
         let made = made.child(shade.inert()).child(back.inert()).child(card.inert()).child(pill.inert());

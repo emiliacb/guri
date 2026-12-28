@@ -1,6 +1,6 @@
 /** The filters of a board: the buttons over it, and what the column beside them has. What there is to choose is in createCenter(). */
 import { WEEK } from "guri/ui";
-import { COLUMN, columnButton } from "./column.js";
+import { COLUMN } from "./column.js";
 import { rowOf } from "./hits.js";
 import { paint, wrap } from "./markdown.js";
 import { face } from "./sidebar.js";
@@ -13,7 +13,7 @@ const MARKS = { many: ["☐", "▣"], one: ["○", "◉"] };
 export function filterParts({ open, on, all, seen }, isShort, { chosen, run }) {
   return [
     ...(on ? [...(isShort ? [] : [paint(90, `${seen} of ${all} `)]), { text: paint(chosen === "clear" ? 7 : 90, " Clear "), run: () => run("clear") }] : []),
-    columnButton({ title: "Filters", isOpen: open, isShort, isChosen: chosen === "filters", count: on, run: () => run("filters") }),
+    { text: paint(chosen === "filters" ? 7 : open || on ? 1 : 90, ` ≡${isShort ? "" : " Filters"}${on ? ` ${on}` : ""} `), run: () => run("filters") },
   ];
 }
 

@@ -1,6 +1,6 @@
 /** The parts of the sidebars in the terminal, which go where the person takes them, with the mouse and with the keys. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { createGateway, until } from "../setup.js";
+import { createGateway, putFavorite, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -12,7 +12,7 @@ const COUNT = 8;
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: COUNT }, (_, i) => `other${i}`)]) guri.create(name, "emilia");
-  guri.editChannel(guri.enter("@guri", "emilia"), { favorite: true }, "emilia");
+  putFavorite(guri, guri.enter("@guri", "emilia"));
   await terminal.open();
   terminal.rows.clear();
   terminal.screen.terminal.resize(160, 40);
@@ -250,9 +250,9 @@ test("a list among the links opens in the column, and where there is no room for
   await press(DOWN, DOWN);
   await chooses("#other1");
   await press("\r");
-  await sees("◧ #other1");
+  await sees("◧  ◫ #other1");
   expect(seen()).toContain("#sales");
-  await click("≡ Channels");
+  await click("◫");
   await until(() => !seen().includes("#sales"));
   const link = spotOf("Channels");
   await mouse(0, link);
@@ -260,14 +260,14 @@ test("a list among the links opens in the column, and where there is no room for
   await until(() => seen().includes("#sales") && !seen().includes("Choose one")); // in the center
   await press(DOWN); // the keys show the column
   await sees("Choose one at the left.");
-  await click("≡ Channels");
+  await click("◫");
   await until(() => !seen().includes("Choose one"));
   await Bun.sleep(100);
   expect(seen()).not.toContain("Choose one");
-  await click("≡ Channels");
+  await click("◫");
   await sees("Choose one at the left.");
   await click("#other1");
-  await sees("◧ #other1");
+  await sees("◧  ◫ #other1");
   terminal.rows.clear();
   terminal.screen.terminal.resize(60, 40);
   await sees(" ‹ #other1");

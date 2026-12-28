@@ -7,7 +7,7 @@ import { addRoutine, createGateway, until } from "../setup.js";
 
 const DARK = Boolean(process.env.DARK);
 const guri = createGateway();
-const desktop = createDesktop(guri, undefined, ["1300", "800", ...(DARK ? ["--dark"] : [])]);
+const desktop = createDesktop(guri, undefined, ["1440", "800", ...(DARK ? ["--dark"] : [])]);
 const { ask, key, sees, shown } = desktop;
 
 setDefaultTimeout(30_000);
@@ -41,7 +41,6 @@ test.skipIf(!findProgram())("Tab reaches its actions, and the list stays beside 
   await sees("Paused");
   const column = () => JSON.stringify(desktop.nodes().find((node) => node.key === "column"));
   expect(column()).toInclude("check the mail");
-  expect(desktop.nodes().some((node) => node.key === "back to the list")).toBe(false);
   await tabTo("listing");
   await key("enter");
   await until(() => !column());

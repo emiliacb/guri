@@ -1,8 +1,8 @@
-/** How far two shapes of a picture are along a corner. */
+/** The pixels of a picture, and how far two of its shapes are along a corner. */
 import { inflateSync } from "node:zlib";
 
 /** The pixels of a PNG of 8 bits. */
-function pixelsOf(png) {
+export function pixelsOf(png) {
   const parts = [];
   let [width, height, size] = [0, 0, 0];
   for (let at = 8; at < png.length;) {

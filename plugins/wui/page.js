@@ -1,5 +1,5 @@
 /** The page: it puts its regions together, draws them again when the gateway says something, and attends the keys. It only talks to the server that gave it. */
-import { EMBEDS, LINKS, colorsIn, createApp, createNavigation, linkText, optionsHere, pagesPath } from "/ui.js";
+import { EMBEDS, LINKS, PIXELS, besideText, colorsIn, createApp, createNavigation, linkText, optionsHere, pagesPath, viewOf } from "/ui.js";
 import { createAddress } from "./address.js";
 import { paintAvatars } from "./avatar.js";
 import { wear } from "./palette.js";
@@ -45,11 +45,11 @@ import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 import { createWorkspaces } from "./workspaces.js";
 
-const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "answering", "token", "person", "folded", "unfolded", "only", "hidesColumn"]; // of the state, when the page is loaded again
+const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "answering", "token", "person", "folded", "unfolded", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
 const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
 const touch = matchMedia("(pointer: coarse)");
-const LEAST = 568; // pixels of the center, below which there is no room for a column and what is beside it
+const HIDES_COLUMN = "guri.hides-column"; // apart from the session, as the hidden sidebars
 
 async function copy(text) {
   if (navigator.clipboard) return navigator.clipboard.writeText(text);
@@ -116,6 +116,7 @@ function openChat(app) {
   const keys = followKeys();
   const [scroll, thread, latest, header, goal, box] = ["scroll", "thread", "latest", "header", "goal", "box"].map((id) => document.getElementById(id));
   const nodes = { left: document.getElementById("left"), right: document.getElementById("right") };
+  state.hidesColumn = Boolean(localStorage.getItem(HIDES_COLUMN));
   let selecting = false; // while the mouse drags over the messages, and then they stay still
   let queued = false;
   let isLate = false; // something waits until nothing is carried
@@ -302,7 +303,7 @@ function openChat(app) {
   const address = createAddress(redraw);
   const following = createFollowing({ app, navigation, address });
   const beside = createBeside(document.getElementById("beside"), navigation, redraw);
-  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, places: () => sidebars.places, on: { redraw, close: focusField, menu: (id, place, from) => showMenu("", id, place, from, { where: "center" }) } });
+  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, places: () => sidebars.places, on: { redraw, close: focusField, favorites: () => sidebars.favorites, menu: (id, place, from) => showMenu("", id, place, from, { where: "center" }) } });
   const filters = createFilters({ board: document.getElementById("center"), app, center: navigation.center, on: { redraw, byKeys: keys.are } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave, copy: copied } }) };
@@ -310,7 +311,7 @@ function openChat(app) {
   const question = createQuestionCard({ node: document.getElementById("question"), line: document.getElementById("telling"), app, navigation, redraw });
   const quoting = createQuotingBar(document.getElementById("quoting"), navigation, redraw);
   const sides = createSides({ chat, nodes, on: {
-    byKeys: keys.are, redraw, drawer: draw,
+    byKeys: keys.are, redraw, drawer: draw, column: () => navigation.column()?.isBeside,
     close() {
       if (navigation.sidebar("left").asks) navigation.leave(); // or it would be out again
       release();
@@ -318,7 +319,7 @@ function openChat(app) {
   } });
   const sidebars = createSidebars({
     navs: nodes, conversation: document.getElementById("conversation"), app, navigation, sides, byKeys: keys.are,
-    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
+    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart || viewOf(app.views(), row.name) ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
       if (isLate) redraw();
       isLate = false;
     } },
@@ -331,7 +332,7 @@ function openChat(app) {
 
   const search = createSearch({ app, navigation, open: () => goTo(search.node, ""), close: focusField });
   const top = createHeader({
-    header, goal, app, navigation, search, presses: [filters.bar, sidebars.press],
+    header, goal, app, navigation, search, presses: [filters.bar],
     on: {
       side(where, from) {
         if (sidebars[where].isEmpty()) showDoor(where, from);
@@ -380,6 +381,7 @@ function openChat(app) {
   });
 
   function save() {
+    localStorage.setItem(HIDES_COLUMN, state.hidesColumn ? "1" : "");
     if (leaving) return;
     state.draft = field.value;
     sessionStorage.setItem("guri", JSON.stringify(Object.fromEntries(KEPT.map((key) => [key, state[key]]))));
@@ -389,9 +391,9 @@ function openChat(app) {
   function measure() {
     const wide = document.getElementById("conversation").clientWidth;
     if (!wide) return;
-    const isNarrow = NARROW.matches || wide < LEAST;
+    const isNarrow = NARROW.matches || !besideText(PIXELS, {}, wide).column.fits;
     if (isNarrow === state.isNarrow) return;
-    state.isNarrow = isNarrow;
+    Object.assign(state, { isNarrow, showsColumn: false });
     redraw();
   }
 
@@ -481,7 +483,7 @@ function openChat(app) {
   });
   addEventListener("keydown", (event) => { // what is selected has no keys, and they are for the field: it gets this one too
     const { key, target } = event;
-    if (target.closest("input, textarea, #field, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c", "insert"].includes(key.toLowerCase()))) return;
+    if (target.isContentEditable || target.closest("input, textarea, button, a") || getSelection().isCollapsed || !page.hidden || ["Shift", "Control", "Alt", "Meta"].includes(key) || ((event.metaKey || event.ctrlKey) && ["a", "c", "insert"].includes(key.toLowerCase()))) return;
     focusField();
     if (!field.dispatchEvent(new KeyboardEvent("keydown", event))) event.preventDefault();
   });

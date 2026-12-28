@@ -1,12 +1,12 @@
 /** The settings, in the place of the conversation: the sections at the left, and the options of the one that is open. */
-import { colorOf, createPanel, isLink, placeIn, saidApart, when } from "guri/ui";
+import { FRAME, colorOf, createPanel, isLink, isPalette, paletteOf, placeIn, saidApart, tryColors, when } from "guri/ui";
 import { CORNER, LOW, animal, arrow, avatar, button, col, icon, iconButton, linkText, longField, row, text } from "./elements.js";
 import { signs } from "./keys.js";
 import { createShades } from "./shades.js";
 import { LIGHTS } from "./sides.js";
 import { WIDTH } from "./views.js";
 
-const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", shortcuts: "keyboard", sidebars: "panel-left", team: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
+const ICONS = { machines: "computer", profile: "user", accounts: "link", notifications: "bell", colors: "drop", shortcuts: "keyboard", sidebars: "panel-left", team: "users", plugins: "plug", advanced: "sliders", encryption: "lock" };
 const LINE = { sides: [1, 0, 0, 0], pt: 13, minh: 51 };
 
 const short = (value) => text(value, { color: "quiet", cut: true, maxw: 380 });
@@ -26,7 +26,7 @@ const CONTROLS = {
     small("Another", ["set", "shade", at]),
   ],
   choice: ({ value, choices }, at, _isNew, isChoosing) => [row({ key: `choose ${at}`, h: 26, px: 10, gap: 5, radius: CORNER.small, fill: "raised", border: "strong", hover: "hover", shadow: LOW, role: "button", label: "Choose", do: ["set", "choose", at] }, text(choices.find((one) => one.value === value)?.title ?? "none", { size: 13, weight: 500, cut: true, maxw: 220 }), arrow(isChoosing, { size: 13 }))],
-  switch: ({ title, value, now, to }, at) => [to && iconButton("gear", "Options", ["set", "section", to], { key: `gear ${to}`, size: 16 }), now !== undefined && short(value ? "not on yet" : "not off yet"), row({ key: `switch ${at}`, w: 36, h: 22, pad: 3, radius: 11, round: true, fill: "strong", role: "switch", label: title, checked: Boolean(value), do: ["set", "turn", at] }, col({ pin: [0, 0, 0, 0], radius: 11, round: true, fill: "accent", shown: Boolean(value) }), col({ w: 16, h: 16, radius: 8, round: true, x: value ? 14 : 0, fill: "#ffffff", shadow: [1, 2, 0.25, 0.25] }))],
+  switch: ({ title, value, now, to }, at) => [to && iconButton("gear", "Options", ["set", "section", to], { key: `gear ${to}`, size: 16 }), now !== undefined && short(value ? "not on yet" : "not off yet"), row({ key: `switch ${at}`, w: 36, h: 22, pad: 3, radius: 11, round: true, fill: "strong", role: "switch", label: title, checked: Boolean(value), do: ["set", "turn", at] }, col({ pin: [0, 0, 0, 0], radius: 11, round: true, fill: "text", shown: Boolean(value) }), col({ w: 16, h: 16, radius: 8, round: true, x: value ? 14 : 0, fill: "back", shadow: "dot" }))],
   picture: ({ change, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), change && small("Change", ["set", "picture", at])],
   secret: ({ value, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), small(value ? "Change" : "Connect", ["set", "secret", at])],
   keys: ({ keys, pair }, at) => [small(keys, ["set", "wait", at]), pair && small(pair.keys, ["set", "wait", pair.at])],
@@ -36,7 +36,7 @@ const CONTROLS = {
 /** It takes its whole box, with what it says in one line. */
 const meterNode = ({ title, value, text: said }) => col({ wide: true, gap: 4, role: "meter", label: `${title}: ${said}` },
   row({ gap: 8, wide: true }, text(title, { size: 12, color: "quiet", grow: 1 }), text(said, { size: 12 })),
-  row({ wide: true, h: 4, radius: 2, fill: "line" }, col({ grow: value, basis: 0, h: 4, radius: 2, fill: "accent" }), col({ grow: 1 - value, basis: 0 })));
+  row({ wide: true, h: 4, radius: 2, fill: "line" }, col({ grow: value, basis: 0, h: 4, radius: 2, fill: "text" }), col({ grow: 1 - value, basis: 0 })));
 
 /** A box of the map: a click on it opens what else there is to say of it, and what can be done with it. */
 function nodeBox({ name, title, state, off, load, about, agents, options }, fill, { opened, nodeOf }) {
@@ -63,8 +63,27 @@ function mapNode({ middle, around }, how) {
     }));
   };
   return row({ key: "option map", role: "figure", label: "Computers", middle: true, wide: true, py: 6, px: 16 }, side(0),
-    row({ middle: true, grow: 1, basis: 0, shrink: true }, around.length > 0 && line(), col({ grow: 1, basis: 0, shrink: true }, nodeBox(middle, "accent", how)), around.length > 1 && line()), side(1));
+    row({ middle: true, grow: 1, basis: 0, shrink: true }, around.length > 0 && line(), col({ grow: 1, basis: 0, shrink: true }, nodeBox(middle, "quiet", how)), around.length > 1 && line()), side(1));
 }
+
+/** A small screen in the colors that come out of three: the frame, a sidebar with what is chosen and what waits, and a page with something sunk, something on it and something that floats. */
+function lookNode(colors, props) {
+  const { light, dark } = paletteOf(colors);
+  const box = (name, more, ...inside) => col({ fill: `${light[name]}|${dark[name]}`, radius: 3, ...more }, inside);
+  return row({ ...props, h: 82, pad: 4, gap: 4, middle: false, radius: CORNER.medium, fill: `${light.s1}|${dark.s1}` },
+    box("s2", { grow: 1, basis: 0, tall: true, px: 4, pt: 9, gap: 4, radius: CORNER.small }, box("s6", { h: 9, wide: true }), box("wait", { h: 9, wide: true }), box("quiet", { w: 20, h: 3, radius: 1.5 })),
+    box("s4", { grow: 2, basis: 0, tall: true, px: 7, pt: 7, gap: 5, radius: CORNER.small }, box("s3", { h: 14, wide: true }), box("s5", { h: 14, wide: true }), box("s7", { pin: [null, 6, 7, null], w: 34, h: 26, shadow: "dot" })));
+}
+
+/** The ones to choose, each with its picture, and the three colors apart to choose others. */
+const paletteNode = ({ title, value, choices, own }, at) => col({ key: `option ${at}`, gap: 12, px: 16, py: 16, wide: true, role: "group", label: title },
+  row({ gap: 12, wide: true }, choices.map(({ title: name, value: colors }, i) => {
+    const isIt = isPalette(colors, value);
+    return col({ key: `look ${name}`, grow: 1, basis: 0, shrink: true, pad: 6, gap: 8, radius: CORNER.large, hover: "hover", role: "radio", label: name, checked: isIt, do: ["set", "look", at, i], ...(isIt && { border: "text", thick: 2 }) }, lookNode(colors, { wide: true }), text(name, { weight: 500, px: 4 }));
+  })),
+  row({ key: "look own", gap: 14, pad: 6, wide: true, radius: CORNER.large, ...(own.isChosen && { border: "text", thick: 2 }) }, lookNode(value, { w: 136 }), text(own.title, { weight: 600, grow: 1 }),
+    row({ gap: 6 }, own.parts.map(({ name, title: said }) => row({ key: `part ${name}`, h: 28, px: 10, gap: 7, radius: CORNER.small, border: "strong", fill: "raised", hover: "hover", shadow: LOW, role: "button", label: said, do: ["set", "part", at, name] },
+      col({ w: 12, h: 12, radius: 6, round: true, fill: value[name] }), text(said, { size: 13, weight: 500 }))))));
 
 /** `now` says whether what is written is new, what is wrong with it, and the field of a long text while it is written. */
 function optionNode(option, at, first, now, lead) {
@@ -79,7 +98,7 @@ function optionNode(option, at, first, now, lead) {
  * @param {{ app: any, window: any, focus: (key: string) => void, form: any, menu: any, shortcuts: any, redraw: () => void }} options `shortcuts` is what navigation.shortcuts has
  */
 export function createSettings({ app, window, focus, form, menu, shortcuts, redraw, copy }) {
-  const panel = createPanel({ app, redraw });
+  const panel = createPanel({ app, redraw, colors: true });
   const shades = createShades();
   const opened = new Set(); // the ones of a list, by name
   let shown = []; // each option that is drawn, by its number
@@ -89,6 +108,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
   let waiting; // the name of the shortcut that waits for a combination
   let at; // the section that is open, or nothing if the settings are not
   let fromMenu = false; // it was opened there
+  let attends = false; // the keys go to the section that is open once it is known
 
   const place = () => placeIn(panel.read().sections, at, fromMenu);
 
@@ -154,6 +174,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
   const nodeOf = (option, first, bare) => {
     if (option.type === "map") return mapNode(option, { opened, nodeOf: (one, isBare) => nodeOf(one, undefined, isBare) });
     if (option.type === "write" && option.kind !== "long") follow(option);
+    if (option.type === "palette") return paletteNode(option, shown.push(option) - 1);
     const isHere = writing?.name === option.name;
     const keysOf = (one) => ({ ...one, keys: waiting === one.name ? "Press the keys…" : signs(shortcuts.textOf(one.value)) });
     const at = shown.push(option) - 1;
@@ -163,6 +184,17 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     const lead = option.type === "color" ? animal(option.who, option.value ?? colorOf(app, option.who), 34) : option.type === "picture" && avatar(app, option.who, 34);
     return optionNode(drawn, at, first, { isChoosing: menu.isAt(`choose ${at}`), isWaiting, isNew: isNew(option), problem: problems.get(option.name) || problems.get(pair?.name), form: isHere && longField(LONG, { label: option.title, value: writing.start, line: 21, problem: writing.problem }, ["set", "keep"], ["set", "stop"]) }, lead);
   };
+
+  /** Some of the three colors, which are seen at once: what cannot be saved goes away again. */
+  async function paint(option, given) {
+    tryColors(app, given);
+    const problem = await send(option, option.change, given);
+    if (problem) {
+      app.state.notice = problem;
+      tryColors(app);
+    }
+    redraw();
+  }
 
   const does = {
     section(name, isMenu = false) {
@@ -223,6 +255,12 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
       const { who, value, ...option } = shown[i];
       shades.open({ who, color: value ?? colorOf(app, who), key: "button Another", save: (color) => save(option, option.change, color) });
     },
+    look: (i, n) => paint(shown[i], shown[i].choices[n].value),
+    part(i, name) {
+      const option = shown[i];
+      const before = option.value[name];
+      shades.open({ color: before, key: `part ${name}`, sees: (color) => tryColors(app, { [name]: color }), leaves: () => tryColors(app), save: (color) => paint(option, { [name]: color }) });
+    },
     turn(i) {
       const option = shown[i];
       if (option.opens) does.section(option.to);
@@ -248,7 +286,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     const isOpen = opened.has(key);
     return [
       col({ wide: true, ...(!first && { sides: LINE.sides, pt: 1 }) }, row({ key: `item ${key}`, gap: 12, px: 16, h: 50, radius: CORNER.large, wide: true, hover: "hover", role: "button", label: title, ...(to ? { do: ["set", "section", to] } : { expanded: isOpen, do: ["set", "fold", key] }) }, to?.startsWith("@") && avatar(app, to), text(title, { weight: 500, grow: 1, basis: 0, shrink: true, cut: true }), short(about), to ? icon("chevron-right", { size: 15, color: "quiet" }) : arrow(isOpen, { size: 15 }))),
-      isOpen && col({ key: `inside ${key}`, wide: true, px: 12, pb: 12 }, col({ wide: true, border: "line", radius: CORNER.medium, fill: "back", pad: 1 }, options.map((option, i) => nodeOf(option, !i)))),
+      isOpen && col({ key: `inside ${key}`, wide: true, px: 12, pb: 12 }, col({ wide: true, border: "line", radius: CORNER.medium, fill: "lying", pad: 1 }, options.map((option, i) => nodeOf(option, !i)))),
     ];
   }
 
@@ -260,13 +298,14 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
       else if (!boxes.length || boxes.at(-1).isList) boxes.push({ name: boxes.length ? "" : title, rows: [nodeOf(option, true)] });
       else boxes.at(-1).rows.push(nodeOf(option, false));
     }
-    return boxes.filter(({ rows }) => rows.length).map(({ name, rows }, n) => col({ wide: true, pt: 28 }, name && text(name, { weight: 600, pb: 8 }), col({ key: `box ${i} ${n}`, wide: true, border: "line", radius: CORNER.large, fill: "raised", pad: 1 }, rows)));
+    return boxes.filter(({ rows }) => rows.length).map(({ name, rows }, n) => col({ wide: true, pt: 28 }, name && text(name, { weight: 600, pb: 8 }), col({ key: `box ${i} ${n}`, wide: true, border: "line", radius: CORNER.large, fill: "lying", pad: 1 }, rows)));
   }
 
   return {
     isOpen: () => at !== undefined,
     open(name) {
       [at, fromMenu] = [name || "first", false];
+      attends = true;
       focus("");
     },
     act(what, ...given) {
@@ -280,19 +319,21 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     tree() {
       const { error } = panel.read(at);
       const { listed, section, above, lit } = place();
+      if (attends && lit) focus(`section ${lit.name}`);
+      attends &&= !lit;
       shown = [];
-      return row({ key: "settings", wide: true, tall: true, middle: false },
-        col({ w: 248, pr: 1, tall: true, fill: "side", sides: [0, 1, 0, 0], role: "navigation", label: "Settings" },
-          row({ h: 52, pl: LIGHTS, pr: 10, gap: 6, wide: true, drag: true }, iconButton("chevron-left", "Back to the conversation", ["set", "leave"], { size: 17 }), text("Settings", { size: 15, weight: 650, track: -0.01 })),
+      return row({ key: "settings", wide: true, tall: true, middle: false, pad: FRAME, gap: FRAME },
+        col({ w: 248, tall: true, radius: CORNER.large, fill: "side", shadow: "panel", role: "navigation", label: "Settings" },
+          row({ h: 52, pl: LIGHTS - FRAME, pr: 10, gap: 6, wide: true, drag: true }, iconButton("chevron-left", "Back to the conversation", ["set", "leave"], { size: 17 }), text("Settings", { size: 15, weight: 650, track: -0.01 })),
           col({ px: 10, pb: 10, wide: true, scroll: "y", grow: 1, basis: 0 }, listed.map(({ name, title, part, icon: own }, i, all) => [
             part !== all[i - 1]?.part && col({ h: 44, pt: 13.5, px: 8 }, text(part, { weight: 600, color: "quiet" })),
-            row({ key: `section ${name}`, h: 32, px: 8, gap: 8, radius: CORNER.medium, wide: true, group: true, hover: name === lit?.name ? "selected" : "hover", role: "button", label: title, do: ["set", "section", name, true], ...(name === lit?.name && { fill: "selected" }) }, row({ w: 20, center: true }, icon(ICONS[name] ?? own ?? "sliders", { size: 15, color: "faint" })), text(title, { weight: name === lit?.name ? 500 : 400, color: name === lit?.name ? "text" : "quiet", lit: "text" })),
+            row({ key: `section ${name}`, h: 32, px: 8, gap: 8, radius: CORNER.medium, wide: true, group: true, hover: name === lit?.name ? "back" : "hover", role: "button", label: title, do: ["set", "section", name, true], ...(name === lit?.name && { fill: "raised", shadow: LOW }) }, row({ w: 20, center: true }, icon(ICONS[name] ?? own ?? "sliders", { size: 15, color: "faint" })), text(title, { weight: name === lit?.name ? 500 : 400, color: name === lit?.name ? "text" : "quiet", lit: "text" })),
           ]))),
-        col({ key: `settings ${section?.name}`, scroll: "y", grow: 1, basis: 0, tall: true, middle: true, px: 20, pt: 44, pb: 44 },
+        col({ grow: 1, basis: 0, tall: true, radius: CORNER.large, fill: "page", shadow: "panel" }, col({ key: `settings ${section?.name}`, scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 44, pb: 44 },
           col({ maxw: WIDTH, wide: true },
             error && text(error, { size: 13, color: "bad", wrap: true, role: "status" }),
             above && row({ gap: 6, pb: 12, x: -8 }, iconButton("chevron-left", `Back to ${above.title}`, ["set", "section", above.name], { size: 17 }), text(above.title, { weight: 700, color: "quiet" })),
-            section && [text(section.title, { size: 22, line: 29.7, weight: 600, track: -0.02, role: "heading" }), section.help && text(section.help, { color: "quiet", wrap: true }), section.groups.map((group, i) => groupNodes(section, group, i))])));
+            section && [text(section.title, { size: 22, line: 29.7, weight: 600, track: -0.02, role: "heading" }), section.help && text(section.help, { color: "quiet", wrap: true }), section.groups.map((group, i) => groupNodes(section, group, i))]))));
     },
   };
 }

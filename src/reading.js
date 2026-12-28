@@ -77,7 +77,7 @@ export function readingPaths(guri) {
   }
   const attachmentOf = (message, who) => {
     const { id, channel, path, at, content: { attached } } = message;
-    return { id, channel, place: placeName(guri, path, personOf(who)), at, data: attached.data };
+    return { id, channel, place: placeName(guri, path, personOf(who)), at, asked: attached.asked, data: attached.data };
   };
   function oneAttached(id, who) {
     const [message] = Number.isSafeInteger(Number(id)) ? attachedTo(who, Number(id)) : [];
@@ -104,9 +104,12 @@ export function readingPaths(guri) {
     "own/read": {
       by: "plugin", help: "the channel of its view and the ones inside it, with their texts, that who asks can read",
       run(_, who) {
-        const pages = seen(who).map((path) => ({ id: guri.channelId(path), path }));
+        const mine = new Set(seen(who));
+        const depth = ({ path }) => path.split("/").length;
+        const rows = guri.channelRows();
+        const pages = rows.filter(({ path }) => mine.has(path)).sort((a, b) => depth(a) - depth(b)); // in the order that the person gives them, or by name
         const texts = Map.groupBy(textsOf(...pages.map(({ id }) => id)), ({ channel }) => channel);
-        const archived = new Set(guri.channelRows().filter(({ status }) => status === "archived").map(({ path }) => path));
+        const archived = new Set(rows.filter(({ status }) => status === "archived").map(({ path }) => path));
         const goneOf = (path) => path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).slice(1).find((one) => archived.has(one)); // the root is never gone
         return pages.map(({ id, path }) => ({
           id, path, ...(goneOf(path) && { gone: guri.channelId(goneOf(path)), goneAt: goneOf(path) }), bots: guri.botsIn(path), was: guri.logOf("channels", id).flatMap((one) => one.was.name ?? []),
@@ -153,8 +156,7 @@ export function readingPaths(guri) {
         const now = withIds(text, had, marks);
         const whole = guri.edit(message, { text: had, from: versions, by: read.at(-1).author, person: personOf(who), page: true }); // so what was in more than one message is in its versions too
         if (guri.edit(whole, { text: now, from: whole.edited?.versions ?? 1, by, person: personOf(who), page: true }) === whole) verify(whole, who); // the same text has no version of its own
-        const [saved] = guri.find("m.id = ?", message.id);
-        guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(text, id) && blockOf(now, id)), quiet: true } });
+        guri.alter(message.id, { upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(text, id) && blockOf(now, id)), quiet: true });
         guri.refreshViewOf(path);
         return { id: message.id };
       },

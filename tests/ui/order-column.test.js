@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { createBrowser } from "../browser.js";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
-import { createGateway, until } from "../setup.js";
+import { createGateway, putFavorite, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -22,6 +22,7 @@ beforeAll(async () => {
   await terminal.open();
   await browser.open();
   await browser.login();
+  await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 800, deviceScaleFactor: 1, mobile: false }); // with room for the column
 }, 40_000);
 afterAll(async () => {
   terminal.screen.kill();
@@ -29,7 +30,7 @@ afterAll(async () => {
 });
 
 async function unlink() {
-  for (const id of guri.config.sidebars?.emilia?.favorites ?? []) guri.editChannel(id, { favorite: false }, "emilia");
+  for (const id of guri.config.sidebars?.emilia?.favorites ?? []) putFavorite(guri, id, false);
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
 }
 /** Channels and Favorites among the links, so what they have is in the column. */

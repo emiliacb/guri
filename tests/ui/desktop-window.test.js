@@ -3,12 +3,13 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findProgram, startWindow } from "../../plugins/desktop/window.js";
-import { COLORS } from "../../plugins/desktop/colors.js";
+import { paletteOf } from "../../src/palette.js";
 import { ICONS } from "../../plugins/desktop/icons.js";
 import { until } from "../setup.js";
 
 await import("../../src/plugins.js"); // what makes "guri/ui" be there
 const { away, button, col, field, part, row, text } = await import("../../plugins/desktop/elements.js");
+const { boardTree } = await import("../../plugins/desktop/views.js");
 const { markdownNodes } = await import("../../plugins/desktop/markdown.js");
 
 const isBuilt = Boolean(findProgram());
@@ -30,7 +31,7 @@ beforeAll(() => {
   if (!isBuilt) return;
   window = startWindow({ args: ["--headless", "600", "400"] });
   window.onSay = (said) => heard.push(said);
-  window.send({ theme: COLORS, icons: ICONS });
+  window.send({ theme: paletteOf(), icons: ICONS });
   window.show("words", text("a part of its own"));
   window.show("root", col({ wide: true, tall: true, gap: 8, pad: 20 }, text("the title", { role: "heading" }), field("name", { submit: ["sent"], label: "Name" }), button("Press me", ["pressed", 1]), part("words")));
 });
@@ -242,7 +243,7 @@ check("a column of a table is never less than its longest word, and what does no
 });
 
 test("a message with a very wide row does not take all the memory", () => {
-  const [table] = markdownNodes({}, { text: `a|b\n-|-\n${"x|".repeat(20_000)}${"\n|".repeat(2_000)}` }, "one");
+  const [{ in: [table] }] = markdownNodes({}, { text: `a|b\n-|-\n${"x|".repeat(20_000)}${"\n|".repeat(2_000)}` }, "one");
   expect(table.columns).toBe(50);
   expect(table.in.length).toBe(50 * 2_002);
 });
@@ -287,6 +288,19 @@ async function topOf(name) {
   const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
   return all((await act({ tree: true })).at(-1).tree).find((node) => node.name === name).bounds[1];
 }
+
+check("all the columns of a board are seen where they fit, whatever their cards say", async () => {
+  const card = { id: 1, title: "home", text: "a goal that is much longer than what a column of the board can have in one line", actions: [] };
+  const columns = [[card], [card, { ...card, id: 2 }], []].map((cards, i) => ({ title: `Column ${i}`, cards }));
+  const app = { state: {}, now: () => 0 };
+  window.show("root", col({ wide: true, tall: true }, boardTree(app, { columns }, undefined, 600, false)));
+  await act({});
+  const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
+  const shown = all((await act({ tree: true })).at(-1).tree);
+  const [first, second, last] = columns.map(({ title }) => shown.find(({ name }) => name === title).bounds[0]);
+  expect(second - first).toBeCloseTo((600 - 40 + 14) / 3, 0);
+  expect(last - second).toBeCloseTo(second - first, 0);
+});
 
 check("a text says its whole only while it is cut", async () => {
   const says = async (name) => {

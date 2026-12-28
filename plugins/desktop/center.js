@@ -1,12 +1,10 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
-import { addressOf, headingStart, placeBefore, partId } from "guri/ui";
+import { PIXELS, addressOf, besideText, headingStart, placeBefore, partId } from "guri/ui";
 import { placesRows } from "./column.js";
 import { clearButton, filterBar, filterRows } from "./filters.js";
 import { ROOM } from "./format.js";
 import { HEAD, pageKey, pagesTree } from "./pages.js";
 import { besideTree, boardTree, listTree, changeKey, logTree, placesTree, profileTree, titled } from "./views.js";
-
-const BESIDE = 960; // the narrowest center with the titles of a page at its side, beside its text in the middle
 
 /**
  * @param {{ app: any, window: any, navigation: any, column: any, shift: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `column` is what createColumn() gives, and `writing` what createWriting() has
@@ -28,8 +26,8 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
   }
 
   const movesOf = (id) => ({
-    ...(center.canTake(id) && { carries: { to: "center", id }, tells: ["center", "carry", id] }),
-    ...(carried !== undefined && center.takes(carried, id) && { takes: ["center", "into", id] }),
+    ...((center.canTake(id) || center.rowOf(id)) && { carries: { to: "land", id }, tells: ["center", "carry", id] }),
+    ...(carried !== undefined && center.takes(carried, id) && { takes: ["land into", id] }),
   });
 
   async function run(action) {
@@ -83,10 +81,11 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     },
     /** Leaves a card in the column `to`, before the one that is `below` there, or after all of them. */
     move: (to, { id }, below) => center.move(id, to, center.takesPlace(id, to) ? placeBefore(center.shown().columns[to].cards, id, below) : undefined),
-    /** Leaves a row in the one with the id `to`. */
-    into: (to, { id }) => void center.moveInto(id, to),
     /** @param {"start" | "end"} step What was left somewhere was said before its end. */
-    carry(id, step) { carried = step === "start" ? id : undefined; },
+    carry(id, step) {
+      carried = step === "start" ? id : undefined;
+      shift.carry(center.rowOf(id) ?? {}, step);
+    },
     day(day) {
       center.forget();
       center.shown().filters.calendar?.pick(day);
@@ -147,10 +146,12 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     /** The data of the row whose conversation is open, if there is one. */
     beside() {
       const open = center.beside();
-      return open && besideTree(open, center.chosen(), state.isNarrow);
+      return open && besideTree(open, center.chosen(), state.isNarrow, Boolean(navigation.column()));
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,
+    /** Whether something in the middle waits for the person, with the chats that are there: then what waits in a sidebar is not the nearest one. */
+    asks: (chats) => Boolean((!center.covers() && navigation.question.shown()) || (center.shown() ? center.shown().columns?.some(({ cards }) => cards.some(({ needs }) => needs)) : chats.some(({ asks }) => asks))),
     /** The arrows choose, and then the letters do more with what they chose, but not on a page. */
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
@@ -183,7 +184,7 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
         const count = view.page?.outline.length ?? 0;
         if (titles.channel !== channel) titles = { channel, was: [0, false, false] };
         titles.count = count;
-        const isWide = room >= BESIDE;
+        const isWide = besideText(PIXELS, {}, room).titles.fits;
         const at = count ? marked() : 0;
         titles.isWide = isWide;
         titles.row = isWide && !isClosed && count ? `outline ${at}` : undefined;

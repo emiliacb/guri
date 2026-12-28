@@ -90,3 +90,18 @@ test("going down, the end comes back, and a new one is seen there", async () => 
   await until(async () => (await ask({}), shown().includes("one more")), "the new one");
   expect(drawn()).toBeLessThanOrEqual(300);
 });
+
+test("the field keeps the keys while the conversation goes up by them", async () => {
+  guri.create("ideas", "emilia");
+  for (let i = 0; i < 60; i++) guri.send(`idea ${i}.`, { channel: "ideas", author: "emilia" });
+  await until(async () => (await ask({}), shown().includes("ideas")), "the sidebar");
+  await desktop.press("#ideas");
+  await desktop.hear({ act: ["focus", "draft"] });
+  await until(async () => (await ask({}), shown().includes("idea 59.")), "the conversation");
+  await desktop.key("pageup");
+  await desktop.key("pageup");
+  await until(async () => (await ask({}), shown().includes("Latest messages")), "what is above");
+  await desktop.write("still here");
+  await desktop.key("enter");
+  await until(() => guri.db.query("SELECT 1 FROM messages WHERE content ->> 'text' = 'still here'").get(), "the message");
+});

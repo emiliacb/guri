@@ -137,7 +137,7 @@ export class Sessions {
   }
 
   /** The key of the accounts of a person, which has to be open, as their session keeps it. */
-  sealFor = (token, name) => seal(wrapOf(token), name, this.guri.unlocked.get(name).key.toString("base64"));
+  sealFor = (token, name) => seal(wrapOf(token), this.guri.holderOf(name), this.guri.unlocked.get(name).key.toString("base64"));
 
   /**
    * Logs a person in.
@@ -173,7 +173,7 @@ export class Sessions {
     if (!row || now - row.used > SESSION_MS) return undefined;
     if (now - row.used > USED_MS) this.guri.sql("UPDATE sessions SET used = ? WHERE id = ?", now, row.id);
     try {
-      if (!this.guri.unlocked.has(row.person)) this.guri.open(row.person, Buffer.from(unseal(wrapOf(token), row.person, row.key), "base64"));
+      if (!this.guri.unlocked.has(row.person)) this.guri.open(row.person, Buffer.from(unseal(wrapOf(token), this.guri.holderOf(row.person), row.key), "base64"));
     } catch {} // the session is good anyway, and its person connects their accounts again
     return { id: row.id, person: row.person, token };
   }

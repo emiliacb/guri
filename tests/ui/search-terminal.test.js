@@ -26,6 +26,19 @@ test("an operator becomes a piece, the words are underlined, and Backspace takes
   await until(() => !seen().includes("from:@Emilia ×"), "it is gone");
 });
 
+test("the button says Search, and what is not found says so and can be created", async () => {
+  await press("\x1b");
+  await until(() => !seen().includes("from:  in:"), "it is closed");
+  await sees("⌕ Search");
+  await click("⌕ Search");
+  await press("zzz");
+  await sees("No results");
+  await sees("Create #zzz");
+  await press("\x1b");
+  await until(() => !seen().includes("Create #zzz"), "it is closed");
+  await click("⌕ Search");
+});
+
 test("in a narrow terminal the pieces take as many rows as they need", async () => {
   await press("\x15", "from:@emilia has:link before:today after:2026-01-01 ");
   await sees("after:2026-01-01 ×");

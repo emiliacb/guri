@@ -32,13 +32,13 @@ for (const scheme of ["light", "dark"]) {
       for (const color of [link, read, faint]) expect(contrast(color, back), name).toBeGreaterThanOrEqual(4.5);
       expect(contrast(link, read), name).toBeGreaterThanOrEqual(1.3); // its line says it too, so this only has to help
     }
-    const { text, link: strong, read, faint } = paletteOf()[scheme];
+    const { text, link: white, read, faint } = paletteOf()[scheme];
 
     await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
     await until(async () => (await links())?.length === 7 && await value('Boolean(document.querySelector(".wiki .text .page-link.missing"))'), "the links of the page, and which pages there are");
     const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(", ")})`;
     for (const link of await links()) {
-      expect(link).toMatchObject({ line: "underline", cursor: "pointer", color: rgb(link.words === "Nowhere" ? faint : strong), around: rgb(link.inside === "h2" ? text : read) });
+      expect(link).toMatchObject({ line: "underline", cursor: "pointer", color: rgb(link.words === "Nowhere" ? faint : white), around: rgb(link.inside === "h2" ? text : read) });
     }
   });
 }
