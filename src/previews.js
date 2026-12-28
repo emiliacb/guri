@@ -45,10 +45,6 @@ export function createPreviews(app, { prepare = (_, card) => card, onChange = ()
       return asked.get(address);
     },
     known: (address) => known.get(address),
-    forget(address) {
-      known.delete(address);
-      asked.delete(address);
-    },
   };
 }
 
