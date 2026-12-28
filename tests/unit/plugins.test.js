@@ -272,17 +272,19 @@ test("a plugin that runs the bots somewhere else says it in their prompt", async
 
 test("a plugin knows when a bot starts to work, and neither waits for it nor breaks it, once for each turn", async () => {
   const dir = createData();
-  addPlugin(dir, "far", "export async function wake(_, { bot, person }) { (globalThis.woken ??= []).push(`${bot} ${person}`); await new Promise((done) => setTimeout(done, 200)); throw new Error('NOT READY'); }", { "agent/wake": "wake" });
+  addPlugin(dir, "far", "export async function wake(_, { bot, person }) { (globalThis.woken ??= []).push(`${bot} ${person}`); await globalThis.waking; throw new Error('NOT READY'); }", { "agent/wake": "wake" });
   const guri = createGuri(dir);
   const notices = [];
   guri.onNotice = (_, text) => notices.push(text);
   await say(guri, "/help");
   await say(guri, "nobody is named");
   expect(globalThis.woken).toBeUndefined();
-  const before = Date.now();
+  let fail;
+  globalThis.waking = new Promise((done) => { fail = done; });
   provider.answers = [[["config", {}]], [["config", {}]], "done"];
   expect(await say(guri, "@guri hello")).toBe("done");
-  expect(Date.now() - before).toBeLessThan(190);
+  expect(notices).not.toContain("guri: NOT READY"); // it was still starting when the bot ended
+  fail();
   expect(globalThis.woken).toEqual(["guri emilia"]);
   await until(() => notices.includes("guri: NOT READY"));
 });
