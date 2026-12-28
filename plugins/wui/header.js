@@ -125,7 +125,7 @@ export function createHeader({ header, goal, app, navigation, filters, on }) {
         press.ariaExpanded = String(visible[where]);
         press.ariaLabel = hint;
       }
-      const renames = Boolean(channel) && renamesHere(channel.name, app.views());
+      const renames = Boolean(channel) && app.can("member") && renamesHere(channel.name, app.views());
       if (isNew(title, "name", [name, said, page !== undefined, Boolean(renaming), renames])) {
         redrawTitle(page ? [element("span", "part last", name)] : name ? names(name, renames, renaming) : [element("span", "nowhere", "guri")]);
         const input = renaming && title.querySelector("input");

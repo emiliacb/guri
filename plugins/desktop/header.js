@@ -55,7 +55,7 @@ export function headerTree(app, { left, right, news, empty, center, naming, filt
     row({ gap: 2, shrink: true }, // the name has 6 points around it, so it begins where the title of a view does
       { t: "start", in: [sideButton("left", left, news.left, empty.left)] },
       channel && row({ shrink: true }, // the dots are as far from the box of the name as the slash is, at its other side
-        row({ shrink: true }, crumbs(app, channel.name, renamesHere(channel.name, app.views()) ? channel.id : undefined, naming)),
+        row({ shrink: true }, crumbs(app, channel.name, app.can("member") && renamesHere(channel.name, app.views()) ? channel.id : undefined, naming)),
         iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", pt: 2 }))),
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { size: 15, weight: 600, track: -0.01 }),

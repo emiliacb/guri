@@ -1,5 +1,5 @@
-/** The titles of the parts of a sidebar, alone or as tabs, and where a part goes when the mouse leaves it over one of them. */
-import { arrowOf, isSame, spotOf, without } from "guri/ui";
+/** The titles of the parts of a sidebar, alone or as tabs, where a part goes when the mouse leaves it over one of them, and what the addresses of the previews are called. */
+import { arrowOf, createPreviews, isSame, spotOf, without } from "guri/ui";
 import { rowOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, fit, short } from "./text.js";
@@ -70,4 +70,20 @@ export function titleRow({ heads, front, folded, titled, ids }, { isChosen, isCu
   const name = ` ${short(clean(main.title), room - 1 - Bun.stringWidth(mark))}${mark}`;
   const is = chosen ? 7 : isOver ? "7;36" : isCurrent(main.id) ? 1 : main.news ? 39 : titled ? "1;90" : 90;
   return rowOf({ text: paint(is, name), ...doesOn(main) }, { text: paint(style, fit("", room - Bun.stringWidth(name))), ...does(main) }, ...tail);
+}
+
+export function createTitles(app, onChange) {
+  const previews = createPreviews(app, { onChange });
+  function titleNow(address) {
+    const card = previews.known(address);
+    if (!card) return undefined;
+    if (card.isPicture) return card.picture.type === "image/gif" ? clean(`GIF: ${new URL(address).pathname.split("/").at(-1)}`) : undefined; // it draws no pictures
+    return clean(card.isVideo || card.plays ? `Video: ${card.title}` : card.title);
+  }
+  /** What an address of a page is called, once it is known. */
+  function titleOf(address) {
+    previews.ask(address);
+    return titleNow(address);
+  }
+  return { previews, titleOf, titleNow };
 }
