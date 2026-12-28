@@ -1,6 +1,7 @@
 //! What differs between the picture of the page and the one of the window, for tests/same, which knows what is in each place.
 use rune::rune_json::{Value, json};
-use rune::{ImageLimits, RgbaFrame};
+use rune::ImageLimits;
+use rune::tooling::RgbaFrame;
 
 use crate::ui::{number, string};
 
@@ -76,8 +77,13 @@ impl Pair<'_> {
     }
 }
 
+/// A number of a list, in pixels.
+fn pixels(list: &Value, i: usize) -> f64 {
+    list.as_array().and_then(|list| list.get(i)).and_then(Value::as_f64).unwrap_or(0.0) * 2.0
+}
+
 fn sides(one: &Value, [width, height]: [usize; 2]) -> [usize; 4] {
-    let at = |i: usize| one.get(i).and_then(Value::as_f64).unwrap_or(0.0) * 2.0;
+    let at = |i: usize| pixels(one, i);
     let within = |side: f64, most: usize| (side.max(0.0) as usize).min(most - EDGE - 1);
     [within(at(0).floor(), width), within(at(1).floor(), height), within((at(0) + at(2)).ceil(), width), within((at(1) + at(3)).ceil(), height)]
 }
@@ -98,7 +104,7 @@ fn save(pair: &Pair, file: &str) -> Result<(), String> {
     std::fs::write(file, png).map_err(|error| error.to_string())
 }
 
-/// `asked` has the file with the picture of the `page`, its `elements`, as [x, y, width, height, whether it is seen], and what is `shifted`, as [x, y, width, height, by], in points.
+/// `asked` has the file with the picture of the `page`, its `elements`, as [x, y, width, height, 1 if it is seen], and what is `shifted`, as [x, y, width, height, by], in points.
 /// Says how far and how many pixels of each element, and the lines of pixels that differ outside of them.
 pub fn compare(mut window: RgbaFrame, asked: &Value) -> Result<Value, String> {
     let (width, height) = (window.width as usize, window.height as usize);
@@ -110,7 +116,7 @@ pub fn compare(mut window: RgbaFrame, asked: &Value) -> Result<Value, String> {
     let list = |name: &str| asked.get(name).and_then(Value::as_array).map_or(&[][..], |all| all);
     let was = if list("shifted").is_empty() { Vec::new() } else { window.bytes.clone() };
     for one in list("shifted") {
-        let of = |i: usize| (one.get(i).and_then(Value::as_f64).unwrap_or(0.0) * 2.0) as usize;
+        let of = |i: usize| pixels(one, i) as usize;
         for row in of(1)..of(1) + of(3) {
             for at in of(0)..of(0) + of(2) {
                 let from = (row * width + (at + of(4)).min(of(0) + of(2) - 1)) * 4;
@@ -125,10 +131,10 @@ pub fn compare(mut window: RgbaFrame, asked: &Value) -> Result<Value, String> {
     let mut elements = Vec::new();
     for one in list("elements") {
         let [left, top, right, bottom] = sides(one, [width, height]);
-        let is_seen = one.get(4).and_then(Value::as_bool) == Some(true);
+        let is_seen = pixels(one, 4) > 0.0;
         for row in if is_seen { top.max(EDGE) } else { top }..bottom {
             for i in row * width + if is_seen { left.max(EDGE) } else { left }..row * width + right {
-                used[i] = if is_seen { 1 } else { used[i].max(2 - used[i] % 2 * 2) };
+                used[i] = if is_seen || used[i] == 1 { 1 } else { 2 };
             }
         }
         let (x, y, count) = if is_seen { pair.moved([left, top, right, bottom], limit("few") as usize, limit("edge")) } else { (0, 0, 0) };

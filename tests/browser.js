@@ -16,8 +16,14 @@ const FASTER = 20; // what moves in the page
 
 export { PORT, URL };
 
-/** @param {any} guri @param {string[]} [more] what Chrome gets */
-export function createBrowser(guri, more = []) {
+/** The server apart of a gateway, which serves the page. */
+export const servePage = (guri, port = newPort()) => ({
+  url: `http://127.0.0.1:${port}`,
+  server: Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${port}` } }),
+});
+
+/** @param {any} guri @param {string[]} [more] what Chrome gets @param {string} [url] where the page is served already */
+export function createBrowser(guri, more = [], url = undefined) {
   const errors = [];
   const waiting = new Map(); // what Chrome has to answer
   const downloads = newFolder(); // instead of the ones of who runs this
@@ -102,8 +108,8 @@ export function createBrowser(guri, more = []) {
 
   async function open() {
     if (!existsSync(CHROME)) throw new Error("these tests need Google Chrome");
-    server = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "wui", "--dir", guri.dir], { stdout: "ignore", stderr: "inherit", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${PORT}` } });
-    await until(() => fetch(URL).then(() => true, () => false), "the page is served");
+    if (!url) ({ server } = servePage(guri, PORT));
+    await until(() => fetch(url ?? URL).then(() => true, () => false), "the page is served");
 
     const profile = newFolder();
     mkdirSync(join(profile, "Default"));
@@ -130,8 +136,8 @@ export function createBrowser(guri, more = []) {
     await cdp("Animation.enable");
     await cdp("Animation.setPlaybackRate", { playbackRate: FASTER });
     await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `{ ${readFileSync(join(ROOT, "tests", "settled.js"), "utf8")} }` });
-    await cdp("Page.navigate", { url: URL });
-    await until(() => value('Boolean(globalThis.settled && document.querySelector("#door input[type=password]"))'), "the login");
+    await cdp("Page.navigate", { url: url ?? URL });
+    await until(() => value('Boolean(globalThis.settled && document.querySelector("#door input[type=password]"))'), "the login", 10_000); // several can open at once
   }
 
   async function login() {

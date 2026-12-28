@@ -66,7 +66,9 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
             }
         }
         let test = message.get("test");
-        if held {
+        if test.is_some_and(|test| test.get("compare").is_some()) {
+            // it is of the last frame
+        } else if held {
             stepper.step_by(0.0)?;
             for _ in 0..test.and_then(|test| number(test.get("frames"))).unwrap_or(0.0) as usize {
                 stepper.step_by(1.0 / 60.0)?;
