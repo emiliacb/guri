@@ -11,7 +11,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, LOAD, LOAD_MS, WORKSPACE, computerKey, computerOf, loadOf, quote, scriptOf, writeWhole } from "guri";
+import { CLEAN, Fatal, LOAD, LOAD_MS, WORKSPACE, both, computerKey, computerOf, loadOf, quote, scriptOf, writeWhole } from "guri";
 import { DASHBOARD, KILLED, REASONS, SPARE_SECONDS, ask, execute, linesOf, send, settingsOf } from "./api.js";
 
 const HOME = "/home/user"; // boat saves all of /home when a machine stops
@@ -41,7 +41,7 @@ const DELETED = "the one before was deleted in Boat, with its files";
  * it, so two messages at once do not make two. `until` is when boat stops it, `now` what was said last of it, and `gone` what
  * happened to its files, which is said until it goes to sleep. `running` counts its programs, `used` is when the last one ended, and `resumed`
  * when boat was told to start it, while it has not.
- * @type {Map<string, { last: Promise<any>, running: number, used?: number, resumed?: number, id?: string, known?: boolean, until: number, expired?: string, gone?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
+ * @type {Map<string, { last: Promise<any>, running: number, used?: number, resumed?: number, id?: string, known?: boolean, until: number, expired?: string, gone?: string, note?: string, now?: { state: string, at: number, text?: string, again?: number } }>}
  */
 const machines = new Map();
 /**
@@ -76,7 +76,7 @@ function remember(who, id, until) {
   const memory = memoryOf(who.dir);
   const key = computerKey(who);
   const before = memory.machines[key];
-  const now = id && { id, until: until ?? (before?.id === id ? before.until : undefined) };
+  const now = id && { ...(before?.id === id && before), id, until: until ?? (before?.id === id ? before.until : undefined) };
   if (before?.id !== now?.id || before?.until !== now?.until) writeWhole(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: now } }));
 }
 
@@ -308,14 +308,15 @@ async function start(who, machine, ttlSeconds) {
         const until = stopAt();
         remember(who, box.id, until);
         Object.assign(machine, { id: box.id, known: true, until, resumed: undefined });
-        await tell(who, machine, "on", { text: machine.gone });
+        await tell(who, machine, "on", { text: both(machine.gone, machine.note) });
         return box.id;
       }
       if (!box) doing = "starting";
       else if (state === "archived") doing = "waking";
       if (!box && had) machine.gone = DELETED;
       if (state === "archived" && machine.now?.state === "on") machine.gone = undefined;
-      await tell(who, machine, doing, { text: machine.gone });
+      if (state === "archived" || !box) machine.note = undefined; // nono said nothing of the one that comes
+      await tell(who, machine, doing, { text: both(machine.gone, machine.note) });
       if (!box) {
         machine.known = false;
         const wanted = { name: `guri ${who.bot} ${who.channel}`, type: settingsOf(who).type, labels: labelsOf(who), ttlSeconds, noEnv: true, monitoring: false }; // nothing of the account goes in, and boat keeps no commands
@@ -367,7 +368,7 @@ async function up(asker, seconds, again) {
   const next = async () => {
     const enough = Date.now() + Math.max(seconds, idle * 0.9) * 1_000; // so each command does not have to ask for more time
     if (!again && machine.known && machine.until > enough) {
-      await tell(who, machine, "on", { text: machine.gone }); // the last time that it was looked at can have failed
+      await tell(who, machine, "on", { text: both(machine.gone, machine.note) }); // the last time that it was looked at can have failed
       return machine.id;
     }
     try {
@@ -435,6 +436,17 @@ export async function wake(_, who) {
   await sayStop(who);
 }
 
+/** host/boat/note: what a turn says of its machine, which is shown while it is on, and whether nono runs in it, which is kept. */
+export async function note({ text, ran }, who) {
+  const machine = machineOf(who);
+  const memory = memoryOf(who.dir);
+  const key = computerKey(who);
+  const saved = memory.machines[key];
+  if (ran && saved && !saved.nono) writeWhole(join(who.dir, "boat.json"), JSON.stringify({ ...memory, machines: { ...memory.machines, [key]: { ...saved, nono: true } } }));
+  machine.note = text || machine.note; // a turn without nono can leave a program that runs, so it is said until the machine stops
+  if (machine.now?.state === "on") await tell(who, machine, "on", { text: both(machine.gone, machine.note) });
+}
+
 /** boat/reset: the machines stay in boat, and with another id of this guri none is used again. The starts count for the account all the same. */
 export function reset(_, { dir }) {
   const { starts, day } = memoryOf(dir);
@@ -456,7 +468,7 @@ export function list(_, { dir }) {
 
 const OLD = "/home/guri/workspace"; // where the machines that are there since before the whole turns have the files of the agent
 const MOVE = `[ -e ${HOME}/workspace ] || ! sudo test -d ${OLD} || { sudo chown -R user: ${OLD} && sudo mv -n ${OLD} ${HOME}/workspace; } || [ -e ${HOME}/workspace ] || { echo "the files of ${OLD} could not be moved" >&2; exit 1; }`;
-const IN_WORKSPACE = `export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
+const IN_WORKSPACE = `${CLEAN}; unset NODE_OPTIONS; export HOME=${HOME}; ${MOVE}; ${WORKSPACE}`;
 
 /** host/boat/status. A command in a machine that is on neither starts it nor leaves it on for longer. */
 export async function status({ load }, who) {
@@ -465,7 +477,7 @@ export async function status({ load }, who) {
   if (!load) return { places };
   const saved = memoryOf(who.dir).machines;
   const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async (one) => {
-    const measured = execute(who, saved[computerKey(one)].id, { command: `/bin/bash -c ${quote(LOAD)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
+    const measured = execute(who, saved[computerKey(one)].id, { command: `/bin/bash -c ${quote(`${CLEAN}\n${LOAD}`)}`, seconds: SPARE_SECONDS }).catch(() => ({}));
     const ran = await Promise.race([measured, Bun.sleep(LOAD_MS)]);
     return { ...one, ...loadOf(ran?.output) };
   }));
@@ -487,7 +499,8 @@ async function runThere(program, who) {
   const { env, input, maxChars } = program;
   if (Buffer.byteLength(input ?? "") > MAX_INPUT) throw new Fatal("Boat takes 5 MB for a program, and this conversation with its images is bigger");
   const limit = Math.min(program.seconds, MAX_SECONDS);
-  const { script, stop: end } = scriptOf({ ...program, seconds: limit }, IN_WORKSPACE);
+  const nono = Boolean(memoryOf(who.dir).machines[computerKey(who)]?.nono); // until it worked there, a program that gets a key runs from anywhere, as without nono
+  const { script, stop: end } = scriptOf({ ...program, seconds: limit }, IN_WORKSPACE, nono);
   const bash = (text) => `/bin/bash -c ${quote(text)}`;
 
   for (let tries = 1; ; tries++) {
@@ -516,7 +529,8 @@ export async function turn({ command, listener }, who) {
   const id = await up(who, TURN_SECONDS, true);
   who.signal?.throwIfAborted();
   const machine = machineOf(who);
-  const { processId } = await ask(who, "POST", `/sandboxes/${id}/commands`, { command: `/bin/bash -c ${quote(`${IN_WORKSPACE}; exec ${command.map(quote).join(" ")}`)}`, detached: true });
+  const ran = memoryOf(who.dir).machines[computerKey(who)]?.nono; // then a turn does not go on without it, whatever fails
+  const { processId } = await ask(who, "POST", `/sandboxes/${id}/commands`, { command: `/bin/bash -c ${quote(`${IN_WORKSPACE}; export GURI_NONO=${ran ? "ran" : ""}; exec ${command.map(quote).join(" ")}`)}`, detached: true });
   const program = `/sandboxes/${id}/commands/${processId}`;
   const next = { stdoutOffset: 0, stderrOffset: 0 };
   let [line, errors, cuts, ended, asked, code] = ["", "", 0, false, Date.now()];
@@ -566,7 +580,7 @@ export async function turn({ command, listener }, who) {
 /** host/boat/place */
 export const place = (_, { bot }) => ({
   text: [
-    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, as a user with sudo and in ${HOME}/workspace: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. Only your home stays when it stops, so install what you need there. The machine starts when you need it and stops when you have been idle for a while, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
+    `Your commands run in a Linux machine of your own, only for this channel and the person who asks, Ubuntu on x86_64, in ${HOME}/workspace: leave your files there. Do not count on sudo: where it can, the machine takes it from you to hide keys. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. Only your home stays when it stops, so install what you need there. The machine starts when you need it and stops when you have been idle for a while, and the programs that you left running end. If nobody writes to you for weeks, you can get an empty one.`,
     "guri itself runs in another machine that you cannot reach: its code, its settings, its messages, its plugins and the images that they attach are not in yours. Ask guri for its messages and settings, not the files here. You cannot change them with bash: if something of guri has to change, tell the person what and where. You can make a plugin for it, or a copy of a screen with changes, which waits for the yes of its owner: read GET /guides/:name of guri first, with make-plugin.",
   ].join("\n\n"),
   commands: `in ${HOME}/workspace, in the machine that ${bot} has in Boat for this channel and person`,

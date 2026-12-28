@@ -71,17 +71,19 @@ export async function overview(guri, who, wanted) {
     for (const place of places.filter((one) => isAdmin || !one.person || one.person === person)) {
       const title = place.name ? `${place.name}${place.person === person ? "" : ` of @${place.person}`}` : host.title;
       const its = all.filter((one) => !place.id || one.place === place.id);
+      const warned = its.filter((one) => one.warning);
       const state = place.away ? `Away since ${when(place.at)}` : place.id ? "Connected" : "Ready";
       const missing = host.missing ?? place.missing ?? (place.error && "Does not answer");
       const facts = [runs, ...(place.facts ?? [])].join(" · ");
       const sleeping = its.filter((one) => one.state === "asleep").length;
-      const about = place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1));
+      const warnings = [...new Set(warned.map(({ warning }) => warning))].map((warning) => `${warned.filter((one) => one.warning === warning).map(called).join(", ")}: ${warning}`);
+      const about = [place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1)), ...warnings].filter(Boolean);
       const isTheirs = isOther(place); // how loaded it is is only for its person
       const own = (place.person === person || isOwner ? place.options ?? [] : []).map((one) => ({ ...one, name: `machines.${host.name}.${place.id}.${one.name}` }));
       const id = `${host.name}.${place.id ?? ""}`;
       const helpOf = (one) => [forWhom(one), stateWord(one), (guri.hosts.isTheirs(one) && doing(guri, one)) || (one.state === "on" && stops(one.until))].filter(Boolean).join(" · ");
       const drawn = { name: id, title, state: missing ?? state, sleeping, missing, off: Boolean(missing || place.away),
-        load: isTheirs ? [] : metersOf(place.load), about: about ? [about] : [],
+        load: isTheirs ? [] : metersOf(place.load), about,
         agents: its.map((one) => (one.state === "asleep"
           ? { title: called(one), asleep: true, load: [], help: [forWhom(one), `asleep${one.at ? ` since ${when(one.at)}` : ""}, woken to run something`].filter(Boolean).join(" · ") }
           : { title: called(one), load: isTheirs ? [] : metersOf(load.get(computerKey(one))), help: helpOf(one) })),
