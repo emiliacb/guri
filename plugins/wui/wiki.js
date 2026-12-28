@@ -2,12 +2,13 @@
 import { blockOf, createWriting, pagesOf, parsePage } from "/ui.js";
 import { drawChats } from "./chats.js";
 import { plain, wrapped } from "./dialog.js";
-import { renameOf, renamesHere } from "/ui.js";
+import { KEEPS_NAME, createTwice, renameOf, renamesHere } from "/ui.js";
 import { button, element, named } from "./element.js";
 import { createPageBar } from "./format.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { linkAndEmbed, shownIn } from "./embeds.js";
+import { phone } from "./phone.js";
 import { withHint } from "./tooltip.js";
 import { markMissing, messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
@@ -167,10 +168,21 @@ export function createWiki(app, navigation, on) {
     return element("div", "", header, archived, body);
   }
 
-  /** The title is changed in its place while the page is written: Enter or leaving it saves, and Escape leaves it as it was. */
+  /** The title is changed in its place while the page is written, and on a phone also after two taps: Enter or leaving it saves, and Escape leaves it as it was. */
   function retitles(heading) {
     let was;
     let channel;
+    const twice = createTwice();
+    heading.addEventListener("click", () => { // a dblclick does not come from a finger in every phone
+      if (!phone.matches || heading.isContentEditable || center.shown().page.archived || !twice(app.state.channel)) return;
+      if (!renamesHere(app.placeName(app.state.channel), app.views())) {
+        app.state.notice = KEEPS_NAME;
+        return on.redraw();
+      }
+      heading.setAttribute("contenteditable", "plaintext-only");
+      heading.focus();
+      getSelection().selectAllChildren(heading);
+    });
     heading.addEventListener("focus", () => { [was, channel] = [heading.textContent, app.state.channel]; });
     heading.addEventListener("keydown", (event) => {
       event.stopPropagation(); // they are not shortcuts
@@ -181,8 +193,7 @@ export function createWiki(app, navigation, on) {
     });
     heading.addEventListener("blur", async () => {
       const name = heading.textContent.trim();
-      if (name === was) return;
-      if (!name || !await renameOf(app, channel, navigation.edit).save(name)) heading.textContent = was;
+      if (name !== was && (!name || !await renameOf(app, channel, navigation.edit).save(name))) heading.textContent = was;
       on.redraw();
     });
   }
@@ -212,7 +223,7 @@ export function createWiki(app, navigation, on) {
       turnHint.payload = { text: name };
     }
     turn.hidden = Boolean(gone); // an archived page is not saved
-    const renames = mode !== "preview" && !gone && renamesHere(app.placeName(app.state.channel), app.views());
+    const renames = (mode !== "preview" || document.activeElement === top.heading) && !gone && renamesHere(app.placeName(app.state.channel), app.views());
     if (renames) top.heading.setAttribute("contenteditable", "plaintext-only");
     else top.heading.removeAttribute("contenteditable");
     if (document.activeElement !== top.heading) top.heading.textContent = title;

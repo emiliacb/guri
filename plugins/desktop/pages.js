@@ -64,9 +64,9 @@ function textNodes(app, page, { written, chosen }) {
 /**
  * @param {any} app
  * @param {any} view what is shown() in the center
- * @param {{ written?: any, chosen?: string, previews?: any, bar?: false | (() => any), isWide?: boolean, isClosed?: boolean, retyped?: any, renames?: number, room?: number, read?: number, was?: any[] }} how `written` is what update() of createWriting() says of the page, `chosen` what the keys are on, `bar` makes the one of the formats, `isWide` says that the titles go at the side, `isClosed` that the person closed them there, `retyped` is the field of another name in the place of the title and `renames` the id of the page if it can get one, `read` is the one that is read and `was` what the window said of them
+ * @param {{ written?: any, chosen?: string, previews?: any, bar?: false | (() => any), isWide?: boolean, isClosed?: boolean, retyped?: any, room?: number, read?: number, was?: any[] }} how `written` is what update() of createWriting() says of the page, `chosen` what the keys are on, `bar` makes the one of the formats, `isWide` says that the titles go at the side, `isClosed` that the person closed them there, `retyped` is the field of another name in the place of the title `read` is the one that is read and `was` what the window said of them
  */
-export function pagesTree(app, { pages, page, ...view }, { written, chosen, previews, bar, isWide, isClosed, retyped, renames, read, was, room }) {
+export function pagesTree(app, { pages, page, ...view }, { written, chosen, previews, bar, isWide, isClosed, retyped, read, was, room }) {
   const { state } = app;
   const here = pages.find(({ channel }) => channel === state.channel) ?? pages[0];
   const ring = (id) => id === chosen && { ring: true };
@@ -77,9 +77,8 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   const chats = page?.chats ?? [];
   const key = pageKey(here?.channel);
   const name = text(page?.title ?? here?.title, { size: 28, line: 33.6, weight: 600, track: -0.022, wrap: true, grow: 1, basis: 0, shrink: true, role: "heading" });
-  const retitles = written?.isOpen && renames;
   const top = here && row({ key: "page title", gap: 12, wide: true },
-    retyped || (retitles ? row({ key: "page name", grow: 1, basis: 0, shrink: true, role: "button", label: "Rename this page", do: ["retitle", renames] }, name) : name),
+    retyped || (page && !page.archived ? row({ key: "page name", grow: 1, basis: 0, shrink: true, role: "button", label: "Rename this page", do: ["retitle", here.channel] }, name) : name),
     page && row({ minw: 122, end: true }, written.isHalf && saveButtons([NOTE, "save"], [NOTE, "cancel"]))); // Cancel and Save have their room from the start, so the title keeps its lines
   const listed = isWide && !isClosed && page?.outline.length > 0;
   const wide = isWide && page?.outline.length > 0 ? Math.min(776, room - 434) : 776; // nothing goes under the list, and opening it moves nothing

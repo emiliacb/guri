@@ -183,7 +183,7 @@ function sourceLines({ body }, width, { chosen }) {
   });
 }
 
-/** The title of a page, which while it is written gets another name in its place. */
+/** The title of a page, which gets another name in its place. */
 function titleName(title, width, { retitle, retitled }) {
   if (retitled) return { text: ` ${retitled}`, keeps: true, run: () => {} };
   const shown = paint(1, fit(` ${title}`, width));
