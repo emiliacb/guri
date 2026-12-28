@@ -27,6 +27,11 @@ async function take(name) {
   await mouse("move", [from[0] + 8, from[1]]);
   return from;
 }
+/** Where a hand is on the line of a title, to its right. */
+async function rightOf(name) {
+  const [[x, y]] = await drawn(name);
+  return [x + 70, y];
+}
 async function carry([x, y], [toX, toY], frames) {
   for (let i = 1; i <= frames; i++) await mouse("move", [x + (toX - x) * i / frames, y + (toY - y) * i / frames]);
 }
@@ -145,7 +150,7 @@ if (findProgram()) {
   });
 
   test("a hand that goes fast over a title does not leave it as a tab", async () => {
-    const [title] = await drawn("Channels");
+    const title = await rightOf("Channels");
     const from = await take("Direct messages");
     await carry(from, title, 4);
     await mouse("up", title);
@@ -195,23 +200,59 @@ if (findProgram()) {
   });
 
   test("a slow one does", async () => {
-    const [title] = await drawn("Channels");
+    const title = await rightOf("Channels");
     const from = await take("Direct messages");
-    const over = [title[0], title[1] + 16];
-    await carry(from, over, 20);
-    await mouse("move", over, 30);
-    await mouse("up", over);
+    const aside = [title[0], from[1]]; // so it is to the right before it comes to the list, which else makes room for it
+    await carry(from, aside, 10);
+    await carry(aside, title, 20);
+    await mouse("move", title, 30);
+    await mouse("up", title);
     await isThere("left", "Channels+Direct messages");
   });
 
   test("an open list does too from above, and stays it under the same hand", async () => {
-    const [title] = await drawn("Direct messages");
+    const title = await rightOf("Direct messages");
     const from = await take("Channels");
     await carry(from, title, 20);
     await mouse("move", title, 60);
     expect(on("left")).toContain("Direct messages+Channels");
     await mouse("up", title);
     await isThere("left", "Direct messages+Channels");
+  });
+
+  for (const side of ["left", "right"]) test(`a list goes between a closed one and the next one at the ${side}, and is a tab only to the right of a title`, async () => {
+    for (const part of ["favorites", "direct", "channels"]) await guri.call("PATCH /sidebars", { part, side, before: null, ...(part !== "direct" && { folded: true }) }, { person: "emilia" });
+    const lists = () => on(side).filter((name) => /Favorites|Channels|Direct/.test(name)).join();
+    await until(() => lists() === "Favorites,Direct messages,Channels", lists);
+    await settle();
+    const [[, top]] = await drawn("Favorites");
+    const right = await rightOf("Favorites");
+    const [x, y] = await take("Channels");
+    const seen = [];
+    let at = y;
+    /** Slowly, as who looks for the place. */
+    const goes = async (to) => {
+      while (at !== to) {
+        at += Math.sign(to - at) * Math.min(2, Math.abs(to - at));
+        await mouse("move", [x, at], 2);
+        if (seen.at(-1)?.now !== lists()) seen.push({ now: lists(), y: at });
+      }
+    };
+    await goes(top - 10);
+    await goes(y);
+    expect(seen.map(({ now }) => now)).toEqual(["Favorites,Direct messages,Channels", "Favorites,Channels,Direct messages", "Channels,Favorites,Direct messages", "Favorites,Channels,Direct messages", "Favorites,Direct messages,Channels"]);
+    const [, enters, leaves, comesBack, goesOut] = seen.map(({ y }) => y);
+    expect(Math.min(enters - leaves, goesOut - comesBack)).toBeGreaterThan(40);
+    await carry([x, y], right, 30);
+    await mouse("move", right, 30);
+    expect(lists()).toBe("Favorites+Channels,Direct messages");
+    const below = [right[0], right[1] + 23]; // the middle of the two titles
+    await carry(right, below, 20);
+    await mouse("move", below, 30);
+    expect(lists()).toBe("Favorites,Channels,Direct messages");
+    await mouse("up", below);
+    await settle();
+    expect(lists()).toBe("Favorites,Channels,Direct messages");
   });
 
   test("Escape takes it back to where it was", async () => {

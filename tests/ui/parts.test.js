@@ -189,10 +189,11 @@ test("one that is thrown inside of its sidebar goes where it was seen", async ()
   expect(seen).toStartWith("Wiki,Routines,Files,Board");
 });
 
-test("over the title of another one it goes together with it, as a tab", async () => {
+test("to the right of the title of another one it goes together with it, as a tab", async () => {
   await reset();
   const from = await take("Direct messages");
-  const to = await headOf("Channels");
+  const title = await headOf("Channels");
+  const to = { ...title, x: title.x + 60 };
   await go(from, to, { steps: 24 });
   await go(to, { ...to, x: to.x + 2 }, { steps: 20 }); // it stays there for a moment
   await mouse("mouseReleased", to);
@@ -207,13 +208,77 @@ test("an open list goes as a tab of another one from above, and stays it under t
   await reset();
   await still();
   const from = await take("Channels");
-  const to = await headOf("Direct messages");
+  const title = await headOf("Direct messages");
+  const to = { ...title, x: title.x + 60 };
   await go(from, to, { steps: 24 });
   await go(to, { ...to, x: to.x + 2 }, { steps: 30 });
   const seen = await parts();
   expect(seen).toContain("Direct messages+Channels");
   await mouse("mouseReleased", to);
   await shows(seen);
+});
+
+/** Favorites, closed, over Direct messages, and Channels, closed, at the end of the same sidebar. */
+async function closed(side) {
+  await reset();
+  const { left, right } = { left: "Board,Wiki,Routines,Files", right: "Activity" };
+  for (const part of ["favorites", "direct", "channels"]) await guri.call("PATCH /sidebars", { part, side, before: null, ...(part !== "direct" && { folded: true }) }, { person: "emilia" });
+  const lists = "Favorites,Direct messages,Channels";
+  await shows(side === "left" ? `${left},${lists} | ${right}` : `${left} | ${right},${lists}`);
+  await still();
+}
+const lists = async () => (await parts()).split(/,| \| /).filter((one) => !/^(Board|Wiki|Routines|Files|Activity)$/.test(one)).join();
+
+for (const side of ["left", "right"]) test(`a list goes between a closed one and the next one at the ${side}, and a hand that goes straight makes no tab`, async () => {
+  await closed(side);
+  const from = await take("Channels");
+  const top = await headOf("Favorites");
+  const seen = [];
+  const at = { ...from };
+  /** Slowly, as who looks for the place. */
+  const goes = async (y) => {
+    while (at.y !== y) {
+      at.y += Math.sign(y - at.y) * Math.min(2, Math.abs(y - at.y));
+      await mouse("mouseMoved", at);
+      await frames(2);
+      const now = await lists();
+      if (seen.at(-1)?.now !== now) seen.push({ now, y: at.y });
+    }
+  };
+  await goes(top.y - 10);
+  await goes(from.y);
+  expect(seen.map(({ now }) => now)).toEqual(["Favorites,Direct messages,Channels", "Favorites,Channels,Direct messages", "Channels,Favorites,Direct messages", "Favorites,Channels,Direct messages", "Favorites,Direct messages,Channels"]);
+  const [, enters, leaves, comesBack, goesOut] = seen.map(({ y }) => y);
+  expect(Math.min(enters - leaves, goesOut - comesBack)).toBeGreaterThan(40);
+  await goes(enters - 6);
+  await mouse("mouseReleased", at);
+  await still();
+  expect(await lists()).toBe("Favorites,Channels,Direct messages");
+});
+
+test("it is a tab to the right of a title, and the same hand takes it from there to the place below", async () => {
+  await closed("left");
+  const from = await take("Channels");
+  const title = await headOf("Favorites");
+  const right = { x: title.x + 60, y: title.y };
+  const now = async (to) => {
+    await go(to, { ...to, x: to.x + 2 }, { steps: 20 });
+    return lists();
+  };
+  await go(from, title, { steps: 30 });
+  expect(await now(title)).toBe("Channels,Favorites,Direct messages");
+  const lower = { x: right.x, y: (await value(`document.querySelector(".part-of:has([aria-label='Favorites'])").offsetTop - document.querySelector(".part-of:has([aria-label='Channels'])").offsetTop`)) + title.y }; // where the title is now
+  await go(title, lower, { steps: 20 });
+  expect(await now(lower)).toBe("Favorites+Channels,Direct messages");
+  await go(lower, right, { steps: 20 });
+  expect(await now(right)).toBe("Favorites+Channels,Direct messages");
+  for (const x of [right.x - 10, right.x + 10]) expect(await now({ ...right, x })).toBe("Favorites+Channels,Direct messages");
+  const below = { ...right, y: title.y + 23 }; // the middle of the two titles
+  await go(right, below, { steps: 20 });
+  expect(await now(below)).toBe("Favorites,Channels,Direct messages");
+  await mouse("mouseReleased", below);
+  await still();
+  expect(await lists()).toBe("Favorites,Channels,Direct messages");
 });
 
 test("a sidebar without parts leaves its room, and comes out again when one is carried near it", async () => {
