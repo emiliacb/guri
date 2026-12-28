@@ -58,7 +58,7 @@ export function createHosts(guri) {
   /** @returns {string} the name of one that a person can use now */
   function check(name, person) {
     const found = find(name);
-    if (name === SHUT) throw new Fatal(`nothing runs on the computer of the gateway for an agent with a profile that ${guri.owner()} has not accepted, nor for what it asks another one. They can read it and accept it in the settings, in Agents`, 403);
+    if (name === SHUT) throw new Fatal(`nothing runs on the computer of the gateway for an agent with a profile that ${guri.owner()} has not accepted, nor for what it asks another one. They can read it and accept it in the settings, in Team`, 403);
     if (!found) throw new Fatal(`${name} is not there anymore, so nothing runs. Choose another place to run it, and write it again`);
     if (!guri.can({ person }, "member")) throw new Fatal("only a member can make an agent run something", 403);
     // Everything there can be read by any program, so two people never share it.
@@ -261,7 +261,7 @@ export function hostsPaths(guri) {
       /** It must not change during a turn. */
       async run(_, who) {
         if (!isMember(who)) return { text: "Nothing runs here: who asks is a guest. You can talk, and read and look for what was said in the channels where they are. For anything else, tell them to ask a member.", commands: "nowhere" };
-        if (guri.hosts.isShut(who)) return { text: `Your commands do not run now: ${guri.owner()} has not accepted your profile, or the one of the agent that asked for this. Tell the person: ${guri.owner()} can read it and accept it in the settings, in Agents.`, commands: "nowhere" };
+        if (guri.hosts.isShut(who)) return { text: `Your commands do not run now: ${guri.owner()} has not accepted your profile, or the one of the agent that asked for this. Tell the person: ${guri.owner()} can read it and accept it in the settings, in Team.`, commands: "nowhere" };
         if (isGone(who)) return { text: `Your commands do not run now: ${guri.hosts.hostOf(who)} is not there anymore. Tell the person, who can choose another place next to where they write.`, commands: "nowhere" };
         const { text, commands } = await ask("place", {}, who);
         const others = guri.hosts.forChats(who).filter(({ name }) => name !== guri.hosts.hostOf(who)).map(({ name }) => name);
