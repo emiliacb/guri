@@ -72,10 +72,12 @@ const rootRow = ({ id, name, title, alert, fresh }, how, side) => row({ key: `ro
   fresh && row({ px: 6 }, newsDot(`new in ${id}`)),
   act("search", "Search inside", ["seek", { inside: id }, "inside"], { key: "search inside" }), act("plus", "New subchannel", ["seek", `${name}/`, "new inside"], { key: "new inside" }), act("more", "What to do with it", optionsOf({ id }, `more ${id}`, side), { key: `more ${id}` }));
 
-/** The work of everybody, or of one. */
-const onlyRow = (app, { tabs }, how) => row({ key: "agents", h: ONLY, pt: 4, pb: 6, scroll: "x", drags: true, wide: true, gap: 2, role: "navigation", label: "Whose work", ...ringed(how), radius: CORNER.medium }, tabs.map(({ title, path, current, news }) => row({
-  key: `agent ${path ?? "all"}`, h: 36, minw: 36, radius: 36 * CORNER.avatar, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "Everybody", help: path ?? "Everybody", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected" }),
-}, path ? avatar(app, path, 30) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
+/** The work of everybody, or of one. Where its part has no title, it has the options of the part. */
+const onlyRow = (app, { id, tabs, leads }, how, side) => row({ key: "agents", h: ONLY, pt: 4, pb: 6, wide: true, group: true, chosen: how.chosen },
+  row({ key: "whose work", grow: 1, basis: 0, shrink: true, scroll: "x", drags: true, gap: 2, role: "navigation", label: "Whose work" }, tabs.map(({ title, path, current, news }) => row({
+    key: `agent ${path ?? "all"}`, h: 36, minw: 36, radius: 36 * CORNER.avatar, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "Everybody", help: path ?? "Everybody", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected", ...ringed(how) }),
+  }, path ? avatar(app, path, 30) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" })))),
+  leads && row({ hovered: true }, act("more", "What to do with it", optionsOf({ id }, "more whose", side), { key: "more whose" })));
 
 /** The conversation with an agent, in one line. */
 const talkRow = ({ id, title, text: said, fresh }, how, side) => row({ key: `work ${id}`, enter: "line", h: ROW, px: SIDE, gap: 8, radius: CORNER.medium, wide: true, role: "button", label: `${title}: ${said}`, help: [title, said].filter(Boolean).join(" · "), hover: how.current ? "selected" : "glance", ...(how.current && { fill: "selected" }), ...ringed(how), do: ["row", id, side], alt: optionsOf({ id }, undefined, side) },
@@ -90,7 +92,7 @@ function jobRow(app, { id, title, text: said, live, fresh, agent, progress }, ho
     col({ grow: 1, basis: 0, shrink: true },
       text(title, { size: 14, line: 19, weight: 500, cut: true, ...(isOver(progress) && { color: "quiet" }) }),
       about && text(about, { size: 12.5, line: LINE, color: "quiet", ...(h > JOB ? { wrap: true, lines: 2 } : { cut: true }) })),
-    live && col({ unhovered: true, h: h - 12, pr: 4 }, text(lasted(Date.now() - progress.since), { size: 12, line: 20, tabular: true, color: "quiet" })),
+    live && col({ unhovered: true, pr: 4, ...(about && { h: h - 12 }) }, text(lasted(Date.now() - progress.since), { size: 12, line: 20, tabular: true, color: "quiet" })),
     fresh && row({ unhovered: true, pr: 4 }, newsDot(`yours ${id}`)),
     row({ pin: [0, 4, 0, null], hovered: true }, live && act("stop", `Stop ${agent}`, ["halt", id], { size: 14, key: `stop ${id}` }), act("more", "What to do with it", optionsOf({ id }, `more ${id}`, side), { key: `more ${id}` })));
 }
@@ -105,7 +107,7 @@ function jobRow(app, { id, title, text: said, live, fresh, agent, progress }, ho
 export function rowsOf(app, item, how, side) {
   const { heading, header, before } = { ...item, ...how };
   if (item.naming) return [namingRow(item)];
-  if (item.apart === "whose") return [onlyRow(app, item, how)];
+  if (item.apart === "whose") return [onlyRow(app, item, how, side)];
   if (item.back) return [rootRow(item, how, side)];
   if (header) return [before ? col({ h: AIR + ROW, pt: AIR, wide: true }, headerRow(item, how, side)) : headerRow(item, how, side)];
   if (item.part === "chat") return [talkRow(item, how, side)];
