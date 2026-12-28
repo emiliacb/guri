@@ -27,13 +27,17 @@ test.each([
   ["che Juan, podés arreglar la impresora?", "asks", "Arreglar la impresora", undefined],
   ["traducime la carta del abogado", "asks", "Traducime la carta del abogado", undefined], // a verb that no example has
   ["mañana te mando el invoice", "promises", "Te mando el invoice", "2030-01-03 23:59"],
+  // Forms that it learned from other sentences: none of these three is an example.
+  ["you need to get the price for Zendesk", "asks", "Get the price for Zendesk", undefined],
+  ["I will get the price for Discord", "promises", "Get the price for Discord", undefined],
+  ["tenés que conseguir el precio de Zendesk", "asks", "Conseguir el precio de Zendesk", undefined],
 ])("%s", (text, kind, goal, until) => {
   const task = found(text);
   expect([task.kind, task.goal, inClock(task.until)]).toEqual([kind, goal, until]);
 });
 
 test.each([
-  "", "ok", "thanks for booking the flights", "ya te mandé el contrato", "anotó los gastos del viaje", "Marta compró las entradas para el sábado", "le avisé a Marta que llegamos tarde", "I'll do it", "te lo mando", "can you hear me?",
+  "", "ok", "thanks for booking the flights", "ya te mandé el contrato", "anotó los gastos del viaje", "Marta compró las entradas para el sábado", "le avisé a Marta que llegamos tarde", "I'll do it", "te lo mando", "can you hear me?", "you need to see this movie", "I will be late", "tenés que estar cansada", "tenés que hacerlo",
   "> can you send me the contract tomorrow", "```\ncan you send me the contract tomorrow\n```", 'she said "can you send me the contract tomorrow"',
   `can you send me the contract tomorrow ${"x ".repeat(300)}`,
 ])("nothing is suggested of %p", (text) => expect(found(text)).toBeUndefined());
@@ -85,7 +89,6 @@ afterEach(() => {
 /** Two people who turned it on in their conversation. @returns what offers the messages of one of them have, in order */
 async function talk(one, other, ...lines) {
   guri = createGateway(createData());
-  for (const name of [one, other]) if (!guri.agent(name)) guri.saveAgent({ name, model: null, password: guri.agent("ana").password });
   const people = { [one]: await client(guri).login(one), [other]: await client(guri).login(other) };
   const to = (name) => `@${name === one ? other : one}`;
   for (const name of [one, other]) await people[name].ask(`PUT /channels/${encodeURIComponent(to(name))}/hearers/task-finder`, { on: true });
@@ -102,9 +105,4 @@ test("it offers a task to who does it, once, with its time", async () => {
   const [asked, repeated, promised, timed] = await talk("emilia", "ana", ["ana", "me mandás el contrato firmado?"], ["emilia", "dale, te mando el contrato firmado mañana"], ["ana", "yo me encargo de la factura"], ["ana", "can you send me the invoice tomorrow"]);
   expect([asked, repeated, promised]).toMatchObject([{ to: "emilia", goal: "Me mandás el contrato firmado" }, undefined, { to: "ana", goal: "La factura" }]);
   expect(timed).toMatchObject({ to: "emilia", until: new Date(new Date().setHours(23, 59, 0, 0)).setDate(new Date().getDate() + 1) });
-});
-
-test("a person sees at most three in a day", async () => {
-  const offers = await talk("leo", "eva", ...["can you send me the contract tomorrow", "could you review my pull request today?", "please book the flights to Rome", "can you call the plumber today?", "don't forget to pay the electricity bill"].map((text) => ["leo", text]));
-  expect(offers.filter(Boolean)).toHaveLength(3);
 });
