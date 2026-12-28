@@ -80,11 +80,11 @@ test("a dot says that there is something new in the other one", async () => {
 
 test("the menu of the row moves one, and its number goes with it", async () => {
   await press("\x0c", "\x0f"); // Ctrl+L and Ctrl+O
-  await click("Move this workspace");
+  await click("Move");
   await click("After Office");
   await until(() => /^1 Office ●1 +2 Home$/.test(top()), () => top());
   await press("\x0c", "\x0f");
-  await click("Move this workspace");
+  await click("Move");
   await click("Before Office");
   await until(() => top().startsWith("1 Home"), () => top());
 });
@@ -99,13 +99,13 @@ test("Ctrl+C keeps the sessions, each one by its address, and the next time nobo
 });
 
 test("one is added by its address, going back leaves everything as it was, and leaving closes its session", async () => {
-  const choose = async (text) => { await press("\x0c", "\x0f"); await sees("Leave this workspace"); await click(text); }; // Ctrl+O
-  await choose("Add a workspace");
+  const add = async () => { await click("emilia"); await sees("Add a workspace"); expect(seen()).not.toContain("Leave"); await click("Add a workspace"); }; // in the menu of the person
+  await add();
   await asks("The address of a guri");
   terminal.output = "";
   await press("\r");
   await sees("#sales");
-  await choose("Add a workspace");
+  await add();
   await asks("The address of a guri");
   await press(`${three.url}\r`);
   await asks("Username");
@@ -113,10 +113,11 @@ test("one is added by its address, going back leaves everything as it was, and l
   await asks("Password");
   await press(`${PASSWORD}\r`);
   await sees("#kitchen");
-  expect(top()).toMatch(/^1 Home .*3 127/);
+  expect(top()).toMatch(/^1 Home .*3 This computer/);
   expect(three.sql("SELECT * FROM sessions")).toHaveLength(1);
-  await choose("Leave this workspace");
-  await click("Leave", { after: "Leave this workspace" }).catch(() => press("\r"));
+  await press("\x0c", "\x0f"); // Ctrl+O
+  await click("Leave");
+  await click("Leave This computer");
   await sees("#sales");
   await until(() => !top().includes("3 "), () => top());
   expect(three.sql("SELECT * FROM sessions")).toHaveLength(0);
@@ -138,5 +139,21 @@ test("when the one of the last time is away, it opens the one of this computer",
   writeFileSync(join(one.dir, "workspaces.json"), JSON.stringify({ list: [...list, { name: "Gone", address }], front: { tui: address } }));
   terminal.launch();
   await sees("#sales");
-  await sees("could not reach");
+  await sees("Gone does not answer  Retry");
+  expect(seen()).not.toContain("ECONNREFUSED");
+});
+
+test("one that takes the connection and never answers does not freeze it: it goes back, and offers to retry", async () => {
+  await reopen();
+  const silent = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, fetch: () => new Promise(() => {}) });
+  writeFileSync(join(one.dir, "workspaces.json"), JSON.stringify({ list: [...list, { name: "Old laptop", address: silent.url.origin }] }));
+  terminal.launch();
+  await sees("#sales");
+  await press("half written");
+  await click("Old laptop");
+  await until(() => seen().includes("Old laptop does not answer  Retry"), () => seen(), 12_000);
+  await sees("half written");
+  silent.stop(true);
+  await click("Retry");
+  await until(() => seen().includes("Old laptop does not answer  Retry"), () => seen());
 });

@@ -228,7 +228,7 @@ test("who has an invitation links their account in the terminal too", async () =
   google.account = { sub: "4004", email: "leo@example.com" };
   const terminal = await openTerminal();
   const { code } = guri.sessions.invite("leo");
-  for (const [question, answer] of [["Username:", "leo"], ["Password:", ""], ["Invitation:", "nothing"], ["Paste only its link or its code. Username:", "leo"], ["code. Username: leo Password:", ""], ["Password: Invitation: That is not an invitation. Paste only its link or its code. Username: leo Password: Invitation:", `Come in: ${PAGE}/#invite=${code}.`], ["New password:", "a password of leo"], ["Again:", "a password of leo"], ["To log in with your account of Google too", "/google"]]) {
+  for (const [question, answer] of [["Username (emilia):", "leo"], ["Password:", ""], ["Invitation:", "nothing"], ["Paste only its link or its code. Username (emilia):", "leo"], ["code. Username (emilia): leo Password:", ""], ["Password: Invitation: That is not an invitation. Paste only its link or its code. Username (emilia): leo Password: Invitation:", `Come in: ${PAGE}/#invite=${code}.`], ["New password:", "a password of leo"], ["Again:", "a password of leo"], ["To log in with your account of Google too", "/google"]]) {
     await terminal.says(question);
     await terminal.press(`${answer}\r`);
   }
@@ -301,7 +301,7 @@ test("an invitation that is pasted again in the desktop gives fields to write in
   const { hear, press, sees, sent } = desktop;
   const link = `${PAGE}/#invite=${"x".repeat(43)}`;
   await desktop.open();
-  await desktop.write(link);
+  await hear({ typed: "name", text: link, before: 0, n: 1 }); // over the username of the last time
   await sees("Welcome to guri");
   sent.length = 0;
   await desktop.write(link);

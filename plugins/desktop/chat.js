@@ -1,5 +1,5 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
-import { LINK, MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
+import { MODES, canEdit, createNavigation, createWork, createWriting, embeddedImages, embedsOf, isAddress, linkText, optionsHere, pagesOf, pagesPath, renameOf, threadOf } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter, withAbout } from "./center.js";
 import { titled } from "./views.js";
@@ -37,18 +37,19 @@ const AROUND = 40; // what it has at its sides
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
- * @param {{ app: any, window: any, image: (path: string) => string, saveDownload: (file: any) => Promise<string>, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void }} options
+ * @param {{ app: any, window: any, image: (path: string) => string, saveDownload: (file: any) => Promise<string>, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void, workspaces: any, giveBack: (text: string) => void }} options `giveBack` keeps what comes back to the field once this is closed, when the field is of another workspace
  * @returns {{ hear: (said: any, focused: boolean) => void, close: () => void }}
  */
-export function createChat({ app, window, image, saveDownload, address, saved, save, workspaces }) {
+export function createChat({ app, window, image, saveDownload, address, saved, save, workspaces, giveBack }) {
   const { state } = app;
   const field = {
-    text: () => window.field("draft").text,
+    text: () => closed ? "" : window.field("draft").text,
     before: () => window.field("draft").text.slice(0, window.field("draft").before),
     completes: () => window.hasRubric,
-    set: (words) => window.write("draft", words),
+    set: (words) => closed ? giveBack(words) : window.write("draft", words),
     /** Puts a word where there was the start of one, or where the cursor is. */
     replace(typed, word) {
+      if (closed) return giveBack(word);
       const { text: all, before } = window.field("draft");
       const start = all.slice(0, before - typed.length) + (/^@.*\S$/.test(word) ? `${word} ` : word);
       window.write("draft", start + all.slice(before), start.length);
@@ -118,7 +119,6 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     else state.hidden[where] = false;
   }
 
-  const arranges = { title: "Sidebars", image: "sliders", run: () => places.act("open") };
 
   const isNarrow = () => window.width < NARROW;
   /** What the person presses for a shortcut, as it is read. */
@@ -138,8 +138,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   }
 
   /** The line that says that there is no gateway, over everything, so nothing moves. */
-  const awayTree = () => row({ key: "away", pin: [60, 0, null, 0], center: true }, row({ pl: 14, pr: app.link === "lost" ? 6 : 14, h: 36, gap: 12, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: LINK[app.link] },
-    text(LINK[app.link], { size: 13.5, color: "quiet" }), app.link === "lost" && button("Retry", ["retry"], "", { small: true })));
+  const awayTree = () => row({ key: "away", pin: [60, 0, null, 0], center: true }, row({ pl: 14, pr: app.link === "lost" ? 6 : 14, h: 36, gap: 12, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: linkText(app, workspaces.name()) },
+    text(linkText(app, workspaces.name()), { size: 13.5, color: "quiet" }), app.link === "lost" && button("Retry", ["retry"], "", { small: true })));
 
   /** Before the trees, because the field is born with the first one that has it. */
   function followSmall() {
@@ -296,7 +296,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const changed = edits.now();
     state.notice = "";
     await attaching; // an image that is on its way goes too
-    if (state.channel !== from || state.to !== to || edits.now() !== changed || navigation.asking() || state.notice) return; // what is written was for something else, or its image failed, and it is not the secret
+    if (closed || state.channel !== from || state.to !== to || edits.now() !== changed || navigation.asking() || state.notice) return; // what is written was for something else, or its image failed, and it is not the secret
     const words = field.text().trim();
     keys.remember(words);
     field.set("");
@@ -333,7 +333,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     part: (id) => navigation.click(SIDES.find((where) => navigation.parts.now()[where].flat().includes(id)), `part ${id}`),
     undo: places.undo,
     sidebars: (...what) => places.act(...what),
-    door: (where) => menu.open("", () => places.imaged([navigation.parts.door(where).flat().toSpliced(-1, 0, arranges)]), { key: `door ${where}`, align: where === "left" ? "start" : "end" }),
+    door: (where) => menu.open("", () => places.imaged([navigation.parts.door(where).flat().toSpliced(-1, 0, { title: "Sidebars", image: "sliders", run: () => places.act("open") })]), { key: `door ${where}`, align: where === "left" ? "start" : "end" }),
     options: (id, key, where) => openOptions(id, where, { key, align: "start" }),
     menu: (...what) => {
       if (["pick", "enter"].includes(what[0])) reached = undefined; // as center below: what it chooses can be chosen already
@@ -382,7 +382,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       else if (what !== "press") writing[what](page);
       else if (!writing.press(value) && value === "escape") focus = "";
     },
-    me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }, arranges, { ...navigation.parts.resets, image: "reply" }], ...own.groups(), [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
+    me: () => menu.open("", () => [[{ title: "Settings", image: "sliders", run: () => settings.open() }], ...own.groups(), [{ title: "Log out", image: "log-out", run: app.quit }]], { key: "me", side: "top" }),
     host: () => menu.open("", () => [app.hosts(state.channel ?? state.to)], { key: "host", side: "top" }),
     enter: (where) => navigation.enter(where),
     only(path) {

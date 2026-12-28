@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { LINK, MODES, arrowOf, createNavigation, createPreviews, machineLines, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
+import { MODES, arrowOf, createNavigation, createPreviews, linkText, machineLines, renamesHere, stepped, threadOf, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { moveField, placeBeside, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, roomOf, toggleTitles } from "./center.js";
@@ -85,10 +85,10 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
       ...(editor.line ? [] : [{ title: "Sticker", run: () => keys.write(":") }]), // only what is alone in the field names a sticker
     ],
     field: {
-      text: () => editor.line.replaceAll(NEWLINE, "\n"),
+      text: () => closed ? "" : editor.line.replaceAll(NEWLINE, "\n"),
       before: () => editor.line.slice(0, editor.cursor).replaceAll(NEWLINE, "\n"),
       replace: (typed, word) => keys.write("\x7f".repeat(typed.length) + word), // backspaces over what was typed
-      set: (text) => keys.write(`\x05\x15${text.replaceAll("\n", NEWLINE)}`), // to the end, and everything before out
+      set: (text) => closed ? workspaces.giveBack(text) : keys.write(`\x05\x15${text.replaceAll("\n", NEWLINE)}`), // to the end, and everything before out
     },
     cards: () => cards,
     modes: MODES.filter(({ name }) => name !== "live"),
@@ -366,8 +366,8 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const did = drag.part() ? undefined : undo.now(focused?.list.says ?? "");
     if (did) status.push(paint(32, short(clean(did.text), width - 20)), "  ", { text: paint("4;90", "Ctrl+Z undoes it"), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
-    if (app.link) status.push(paint(90, LINK[app.link]), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
-    else if (state.notice) status.push(notice(state.notice));
+    if (app.link) status.push(paint(90, linkText(app, rail.name())), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
+    else if (state.notice) status.push(notice(state.notice), ...rail.retry(state.notice));
     else if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), rest, press));
     const { messages, texts, presses } = view ? { messages: [], texts: [], presses: [] } : pressesOf({ thread, under, room, left, width, top, reply, extra, shown: visible.length, pinned: pinned.length, navigation, redraw });
     const header = headerRow(app.places(), state.channel, width, {
@@ -533,7 +533,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   };
   const timer = setInterval(() => { if (since || moves || center.shown()?.kind === "board" || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null && !center.covers())) draw(); }, 100);
 
-  return { redraw: refreshRow, stop() {
+  return { redraw: refreshRow, write: (text) => keys.write(text.replaceAll("\n", NEWLINE)), stop() {
     if (closed) return;
     closed = true;
     state.draft = navigation.asking() ? "" : editor.line;

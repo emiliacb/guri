@@ -7,6 +7,15 @@ export const isSafe = (address) => {
   const { protocol, hostname } = new URL(address);
   return protocol === "https:" || /^(localhost|.+\.localhost|127(\.\d+){3}|\[::1\])$/.test(hostname);
 };
+/** Where the gateway of an address is, as connect() takes it. An address is an origin, or the path of the file of a gateway of this computer. */
+export const whereOf = (address) => address.startsWith("/") ? { url: "http://guri", unix: address } : { url: address };
+/** What a gateway without a name of its own is called. */
+export function nameFor(address) {
+  const { host, hostname } = new URL(whereOf(address).url);
+  return address.startsWith("/") || /^(localhost|127(\.\d+){3}|\[::1\])$/.test(hostname) ? "This computer" : host;
+}
+/** What a person reads when something failed there. */
+export const problemAt = (name, error) => error.away ? `${name} does not answer` : error.message;
 export const UNSAFE = "goes without https, so anybody on the way could read the passwords. Put a server with https in front, like Caddy or tailscale serve";
 
 /**

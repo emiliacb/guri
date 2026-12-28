@@ -5,7 +5,7 @@
  * of the system, by the address of its workspace and by the screen.
  */
 import { join } from "node:path";
-import { UNSAFE, connect, isSafe } from "./client.js";
+import { UNSAFE, connect, isSafe, nameFor, whereOf } from "./client.js";
 import { readJson, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { invitationOf } from "./secrets.js";
@@ -15,9 +15,6 @@ const HEALTH_MS = 5_000;
 
 /** @typedef {{ name: string, address: string, person?: string }} Workspace `address` is an origin, or the path of the file of a gateway of this computer */
 
-/** Where the gateway of an address is, as connect() takes it. */
-export const whereOf = (address) => address.startsWith("/") ? { url: "http://guri", unix: address } : { url: address };
-
 /** The origin of what a person wrote, which can come without its https. */
 function originOf(text) {
   const url = URL.parse(/^https?:\/\//i.test(text) ? text : `https://${text}`);
@@ -26,12 +23,18 @@ function originOf(text) {
   return url.origin;
 }
 
-/** What a gateway calls itself. It throws if there is none there. */
-async function nameAt(address) {
-  const late = Bun.sleep(HEALTH_MS).then(() => { throw new Fatal(`${address} does not answer`); });
-  const { ok, name } = await Promise.race([connect(whereOf(address)).call("GET /health"), late]);
+/**
+ * Looks whether there is a gateway, for a limited time, because one can take the connection and never answer.
+ * @returns {Promise<{ name?: string, empty?: boolean }>} what it calls itself, and whether it has no owner yet
+ */
+async function reach(address) {
+  const { url, unix } = whereOf(address);
+  const { ok, name, empty } = await fetch(`${url}/health`, { unix, signal: AbortSignal.timeout(HEALTH_MS) }).then((response) => response.json()).catch((error) => {
+    if (error instanceof SyntaxError) return {};
+    throw Object.assign(new Fatal(unix ? "the gateway is not running. Open it in another terminal: guri gateway" : `${address} does not answer`), { away: true });
+  });
   if (ok !== true) throw new Fatal(`there is no guri at ${address}`);
-  return name || (address.startsWith("/") ? "This computer" : new URL(address).host);
+  return { name: name || undefined, empty };
 }
 
 /**
@@ -49,6 +52,7 @@ export function createWorkspaces(dir, secrets, screen) {
   const attempt = (what) => what().catch((error) => console.error(`the keychain: ${error.message}`));
 
   const api = {
+    reach,
     list: () => read().list,
     /** The one that this screen had in front, if it had one. */
     front() {
@@ -82,7 +86,8 @@ export function createWorkspaces(dir, secrets, screen) {
     async find(text) {
       const address = originOf(text.match(/https?:\/\/[^\s#]+(?=\/?#invite=)/i)?.[0] ?? text.trim());
       const code = /#invite=/i.test(text) ? invitationOf(text, { url: address }) : undefined;
-      return { name: await nameAt(address), address, code };
+      const { name = nameFor(address) } = await reach(address);
+      return { name, address, code };
     },
     /** Logs in to one that find() gave, and keeps it with its session. */
     async add({ name, address, code }, { person, password, device }) {
@@ -93,14 +98,18 @@ export function createWorkspaces(dir, secrets, screen) {
       api.put({ name, address, person });
       return token;
     },
-    /** Closes its session in this screen and takes it out of the list. The account stays there. @returns {Promise<boolean>} whether its gateway answered: if not, the session is still open there */
+    /** Takes it out of the list and closes its session in this screen. The account stays there. @returns {Promise<{ closed: Promise<boolean> }>} once it is out, with whether its gateway answered: if not, the session is still open there */
     async leave(address) {
       const session = api.session(address);
       const gateway = connect(whereOf(address));
       gateway.token = await session.read() ?? undefined;
       await session.forget();
       save({ list: read().list.filter((one) => one.address !== address) });
-      return !gateway.token || gateway.call("DELETE /sessions/:id", { id: "current" }).then(() => true, ({ status }) => status === 401);
+      const close = async () => {
+        await reach(address);
+        await gateway.call("DELETE /sessions/:id", { id: "current" });
+      };
+      return { closed: gateway.token ? close().then(() => true, ({ status }) => status === 401) : Promise.resolve(true) };
     },
   };
   return api;

@@ -180,7 +180,9 @@ if (findProgram()) {
   });
 
   test("the list of all the parts puts each one at the left, at the right or hides it", async () => {
-    await press("me");
+    await hear({ act: ["options", "part agents", undefined, "right"], x: 1000, y: 60 });
+    await press("Hide");
+    await press("The right sidebar is empty");
     await press("Sidebars");
     await press("Channels: Right");
     await isThere("right", "Channels");

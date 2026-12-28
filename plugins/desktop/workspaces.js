@@ -4,8 +4,8 @@ import { movesIn } from "guri/ui";
 const SHORTCUTS = 9;
 
 /**
- * @typedef {{ name: string, address: string, isFront: boolean, isAway: boolean, isNew: boolean, named: number }} Workspace `named` is how many of the new messages name the person
- * @param {{ form: any, person: () => string, workspaces: { list: () => Workspace[], go: (address: string) => void, add: (given: { text: string, person: string, password: string }) => Promise<string | void>, move: (step: 1 | -1) => void, leave: () => void } }} options
+ * @typedef {{ name: string, address: string, isFront: boolean, isAway: boolean, isOut: boolean, isNew: boolean, named: number }} Workspace `isOut` says that the person has to log in there, and `named` is how many of the new messages name the person
+ * @param {{ form: any, person: () => string, workspaces: { list: () => Workspace[], go: (address: string) => void, add: (given: { text: string, person: string, password: string }) => Promise<string | void>, move: (address: string, step: 1 | -1) => void, leave: (address: string) => void } }} options
  */
 export function createOwn({ form, person, workspaces }) {
   const add = () => form.open({ title: "Add a workspace", label: "Add", fields: [
@@ -13,18 +13,16 @@ export function createOwn({ form, person, workspaces }) {
     { name: "person", title: "Username", help: "Your name there, which can be another one", type: "text", value: person() },
     { name: "password", title: "Password", help: "With an invitation, the new one that you choose", type: "secret" },
   ], save: workspaces.add });
-  const leave = () => form.open({ title: "Leave this workspace?", help: "It closes your session there and goes away from this list. Your account stays, so you can add it again.", label: "Leave", danger: true, async save() { setTimeout(workspaces.leave); } });
-  const others = () => workspaces.list().filter(({ isFront }) => !isFront);
+  const leave = ({ name, address }) => form.open({ title: `Leave ${name}?`, help: "It closes your session there and goes away from this list. Your account stays, so you can add it again.", label: "Leave", danger: true, async save() { setTimeout(workspaces.leave, 0, address); } });
+  const optionsOf = (one, i, list) => [[{ title: "Move", image: "chevrons-up-down", inside: movesIn(list, i, (step) => workspaces.move(one.address, step)) }, { title: "Leave", image: "x", run: () => leave(one) }]];
 
   return {
-    hasNews: () => others().some(({ isNew }) => isNew),
+    hasNews: () => workspaces.list().some(({ isFront, isNew }) => !isFront && isNew),
     groups() {
       const list = workspaces.list();
-      if (list.length < 2) return [[{ title: "Add a workspace", image: "plus", run: add }]];
-      return [
-        list.map(({ name, address, isFront, isAway, isNew, named }, i) => ({ title: name, cut: true, checked: isFront, quiet: isAway, ...(!isFront && { news: isNew, named }), key: isAway ? "Does not answer" : i < SHORTCUTS ? `⌘${i + 1}` : "", run: () => workspaces.go(address) })),
-        [{ title: "Add a workspace", image: "plus", run: add }, { title: "Move this workspace", image: "chevrons-up-down", inside: movesIn(list, list.findIndex(({ isFront }) => isFront), workspaces.move) }, { title: "Leave this workspace", image: "x", run: leave }],
-      ];
+      const adding = [{ title: "Add a workspace", image: "plus", run: add }];
+      if (!list.some(({ isFront }) => !isFront)) return [adding];
+      return [list.map((one, i) => ({ title: one.name, cut: true, checked: one.isFront, quiet: one.isAway || one.isOut, ...(!one.isFront && { news: one.isNew, named: one.named }), key: one.isAway ? "Does not answer" : one.isOut ? "Log in" : i < SHORTCUTS ? `⌘${i + 1}` : "", run: () => workspaces.go(one.address), more: () => optionsOf(one, i, list) })), adding];
     },
   };
 }

@@ -1,5 +1,5 @@
 /** The menus: the one that is open over the window, and what guri adds to the menu bar. */
-import { CORNER, FLOATING, away, col, counter, dot, icon, row, text } from "./elements.js";
+import { CORNER, FLOATING, act, away, col, counter, dot, icon, row, text } from "./elements.js";
 import { allPressed, pressedFor } from "./keys.js";
 
 const BOX = { minw: 200, maxw: 300, pad: 6, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, enter: "menu", role: "menu" };
@@ -25,10 +25,17 @@ export function createMenu({ redraw, focus }) {
     focus(back);
   }
 
-  function lineNode({ title, key, image, checked, inside, cut, quiet, news, named }, at) {
+  function lineNode({ title, key, image, checked, inside, cut, quiet, news, named, more }, at) {
     const isOpen = inside && at.every((i, depth) => i === menu.chosen[depth]);
-    return row({ key: `menu ${at.join(" ")}`, h: 32, wide: true, pl: checked === undefined ? 9 : 30, pr: 9, gap: 9, radius: CORNER.small, role: "menuitem", label: named ? `${title}, ${named} for you` : news ? `${title}, something new` : quiet ? `${title}, ${key}` : title, checked, ...(inside && { expanded: isOpen }), ...((isOpen || isAt(at, menu.chosen)) && { fill: "hover" }), near: ["menu", "near", ...at], do: ["menu", "pick", ...at] },
-      checked && icon("check", { size: 14, color: "text", pin: [9, null, null, 9] }), image && icon(image), text(title, { ...(cut && { cut: true, shrink: true }), ...(quiet && { color: "quiet" }) }), col({ grow: 1 }), named ? counter(named) : news && dot(), key && text(key, { size: 12, color: "quiet" }), inside && [icon("chevron-right", { size: 12 }), col({ key: `beside ${at.join(" ")}`, pin: [-6, 0, null, null], w: 1, h: 1 })]);
+    return row({ key: `menu ${at.join(" ")}`, h: 32, wide: true, pl: checked === undefined ? 9 : 34, pr: 9, gap: 9, radius: CORNER.small, role: "menuitem", label: named ? `${title}, ${named} for you` : news ? `${title}, something new` : quiet ? `${title}, ${key}` : title, checked, ...(inside && { expanded: isOpen }), ...((isOpen || isAt(at, menu.chosen)) && { fill: "hover" }), ...(more && { group: true, alt: ["menu", "more", ...at] }), near: ["menu", "near", ...at], do: ["menu", "pick", ...at] },
+      checked && icon("check", { size: 14, color: "text", pin: [9, null, null, 10] }), image && icon(image), text(title, { ...(cut && { cut: true, shrink: true }), ...(quiet && { color: "quiet" }) }), col({ grow: 1 }), (named || news || key) && row({ gap: 9, center: true, ...(more && { unhovered: true }) }, named ? counter(named) : news && dot(), key && text(key, { size: 12, color: "quiet" })), more && row({ pin: [4, 4, null, null], hovered: true }, act("more", "What to do with it", ["menu", "more", ...at])), inside && [icon("chevron-right", { size: 12 }), col({ key: `beside ${at.join(" ")}`, pin: [-6, 0, null, null], w: 1, h: 1 })]);
+  }
+
+  function open(title, groups, place) {
+    menu = { title, groups, place, chosen: [] };
+    shown = `menu ${all().findIndex(({ checked }) => checked)}`;
+    focus("");
+    redraw();
   }
 
   const does = {
@@ -40,16 +47,22 @@ export function createMenu({ redraw, focus }) {
       close();
       run();
     },
+    /** What can be done with what an option is about takes the place of the menu. */
+    more(...at) {
+      const { title, more } = around(at)[at.at(-1)];
+      open(title, more, menu.place);
+    },
     step(by) {
       const at = menu.chosen.length ? menu.chosen : [by < 0 ? 0 : -1];
       const { length } = around(at);
       menu.chosen = [...at.slice(0, -1), (at.at(-1) + by + length) % length];
       shown = `menu ${menu.chosen.join(" ")}`;
     },
-    enter: () => does.inside() || (menu.chosen.length && does.pick(...menu.chosen)),
-    /** Into what the option has inside, to the one that it has now. */
-    inside() {
-      const inside = menu.chosen.length ? around(menu.chosen)[menu.chosen.at(-1)].inside : undefined;
+    enter: () => does.inside(false) || (menu.chosen.length && does.pick(...menu.chosen)),
+    /** Into what the option has inside, to the one that it has now, or to what can be done with it. */
+    inside(takesMore = true) {
+      const { inside, more } = (menu.chosen.length && around(menu.chosen)[menu.chosen.at(-1)]) || {};
+      if (more && takesMore) does.more(...menu.chosen);
       if (inside) menu.chosen = [...menu.chosen, Math.max(0, inside.findIndex(({ checked }) => checked))];
       return Boolean(inside);
     },
@@ -64,15 +77,10 @@ export function createMenu({ redraw, focus }) {
     keys: { up: ["menu", "step", -1], down: ["menu", "step", 1], right: ["menu", "inside"], left: ["menu", "back"], enter: ["menu", "enter"], space: ["menu", "enter"], escape: ["menu", "close"], tab: ["menu", "close"] },
     /**
      * @param {string} title the name of what it is for
-     * @param {() => any[][]} groups of options, as navigation.options() gives them, and with an `image` if they have an icon. They are asked for each time that it is drawn
+     * @param {() => any[][]} groups of options, as navigation.options() gives them, with an `image` if they have an icon, and with `more`, which gives the groups of what can be done with what they are about. They are asked for each time that it is drawn
      * @param {{ key?: string, side?: string, align?: string, x?: number, y?: number, back?: string }} place what it goes next to, or a point, and the field that gets the keys `back`
      */
-    open(title, groups, place) {
-      menu = { title, groups, place, chosen: [] };
-      shown = `menu ${all().findIndex(({ checked }) => checked)}`;
-      focus("");
-      redraw();
-    },
+    open,
     act: (what, ...given) => menu && does[what](...given),
     tree() {
       const { title, groups, place: { key = "menu place", side = "bottom", align = "start", x, y, long }, chosen } = menu;

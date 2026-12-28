@@ -87,7 +87,7 @@ test("the arrows go through the titles and the person, and Enter opens each one"
   expect(sides.press("m")).toBe(false); // nothing moves it, so it is for the text
   sides.enter("left", "me");
   sides.press("enter");
-  expect(sides.question().items.map(({ title }) => title)).toEqual(["Settings", "Put all as at first", "Log out"]);
+  expect(sides.question().items.map(({ title }) => title)).toEqual(["Settings", "Log out"]);
   sides.press("up");
   sides.press("enter");
   expect(did.at(-1)).toBe("quit");

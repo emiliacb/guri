@@ -7,20 +7,21 @@ const LOGIN_TRIES = 3;
 
 /**
  * Asks until the gateway says yes, which is in `where`.
- * @param {{ code?: string, canGoBack?: boolean }} [how] the `code` of an invitation that the person already gave, and whether nothing written goes back, which throws
+ * @param {{ code?: string, person?: string, canGoBack?: boolean }} [how] the `code` of an invitation that the person already gave, who was there the last time, which an empty username is, and whether nothing written goes back, which throws
  */
-export async function login(terminal, app, where, { code: given, canGoBack } = {}) {
+export async function login(terminal, app, where, { code: given, person, canGoBack } = {}) {
   const device = `a terminal of ${hostname()}`;
   const ways = await createWays(terminal, app, device);
   for (let tries = 1; ; tries++) {
-    const name = (await terminal.ask(canGoBack ? "Username. Empty goes back: " : "Username: ")).trim();
+    const name = (await terminal.ask(person ? `Username (${person}): ` : canGoBack ? "Username. Empty goes back: " : "Username: ")).trim() || person;
     if (canGoBack && !name) throw new Error("");
     if (ways.has(name) && await ways.enter(name)) return;
     if (ways.has(name)) continue;
     try {
       const attempt = { name, device, code: given };
       for (let code; (code = invitationOf(attempt.name, where)); attempt.name = (await terminal.ask("Username: ")).trim()) attempt.code = code;
-      if (!attempt.code) attempt.password = await terminal.ask("Password: ", true);
+      if (!attempt.code) attempt.password = await terminal.ask(person && canGoBack ? "Password. Empty goes back: " : "Password: ", true);
+      if (!attempt.password && !attempt.code && person && canGoBack) throw new Error("");
       if (!attempt.password) {
         attempt.code ??= invitationOf(await terminal.ask("Invitation: ", true), where);
         if (!attempt.code) throw new Error("That is not an invitation. Paste only its link or its code.");

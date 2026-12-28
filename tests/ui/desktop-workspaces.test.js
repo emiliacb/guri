@@ -1,5 +1,7 @@
 /** Changing between two gateways in the window. */
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createDesktop } from "../desktop.js";
 import { PASSWORD, client, createData, createGateway, until } from "../setup.js";
 import { createWorkspaces } from "../../src/workspaces.js";
@@ -28,6 +30,18 @@ async function add(address) {
   await desktop.hear({ act: ["form", "save"] });
 }
 const workspaces = createWorkspaces(one.dir, desktop.secrets, "desktop");
+/** What can be done with one, in the menu of its row. */
+async function choose(name, ...options) {
+  await menu();
+  await desktop.hear({ act: nodes().find(({ role, label }) => role === "menuitem" && label.startsWith(name)).alt });
+  for (const option of options) await press(option);
+}
+/** It takes the connection and never answers. */
+const silent = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, fetch: () => new Promise(() => {}) });
+const opened = (address) => desktop.state.open?.get(address)?.app;
+const buttons = () => nodes().filter(({ role }) => role === "button").map(({ label }) => label);
+
+setDefaultTimeout(20_000);
 
 beforeAll(async () => {
   one.create("kitchen", "emilia");
@@ -40,6 +54,7 @@ beforeAll(async () => {
 afterAll(() => {
   desktop.stop();
   desktop.close();
+  silent.stop(true);
   one.close();
   two.close();
 });
@@ -104,37 +119,132 @@ test("a notification of the other one says its name, and a click on it goes ther
   expect((await listed())[0]).toBe("This computer in front");
 });
 
-test("the menu moves the one that is open", async () => {
+test("the menu of a row moves its workspace, and the one of the person only has the list and how to add another", async () => {
   await menu();
-  await press("Move this workspace");
-  await press("After Office");
+  expect(nodes().filter(({ role }) => role === "menuitem").map(({ label }) => label)).toEqual(["Settings", "This computer", "Office", "Add a workspace", "Log out"]);
+  await close();
+  await choose("This computer", "Move", "After Office");
   expect(await listed()).toEqual(["Office", "This computer in front"]);
-  await menu();
-  await press("Move this workspace");
-  await press("Before Office");
+  await choose("Office", "Move", "After This computer");
   expect(await listed()).toEqual(["This computer in front", "Office"]);
 });
 
-test("the menu says which one does not answer, and it does not stop the others", async () => {
-  const address = "http://127.0.0.1:1";
-  workspaces.put({ name: "Gone", address, person: "emilia" });
-  await workspaces.session(address).keep("a token");
-  desktop.stop();
-  await desktop.open();
+test("what could not be sent goes back to the draft of its own workspace, and never to the one that is in front now", async () => {
   await sees("kitchen");
-  await until(async () => (await listed())[2] === "Gone, Does not answer", "it says it");
-  await go("Gone");
-  await sees("could not reach");
-  await sees("Log in to Gone");
-  await press("Go to Office"); // its door leads to the others
-  await sees("garden");
-  await go("Gone");
-  await sees("could not reach");
-  await press("Leave this workspace");
-  await sees("kitchen");
-  await until(() => workspaces.list().length === 2, "it is not in the list");
+  const [{ address }] = workspaces.list();
+  const app = opened(address);
+  const { call, send } = app;
+  const [image, sent] = [Promise.withResolvers(), Promise.withResolvers()];
+  await desktop.hear({ act: ["center", undefined] });
+  await write("not sent");
+  app.send = () => sent.promise;
+  await desktop.key("enter");
+  expect(desktop.text("draft")).toBe("");
+  app.call = (route, input) => route === "POST /images" ? image.promise : call(route, input);
+  desktop.image = "data:image/png;base64,iVBORw0KGgo=";
+  await desktop.hear({ act: ["attach"], files: ["/tmp/a.png"] });
+  await write("with an image");
+  await desktop.key("enter"); // it waits for the image
   await go("Office");
   await sees("garden");
+  await write("for the office");
+  image.resolve({ text: "![[image 1]]" });
+  sent.resolve(false);
+  await Bun.sleep(50);
+  expect(desktop.text("draft")).toBe("for the office");
+  Object.assign(app, { call, send });
+  await go("This computer");
+  await sees("kitchen");
+  for (const text of ["not sent", "![[image 1]]", "with an image"]) expect(desktop.text("draft")).toContain(text);
+  await write(" and more");
+  await go("Office");
+  expect(desktop.text("draft")).toBe("for the office");
+  await go("This computer");
+});
+
+test("one that takes its time says at once that it is being opened, and has nowhere to write a password", async () => {
+  workspaces.put({ name: "Old laptop", address: silent.url.origin, person: "emilia" });
+  await workspaces.session(silent.url.origin).keep("a token");
+  await menu();
+  desktop.hear({ act: nodes().find(({ label }) => label === "Old laptop").do });
+  await sees("Opening Old laptop…");
+  expect(shown()).not.toContain("kitchen");
+  expect(nodes().some(({ t }) => t === "field")).toBe(false);
+  await until(() => shown().includes("Old laptop does not answer"), () => shown(), 8_000);
+  expect(buttons()).toEqual(["Retry"]);
+  await press("Retry");
+  await sees("Opening Old laptop…");
+  await desktop.hear({ act: ["nth workspace", 1] });
+  await sees("garden");
+});
+
+test("at the start one that never answers does not stop the others", async () => {
+  desktop.stop();
+  desktop.state = {};
+  workspaces.toFront(silent.url.origin);
+  const opening = desktop.open();
+  await until(() => opened(two.url)?.state.token, "the other one listens");
+  expect(shown()).toContain("Opening Old laptop…");
+  await desktop.hear({ act: ["nth workspace", 0] });
+  await sees("kitchen");
+  await opening;
+  expect(shown()).toContain("kitchen");
+  await until(async () => (await listed())[2] === "Old laptop, Does not answer", async () => (await listed()).join(), 8_000);
+  await choose("Old laptop", "Leave", "Leave");
+  await until(() => workspaces.list().length === 2, "it is not in the list");
+  await sees("kitchen");
+});
+
+test("a notification opens nothing if the person went somewhere else meanwhile, or left its workspace", async () => {
+  const [{ address }] = workspaces.list();
+  const channel = two.enter("garden", "ana");
+  const other = two.enter("terminal", "ana");
+  opened(two.url).onNotify({ channel: other, title: "bea wrote", text: "look" });
+  const told = ["told", Number(said("notify").id)];
+  await go("Office");
+  await until(() => opened(two.url).state.channel !== undefined);
+  const before = opened(address).state.channel;
+  await go("This computer");
+  desktop.hear({ act: told });
+  desktop.hear({ act: ["nth workspace", 0] });
+  await sees("kitchen");
+  await Bun.sleep(100);
+  expect(desktop.app.state.channel).toBe(before);
+  expect(channel).not.toBe(other);
+  opened(address).onNotify({ channel: before, title: "one", text: "more" });
+  workspaces.put({ name: "Gone", address: "http://127.0.0.1:1", person: "emilia" });
+  desktop.state.told.push({ address: "http://127.0.0.1:1", channel: 1 });
+  const ticket = -desktop.state.told.length;
+  await choose("Gone", "Leave", "Leave");
+  await until(() => workspaces.list().length === 2, "it is not in the list");
+  await desktop.hear({ act: ["told", ticket] });
+  expect(shown()).toContain("kitchen");
+  expect(workspaces.list()).toHaveLength(2);
+});
+
+test("a session that ended is forgotten, and its row says that one has to log in, with the username there", async () => {
+  two.sessions.close("ana", {});
+  await until(async () => (await listed())[1] === "Office, Log in", async () => (await listed()).join());
+  expect(await workspaces.session(two.url).read()).toBeNull();
+  await go("Office");
+  await sees("Log in to Office");
+  expect(desktop.text("name")).toBe("ana");
+  expect(desktop.focus()).toBe("password");
+  await write(PASSWORD);
+  await desktop.key("enter");
+  await sees("garden");
+  expect((await listed())[1]).toBe("Office in front");
+});
+
+test("one that another screen took out of the list still shows the others, and is not left again", async () => {
+  const path = join(one.dir, "workspaces.json");
+  const before = readFileSync(path, "utf8");
+  const { list, ...more } = JSON.parse(before);
+  writeFileSync(path, JSON.stringify({ ...more, list: list.slice(0, 1) }));
+  expect(await listed()).toEqual([expect.stringMatching(/^This computer/)]);
+  await desktop.hear({ act: ["leave workspace"] });
+  await sees("garden");
+  writeFileSync(path, before);
 });
 
 test("the one that is open is not added again, and leaving one closes its session and goes to the other", async () => {
@@ -142,8 +252,8 @@ test("the one that is open is not added again, and leaving one closes its sessio
   await sees("This is the one that is open");
   await desktop.hear({ act: ["form", "cancel"] });
   const { token } = desktop.app.state;
-  await menu();
-  await press("Leave this workspace");
+  await choose("Office", "Leave");
+  await sees("Leave Office?");
   await press("Leave");
   await sees("kitchen");
   await until(() => workspaces.list().length === 1, "it is not in the list");

@@ -1,5 +1,5 @@
 /** The row over all the rest, with the workspaces of the person in their order. With only one there is no row. */
-import { movesIn } from "guri/ui";
+import { movesIn, nameFor, problemAt } from "guri/ui";
 import { hitsOf, rowOf, textOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, short } from "./text.js";
@@ -17,19 +17,24 @@ const says = ({ name }, i, { isNew, named }) => ` ${i < NUMBERS ? `${i + 1} ` : 
  * @param {string} options.front the address of the one that is open
  * @param {(address: string) => { isNew: boolean, named: number }} options.newsOf `named` is how many of the new messages name the person
  * @param {(address: string) => void} options.go
+ * @param {() => { name: string, address: string } | undefined} options.missed the one that did not answer the last time
  * @param {() => void} options.add
  * @param {(address: string) => void} options.leave
  * @param {(address: string, step: 1 | -1) => void} options.move
  * @param {(options: { title: string, run?: () => void, inside?: any[] }[]) => void} options.offer shows what to choose from
  */
-export function createRow({ list, front, newsOf, go, add, leave, move, offer }) {
+export function createRow({ list, front, newsOf, go, missed, add, leave, move, offer }) {
   let all = list();
   let chosen; // the address of the one that has the keys
   let drawn; // what is on the screen
 
-  const moves = (address) => ({ title: address === front ? "Move this workspace" : "Move it", inside: movesIn(all, all.findIndex((one) => one.address === address), (step) => move(address, step)) });
-  const adds = { title: "Add a workspace", run: () => add() };
-  const leaves = (address) => ({ title: address === front ? "Leave this workspace" : "Leave it", inside: [{ title: "Leave", key: "it closes your session there, and your account stays", run: () => leave(address) }, { title: "Cancel", run() {} }] });
+  const optionsOf = (address) => {
+    const at = all.findIndex((one) => one.address === address);
+    return [
+      { title: "Move", inside: movesIn(all, at, (step) => move(address, step)) },
+      { title: "Leave", inside: [{ title: `Leave ${all[at].name}`, key: "it closes your session there, and your account stays", run: () => leave(address) }, { title: "Cancel", run() {} }] },
+    ];
+  };
 
   const row = {
     /** There can be another one, or one less. */
@@ -47,13 +52,19 @@ export function createRow({ list, front, newsOf, go, add, leave, move, offer }) 
         const one = chosen;
         row.leave();
         if (key === "enter") go(one);
-        else if (key === "ctrl+o") offer([...(one === front ? [] : [{ title: "Open", run: () => go(one) }]), moves(one), leaves(one), adds]);
+        else if (key === "ctrl+o") offer(optionsOf(one));
         else return key === "escape" || key === "up" || key === "down";
       }
       return true;
     },
-    /** What the person can do with the one that is open. */
-    mine: () => all.length > 1 ? [adds, moves(front), leaves(front)] : [adds],
+    /** What the menu of the person has. */
+    mine: () => [{ title: "Add a workspace", run: () => add() }],
+    name: () => all.find(({ address }) => address === front)?.name ?? nameFor(front),
+    /** What goes after a notice, if it is the one of a workspace that did not answer. */
+    retry(notice) {
+      const { name, address } = missed() ?? {};
+      return address && notice === problemAt(name, { away: true }) ? ["  ", { text: paint("4;90", "Retry"), run: () => go(address) }] : [];
+    },
     /** Alt and a number opens the one of that number. False if there is none. */
     goTo(key) {
       const { address } = (all.length > 1 && all[/^alt\+([1-9])$/.exec(key)?.[1] - 1]) || {};

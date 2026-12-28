@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { createSecrets } from "../desktop.js";
 import { newFolder } from "../folders.js";
 import { PASSWORD, client, createData, createGateway } from "../setup.js";
+import { nameFor } from "../../src/client.js";
 import { createWorkspaces } from "../../src/workspaces.js";
 
 const [one, two] = [createGateway(createData()), createGateway(createData())];
@@ -39,7 +40,7 @@ test("it adds them with an address or an invitation, and the file has no token",
   await add(first);
   const { code } = await (await client(two).login("emilia")).ask("POST /invites", { name: "bea" });
   await add(`Come! ${second}/#invite=${code.split("=").at(-1)}`, "bea", "a new password");
-  expect(workspaces.list()).toEqual([{ name: "Office", address: first, person: "emilia" }, { name: new URL(second).host, address: second, person: "bea" }]);
+  expect(workspaces.list()).toEqual([{ name: "Office", address: first, person: "emilia" }, { name: "This computer", address: second, person: "bea" }]);
   const text = readFileSync(join(dir, "workspaces.json"), "utf8");
   for (const token of secrets.kept.values()) expect(text).not.toContain(token);
   expect(statSync(join(dir, "workspaces.json")).mode & 0o777).toBe(0o600);
@@ -50,7 +51,7 @@ test("the session of one never goes to another", async () => {
   const [a, b] = await Promise.all([first, second].map((address) => workspaces.session(address).read()));
   expect(a).not.toBe(b);
   await workspaces.find(first);
-  expect(await workspaces.leave(second)).toBe(true);
+  expect(await (await workspaces.leave(second)).closed).toBe(true);
   expect(heard.filter(({ to, token }) => (to === first && token === b) || (to === second && token === a))).toEqual([]);
   expect(heard.some(({ to, token }) => to === second && token === b)).toBe(true);
   expect(await client(two, b).status("GET /agents")).toBe(401);
@@ -66,9 +67,13 @@ test("one that does not answer stays until the person leaves it, and does not st
   workspaces.toFront(address);
   expect(workspaces.front().name).toBe("Gone");
   expect(createWorkspaces(dir, secrets, "tui").front()).toBeUndefined(); // each screen has its own in front
-  expect(await workspaces.leave(address)).toBe(false);
+  expect(await (await workspaces.leave(address)).closed).toBe(false);
   expect(workspaces.front()).toBeUndefined();
-  await expect(workspaces.find(address)).rejects.toThrow("could not reach");
+  await expect(workspaces.find(address)).rejects.toThrow("http://127.0.0.1:1 does not answer");
+});
+
+test("a gateway without a name of its own is this computer, or its address", () => {
+  expect(["/a/guri.sock", "http://127.0.0.1:4821", "http://localhost:1", "https://guri.example.com", "https://guri.example.com:8443"].map(nameFor)).toEqual(["This computer", "This computer", "This computer", "guri.example.com", "guri.example.com:8443"]);
 });
 
 test("it refuses an address that anybody on the way could read", async () => {

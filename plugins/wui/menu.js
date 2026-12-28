@@ -5,6 +5,8 @@ import { phone } from "./phone.js";
 import { newsDot } from "./news.js";
 import "./sdk.js";
 
+const HOLD_MS = 450; // of a finger, for the options of what is under it
+
 /** A part that calls `run` with what `event` says. */
 function part(tag, className, children, event, run) {
   const node = element(`ui-menu-${tag}`, className, ...children);
@@ -53,9 +55,42 @@ function itemNode(option) {
   return node;
 }
 
+/** One about something that has options of its own, which `show` opens: with the other button of the mouse, with the one that it has while the mouse is over it, with the right arrow, or with a finger that stays. */
+function withMore(option, show) {
+  const node = itemNode(option);
+  const more = Object.assign(element("button", "act", icon("more", { size: 15 })), { type: "button", tabIndex: -1, ariaLabel: "What to do with it" });
+  let holding;
+  const letGo = () => clearTimeout(holding);
+  function open(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    letGo();
+    show();
+  }
+
+  for (const does of ["pointerdown", "pointerup", "mousedown", "mouseup"]) more.addEventListener(does, (event) => event.stopPropagation()); // or it would choose the item
+  more.addEventListener("click", open);
+  node.append(more);
+  node.addEventListener("contextmenu", open);
+  node.addEventListener("keydown", (event) => { if (event.key === "ArrowRight") open(event); });
+  node.addEventListener("pointerdown", ({ pointerType }) => { if (pointerType === "touch") holding = setTimeout(() => {
+    const over = new AbortController();
+    const quiet = (event) => {
+      event.stopImmediatePropagation();
+      if (!event.type.startsWith("touch")) return;
+      event.preventDefault();
+      setTimeout(() => over.abort());
+    };
+    for (const where of [window, node]) for (const does of ["pointerup", "pointercancel", "touchend", "touchcancel"]) where.addEventListener(does, quiet, { capture: true, passive: false, signal: over.signal }); // to lift the finger would close the new menu, and the node can be out of the page by then
+    show();
+  }, HOLD_MS); });
+  for (const does of ["pointerup", "pointercancel", "pointerleave"]) node.addEventListener(does, letGo);
+  return node;
+}
+
 /**
  * @param {string} title the name of what it is for
- * @param {any[][]} groups of options, as options.js says them, and with an `image` if they have an icon
+ * @param {any[][]} groups of options, as options.js says them, with an `image` if they have an icon, and with `more`, which gives the groups of what can be done with what they are about
  * @param {Element | { x: number, y: number, width: number, height: number }} place where it goes, below, and on a phone to where there is more room
  * @param {{ close: () => void, side?: string, from?: Element, look?: string }} on what to do when it is closed, the node that it was opened from, and another class
  * @returns {{ add: (option: any) => void } | undefined} `add` puts one more at the end, while it is open
@@ -66,9 +101,17 @@ export function openMenu(title, groups, place, { close, side, from, look = "" })
   const { x, y, width, height } = place.getBoundingClientRect?.() ?? place;
   const box = new DOMRect(x, y, width, height); // and not the button, which is hidden when the mouse leaves its row, and the menu would close with it
   const goes = side ?? (phone.matches && y + height / 2 > innerHeight / 2 ? "top" : "bottom");
-  const items = groups.flatMap((group, i) => [...(i ? [part("separator", "separator", [])] : []), ...group.map(itemNode)]);
+  const items = groups.flatMap((group, i) => [...(i ? [part("separator", "separator", [])] : []), ...group.map((option) => option.more ? withMore(option, () => another(option)) : itemNode(option))]);
   const content = part("content", `menu ${look}`, [part("group", "", [...(title ? [part("group-label", "label", [title])] : []), ...items])]);
   const menu = element("ui-menu", "", content);
+
+  let isLeft = false; // for the menu of one of its options, which takes its place
+  function another({ title, more }) {
+    if (isLeft) return;
+    isLeft = true;
+    menu.api.close();
+    openMenu(title, more(), box, { close, side: goes, from });
+  }
 
   content.setAttribute("side", goes);
   if (phone.matches) content.setAttribute("side-offset", "8");
@@ -78,6 +121,7 @@ export function openMenu(title, groups, place, { close, side, from, look = "" })
   opener?.setAttribute("aria-expanded", "true");
   menu.addEventListener("openchange", ({ detail }) => {
     if (detail.value) return;
+    if (isLeft) return;
     opener?.setAttribute("aria-expanded", "false");
     close();
   });

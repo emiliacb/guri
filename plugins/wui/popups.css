@@ -38,9 +38,11 @@
 .item > .icon { color: var(--quiet); }
 .item span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .item small { color: var(--quiet); font-size: 12px; }
+.item .act { margin: -4px -5px -4px 0; visibility: hidden; }
 .item[data-highlighted], .item[data-open] { background: var(--hover); }
-.item.marked { padding-left: 30px; }
+.item.marked { padding-left: 34px; }
 .marked ui-menu-item-indicator { position: absolute; left: 9px; }
+@media (hover: hover) and (pointer: fine) { .item[data-highlighted] .act { visibility: visible; } }
 .separator { display: block; height: 1px; margin: 5px 4px; background: var(--line); }
 
 /* ─── What fits, over the field, and the place to go to ─── */
@@ -209,7 +211,10 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .select select { font-size: 16px; }
   .toast .icon-button { --icon-button: 40px; margin: -10px -4px; }
 }
-@media (pointer: coarse) { [data-by="pointer"] .item small { display: none; } } /* only the keys */
+@media (pointer: coarse) {
+  [data-by="pointer"] .item small { display: none; } /* only the keys */
+  .item .act { display: none; } /* a finger that stays does it */
+}
 @media (prefers-reduced-motion: reduce) {
   .tooltip, .menu, .popup, .dialog, .toast { transition-property: opacity; }
   .tile:active { transform: none; }
@@ -219,7 +224,7 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
 [data-phone] {
   .menu { padding: 8px; border-radius: var(--corner-sheet); font-size: 16px; }
   .item { gap: 14px; min-height: 48px; padding: 4px 14px; border-radius: var(--corner-large); font-weight: 500; }
-  .item.marked { padding-left: 42px; }
+  .item.marked { padding-left: 48px; }
   .marked ui-menu-item-indicator { left: 14px; }
   .label { padding: 6px 14px; }
   .mine { min-width: 240px; }
