@@ -89,11 +89,7 @@ export function createWiki(app, navigation, on) {
   const unsaved = element("span", "unsaved", "Not saved");
   const corner = element("div", "corner", element("div", "turns", unsaved, cancel, turnHint, withHint(opener, "On this page")), titles);
 
-  const titleNode = ({ title, depth }, i) => {
-    const node = Object.assign(element("div", "stop", button("run", "outline-title", title)), { stop: `heading ${i}` });
-    node.style.setProperty("--depth", depth);
-    return node;
-  };
+  const titleNode = ({ title }, i) => Object.assign(element("div", "stop", button("run", "outline-title", title)), { stop: `heading ${i}` });
 
   /** The titles of the text, as it is seen: in the field or read. */
   function headings() {
@@ -143,8 +139,7 @@ export function createWiki(app, navigation, on) {
   }
 
   function openTitles(from) {
-    const indent = String.fromCharCode(8195); // a space that a menu does not take away
-    const items = outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, checked: i === read, run() { center.run(`heading ${i}`); on.reveal(`heading ${i}`); on.redraw(); } }));
+    const items = outline.map(({ title }, i) => ({ title, checked: i === read, run() { center.run(`heading ${i}`); on.reveal(`heading ${i}`); on.redraw(); } }));
     openMenu("On this page", [items], from, { from, close: on.close });
   }
 
