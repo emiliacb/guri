@@ -57,7 +57,7 @@ import { createStickers } from "./stickers.js";
 import { createLater } from "./later.js";
 import { createChats } from "./chats.js";
 import { createOffers } from "./offers.js";
-import { amended, emptyState, isCommand, reduce, saidIn } from "./turns.js";
+import { amended, emptyState, isCommand, saidIn } from "./turns.js";
 import { keyOf, newSalt, seal, unseal } from "./vault.js";
 import { createWork } from "./work.js";
 import { indented, label } from "./label.js";
@@ -715,7 +715,7 @@ export class Guri extends Db {
   /** Whether that person can read and write in the channel. Being in one is being in the ones below. */
   isIn(name, path) {
     const pair = this.pair(path);
-    if (pair) return pair.some((agent) => agent.name === name) && !this.people.isGuest(name);
+    if (pair) return pair.some((agent) => agent.name === name) && !this.people.isGuest(name) && this.sessions.isTheirs(path, name);
     if (this.sql("SELECT 1 FROM seen JOIN channels c ON c.id = channel WHERE agent = ? AND joined AND c.path = ?", name, path).length) return true;
     return path.includes("/") && !this.config.channels[path]?.private && this.isIn(name, parentOf(path));
   }
@@ -823,7 +823,7 @@ export class Guri extends Db {
     const direct = Boolean(this.pair(message.path));
     if (!own && !asks) return;
     const starter = asks ? this.attention.starterOf(message) : undefined;
-    this.states.set(stateKey(bot, message.channel), reduce(this.stateOf(bot, message.channel), { ...message, own, asks, direct, starter, host: asks ? this.hosts.ofMessage(message) : undefined }));
+    this.states.set(stateKey(bot, message.channel), this.sessions.reduced(this.stateOf(bot, message.channel), { ...message, own, asks, direct, starter, host: asks ? this.hosts.ofMessage(message) : undefined }));
     if (own) this.pass(bot, message);
   }
 
@@ -865,7 +865,7 @@ export class Guri extends Db {
   lastId = () => this.sql("SELECT coalesce(max(id), 0) AS id FROM messages")[0].id;
 
   /** The last messages of a channel before one, as a bot reads them. */
-  recent = (channel, before, isHeard = () => true) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before).filter(isHeard)
+  recent = (channel, before, isHeard = () => true) => this.find("c.id = ? AND m.id < ? AND m.content ->> '$.text' <> ''", channel, before).filter((row) => row.at >= this.sessions.sinceOf(row.path) && isHeard(row))
     .slice(-RECENT_MESSAGES).map((row) => cut(label(this.quotes.whole(row), true), 2_000)).join("\n");
 
   /** Something changed in a channel, that a view can be showing. */

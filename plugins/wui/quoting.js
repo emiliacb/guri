@@ -9,7 +9,7 @@ export function drawQuoted(node, quote) {
   hide(node, !quote);
   if (!quote || !isNew(node, "quote", quote)) return;
   node.disabled = !quote.channel;
-  node.replaceChildren(...(quote.author ? [element("b", "", answeredIn(quote)), " "] : []), quotedText(quote));
+  node.replaceChildren(element("span", "", ...(quote.author ? [element("b", "", answeredIn(quote)), " "] : []), quotedText(quote))); // the span cuts the lines, so what a finger presses can be larger than the button
 }
 
 /**

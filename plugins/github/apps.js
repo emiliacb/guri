@@ -9,10 +9,12 @@ import { Fatal, cut, readJson, writeWhole } from "guri";
 const REQUEST_MS = 10_000;
 const API_VERSION = "2026-03-10";
 
-/** @typedef {{ slug: string, client: string, owner: { login: string, id: number }, user?: number, people?: string[] }} App `owner` is the account of GitHub that has it, `user` the number of its bot there, and `people` who else can make the agent use it */
+/** @typedef {{ slug: string, client: string, owner: { login: string, id: number }, user?: number, people?: string[] }} App `owner` is the account of GitHub that has it, `user` the number of its bot there, and `people` who else can make the agent use it, each as personKey() */
 
 const fileOf = (dir) => join(dir, "github.json");
 const read = (dir) => readJson(fileOf(dir));
+/** With when the name was taken from somebody else, because who has it after is another person. */
+export const personKey = (name, removed) => [name, removed].filter(Boolean).join("/");
 /** Where GitHub is. The file only says another place for a false one. */
 export const placesOf = (dir) => ({ web: "https://github.com", api: "https://api.github.com", ...read(dir) });
 
