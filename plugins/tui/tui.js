@@ -250,7 +250,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
         menu: () => navigation.menu(where, row.id),
         unfold: () => navigation.unfold(where, row.id),
         stop: () => navigation.edit("DELETE /channels/:channel/turn", { channel: row.id }),
-        ...((row.of || navigation.moving.canTake(row)) && { drag: { where, id: row.id, index, row, part: row.of } }),
+        ...((row.of || navigation.moving.canTake(row)) && { drag: { where, id: row.id, row, part: row.of } }),
       }),
     };
   }
