@@ -329,7 +329,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
    */
   function turn(step) {
     const now = above?.hasKeys() ? "above" : sides.where() ?? (center.hasKeys() ? "center" : "text");
-    const has = { text: center.hasInput(), left: !sides.isBare("left"), column: Boolean(sides.column()?.isBeside) || center.shown()?.kind === "places", center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: !sides.isBare("right"), above: Boolean(above?.isThere()) };
+    const has = { text: center.hasInput(), left: !sides.isBare("left"), column: Boolean(sides.column()?.isSeen) || center.shown()?.kind === "places", center: !center.hasInput() || center.shown()?.kind === "pages" || Boolean(center.beside()), right: !sides.isBare("right"), above: Boolean(above?.isThere()) };
     const parts = Object.keys(has).filter((one) => has[one] || one === now);
     const next = parts.at((parts.indexOf(now) + step) % parts.length);
     release();
@@ -340,7 +340,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** Escape goes back from where the keys are to the text, and there it takes the quote away or stops the work. */
   function escape() {
-    if (sides.column()?.isOver) return !(state.showsColumn = false);
+    if (sides.column()?.isOver) return sides.closeColumn();
     const inText = !sides.isOpen() && !words().items.length;
     if (inText && center.leave()) return true;
     if (inText && telling.now()) {
@@ -355,7 +355,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   }
 
   /** Whether there is nothing to choose in the center, and so its keys are for its column. */
-  const goesToColumn = () => Boolean(center.shown()) && !center.stops().length && (sides.column()?.isBeside || center.shown().kind === "places");
+  const goesToColumn = () => Boolean(center.shown()) && !center.stops().length && (sides.column()?.isSeen || center.shown().kind === "places");
 
   /** What a key does. `isShortcut` is false for a Tab or a ? that are only typed, because the person has others for what they did. */
   function attend(key, isShortcut) {
@@ -402,7 +402,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       if (opened.turnPicked(key)) return true;
       if (field.text() && center.hasInput()) return false;
       release();
-      sides.enter(key === "left" && sides.column()?.isBeside ? "column" : key);
+      sides.enter(key === "left" && sides.column()?.isSeen ? "column" : key);
       state.notice = "";
     } else if (key === "ctrl+x") center.pick();
     else if (key === "ctrl+o" && !covers) {
@@ -536,7 +536,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     turnOpened: opened.turn,
     /** Hides the column of what is in the center, or shows it. Without room for both it opens over the text, or a terminal goes back to what the column has. */
     turnColumn() {
-      if (state.isNarrow && center.goesBack()) return keys === "terminal" ? center.back() : void (state.showsColumn = !state.showsColumn);
+      if (sides.column().isOver) return sides.closeColumn();
+      if (state.isNarrow && center.goesBack()) return keys === "terminal" ? center.back() : state.showsColumn = true;
       const hides = sides.column().isBeside; // the keys can be what shows it
       sides.close();
       state.hidesColumn = hides;

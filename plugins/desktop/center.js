@@ -1,12 +1,10 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
-import { addressOf, headingStart, placeBefore, partId } from "guri/ui";
+import { PIXELS, addressOf, besideText, headingStart, placeBefore, partId } from "guri/ui";
 import { placesRows } from "./column.js";
 import { clearButton, filterBar, filterRows } from "./filters.js";
 import { ROOM } from "./format.js";
 import { HEAD, pageKey, pagesTree } from "./pages.js";
 import { besideTree, boardTree, listTree, changeKey, logTree, placesTree, profileTree, titled } from "./views.js";
-
-const BESIDE = 960; // the narrowest center with the titles of a page at its side, beside its text in the middle
 
 /**
  * @param {{ app: any, window: any, navigation: any, column: any, shift: any, menu: any, form: any, format: any, edits: any, writing: any, previews: any, redraw: () => void, saved: any, save: (changes: any) => void }} options `column` is what createColumn() gives, and `writing` what createWriting() has
@@ -137,7 +135,7 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     /** The data of the row whose conversation is open, if there is one. */
     beside() {
       const open = center.beside();
-      return open && besideTree(open, center.chosen(), state.isNarrow);
+      return open && besideTree(open, center.chosen(), state.isNarrow, Boolean(navigation.column()));
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,
@@ -173,7 +171,7 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
         const count = view.page?.outline.length ?? 0;
         if (titles.channel !== channel) titles = { channel, was: [0, false, false] };
         titles.count = count;
-        const isWide = room >= BESIDE;
+        const isWide = besideText(PIXELS, {}, room).titles.fits;
         const at = count ? marked() : 0;
         titles.isWide = isWide;
         titles.row = isWide && !isClosed && count ? `outline ${at}` : undefined;

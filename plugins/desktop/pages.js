@@ -10,6 +10,10 @@ import { NOTE } from "./writer.js";
 /** Over the title of a page, the line of its buttons. */
 export const HEAD = 52;
 
+const LIST = 201; // the titles at the side, from where they begin to the end of the buttons over them
+const TITLES = 240; // with what is around them
+const WIDE = 776; // the buttons of a table go out of the text
+
 /** Of what scrolls around a page. */
 export const pageKey = (channel) => `page of ${channel}`;
 
@@ -79,16 +83,17 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
     retyped || (page && !page.archived ? row({ key: "page name", grow: 1, basis: 0, shrink: true, role: "button", label: "Rename this page", do: ["retitle", here.channel] }, name) : name),
     page && row({ w: 122 })); // the buttons of the corner are over it
   const listed = isWide && !isClosed && page?.outline.length > 0;
-  const wide = isWide && page?.outline.length > 0 ? Math.min(776, room - 434) : 776; // the buttons of a table go out of the text. Nothing goes under the list, and opening it moves nothing
-  // Nothing moves them: not the list, and not the writing.
-  const corner = page && row({ key: "page corner", pin: [8, 15, null, null], pad: 4, gap: 8, radius: CORNER.medium, fill: "back" }, written?.isHalf && !written.isOpen && row({ h: 28 }, text("Not saved", { size: 13, color: "warn" })), !page.archived && written?.isHalf && !written.isSaving && button("Cancel", ["center", "cancel"], "", { small: true, key: "cancel the change" }), !page.archived && modeButton(page.mode === "preview" && !written?.isHalf), page.outline.length > 0 && titlesButton(isWide ? !isClosed : undefined));
+  const taken = listed ? TITLES : 6; // the column of the titles, and what the text has at its other side
+  // Nothing moves its buttons: not the list, and not the writing.
+  const corner = page && row({ key: "page corner", pin: [8, 15, null, null], pad: 4, gap: 8, radius: CORNER.medium, fill: "back" }, written?.isHalf && !written.isOpen && row({ h: 28 }, text("Not saved", { size: 13, color: "warn" })), !page.archived && written?.isHalf && !written.isSaving && button("Cancel", ["center", "cancel"], "", { small: true, key: "cancel the change" }), row({ gap: 8, ...(listed && { w: LIST }) }, listed && row({ key: "titles name", h: 28, pl: 12, radius: CORNER.small, grow: 1, basis: 0, shrink: true, group: true, hover: "hover", role: "button", label: "On this page", do: ["center", "titles"] }, small("On this page")),
+    !page.archived && modeButton(page.mode === "preview" && !written?.isHalf), page.outline.length > 0 && titlesButton(isWide ? !isClosed : undefined)));
   const restore = page?.archived && row({ gap: 10, pt: 10, wide: true, flow: true }, text("This page is archived.", { color: "quiet" }), button("Bring it back", ["center", "follow", "restore"], "", { small: true, key: "restore", ...ring("restore") }));
   const outline = page?.outline ?? [];
   const words = page && textNodes({ ...app, chosen, isPage: true, pages: () => pages, previews, embeds: embedsOf(app, { inPage: true }) }, page, { written, chosen: isWide && !isClosed && chosen?.startsWith("heading ") ? undefined : chosen }); // the list has the ring
   const spy = outline.length > 0 && { page: key, count: outline.length, was };
   const titleRow = ({ title }, i) => row({ key: `outline ${i}`, gap: 10, radius: CORNER.small, wide: true, hover: "glance", role: "link", label: title, ...ring(`heading ${i}`), do: ["center", "follow", `heading ${i}`] },
     col({ w: 2, tall: true, fill: i === read ? "text" : "line" }), text(title, { size: 13, line: 18, color: i === read ? "text" : "quiet", pr: 8, py: 4, wrap: true, shrink: true }));
-  const aside = listed && col({ key: "titles", maxw: 190, pin: [HEAD, 19, 12, null] }, [col({ pl: 12, pb: 6 }, small("On this page")), col({ key: "titles list", scroll: "y", grow: 1, basis: 0, wide: true }, outline.map(titleRow))]);
+  const aside = listed && col({ key: "titles", w: LIST, pin: [HEAD, 19, 12, null] }, col({ key: "titles list", scroll: "y", grow: 1, basis: 0, wide: true }, outline.map(titleRow)));
   const below = [
     (!written?.isOpen || view.failed) && middle(said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11.5 })),
     chats.length > 0 && middle(col({ pt: 4, wide: true }, linesOf(app, chats, chats.find(({ id }) => `chat ${id}` === chosen)?.id))),
@@ -96,7 +101,7 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
     page?.lists.length > 0 && middle(col({ pt: 32, wide: true }, col({ h: 1, wide: true, fill: "line" }), row({ middle: false, flow: true, gap: 24, pt: 14, wide: true }, page.lists.map(({ title, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, small(title)), rows.map(linked(list))))))),
   ];
   // Where it can be written its bar does not scroll. What it says first starts where the text does, as in the page.
-  const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST + 2 * OUT }, bar(Math.min(WIDEST + 2 * OUT, room - 12)))), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: OUT, pb: 40 }, middle(top), restore && middle(restore), words, below), col({ px: 6, wide: true }, middle(lateNode(NOTE, written))))
+  const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST + 2 * OUT }, bar(Math.min(WIDEST + 2 * OUT, room - 6 - taken)))), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: OUT, pb: 40 }, middle(top), restore && middle(restore), words, below), col({ px: 6, wide: true }, middle(lateNode(NOTE, written))))
     : col({ key, spy, scroll: "y", grow: 1, basis: 0, tall: true, px: OUT, pt: HEAD, pb: 40 }, here && col({ wide: true, together: true }, middle(top), restore && middle(restore), words, below));
-  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, px: 6 }, row({ middle: false, grow: 1, shrink: true, maxw: wide + 12, tall: true }, center), aside, corner);
+  return row({ key: "pages", middle: false, grow: 1, basis: 0, wide: true, center: true, pl: 6, pr: taken }, row({ middle: false, grow: 1, shrink: true, maxw: WIDE + 12, tall: true }, center), aside, corner);
 }

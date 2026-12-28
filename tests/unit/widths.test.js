@@ -24,8 +24,6 @@ test("the column of the center and the titles of a page have room only while the
   expect(fits({}, 839)).toEqual([false, false]);
   expect(fits({}, 840)).toEqual([true, false]);
   expect(fits({}, 860)).toEqual([true, true]);
-  expect(fits({}, 1107, true)).toEqual([true, false]); // the column leaves less to the titles
-  expect(fits({}, 1108, true)).toEqual([true, true]);
   expect(besideText(PIXELS, { column: 420 }, 900).column).toEqual({ least: 200, now: 260, most: 260, fits: true }); // pulling the edge never leaves it without room
   expect(besideText(PIXELS, { column: 420 }, 2000).column.now).toBe(420);
   expect(besideText(PIXELS, {}, 2000).column.now).toBe(248);

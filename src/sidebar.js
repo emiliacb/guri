@@ -508,7 +508,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     if (!key || key.startsWith("ctrl+")) { // an empty one is a shortcut that the person left
       if (key === "ctrl+o" && row) side.choosing = choicesOf(where, row.id);
       else if (key === "ctrl+r" && row) options(where, row.id).flat().find(({ is }) => is === "rename")?.run();
-    } else if (key === "tab") enter(where === "right" ? "left" : where === "left" && column()?.isBeside ? "column" : "right");
+    } else if (key === "tab") enter(where === "right" ? "left" : where === "left" && column()?.isSeen ? "column" : "right");
     else if (!row) return leave();
     else if (held) {
       if (STEP[key]) moving.step(rows, row, STEP[key]);
@@ -551,12 +551,14 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   }
 
   /**
-   * The navigation of what is in the center: the `id` and the `title` of its part, whether its column `isBeside` it, or `isOver` it where there is no room and the person opened it, and whether it `hasRows` to choose.
-   * @returns {{ id: string, title: string, icon?: string, hasRows: boolean, isBeside: boolean, isOver: boolean } | undefined}
+   * The navigation of what is in the center: the `id` and the `title` of its part, whether its column `isBeside` it, or `isOver` it where there is no room and the person opened it, whether it `isSeen` in one way or the other, and whether it `hasRows` to choose.
+   * @returns {{ id: string, title: string, icon?: string, hasRows: boolean, isBeside: boolean, isOver: boolean, isSeen: boolean } | undefined}
    */
   function column() {
     const { body, ...part } = section() ?? {};
-    return body && { ...part, hasRows: body.rows.some((row) => !row.header && !row.naming), isBeside: !state.isNarrow && (!state.hidesColumn || side?.where === "column" || Boolean(part.kind === "pages" && pages?.naming())), isOver: Boolean(state.isNarrow && state.showsColumn && !state.center) };
+    const isBeside = !state.isNarrow && (!state.hidesColumn || side?.where === "column" || Boolean(part.kind === "pages" && pages?.naming()));
+    const isOver = Boolean(state.isNarrow && state.showsColumn && (!state.center || state.center.inside !== undefined));
+    return body && { ...part, hasRows: body.rows.some((row) => !row.header && !row.naming), isBeside, isOver, isSeen: isBeside || isOver };
   }
 
   return {
@@ -577,6 +579,12 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     close() {
       if (parts.carried()) parts.leave(true);
       side = undefined;
+    },
+    /** Closes the one that is over the text, and the keys leave it too. */
+    closeColumn() {
+      side = undefined;
+      state.showsColumn = false;
+      return true;
     },
     /** What there is to choose in the drawer: the options of a row, or what an action asks before it is done. */
     question() {

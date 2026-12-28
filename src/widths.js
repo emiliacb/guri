@@ -24,13 +24,12 @@ export function widthsOf({ left, right, center }, asked, all, seen) {
  * @param {{ column: Limits, titles: number, text: number }} limits
  * @param {{ column?: number }} asked
  * @param {number} room how wide the center is
- * @param {boolean} [hasColumn] whether the column is there
  */
-export function besideText({ column: { least, first, most }, titles, text }, asked, room, hasColumn = false) {
+export function besideText({ column: { least, first, most }, titles, text }, asked, room) {
   const left = room - text;
   const within = (width) => Math.round(Math.max(least, Math.min(width, most, left)));
   const now = within(asked.column ?? first);
-  return { column: { least, now, most: within(most), fits: left >= least }, titles: { fits: left - (hasColumn ? now : 0) >= titles } };
+  return { column: { least, now, most: within(most), fits: left >= least }, titles: { fits: left >= titles } };
 }
 
 /** Of a page and of a window, in pixels. */

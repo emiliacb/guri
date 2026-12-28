@@ -116,5 +116,29 @@ test("without room both are popups of their buttons, and go away with Escape, a 
     await visit(TRIP);
     await has(".wiki h1", "Lisbon trip");
   }
+  await size(1200);
+});
+
+test("the arrows reach the popup, and Escape takes them out of it", async () => {
+  await visit(TRIP);
+  await click(".listing-button");
+  await press("ArrowLeft");
+  await has(".column.over .chosen");
+  await press("Escape");
+  await gone(".column");
+  expect(await value('Boolean(document.querySelector("#left .chosen"))')).toBe(false);
+  await press("ArrowLeft");
+  await has("#left .chosen"); // it was for the text again
+  await press("Escape");
+});
+
+test("inside a folder the button opens the popup too", async () => {
+  await guri.call("POST /files/folders", { name: "photos" }, { person: "emilia" });
+  await visit("/files");
+  await click(".entry .open, .listing .open", "photos");
+  await click(".listing-button");
+  await has(".column.over", "photos");
+  await press("Escape");
+  await gone(".column");
   expect(errors).toEqual([]);
 });
