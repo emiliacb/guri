@@ -68,6 +68,7 @@ export function messageRows({ person, author, content, waiting, color, edited, t
   if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
   const offer = !drawn && offerOf({ author, content });
   if (offer?.isOpen) rows.push(...offerRows(clean(offer.text), room));
+  else if (offer?.settings) rows.push(paint(1, short(offer.text, room)));
   else if (offer) rows.push(paint(90, short(`${offer.channel ? "→ " : ""}${clean(offer.text)}`, room)));
 
   const out = above ? ["", ...(again ? [] : [who]), ...rows] : ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
@@ -128,12 +129,12 @@ const chooser = (value, style, run, none, field) => {
 
 /**
  * The place and the computer of the next message, one beside the other.
- * @param {(over: "place" | "host", most: number) => string | undefined} fieldOf what is drawn while the name of one is written, in so many columns at most
+ * @param {(over: "place" | "host", most: number, sign?: string) => string | undefined} fieldOf what is drawn while the name of one is written, in so many columns at most with the # or @ that goes before it
  */
 export const choosersOf = (place, computer, width, { seek, chooseHost }, fieldOf) => {
   const [third, quarter] = [Math.floor(width / 3), Math.floor(width / 4)];
   return [
-    chooser(short(clean(place ?? "").replace(/^[@#]/, ""), third), "", () => seek(), NOWHERE.length > width / 3 ? "Place" : NOWHERE, fieldOf("place", third)),
+    chooser(short(clean(place ?? ""), third), "", () => seek(), NOWHERE.length > width / 3 ? "Place" : NOWHERE, fieldOf("place", third, /^[@#]/.exec(place)?.[0])),
     ...(computer ? [chooser(short(clean(computer.value), quarter), computer.host.missing && 31, chooseHost, "", fieldOf("host", quarter))] : []),
   ];
 };

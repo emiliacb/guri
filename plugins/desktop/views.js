@@ -1,7 +1,7 @@
 /** What is in the center: a list or a board of a plugin, or what was changed before. */
-import { lasted, plainText } from "guri/ui";
+import { ADDS, linesOf as changedLines, foldedText, isChange, lasted, partId, plainText } from "guri/ui";
 import { linesOf } from "./chats.js";
-import { CORNER, FLOATING, LOW, arrow, avatar, button, col, dot, row, text } from "./elements.js";
+import { CORNER, FLOATING, LOW, act, arrow, avatar, button, col, dot, icon, row, text } from "./elements.js";
 import { imageNode, markdownNodes } from "./markdown.js";
 
 const COLUMN = 140; // of a board, at least. A narrower window goes through them
@@ -13,22 +13,34 @@ export const WIDTH = 640; // as .page in the browser
 const PAGE = { scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 };
 
 /** The first action is a click, and the others have a button. All of them are in one box. */
-function rowNode({ id, title, text: about, actions, news, parent }, first, last, isChosen) {
+function rowNode({ id, title, text: about, actions, news, depth, unfolded }, first, last, isChosen) {
   const radius = [first, first, last, last].map((is) => is ? CORNER.large - 1 : 0);
-  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { hover: "hover", role: "button", label: title, do: ["center", "run", id, 0] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
-    col({ gap: 2, grow: 1, basis: 0, shrink: true, ...(parent !== undefined && { pl: 14 }) }, text(title, { weight: 500, cut: true }), about && text(about, { size: 13, tabular: true, color: "quiet", wrap: true })),
+  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { hover: "hover", role: "button", label: title, ...(unfolded !== undefined && { expanded: unfolded }), do: ["center", "run", id, 0] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
+    col({ gap: 2, grow: 1, basis: 0, shrink: true, ...(depth && { pl: 18 * depth }) }, row({ gap: 6 }, unfolded !== undefined && arrow(unfolded, { size: 13 }), text(title, { weight: 500, cut: true, shrink: true })), about && text(about, { size: 13, tabular: true, color: "quiet", wrap: true })),
     row({ gap: 6, pl: 14, pr: news ? 10 : 0 }, actions.slice(1).map((action, i) => button(titled(action.title), ["center", "run", id, i + 1], "", { small: true, key: `${action.title} ${id}` }))),
     news && dot("accent", { label: "Something new", role: "status" }));
 }
 
+/** A row that is a single line, with its columns at the right and its menu, which a press with the other button opens too. */
+function lineNode({ id, title, icon: kind, facts, at, depth, unfolded }, isChosen) {
+  const column = (words, w) => row({ w, minw: w, end: true }, words && text(words, { size: 13, tabular: true, color: "quiet", cut: true, shrink: true }));
+  const more = `more ${id}`;
+  return row({ key: `row ${id}`, radius: CORNER.medium, h: 34, gap: 8, pl: 8 + 22 * depth, pr: 4, wide: true, group: true, hover: "glance", ring: isChosen, role: "button", label: title, ...(unfolded !== undefined && { expanded: unfolded }), do: ["center", "run", id, 0], alt: ["options", id, undefined, "center"] },
+    row({ w: 14, minw: 14, center: true }, unfolded !== undefined && arrow(unfolded, { size: 13 })), icon(kind, { size: 16 }),
+    row({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true, shrink: true })),
+    facts.map((fact) => column(fact, 84)), column(at, 104),
+    row({ w: 24, minw: 24, h: 24 }, row({ pin: [0, 0, 0, null], hovered: true }, act("more", "What to do with it", ["options", id, more, "center"], { key: more }))));
+}
+
 export const said = ({ note, failed }, props) => note && text(note, { ...(failed ? { size: 13, color: "bad" } : { color: "quiet" }), wrap: true, role: "status", ...props });
 
-export function listTree({ title, rows, ...view }, chosen) {
+export function listTree({ title, rows, about, adds, ...view }, chosen) {
   const groups = [];
   for (const one of rows) if (one.header || !groups.length) groups.push({ name: one.header, rows: one.header ? [] : [one] }); else groups.at(-1).rows.push(one);
   return col({ key: "list", ...PAGE }, col({ maxw: WIDTH, wide: true },
-    text(title, { size: 20, line: 27, weight: 600, track: -0.02, role: "heading" }), col({ h: 20 }), said(view),
-    groups.map((group, i) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: i || view.note ? 22 : 2, pb: 6 }), col({ key: `group ${group.name}`, wide: true, border: "line", radius: CORNER.large, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
+    row({ gap: 12, wide: true }, row({ grow: 1, basis: 0, shrink: true }, text(title, { size: 20, line: 27, weight: 600, track: -0.02, role: "heading" })), adds.map(({ title: name, key }) => button(titled(name), ["center", "follow", ADDS, key], "", { small: true, icon: "plus", key: `${ADDS} ${key}`, ring: chosen === ADDS }))),
+    about && text(about, { size: 13, color: "quiet", wrap: true, pt: 4 }), col({ h: about ? 14 : 20 }), said(view),
+    groups.map((group, i) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: i || view.note ? 22 : 2, pb: 6 }), group.rows[0]?.icon ? group.rows.map((one) => lineNode(one, one.id === chosen)) : col({ key: `group ${group.name}`, wide: true, border: "line", radius: CORNER.large, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
 }
 
 function cardNode(app, { id, title, text: about, note, agent, mark, since, live, held, image, link, actions }, isChosen, isDone, carries) {
@@ -85,11 +97,41 @@ export function besideTree({ about, groups, actions, hides }, chosen, narrow) {
   return col({ key: "about it", scroll: "y", gap: 10, pad: 16, ...(narrow ? { wide: true, h: 230, sides: [0, 0, 1, 0] } : { w: 300, minw: 300, tall: true, sides: [0, 1, 0, 0] }), ...(["beside", "whole"].includes(chosen) && { ring: true }) }, inside);
 }
 
+const LOOKS = { added: { sign: "+", color: "good" }, removed: { sign: "−", color: "bad", strike: true }, same: { sign: "" } };
+
+/** What changed in a text without Rubric, as it is written. */
+function writtenTree(id, changes, chosen) {
+  let isChosen = false;
+  return changedLines(changes, changes.opened).map(({ is, count, lines }, part) => {
+    const stop = partId(id, part);
+    isChosen = stop === chosen || (isChosen && isChange({ is }));
+    const { sign, color, strike } = LOOKS[is] ?? LOOKS.same;
+    return col({ key: `part ${part}`, wide: true, ...(isChosen && { ring: true }) }, lines ? lines.map((pieces) => row({ middle: false, wide: true, ...(color && { fill: `${color}/7` }) }, col({ w: 26, middle: true }, text(sign, { size: 15, weight: 600, color: color ?? "text" })),
+      { t: "text", runs: pieces.map(({ text: s, isChanged }) => ({ s, strike, ...(isChanged && { fill: `${color}/22`, weight: 600 }) })), size: 15, color: "text", wrap: true, anywhere: true, grow: 1, basis: 0, shrink: true }))
+      : button(foldedText(count), ["center", "lines", id, part], "", { small: true, key: `fold ${stop}` }));
+  });
+}
+
+const comparedKey = (id) => `compared ${id}`;
+
+/** The key of what the arrows chose in the changes. */
+export function changeKey(chosen) {
+  const [, id, part] = /^part (\d+) (\d+)$/.exec(chosen) ?? [];
+  return part ? `${comparedKey(id)}/part ${part}` : typeof chosen === "number" ? `changed ${chosen}` : chosen;
+}
+
+/** What changed in a text, line by line. */
+function comparedTree(id, changes, chosen, hasRubric) {
+  const at = changes.parts.findIndex((_, part) => partId(id, part) === chosen);
+  return hasRubric ? { t: "changes", key: comparedKey(id), ...changes, ...(at >= 0 && { chosen: at }), opens: ["center", "lines", id] } : col({ key: comparedKey(id), wide: true }, writtenTree(id, changes, chosen));
+}
+
 /** One line for each change, which opens to what there was before. */
-export function logTree(app, { rows, ...view }, chosen) {
+export function logTree(app, { rows, ...view }, chosen, hasRubric) {
   return col({ key: "log", scroll: "y", grow: 1, basis: 0, wide: true, middle: true, pad: 20 }, col({ maxw: 720, wide: true },
     row({}, button("Back", ["center", "leave"], "", { small: true, sign: 14, icon: "chevron-left", key: "go back" })), col({ h: 14 }), said(view),
-    rows.map(({ id, title: line, open, versions, restores }) => col({ key: `change ${id}`, wide: true },
-      row({ key: `changed ${id}`, minh: 36, px: versions.length ? 8 : 30, gap: 8, radius: CORNER.medium, wide: true, label: line, ...(id === chosen && { ring: true }), ...(versions.length && { hover: "hover", role: "button", expanded: open, do: ["center", "fold", id] }) }, versions.length > 0 && arrow(open, { size: 14 }), text(line, { wrap: true, grow: 1, basis: 0, shrink: true })),
+    rows.map(({ id, title: line, open, opens, versions, changes, restores }) => col({ key: `change ${id}`, wide: true },
+      row({ key: `changed ${id}`, minh: 36, px: opens ? 8 : 30, gap: 8, radius: CORNER.medium, wide: true, label: line, ...(id === chosen && { ring: true }), ...(opens && { hover: "hover", role: "button", expanded: open, do: ["center", "fold", id] }) }, opens && arrow(open, { size: 14 }), text(line, { wrap: true, grow: 1, basis: 0, shrink: true })),
+      changes && col({ wide: true, pt: 4, pb: 8, pl: 4 }, comparedTree(id, changes, chosen, hasRubric)),
       open && col({ wide: true, gap: 10, pt: 4, pb: 12, pl: 30 }, versions.map((one, i) => row({ key: `had ${i}`, middle: false, gap: 12, wide: true }, col({ w: 2, fill: "strong" }), col({ grow: 1, basis: 0, shrink: true }, text(one.title, { size: 12, color: "quiet" }), col({ wide: true, gap: 8 }, markdownNodes(app, one, `had ${id} ${i}`))))), restores && row({}, button("Restore what it said before", ["center", "follow", id, "r"], "", { small: true, key: `restore ${id}` })))))));
 }

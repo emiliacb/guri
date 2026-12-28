@@ -1,10 +1,10 @@
 /** What is in the center in the place of the conversation, or around it if it is a page. What there is comes from createCenter() of the navigation. */
-import { addressOf, headingStart, placeBefore } from "guri/ui";
+import { addressOf, headingStart, placeBefore, partId } from "guri/ui";
 import { clearButton, filterBar, isBeside, PANEL, panelTree } from "./filters.js";
 import { ROOM } from "./format.js";
 import { HEAD, pageKey, pagesTree } from "./pages.js";
 import { col, row } from "./elements.js";
-import { besideTree, boardTree, listTree, logTree, profileTree, titled } from "./views.js";
+import { besideTree, boardTree, listTree, changeKey, logTree, profileTree, titled } from "./views.js";
 
 const SLIDES_MS = 200; // what motion.rs says that the panel of the filters takes
 const BESIDE = 960; // the narrowest center with the titles of a page at its side, beside its text in the middle
@@ -64,8 +64,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         save({ titlesClosed: isClosed = !isClosed });
         return redraw();
       }
-      const indent = String.fromCharCode(8195); // a space that a menu does not take away
-      menu.open("On this page", () => [center.shown().page.outline.map(({ title, depth }, i) => ({ title: indent.repeat(depth) + title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", align: "end", long: true });
+      menu.open("On this page", () => [center.shown().page.outline.map(({ title }, i) => ({ title, cut: true, checked: i === marked(), run() { center.run(`heading ${i}`); redraw(); } }))], { key: "on this page", align: "end", long: true });
     },
     leave: () => center.leave(),
     back: () => center.back(),
@@ -78,6 +77,11 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       center.openLog({ path: "GET /messages/:id/log", input: { id }, message: id, title: `Changes of what ${author} wrote` });
     },
     fold: (id) => center.run(id),
+    /** Shows the lines of a folded part that was pressed. */
+    lines(id, part) {
+      center.run(partId(id, part));
+      center.forget();
+    },
     /** Leaves a card in the column `to`, before the one that is `below` there, or after all of them. */
     move: (to, { id }, below) => center.move(id, to, center.takesPlace(id, to) ? placeBefore(center.shown().columns[to].cards, id, below) : undefined),
     day(day) {
@@ -89,8 +93,8 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
       center.shown().filters.calendar?.turn(months);
     },
     run(id, i) {
-      const { title, actions, beside } = find(id);
-      if (!i && beside) return center.run(id);
+      const { title, actions, beside, icon } = find(id);
+      if (icon || (!i && beside)) return center.run(id, i ? actions[i].key : undefined);
       if (actions[i]) ask(title, actions[i]);
     },
     /** Does the first thing of what the arrows chose. A message is written again in its place, if it can be. */
@@ -149,18 +153,20 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
     /** The arrows choose, and then the letters do more with what they chose, but not on a page. */
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());
+      const options = chosen && navigation.options("center", chosen.id).length > 0 && { "ctrl+o": ["press", "ctrl+o"] };
       const pressed = Object.fromEntries(["up", "down", "left", "right", "escape", "ctrl+x", ...(center.shown()?.kind === "board" ? [app.master()] : [])].map((key) => [key, ["press", key]]));
       if (center.holds()) return { ...pressed, enter: ["press", "enter"] };
       const more = center.takesLetters() && chosen?.does.map(({ key }, i) => [key, key === "e" && !center.covers() ? ["center", "enter"] : state.center && !state.center.log && find(chosen.id) ? ["center", "run", chosen.id, i] : ["press", key]]).filter(([key]) => key) || [];
       const found = center.shown()?.kind === "pages" && { "/": ["press", "/"] };
-      if (chosen) return { ...pressed, ...found, enter: ["center", "enter"], ...Object.fromEntries(more) };
+      if (chosen) return { ...pressed, ...found, ...options, enter: ["center", "enter"], ...Object.fromEntries(more) };
       return center.hasKeys() ? { ...pressed, ...found } : {};
     },
     /** The key of what has to be on the screen. */
     seen() {
       const id = center.seen();
       const { columns, rows } = center.shown() ?? {};
-      return columns?.some(({ cards }) => cards.some((one) => one.id === id)) ? `card ${id}` : rows && !state.center?.log ? `row ${id}` : id;
+      if (state.center?.log) return changeKey(id);
+      return columns?.some(({ cards }) => cards.some((one) => one.id === id)) ? `card ${id}` : rows ? `row ${id}` : id;
     },
     /** Whether something in it has a clock. */
     isLive: () => (center.shown()?.columns ?? []).some(({ cards }) => cards.some(({ live }) => live)),
@@ -183,7 +189,7 @@ export function createCenter({ app, window, navigation, menu, form, format, edit
         return pagesTree(app, view, { written, chosen: center.chosen(), previews: window.hasRubric ? previews : undefined, bar: window.hasRubric && format.pageBar, isWide, room, isClosed, read: at, was: titles.was,
           retyped: naming.at("page title", { size: 28, weight: 600, track: -0.022 }, 33.6, { h: 33.6, grow: 1, basis: 0, shrink: true }) });
       }
-      if (view.kind === "log") return logTree(app, view, center.chosen());
+      if (view.kind === "log") return logTree(app, view, center.chosen(), window.hasRubric);
       if (view.kind === "profile") return profileTree(app, view, center.chosen());
       return view.kind === "board" ? boardWith(view, room, moves) : listTree(view, center.chosen());
     },

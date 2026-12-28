@@ -9,7 +9,7 @@ const { chooses, click, listed, press, seen, sees } = terminal;
 const columnOf = globalThis.columnsForTests = { 1: 0, 2: 1 }; // where each card of the board is, for the plugin
 const WIKI = ` Wiki${" ".repeat(15)}`; // the first page, and not the title of the list, which has its buttons there
 const place = () => seen().split("\n").at(-1);
-const goes = (name) => until(() => place().includes(`${name.replace(/^[@#]/, "")} ▾`), () => `${name} in the input:\n${seen()}`);
+const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
 
 /** A page has its title over it, with what can be done. */
 const reads = (title) => until(() => new RegExp(`│ ${title} +Edit`).test(seen()), () => `the page ${title}:\n${seen()}`);
@@ -36,7 +36,7 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await press("#sales\r");
   await opens("Routines");
   await sees("Nothing here yet. Ask an agent for it");
-  expect(place()).not.toContain("sales ▾");
+  expect(place()).not.toContain("#sales");
   await addRoutine(guri);
   await chooses("check the mail");
   await press("\r");
@@ -51,7 +51,7 @@ test("a list opens in the center, over the conversation, and its rows do what th
   await press(ESCAPE);
   await sees("check the mail");
   await click("stop", { after: "check the mail" });
-  await click("stop", { after: "╭" });
+  await click("Stop", { after: "╭" });
   await sees("Nothing here yet");
   await press(ESCAPE);
   await goes("#sales");
@@ -296,7 +296,7 @@ test("the titles of a page are at its right, or behind a row over its text, and 
   await save("# Alone\n\nmuseums 0.");
   await sees("Alone");
   expect(seen()).not.toContain("On this page");
-  await save(`# Old\n\n${lines("old")}\n\n# New\n\n${lines("new")}`);
+  await save(`# Old\n\n${lines("old")}\n\n## New\n\n${lines("new")}`);
   await sees("On this page");
   /** Back to the title of the page, where the button of the titles is beside Edit. */
   const top = async () => {

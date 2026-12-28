@@ -49,7 +49,7 @@ test("in the browser a place that is written is created, also with spaces", asyn
 test("in the terminal too", async () => {
   await terminal.press("#'my sales'\r");
   await until(() => guri.exists("my sales"));
-  await until(() => terminal.shown().split("\n").at(-1).includes(" my sales ▾"));
+  await until(() => terminal.shown().split("\n").at(-1).includes("#my sales"));
   await terminal.press("#sales/'new");
   await terminal.press("\r");
   await terminal.sees("a quote is not closed");
@@ -60,7 +60,7 @@ test("in the terminal too", async () => {
   await terminal.sees("#terminal/'new trip'");
   await terminal.press("\r", "@nobody\r");
   await terminal.sees("there is nobody called nobody");
-  expect(terminal.shown().split("\n").at(-1)).toMatch(/(?<!#)terminal\/new trip ▾/);
+  expect(terminal.shown().split("\n").at(-1)).toContain("#terminal/new trip");
 });
 
 /** A picture of the page, with SHOTS as the folder. */
@@ -253,7 +253,7 @@ test("in the terminal the field of a new channel finds the ones that there are, 
   await terminal.sees("Create #terminal/old");
   await terminal.press(ESCAPE);
   await until(() => !terminal.shown().includes("Create #terminal/old"));
-  expect(terminal.shown().split("\n").at(-1)).toContain("sales ▾");
+  expect(terminal.shown().split("\n").at(-1)).toContain("#sales");
   expect(guri.exists("terminal/old")).toBe(false);
 });
 
@@ -281,7 +281,7 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   await terminal.press("the hotel is booked");
   await terminal.sees("Create @guri/trip");
   await terminal.press("\r");
-  await until(() => terminal.shown().split("\n").at(-1).includes("guri/trip ▾"), terminal.shown);
+  await until(() => terminal.shown().split("\n").at(-1).includes("@guri/trip"), terminal.shown);
   expect(progressOf("guri/emilia/trip")).toMatchObject({ by: "emilia", agent: "guri" });
 });
 

@@ -121,11 +121,11 @@ test("the titles of a page that is shown inside another one are not titles of th
   await click("#left .row .open", "Meals");
   await has(".wiki .embed h2", "Oven");
   expect(await value('document.querySelector(".outline").hidden')).toBe(true);
-  await save("wiki/meals", "## Monday\n\n![[Recipes]]\n\n## Friday");
+  await save("wiki/meals", "## Monday\n\n![[Recipes]]\n\n### 🥖 Friday");
   const listed = () => value('[...document.querySelectorAll(".outline-title")].map((one) => one.textContent).join()');
   for (const how of ["Preview", "Live preview", "Source", "Preview"]) {
     await mode(how);
-    await until(async () => await listed() === "Monday,Friday", how);
+    await until(async () => await listed() === "Monday,🥖 Friday", how);
   }
   /** How far the middle of the page is from the middle of what there is for it. */
   const off = () => value('(() => { const page = document.querySelector(".wiki").closest(".page"); const { x, width } = document.querySelector(".wiki article").getBoundingClientRect(); return Math.round(x + width / 2 - page.getBoundingClientRect().x - page.clientWidth / 2); })()');
@@ -154,6 +154,10 @@ test("the titles of a page that is shown inside another one are not titles of th
   await click(".outline-button[aria-pressed=false]");
   await has(".outline-button[aria-pressed=true]");
   expect(await begins()).toBe(title);
+  const [rights, starts] = await value('(() => { const edges = (node) => { const range = document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect(); }; return [[".outline", ".outline-button"].map((one) => document.querySelector(one).getBoundingClientRect().right), [...document.querySelectorAll(".outline-title")].map((one) => edges(one).x)]; })()');
+  expect(rights[0]).toBe(rights[1]);
+  expect(starts[0]).toBe(starts[1]); // a deeper one, with an emoji, begins where the others do
+  expect(await value('document.querySelector(".outline").offsetWidth')).toBeLessThan(120); // no wider than what it says
   await cdp("Emulation.clearDeviceMetricsOverride");
 });
 

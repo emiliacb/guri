@@ -90,7 +90,7 @@ export function drawerRows(items, chosen, room, whole, on, isOver) {
     return rowOf({ text: paint(90, `${from}${more}${"─".repeat(Math.max(0, width - 2 - more.length))}${to}`), wheel: on.move, ...STAYS });
   };
   const rows = lines.slice(first, first + size).map((at) => {
-    const { title: name, help, header, marks, writes, checked } = items[at[0]];
+    const { title: name, help, header, marks, writes, danger, checked } = items[at[0]];
     const title = hasChecks && !header ? `${checked ? "✓" : " "} ${name}` : name;
     if (writes) {
       const parts = at.map((i) => ({ text: paint(i === chosen ? 7 : 0, ` ${items[i].title} `), run: () => on.pick(i), wheel: on.move, keeps: true }));
@@ -100,7 +100,7 @@ export function drawerRows(items, chosen, room, whole, on, isOver) {
     /** With the words that were looked for underlined. */
     const lit = (said) => marked(said, marks).map(([part, isMarked]) => isMarked ? `\x1b[4m${part}\x1b[24m` : part).join("");
     const text = hasHelp ? fit(fit(clean(title), column - 2) + "  " + clean(help ?? ""), inner) : fit(clean(title), inner);
-    const inside = at[0] === chosen || header ? paint(header ? 1 : 7, ` ${lit(text)} `) : ` ${lit(text.slice(0, column))}${paint(90, lit(text.slice(column)))} `;
+    const inside = at[0] === chosen || header ? paint(header ? 1 : 7, ` ${lit(text)} `) : ` ${danger ? paint(31, lit(text.slice(0, column))) : lit(text.slice(0, column))}${paint(90, lit(text.slice(column)))} `;
     return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(at[0]), wheel: on.move, keeps: true });
   });
   return [...said, border("╭", "╮", "↑", first), ...rows, border("╰", "╯", "↓", lines.length - first - size)];

@@ -1,6 +1,8 @@
 //! The window of guri. The plugin starts it, writes to its stdin a line of JSON for each thing to show, and reads from its stdout what the person did.
 mod base64;
 mod chord;
+mod compared;
+mod compare;
 mod drag;
 mod draw;
 mod fly;
@@ -24,7 +26,7 @@ use rubric_window::{HAS_CORE, field};
 use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 20;
+pub const SPEAKS: u64 = 21;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     if ui.places.hand.is_some() {

@@ -60,6 +60,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
   const navigation = createNavigation({ app, sends: () => drawn.toEnd(), field, cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
+    sure: ({ title, confirm, run }) => form.open({ title: confirm, label: title, danger: true, save: async () => run() }),
     form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
   const previews = createWindowPreviews({ app, window, redraw });
@@ -259,8 +260,9 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     stop = key;
   }
 
-  /** What changes each second, apart from the rest. */
   const choosing = () => ({ small, written: window.field("find").text, bar: breadth });
+
+  /** What changes each second, apart from the rest. */
   function drawClocks() {
     window.show("work", workTree(app.work(channel), work.lasts(channel)));
     window.show("machines", machineTree(navigation.computer(), choosing()));
@@ -309,9 +311,10 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     menu.open("", groups, place);
   }
 
-  /** The ones of the channel on the screen. */
-  function openHere() {
-    if (app.placeName(state.channel)) openOptions(state.channel, undefined, { key: "channel options", align: "start" });
+  /** The ones of a row of the center, or without one of the channel on the screen. */
+  function openHere(row) {
+    if (row !== undefined) openOptions(row, "center", { key: `row ${row}`, align: "start" });
+    else if (app.placeName(state.channel)) openOptions(state.channel, undefined, { key: "channel options", align: "start" });
   }
 
   /** Who goes to the channel where they are sees its end. */

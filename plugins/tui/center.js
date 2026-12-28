@@ -1,5 +1,5 @@
 /** How the terminal draws what is in the place of the conversation: a list, a board or a page. What there is, and what the keys do, is in createCenter(). */
-import { arrowOf, isFor, isMissing, lasted, lineOf, mapLinks, outlineOf, plainText } from "guri/ui";
+import { ADDS, arrowOf, foldedText, isChange, isFor, isMissing, lasted, lineOf, linesOf, mapLinks, outlineOf, partId, plainText } from "guri/ui";
 import { placeIn } from "./drag.js";
 import { emptyLines, isBeside, PANEL, panelLines } from "./filters.js";
 import { rowOf, textOf } from "./hits.js";
@@ -17,21 +17,60 @@ const TEXT = 56; // of a page beside them. With less, they are behind a row that
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, me?: string, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string }, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, menu: (id: any) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, me?: string, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string, row?: any }, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
 const said = ({ note, failed }, width) => note ? [{ rows: [...wrap(clean(note), width - 1).map((row) => paint(failed ? 31 : 90, ` ${row}`)), ""] }] : [];
 
+const ICONS = { archive: "▤", code: "λ", film: "▷", folder: "▪", image: "▨", sound: "♪", table: "▦" };
+const NAME = 24; // columns for the name of a line, before it loses the last of the ones at its right
+
+/** How wide each column at the right of the lines is, without the ones that do not fit. */
+function columnsOf(rows, width) {
+  const lines = rows.filter(({ icon }) => icon).map(({ facts, at }) => [...facts, at]);
+  const wide = Array.from({ length: Math.max(0, ...lines.map((one) => one.length)) }, (_, i) => Math.max(...lines.map((one) => Bun.stringWidth(clean(one[i] ?? "")))));
+  while (wide.length && width - wide.reduce((a, b) => a + b + 2, 0) < NAME) wide.pop();
+  return wide;
+}
+
+/** A thing in one row, with its columns. What else can be done with it is in its menu. */
+function oneLine({ id, title, icon, facts, at, depth, unfolded }, width, wide, { chosen, run, menu }) {
+  const all = [...facts, at];
+  const right = wide.map((size, i) => `  ${clean(all[i] ?? "").padStart(size)}`).join("");
+  const name = `${" ".repeat(1 + 2 * depth)}${unfolded === undefined ? " " : arrowOf(unfolded)} ${ICONS[icon] ?? "≡"} ${clean(title)}`;
+  const words = fit(name, width - 1 - Bun.stringWidth(right));
+  const does = { run: () => run(id), menu: () => menu(id) };
+  return rowOf({ text: id === chosen ? paint(7, words + right) : words + paint(90, right), ...does });
+}
+
+/** What a list is, and what makes something new in it. */
+function topLines({ about, adds }, width, { chosen, run, asked, small }) {
+  if (!about && !adds.length) return [];
+  const makes = adds.flatMap(({ title, key }) => ["  ", { text: paint(chosen === ADDS ? 7 : 4, `+ ${clean(title)}`), run: () => run(ADDS, key) }]);
+  const size = makes.reduce((sum, one) => sum + sizeOf(one), 0);
+  return [{ index: ADDS, rows: [
+    rowOf(paint(90, fit(` ${clean(about)}`, Math.max(1, width - 1 - size))), ...makes),
+    ...(asked?.row === ADDS ? fieldRows(" ", width, { asked, small }) : []), "",
+  ] }];
+}
+
+const fieldRows = (indent, width, { asked, small }) => [paint(36, `${indent}${asked.hint}`), `${indent}${lineRow(small, width - indent.length - 1, "")}`];
+
 /** One thing in two rows: its name, and what it says with what else can be done with it. */
-function itemLines({ id, title, text, actions, header, news }, width, { chosen, run }) {
+function itemLines(row, width, on, wide) {
+  const { id, title, text, actions, header, news, depth, unfolded, icon } = row;
+  const { chosen, run, asked } = on;
+  if (icon) return { index: id, rows: [oneLine(row, width, wide, on), ...(asked?.row === id ? fieldRows(" ".repeat(5 + 2 * depth), width, on) : [])] };
   if (header) return { rows: ["", paint(36, fit(` ${clean(header)}`, width))] };
+  const indent = " ".repeat(1 + 2 * (depth ?? 0));
   const others = actions.slice(1).map((action) => ({ text: paint(4, short(clean(action.title), 20)), run: () => run(id, action.key) }));
   const room = width - 2 - others.map((one) => sizeOf(one) + 2).reduce((a, b) => a + b, 0);
   const does = actions.length ? { run: () => run(id) } : {};
   return { index: id, rows: [
-    rowOf({ text: paint(id === chosen ? 7 : 1, fit(` ${clean(title)}`, width - 3)) + (news ? " ●" : ""), ...does }),
-    rowOf({ text: paint(90, fit(` ${clean(text)}`, Math.max(1, room))), ...does }, ...others.flatMap((one) => ["  ", one])),
+    rowOf({ text: paint(id === chosen ? 7 : 1, fit(`${indent}${unfolded === undefined ? "" : `${arrowOf(unfolded)} `}${clean(title)}`, width - 3)) + (news ? " ●" : ""), ...does }),
+    rowOf({ text: paint(90, fit(`${indent}${clean(text)}`, Math.max(1, room))), ...does }, ...others.flatMap((one) => ["  ", one])),
+    ...(asked?.row === id ? fieldRows(indent, width, on) : []),
   ] };
 }
 
@@ -48,12 +87,46 @@ const profileLines = ({ name, role, about, does, doing, idle }, width, on) => [{
   "", ...about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${row}`),
 ] }];
 
+const LOOKS = { added: { sign: "+", color: 32, mark: "1;4" }, removed: { sign: "−", color: 31, line: 9, mark: "1;4;9" }, same: { sign: " " } };
+
+/** A line of a text in the rows that it needs, with its sign and with the words that changed marked. */
+function changedRows(pieces, is, width, isChosen) {
+  const { sign, color, line, mark } = LOOKS[is] ?? LOOKS.same;
+  const said = pieces.map(({ text, isChanged }) => ({ text: clean(text), isChanged }));
+  const look = (isChanged) => [color, isChanged ? mark : line].filter(Boolean).join(";");
+  return wrap(said.map(({ text }) => text).join(""), width).map((row, i) => {
+    let left = row.length;
+    const words = [];
+    while (left > 0 && said.length) {
+      const [{ text, isChanged }] = said;
+      const part = text.slice(0, left);
+      if (part.length === text.length) said.shift();
+      else said[0] = { text: text.slice(part.length), isChanged };
+      left -= part.length;
+      words.push(look(isChanged) ? paint(look(isChanged), part) : part);
+    }
+    const start = i ? " " : sign;
+    return ` ${color ? paint(isChosen ? `${color};7` : color, start) : start} ${words.join("")}`;
+  });
+}
+
+/** What changed in a text. The arrows go to where each change starts and to what is folded. */
+function textLines(id, changes, width, { chosen, run }) {
+  let isChosen = false;
+  return linesOf(changes, changes.opened).map(({ is, count, lines }, part) => {
+    const stop = partId(id, part);
+    isChosen = stop === chosen || (isChosen && isChange({ is }));
+    if (!lines) return { index: stop, rows: [rowOf("   ", { text: paint(isChosen ? 7 : 90, fit(` ${foldedText(count)}`, width - 4)), run: () => run(stop) })] };
+    return { index: stop, rows: lines.flatMap((pieces) => changedRows(pieces, is, width - 4, isChosen)) };
+  });
+}
+
 /** A change, with what there was before it below when it is open. */
-function changeLines({ id, title, open, versions, restores }, width, { chosen, run }) {
-  const name = { text: paint(id === chosen ? 7 : 1, fit(` ${versions.length ? arrowOf(open) : " "} ${clean(title)}`, width - 1)), ...(versions.length && { run: () => run(id) }) };
+function changeLines({ id, title, open, opens, versions, changes, restores }, width, on) {
+  const name = { text: paint(id === on.chosen ? 7 : 1, fit(` ${opens ? arrowOf(open) : " "} ${clean(title)}`, width - 1)), ...(opens && { run: () => on.run(id) }) };
   const had = open ? versions.flatMap((one) => [paint(90, `   ${clean(one.title)}`), ...wrap(clean(one.text), width - 4).map((row) => `   ${row}`), ""]) : [];
-  if (restores) had.push(rowOf("  ", { text: paint(7, " Restore what it said before "), run: () => run(id, "r") }), "");
-  return { index: id, rows: [rowOf(name), ...had] };
+  const last = [...(changes ? [""] : []), ...(restores ? [rowOf("  ", { text: paint(7, " Restore what it said before "), run: () => on.run(id, "r") }), ""] : [])];
+  return [{ index: id, rows: [rowOf(name), ...had] }, ...(changes ? textLines(id, changes, width, on) : []), { rows: last }];
 }
 
 function cardLines({ id, title, text, note, agent, mark, since, live, held, image, link }, width, { chosen, run, colorOf, dragged }, drag) {
@@ -266,8 +339,8 @@ function titledRows(view, width, height, followed, on) {
     total += rows.length;
   }
   let read = 0;
-  const titleRow = ({ title, depth }, i, size) => ({
-    text: paint(`heading ${i}` === on.chosen ? 7 : i === read ? 1 : 90, fit(`${i === read ? "▎" : " "}${"  ".repeat(depth)}${clean(title)}`, size)),
+  const titleRow = ({ title }, i, size) => ({
+    text: paint(`heading ${i}` === on.chosen ? 7 : i === read ? 1 : 90, fit(`${i === read ? "▎" : " "}${clean(title)}`, size)),
     run() {
       place.titles = undefined;
       on.run(`heading ${i}`);
@@ -306,8 +379,11 @@ export function centerRows(view, width, height, on) {
   const isSplit = isBeside(filters, width);
   const room = isSplit ? width - PANEL : width;
   const lines = {
-    list: () => [...said(view, width), ...view.rows.map((row) => itemLines(row, width, on))],
-    log: () => [...said(view, width), ...view.rows.map((row) => changeLines(row, width, on))],
+    list() {
+      const wide = columnsOf(view.rows, width);
+      return [...topLines(view, width, on), ...said(view, width), ...view.rows.map((row) => itemLines(row, width, on, wide))];
+    },
+    log: () => [...said(view, width), ...view.rows.flatMap((row) => changeLines(row, width, on))],
     profile: () => profileLines(view, width, on),
     board: () => [
       ...(filters?.open && !isSplit ? panelLines(filters, on) : []),

@@ -15,6 +15,7 @@ const FASTEST = 1100; // pixels a second there
 const SLOW = { speed: 260, seconds: 0.11 }; // of who wants to leave it with another one, and does not only go over it
 const THROW = 500; // pixels a second
 const STAYS = 5; // pixels that do not change the place, so it does not go to and fro
+const ASIDE = { joins: 32, stays: 16 }; // pixels to the right of the titles, where it is a tab
 const GAP = 2;
 const AIR = 14;
 const RIM = 4; // of the surface, around the part
@@ -143,13 +144,14 @@ export function createHand({ stage, parts, sides, on }) {
     }
   };
 
+  const leftOf = (side) => (side === "left" ? 0 : innerWidth - sides.wideOf(side)) + stage.sides[side].beside;
+
   /** Where it lands, which can be moving too. */
   function landing({ id }) {
     const part = stage.partOf(id);
     if (!part) return undefined;
     const side = stage.sides[part.side];
-    const left = (part.side === "left" ? 0 : innerWidth - sides.wideOf(part.side)) + side.beside;
-    return { x: left + (part.ids.length > 1 ? part.tabs[id] ?? 0 : 0), y: side.top + part.y.to - (side.roll ? side.roll.to : side.at) };
+    return { x: leftOf(part.side) + (part.ids.length > 1 ? part.tabs[id] ?? 0 : 0), y: side.top + part.y.to - (side.roll ? side.roll.to : side.at) };
   }
 
   // ─── Taking it ────────────────────────────────────────────────────────────────────────────────
@@ -172,13 +174,15 @@ export function createHand({ stage, parts, sides, on }) {
   }
 
   function take(fly, x, y) {
+    const { ids, tabs } = stage.partOf(fly.id);
+    const indent = ids.length > 1 ? tabs[fly.id] ?? 0 : 0; // a tab is to the right already
     on.taken();
     parts.take(fly.id);
     const from = parts.carried().to;
     fly.isCarried = true;
     fly.lands = false;
     fly.past = [{ x, y, at: performance.now() }];
-    stage.hand = { fly, from, to: from, x, y, off: { x: x - fly.x.x, y: y - fly.y.x }, over: from.side, slowFor: 0 };
+    stage.hand = { fly, from, to: from, x, y, off: { x: x - fly.x.x, y: y - fly.y.x }, over: from.side, slowFor: 0, indent };
     fly.scale.go(CARRIED, { response: 0.3, now: isCalm() });
     fly.up.go(1, { response: 0.3, now: isCalm() });
     fly.tab.go(from.join ? 1 : 0);
@@ -210,7 +214,7 @@ export function createHand({ stage, parts, sides, on }) {
     hand.slowFor = Math.hypot(speed.x, speed.y) < SLOW.speed ? hand.slowFor + seconds : 0;
     const to = choose(hand, fly.y.x + stage.row / 2, hand.slowFor > SLOW.seconds);
     const isNew = to && !same(to, hand.to);
-    if (isNew) hand.to = to;
+    if (to) hand.to = to;
     const isTogether = hand.to.join && hand.over ? 1 : 0; // away from the sidebars it is the whole part, also if it was a tab
     if (fly.tab.to !== isTogether) fly.tab.go(isTogether, { response: TOGETHER, now: isCalm() });
     if (isNew) {
@@ -256,13 +260,12 @@ export function createHand({ stage, parts, sides, on }) {
   }
 
   /**
-   * It goes to the nearest place of the ones that there are without it, and where the links end it is one of them until it is nearer to where a list would be. Only what has a list takes others as its tabs, when its title is seen under the hand, and of Favorites all but
-   * the half of its title is with it, for a wiki, which is a favorite there: both where they are seen, which has the place that was made for what is carried.
+   * It goes to the nearest place of the ones that there are without it, and where the links end it is one of them until it is nearer to where a list would be. Only what has a list takes others as its tabs, when what is carried is on the line of its title and to its right,
+   * and a hand that goes straight up or down never makes one. Of Favorites all but the half of its title is with it, for a wiki, which is a favorite there. Both are where they are seen, which has the place that was made for what is carried.
    */
   function spotIn(side, middle) {
-    const { id } = stage.hand?.fly ?? press;
-    const { to } = stage.hand ?? {};
-    const { row } = stage;
+    const { hand: { fly, from, to, indent }, row } = stage;
+    const { id } = fly;
     const { top: over, at } = stage.sides[side];
     const y = middle - over + at;
     const rest = stage.inSide(side).filter(({ ids }) => ids.some((one) => one !== id));
@@ -276,16 +279,19 @@ export function createHand({ stage, parts, sides, on }) {
       top += before ? part.group.titled || before.group.titled ? AIR : GAP : 0;
       const size = stage.sizeOf(part);
       const seen = part.y.to;
+      const half = top + (size + row) / 2;
       if (part.ids.includes("favorites") && parts.favors(id)) {
         if (y < seen + row / 2) return over;
         if (y < seen + size + (size > row ? 0 : row / 4)) return { ...over, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
       } else if (over.link || !parts.joins(id, part.ids)) {
-        if (y < top + (size + row) / 2) return over;
+        if (y < half) return over;
       } else {
-        const isWith = to?.join && !to.favors && to.side === side && to.i === i;
-        const [start, end] = isWith ? [top, top + Math.max(2.4 * row, (to.up ?? 0) + 1.3 * row)] : [seen + row * 0.2, seen + row * 1.3];
-        if (y < start) return over;
-        if (y < end) return { ...over, join: true, up: seen - top }; // how much its title goes up, away from the hand, when the place of what is carried closes
+        const isWith = to.join && !to.favors && to.side === side && to.i === i;
+        const isAside = (isWith && same(to, from)) || fly.x.x - indent - leftOf(side) >= (isWith ? ASIDE.stays : ASIDE.joins);
+        const [start, end] = isWith ? [top, top + (to.up ?? 0) + row] : [seen + row * 0.15, seen + row * 0.85];
+        if (isAside && y >= start && y < end) return { ...over, join: true, up: isWith ? Math.min(to.up ?? 0, Math.max(0, y - top - row / 2)) : seen - top }; // how much its title goes up, away from the hand, when the place of what is carried closes, until the hand goes up to it
+        const isBelow = seen > top; // the place of what is carried is over it. If not, a hand beside its rows would push away the title that it goes to
+        if (y < (!isAside ? Math.max(half, seen + row / 2) : isBelow ? Math.max(half, end) : start)) return over;
       }
       top += size;
     }

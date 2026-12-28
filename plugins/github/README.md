@@ -18,7 +18,7 @@ GitHub never has to reach the gateway, only your browser does, so it works on yo
 
 ## Who can make an agent use it
 
-An agent in a channel does what anybody there asks. So **it only uses GitHub when the owner asks**, also with a routine of theirs. In the settings of each agent the owner can let other people do it too, one by one. Who gets the name of a person who was removed is somebody else, and has to be let again. While the commands run on the computer of the gateway only the owner can make an agent run them, so that is for when a plugin gives each one another machine. When a bot asks another one for something, what counts is the person who began it.
+An agent in a channel does what anybody there asks. So **it only uses GitHub when the owner asks**, also with a routine of theirs. In the settings of each agent the owner can let other people do it too, one by one. Who gets the name of a person who was removed is somebody else, and has to be let again. When a bot asks another one for something, what counts is the person who began it.
 
 It does not protect from what an agent reads: a text that somebody else wrote, in an issue or in the channel, can try to give it orders while it works for you. Give it only the repositories where that is acceptable, and protect their main branch in GitHub.
 
@@ -30,9 +30,8 @@ Write code, issues and pull requests, and read the metadata. Nothing else: GitHu
 
 - **The key of the app** is encrypted with the password of the owner, like the accounts, and only the program of the plugins gets it. After the gateway opens it can be used once the owner has logged in on a screen. If the owner gets a new password with an invitation, it is lost: disconnect the agent and connect it again.
 - **A token** lasts an hour. The agent says which repositories it needs, and the token is only for those, in that channel and for that person. It is in the environment of each command, `GH_TOKEN`, and git takes it from there. Neither writes it in the disk. If a command prints it, it is taken out before it gets to the messages, but a command that wants to hide it or save it in a file can: that is why it ends soon.
-- **Another agent** gets its own token or none, never this one. But where the agents share a computer they are all the same user, and a program of one could read the environment of a command of another while it runs. A plugin that gives each one another machine avoids it, and then the token goes through the service that has those machines.
-- **The login of the computer** is not used by git or `gh` in the commands of a connected agent: not its keychain, its ssh keys, its signature or its `gh auth login`. Without a token they fail and say why. It is so that it does not happen by accident: where the commands run on the computer of the gateway they run as you, so one that wants to can still look for it. An agent that is not connected goes on using what the computer has.
-- `github.json`, in the folder of the data, has the names of the apps and who can use them, without any secret.
+- **Another agent** gets its own token or none, never this one. If a service has the computers of the agents, the token goes through it.
+- **The login of the computer** is not used by git or `gh` in the commands of a connected agent: not its keychain, its ssh keys, its signature or its `gh auth login`. Without a token they fail and say why.- `github.json`, in the folder of the data, has the names of the apps and who can use them, without any secret.
 
 A command starts with a token that lasts ten minutes at least. One that takes longer can lose it in the middle.
 

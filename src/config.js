@@ -114,6 +114,17 @@ export const setOwn = (guri, name, values) => changeConfig(guri, (config) => {
   else delete config.plugins[name];
 });
 
+/** Writes one option of a plugin without turning it on or off. */
+export const setOwnField = (guri, { name, on, whens }, field, value) => changeConfig(guri, (config) => {
+  const { enabled: _, [field]: __, ...own } = ownOf(name, config) ?? {};
+  const given = value ? { ...own, [field]: value } : own;
+  const some = Object.keys(given).length > 0;
+  config.plugins ??= {};
+  if (on && (some || whens.length)) config.plugins[name] = given;
+  else if (!on && (some || !whens.length)) config.plugins[name] = { ...given, enabled: false };
+  else delete config.plugins[name];
+});
+
 /** The shortcuts that a person changed. Somebody can have written anything else in there by hand. */
 export const keysOf = ({ shortcuts }, person) => Object.fromEntries(Object.entries(shortcuts?.people?.[person] ?? {}).filter(([, value]) => typeof value === "string"));
 
@@ -200,7 +211,7 @@ export function pluginsOf(guri) {
         ...screens.map(({ path, browser }) => `${browser ? "The page in the browser and guri" : "guri"} ${path.split("/")[0]} will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.${name}" in config.json.`),
         ...(bots.length ? [`${bots.join(", ")} will not answer.`] : []),
         ...(mine.some(({ path }) => /^bridge\/[^/]+\/open$/.test(path)) ? ["What people write from there will not arrive."] : []),
-        ...(loses ? [loses] : replaced.length ? [`Without it guri does ${replaced.join(", ")} its own way, on the computer of the gateway.`] : []),
+        ...(loses ? [loses] : replaced.length ? [`Without it guri does ${replaced.join(", ")} its own way.`] : []),
       ],
     };
   });
@@ -218,7 +229,7 @@ export function setPlugin(guri, name, on) {
   const plugin = pluginsOf(guri).find((one) => one.name === name);
   if (!plugin) throw new Fatal(`there is no plugin called ${name}`, 404);
   if (typeof on !== "boolean") throw new Fatal("on is true or false", 400);
-  if (on && plugin.missing.length) throw new Fatal(`${name} needs ${plugin.missing.join(", ")} in "plugins.${plugin.whens[0]}" of config.json first. Its README says what to write`, 409);
+  if (on && plugin.missing.length) throw new Fatal(`${name} needs ${plugin.missing.join(", ")} first. Write it in the page of the plugin, in the settings`, 409);
   changeConfig(guri, (config) => {
     const { enabled, ...own } = ownOf(name, config) ?? {};
     const plugins = config.plugins ??= {};
@@ -261,7 +272,7 @@ export function unknownIn(config, guri) {
     ...others("", config, [...Object.keys(FIELDS), "channels", "agents", "plugins", "talks", "sidebars", "roles"]),
     ...Object.entries(FIELDS).flatMap(([name, known]) => others(`${name}.`, config[name], known)),
     ...Object.entries(config.shortcuts?.people ?? {}).flatMap(([person, keys]) => others(`shortcuts.people.${person}.`, keys, ["main", ...Object.values(KEYS).flat().map(({ name }) => name)])),
-    ...Object.entries(config.channels).flatMap(([path, own]) => guri.exists(path) ? others(`channels.${path}.`, own, FIELDS.defaults) : [`channels.${path}`]),
+    ...Object.entries(config.channels).flatMap(([path, own]) => guri.exists(path) ? others(`channels.${path}.`, own, [...FIELDS.defaults, "only"]) : [`channels.${path}`]),
     ...Object.entries(config.agents ?? {}).flatMap(([name, own]) => guri.agent(name)?.model ? others(`agents.${name}.`, own, Object.keys(OF_AGENTS)) : [`agents.${name}`]),
     ...Object.entries(config.plugins ?? {}).flatMap(([name, own]) => {
       if (!names.has(name)) return [`plugins.${name}`];

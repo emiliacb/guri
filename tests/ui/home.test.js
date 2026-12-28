@@ -121,7 +121,7 @@ test("in the window it is the same", async () => {
   await write("from the window");
   await desktop.press("send");
   await until(() => focus() === "find", "the place has the keys");
-  expect(nodes().find((node) => node.key === "find").label).toBe("A channel is missing");
+  expect(nodes().find((node) => node.key === "find")).toMatchObject({ label: "A channel is missing", color: "bad" });
   expect(text("draft")).toBe("from the window");
   await key("escape");
   await until(() => focus() === "draft", "the text has them again");
@@ -146,7 +146,7 @@ test("in the terminal too", async () => {
   await terminal.press(ESCAPE);
   await until(() => !terminal.shown().includes("A channel is missing"));
   await terminal.press("\r", "sales", "\r");
-  await until(() => terminal.shown().split("\n").at(-1).includes("sales ▾"), terminal.shown);
+  await until(() => terminal.shown().split("\n").at(-1).includes("#sales"), terminal.shown);
   await terminal.sees("from the terminal");
   expect(times("from the terminal", "sales")).toBe(0);
   await terminal.press("\r");
@@ -215,7 +215,7 @@ test("the window and the terminal go to the start screen with the name of guri a
     await until(() => desktop.said("title") === "guri");
     await desktop.isHome();
   }
-  const isOpen = () => terminal.seen().split("\n").at(-1).includes("sales ▾");
+  const isOpen = () => terminal.seen().split("\n").at(-1).includes("#sales");
   for (const goHome of [() => terminal.click("guri"), () => terminal.press("\x07")]) {
     await terminal.press("#sales\r");
     await until(isOpen);

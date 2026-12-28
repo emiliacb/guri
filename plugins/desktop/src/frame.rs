@@ -1,7 +1,7 @@
 //! What a frame does with the parts: each spring goes on a bit, and what is drawn follows without drawing the window again.
 use rune::Tx;
 
-use crate::places::{AIR, Group, Places, SPACE, side_name};
+use crate::places::{AIR, Group, Places, SIDE, SPACE, side_name};
 use crate::spring::{ARROW, CLOSE, FADE, How, MOVE, OPEN, SLIDE, Spring};
 
 fn air_over(group: &Group, before: Option<&Group>) -> f32 {
@@ -37,7 +37,7 @@ impl Places {
                 is_past |= after == Some(part.key);
             }
             self.sides[side].end.goes(y, pace, now || calm || is_past);
-            self.sides[side].tall = y + 12.0;
+            self.sides[side].tall = y + 12.0 + SIDE;
         }
     }
 

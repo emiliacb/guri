@@ -19,7 +19,7 @@ export async function lastingOf(who) {
 
 /** @returns {Promise<string | undefined>} nothing if the server does not use one. Without it, its person is asked for it */
 export async function secretOf({ call, person }, server) {
-  const { text: secret } = server.key || server.url ? await call("secret/read", { name: nameOf(server) }) : {};
+  const { text: secret } = await call("secret/read", { name: nameOf(server) });
   if (secret || !server.key) return secret;
   await call("secret/save", { name: nameOf(server) });
   throw waiting(`the MCP server ${server.name} needs a key. ${person} has to write it ${PLACE}: never in a message`);

@@ -7,7 +7,7 @@ import { createDesktop } from "../desktop.js";
 import { newFolder } from "../folders.js";
 import { createGateway, until } from "../setup.js";
 import { discOf } from "../stickers.js";
-import { DOWN, createTerminal } from "../terminal.js";
+import { UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const browser = createBrowser(guri);
@@ -55,7 +55,7 @@ test("a click sends it, large and without its name, and what was half written st
   await click('.tile[aria-label="Send my-wave"]');
   await until(() => value('Boolean(document.querySelector("#thread .sticker img")?.naturalWidth)'), "it is in the conversation");
   await gone(".picker");
-  expect(last()).toEqual({ text: ":my-wave:", sticker: expect.any(String), once: expect.any(Number), host: "here" });
+  expect(last()).toEqual({ text: ":my-wave:", sticker: expect.any(String), once: expect.any(Number), host: "near" });
   expect(await value('(({ width, height }) => [width, height])(document.querySelector("#thread .sticker").getBoundingClientRect())')).toEqual([160, 160]);
   expect(await value('document.querySelector("#thread .text").innerText.trim() + "|" + getComputedStyle(document.querySelector("#thread .sticker")).backgroundColor')).toBe("|rgba(0, 0, 0, 0)");
   expect(await value('document.querySelector("#thread .message .edits").querySelectorAll("button:not([hidden])").length')).toBe(0);
@@ -203,6 +203,7 @@ test("in the window one is made, sent and saved", async () => {
   await desktopPicker();
   await desktop.press("Remove leaf");
   await desktop.sees(":leaf: goes away");
+  await desktop.key("left");
   await desktop.key("enter");
   await until(() => !namesOf("emilia").includes("leaf"), "it is removed");
 });
@@ -240,9 +241,9 @@ test("in the terminal one is made from the path of an image, and removed after a
   await terminal.chooses(":star:");
   await terminal.press("\x0f");
   await terminal.sees(":star: goes away");
-  await terminal.press(DOWN, "\r");
+  await terminal.press("\r"); // Cancel, which is chosen
   expect(namesOf("emilia")).toContain("star");
-  await terminal.press("\x0f", "\r");
+  await terminal.press("\x0f", UP, "\r");
   await until(() => !namesOf("emilia").includes("star"), "it is removed");
   await terminal.press("\x15", ":comet");
   await paste();

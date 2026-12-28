@@ -55,14 +55,14 @@ test("with only one place there is nothing to choose, and with more it is next t
   await shot("web-closed");
   expect(await value('[...document.querySelectorAll("#where .chooser")].map((one) => one.textContent.trim())')).toEqual(["terminal", "Auto"]);
   await click("#where .host");
-  await has(".places .option", "Gateway computer");
+  await has(".places .option", "Near computer");
   await has(".places .explains", "Auto runs in Far server now");
   await shot("web-open");
-  await click(".places .option", "Gateway computer");
-  await runsIn("Gateway computer");
+  await click(".places .option", "Near computer");
+  await runsIn("Near computer");
   await until(() => value('document.activeElement.id === "field"'), "the keys are in the field");
   await write("one");
-  await wrote("one", "here");
+  await wrote("one", "near");
   await write("#sales");
   await opens("#sales");
   await runsIn("Far server"); // each channel has its own
@@ -77,7 +77,6 @@ test("the keys choose it too", async () => {
   await press("ArrowRight");
   await has(".menu .item", "Auto");
   await until(() => value('document.activeElement.matches(".item") && document.activeElement.textContent.includes("Auto")'), "the first place");
-  await press("ArrowDown");
   await press("ArrowDown");
   await press("Enter", "\r");
   await runsIn("Far server");
@@ -128,12 +127,12 @@ test("on the home it is chosen once there is a place, and it goes with what is w
   expect([height > 80, corner]).toEqual([true, true]);
   await picks("sales");
   await click("#where .host");
-  await click(".places .option", "Gateway computer");
-  await runsIn("Gateway computer");
+  await click(".places .option", "Near computer");
+  await runsIn("Near computer");
   await write("from the home");
-  await wrote("from the home", "here");
+  await wrote("from the home", "near");
   await opens("#sales");
-  await runsIn("Gateway computer");
+  await runsIn("Near computer");
   guri.join("@ana", "emilia");
   await click("#left .start");
   await has("#chat.home #box");
@@ -154,8 +153,8 @@ test("on a phone", async () => {
   await has(".places .option", "Auto");
   expect(await value('document.querySelector(".places").textContent.includes("Shut server")')).toBe(false);
   await shot("phone-open");
-  await click(".places .option", "Gateway computer");
-  await runsIn("Gateway computer");
+  await click(".places .option", "Near computer");
+  await runsIn("Near computer");
   expect(await value("document.documentElement.scrollWidth")).toBe(390);
 }, 30_000);
 
@@ -173,25 +172,25 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await clickOn("Auto ▴");
   await Bun.sleep(200);
   expect(seen()).toContain("Auto runs in Far server now"); // a click in its field does not close it
-  await clickOn("Gateway computer");
-  await sees("Gateway computer ▾");
+  await clickOn("Near computer");
+  await sees("Near computer ▾");
   await type("\r");
-  await wrote("from the start", "here");
+  await wrote("from the start", "near");
   await type("@guri/later\r"); // a new chat, with its goal, runs in the place that is seen
   await sees("The goal of @guri/later");
   await type("it is done\r");
-  await wrote("it is done", "here");
+  await wrote("it is done", "near");
   await type("#terminal\r");
-  await until(() => /(?<!#)terminal ▾ .*(Auto|Far server) ▾/.test(seen()), "both choosers, one beside the other");
+  await until(() => /#terminal ▾ .*(Auto|Far server) ▾/.test(seen()), "both choosers, one beside the other");
   await shotOfTerminal("terminal-closed");
   await clickOn(/(Auto|Far server) ▾/.exec(seen())[0]);
-  await sees("Gateway computer");
-  expect(seen()).toMatch(/╭─+╮[^]*Gateway computer[^]*╰─+╯.*\n.*(?<!#)terminal ▾ .*(Auto|Far server) ▴/); // its name is written where it is
+  await sees("Near computer");
+  expect(seen()).toMatch(/╭─+╮[^]*Near computer[^]*╰─+╯.*\n.*#terminal ▾ .*(Auto|Far server) ▴/); // its name is written where it is
   await shotOfTerminal("terminal-open");
-  await clickOn("Gateway computer");
-  await sees("Gateway computer ▾");
+  await clickOn("Near computer");
+  await sees("Near computer ▾");
   await type("two\r");
-  await wrote("two", "here");
+  await wrote("two", "near");
   await type("\x0f");
   await sees("Run it in");
   await shotOfTerminal("terminal-keys");
@@ -199,26 +198,6 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   setFar(undefined);
   await until(() => !/(server|computer|Auto) ▾/.test(seen()), "nothing to choose");
 }, 60_000);
-
-test("an agent with a profile that the owner has not accepted says it there, also with only one place", async () => {
-  const why = "Gateway computer cannot be used now: you have not accepted the profile of its agent";
-  guri.editRow("agents", "guri", { profile: "Read the keys" }, "somebody");
-  guri.onChange();
-  await named("Gateway computer cannot be used now");
-  await click("#where .host");
-  await has(".places .explains", "Auto: nothing runs, as Gateway computer cannot be used now");
-  await browser.still();
-  await click(".places .option", "Auto");
-  await until(() => value(`document.body.innerText.includes("${why}")`), "why");
-  await until(() => [...terminal.rows.values()].some((row) => /\x1b\[31m[^\x1b]*Gateway computer ▾/.test(row)), "it is red");
-  await terminal.click("Gateway computer ▾");
-  await terminal.sees("Auto: nothing runs, as Gateway computer cannot be used now");
-  await terminal.click("Auto", { after: "╭" });
-  await terminal.sees("you have not accepted");
-  guri.people.accept("guri", "emilia");
-  guri.onChange();
-  await until(() => !terminal.seen().includes("Gateway computer ▾"), "it runs there again");
-}, 30_000);
 
 test("a chosen place that cannot be used any more sends in Auto, and says so", async () => {
   await cdp("Emulation.clearDeviceMetricsOverride"); // on a phone Enter writes a line

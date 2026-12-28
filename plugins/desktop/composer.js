@@ -1,5 +1,5 @@
 /** Where the person writes: the place that it goes to, the field with its buttons, and the row under it. */
-import { NOWHERE, viewOf } from "guri/ui";
+import { NOWHERE, signedOf } from "guri/ui";
 import { CORNER, FLOATING, arrow, avatar, button, choiceNode, col, dot, icon, iconButton, part, quoteNode, row, text } from "./elements.js";
 import { WORDS } from "./thread.js";
 
@@ -27,12 +27,9 @@ const chooser = ({ key, value, mark, color = "read", weight = 500, opens = true,
 
 /** The button of the place, apart from the rest because it changes with each letter that is written in it. @param {{ small?: any, written: string, bar: number }} how the small field that is open, what it has, and how wide the bar is */
 export function placeTree(app, how) {
-  const { state } = app;
-  const name = app.titleOf(state.channel ?? state.to);
-  const full = app.placeName(state.channel ?? state.to);
-  const own = name !== full ? viewOf(app.views(), full)?.icon : undefined;
-  return chooser({ key: "place", label: "Go to another place, or create one", do: ["seek", undefined, "place"], shrink: true, value: name.replace(/^[@#]/, "") || NOWHERE, ...(!name && { color: "quiet", weight: 400 }),
-    mark: name.startsWith("@") ? avatar(app, name, 14) : icon(own ?? "hash", { size: 14 }) }, how);
+  const { title, name, icon: own } = signedOf(app, app.state.channel ?? app.state.to);
+  return chooser({ key: "place", label: "Go to another place, or create one", do: ["seek", undefined, "place"], shrink: true, value: name || NOWHERE, ...(!name && { color: "quiet", weight: 400 }),
+    mark: own ? icon(own, { size: 14 }) : avatar(app, title, 14) }, how);
 }
 
 /** The button of the `computer`, apart too because its words count the seconds while one starts. */

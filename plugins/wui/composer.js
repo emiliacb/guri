@@ -1,5 +1,5 @@
 /** Where the person writes: the place that it goes to, and the field with what can be added to it. */
-import { NOWHERE, viewOf } from "/ui.js";
+import { NOWHERE, signedOf } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element } from "./element.js";
 import { arrow, icon } from "./icon.js";
@@ -98,24 +98,21 @@ export function createComposer({ where, box, field, app, computer: computerNow, 
      */
     update(asks, ways = []) {
       keys.textContent = ways.map(({ text }) => text).join(" · ");
-      const name = app.titleOf(state.channel ?? state.to);
+      const { title, name, icon: own } = signedOf(app, state.channel ?? state.to);
       const written = Boolean(field.value.trim());
       const working = app.work(state.channel);
       const stops = !written && Boolean(working);
       const waits = stops && app.messages(state.channel).some(({ waiting }) => waiting);
 
-      const full = app.placeName(state.channel ?? state.to);
-      const own = name !== full ? viewOf(app.views(), full)?.icon : undefined;
-
-      if (isNew(place, "name", [name, own])) {
-        place.said.textContent = name.replace(/^[@#]/, "") || NOWHERE;
-        sign.replaceChildren(name.startsWith("@") ? avatar(app, name) : icon(own ?? "hash", { size: 14 }));
+      if (isNew(place, "name", [title, own])) {
+        place.said.textContent = name || NOWHERE;
+        sign.replaceChildren(own ? icon(own, { size: 14 }) : avatar(app, title));
         place.classList.toggle("none", !name);
-        place.ariaLabel = name || "Choose a channel, a person or an agent";
+        place.ariaLabel = title || "Choose a channel, a person or an agent";
       }
       computer();
-      field.placeholder = asks || `Message ${name}`;
-      note.hidden = !written || !working || !(name.startsWith("@") || field.value.includes(`@${working.bot}`)); // another agent does not wait
+      field.placeholder = asks || `Message ${title}`;
+      note.hidden = !written || !working || !(title.startsWith("@") || field.value.includes(`@${working.bot}`)); // another agent does not wait
       sending.toggleAttribute("disabled", !written && !stops);
       if (!isNew(send, "act", [stops, waits])) return;
       send.act = stops ? "stop" : "send";

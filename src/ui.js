@@ -3,7 +3,7 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js and what was changed before in changes.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, the colors to choose in shades.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js what was changed before in changes.js and log.js, what changed between two texts in compare.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, the colors to choose in shades.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect, nameFor, problemAt, tellApart, whereOf } from "./client.js";
@@ -16,7 +16,9 @@ export { addressOf, pageOf, pickedIn, stepped } from "./view.js";
 export { arrowOf, turnOf } from "./arrows.js";
 
 export { LEAST_ROWS, isSame, spotOf, without } from "./arrangement.js";
-export { MODES } from "./center.js";
+export { ADDS, MODES } from "./center.js";
+export { foldedText, isChange, linesOf } from "./compare.js";
+export { partId } from "./log.js";
 export { blockOf, parsePage, withoutIds } from "./blocks.js";
 export { EMBEDS, embedAsked, embeddedImages, embedsOf, embedsVersion } from "./embeds.js";
 export { LINKS, MISSING, completeLink, headingStart, headingsOf, isMissing, linksIn, mapLinks, markChosen, missingIn, outlineOf, pagesOf, pagesPath, splitEmbeds, splitLinks, withoutLinks, wordsAsked } from "./links.js";
@@ -40,7 +42,7 @@ export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.
 export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offerOf, threadOf, when, writtenBy } from "./thread.js";
 export { createRetitle, movesIn, optionsHere, renameOf, renamesHere } from "./options.js";
-export { titleOf, viewOf } from "./view.js";
+export { signedOf, titleOf, viewOf } from "./view.js";
 export { critterOf } from "./critters.js";
 import { isAgent } from "./who.js";
 export { colorOf, isAgent, pictureOf } from "./who.js";
@@ -65,8 +67,6 @@ export const linkText = ({ link }, name) => ({ again: "Connecting again…", los
 export function createApp(where, { state, quit }) {
   const gateway = connect(where);
   const rows = { channel: new Map(), agent: new Map(), work: new Map(), view: new Map() }; // what the gateway said last, by id
-  /** The places of the person, as a channel can use them. */
-  const placesOf = (channel) => (app.me().hosts ?? []).map((one) => one.name === rows.channel.get(channel)?.shut ? { ...one, missing: "you have not accepted the profile of its agent. Read it in the settings, in Team" } : one);
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were taken back, which an answer on its way can still bring
   const lists = new Map(); // what each view of a plugin returned, by its path
@@ -266,7 +266,7 @@ export function createApp(where, { state, quit }) {
   }
 
   function refresh(path) {
-    for (const one of [path, `${path}/pages`]) if (lists.has(one)) lists.get(one).stale = true;
+    for (const one of [path, `${path}/pages`, app.views().find((view) => view.path === path)?.short]) if (lists.has(one)) lists.get(one).stale = true;
     changed();
   }
 
@@ -511,29 +511,28 @@ export function createApp(where, { state, quit }) {
      * @returns {{ name: string, title: string, missing?: string } | undefined} `missing` is why it cannot be used now
      */
     host(channel) {
-      const hosts = placesOf(channel);
+      const { hosts = [] } = app.me();
       const there = channel == null ? app.me().host : rows.channel.get(channel)?.host; // none where no agent is, whatever was picked
       const picked = state.hosts[channel ?? ""];
       const name = there && (picked && picked !== "auto" ? picked : there);
       const found = hosts.find((one) => one.name === name);
-      return !name || (found && hosts.length < 2 && !rows.channel.get(channel)?.shut) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
+      return !name || (found && !found.missing && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
     /** All of them, as options to choose one. The title of Auto can say why it is another one, and `short` never does. What it is `about` is where Auto runs now. */
     hosts(channel) {
       const now = app.host(channel);
       if (!now) return [];
       const picked = state.hosts[channel ?? ""] ?? "auto";
-      const shut = now.missing && now.name === rows.channel.get(channel)?.shut;
-      const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead ?? (shut && { skipped: now.title });
+      const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead;
       const auto = instead ? `Auto: ${instead.runs ?? "nothing runs"}, as ${instead.skipped} cannot be used now` : "Auto";
-      const usual = placesOf(channel).find(({ name }) => name === (channel == null ? app.me().host : rows.channel.get(channel).host));
-      const option = (name, title, { short = title, about, why } = {}) => ({ title, short, about, checked: name === picked && !why, run() { // the page says nothing when what is marked is chosen again, and here it has to say why
+      const { hosts = [] } = app.me();
+      const usual = hosts.find(({ name }) => name === (channel == null ? app.me().host : rows.channel.get(channel).host));
+      const option = (name, title, { short = title, about } = {}) => ({ title, short, about, checked: name === picked, run() {
         state.hosts[channel ?? ""] = name;
-        if (why) return tell(why);
         tell("");
       } });
-      const said = { short: "Auto", about: instead ? auto : usual && !usual.missing ? `Auto runs in ${usual.title} now` : undefined, why: shut && `${now.title} cannot be used now: ${now.missing}` };
-      return [option("auto", auto, said), ...placesOf(channel).filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
+      const said = { short: "Auto", about: instead ? auto : usual && !usual.missing ? `Auto runs in ${usual.title} now` : undefined };
+      return [option("auto", auto, said), ...hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
     },
     /** Whether the person can use what has that `by`, to hide what the gateway would refuse. */
     can: (by) => allows(hello.role, by),
@@ -569,7 +568,7 @@ export function createApp(where, { state, quit }) {
       const before = moves;
       let host = app.host(channel) && state.hosts[channel];
       const gone = host && host !== "auto" && !app.me().hosts.some(({ name, missing }) => name === host && !missing);
-      if (gone) { // where it would go now may isolate less, so the person sends it again having seen that
+      if (gone) { // where it would go now has other files, so the person sends it again having seen that
         tell(`${app.host(channel).title} cannot be used now, so this is Auto again. Send it again`);
         state.hosts[channel] = "auto";
         return Promise.resolve(false);

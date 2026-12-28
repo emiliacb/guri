@@ -43,14 +43,15 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
  * @param {(where: string, step: 1 | -1) => void} options.widen makes a sidebar a step wider or narrower, and keeps it
- * @param {() => void} [options.menu] shows the options of the channel on the screen, in a UI that has menus
+ * @param {(row?: any) => void} [options.menu] shows the options of a row of the center, or without one of the channel on the screen, in a UI that has menus
+ * @param {(asked: { title: string, confirm: string, run: () => void }) => void} [options.sure] for createSidebars()
  * @param {(did: { text: string, undo?: () => void }) => void} [options.told] for createSidebars()
  * @param {(part: string, step: 1 | -1) => void} [options.resize] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
  * @param {() => import("./options.js").Option[]} [options.mine] more of what the person can do, for a UI without its own menu for it
  * @param {{ isThere: () => boolean, hasKeys: () => boolean, enter: () => void, leave: () => void }} [options.above] a part over all the others, with its own keys
  */
-export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, mine = () => [], above }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, sure, mine = () => [], above }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -85,7 +86,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     redraw();
   };
   const sides = createSidebars({
-    app, go, edit, download, redraw, adds, told, resize, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming()?.fields ? undefined : center.naming() },
+    app, go, edit, download, redraw, adds, told, resize, sure, opens: opens ?? (() => (address) => address && copy(address, copier)), peek: (channel) => peek(channel), shortcuts, seek, says: (id) => telling.options(id), view: (path) => center.open(path), asks: (path, action) => center.perform(path, action), askPage: (options) => { sides.close(); center.ask(options); }, changes, log: (place) => center.openLog(place), copies: (id) => textOfPage(id), pages: { add: () => { sides.close(); center.ask(); }, naming: () => center.naming()?.fields ? undefined : center.naming() },
     /** Without menus, the place that is open gets its name over the conversation, however it is asked. */
     retitled(id) {
       if (menu || id !== state.channel || center.covers()) return false;
@@ -105,7 +106,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture });
+  const center = createCenter({ app, changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture, openSettings });
   const question = createQuestion({ app, field, edit });
   const telling = createTelling({ app, field, edit, go, warn, write: release, isAsked: () => Boolean(question.shown()) });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
@@ -211,6 +212,13 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     { shown() { const { items, choosing } = words(); return { items, chosen: choosing ? drawer.chosen : -1 }; }, pick(index) { const word = words().items[index]; if (word) complete(word); } },
   ];
   const openList = () => lists.find(({ shown }) => shown());
+
+  /** What can be done with a row of a sidebar, or of what is in the center. */
+  const options = (where, id) => where === "center" ? center.options(id) : sides.options(where, id);
+  function openMenu(where, id, is) {
+    if (where === "center") sides.offer(options(where, id).flat());
+    else sides.menu(where, id, is);
+  }
 
   /** The small field that is open, apart from the one of the messages: the `start` of its text, a `hint`, and whether it is for the `place`. It is the same object until it is closed. */
   const small = () => titled ?? sides.naming() ?? center.naming() ?? seeker.asked();
@@ -393,6 +401,11 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       if (key === "escape" && !(sides.isOpen() && sides.parts?.carried())) return escape();
     }
     if (sides.isOpen()) return sides.press(key);
+    if (key === "ctrl+o" && center.hasKeys() && options("center", center.chosen()).length) {
+      if (menu) menu(center.chosen());
+      else openMenu("center", center.chosen());
+      return true;
+    }
     const { sticker, word } = (key === "ctrl+o" && words().choosing && words().items[drawer.chosen]) || {};
     if (sticker) {
       removeSticker(word.slice(1, -1));
@@ -523,7 +536,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** What the mouse and the small fields do, and then everything is drawn again. */
   const drawn = Object.fromEntries(Object.entries({
-    click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: sides.menu, offer: sides.offer, askName: sides.askName, finish, leave, home,
+    click: sides.click, enter: sides.enter, unfold: sides.unfold, grow: sides.grow, choose: sides.choose, menu: openMenu, offer: sides.offer, askName: sides.askName, finish, leave, home,
     retitle,
     /** A click on a subchannel. */
     open(channel) {
@@ -599,7 +612,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     alone: sides.alone,
     news: sides.news,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
-    options: sides.options,
+    options,
     center,
     question,
     telling,

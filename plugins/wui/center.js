@@ -1,25 +1,49 @@
 /** What is in the place of the conversation: what a view of a plugin shows. What there is, and what the keys do, is in createCenter(). */
+import { ADDS } from "/ui.js";
 import { avatar } from "./avatar.js";
-import { button, capital, element } from "./element.js";
+import { button, capital, element, named } from "./element.js";
 import { drawBoard } from "./board.js";
 import { createCarry } from "./carry.js";
 import { drawChanges } from "./changes.js";
 import { drawChats } from "./chats.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { imageData } from "./images.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./news.js";
 import { createWiki } from "./wiki.js";
 
-function itemNode({ header }) {
+const HOLD = { ms: 450, still: 9 }; // of a finger on a line, which scrolls the page until then
+
+/** A row that is a single line, with its columns at the right. A phone has them below its name. */
+function lineNode() {
+  const more = named(button("more", "act extra", icon("more", { size: 15 })), "What to do with it");
+  more.setAttribute("aria-haspopup", "menu");
+  return element("div", "stop entry thin", button("run", "open"), more);
+}
+
+function updateLine(node, { title, icon: kind, facts, at, unfolded, depth }) {
+  const [open] = node.children;
+  if (isNew(node, "words", [title, kind, facts, at, unfolded === undefined])) open.replaceChildren(element("span", "fold", ...(unfolded === undefined ? [] : [arrow(13)])), icon(kind, { size: 16 }), element("b", "", title),
+    element("span", "facts", ...facts.map((fact) => element("small", "", fact))), element("small", "thin-at", at));
+  if (unfolded === undefined) open.removeAttribute("aria-expanded");
+  else open.setAttribute("aria-expanded", String(unfolded));
+  node.style.setProperty("--depth", depth);
+}
+
+function itemNode({ header, icon: kind }) {
   if (header) return element("h2", "", header);
+  if (kind) return lineNode();
   return element("div", "stop entry", button("run", "open"), element("span", "acts"), newsDot());
 }
 
 function updateItem(node, row) {
   if (row.header) return;
+  if (row.icon) return updateLine(node, row);
   const [open, acts, dot] = node.children;
-  if (isNew(node, "words", [row.title, row.text])) open.replaceChildren(element("b", "", row.title), element("small", "", row.text));
+  if (isNew(node, "words", [row.title, row.text, row.unfolded === undefined])) open.replaceChildren(element("b", "", ...(row.unfolded === undefined ? [] : [arrow(13)]), row.title), element("small", "", row.text));
+  if (row.unfolded === undefined) open.removeAttribute("aria-expanded");
+  else open.setAttribute("aria-expanded", String(row.unfolded));
+  node.style.setProperty("--depth", row.depth);
   const others = row.actions.slice(1);
   if (isNew(node, "acts", others)) acts.replaceChildren(...others.map(({ title, key }) => Object.assign(button("run", "button small-button", capital(title)), { key })));
   dot.hidden = !row.news;
@@ -27,10 +51,15 @@ function updateItem(node, row) {
 
 const DRAW = {
   board: drawBoard,
-  list(node, { rows, title }) {
-    if (!node.list) node.replaceChildren(node.top = element("h1"), node.list = element("div", "items"));
+  list(node, { rows, title, about, adds }) {
+    if (!node.list) {
+      node.adds = Object.assign(element("span", "stop acts"), { stop: ADDS });
+      node.replaceChildren(element("div", "list-top", node.top = element("h1"), node.adds), node.about = element("p", "quiet list-about"), node.list = element("div", "items"));
+    }
     node.top.textContent = title;
-    keep(node.list, rows, { key: ({ id, header }) => header ? `/${header}` : id, make: itemNode, update: (one, row) => {
+    node.about.textContent = about;
+    if (isNew(node, "adds", adds)) node.adds.replaceChildren(...adds.map(({ title: name, key }) => Object.assign(button("run", "button small-button", icon("plus", { size: 14 }), capital(name)), { key })));
+    keep(node.list, rows, { key: ({ id, header, icon: kind }) => header ? `/${header}` : kind ? `line ${id}` : id, make: itemNode, update: (one, row) => {
       one.stop = row.id;
       updateItem(one, row);
     } });
@@ -79,10 +108,36 @@ export function createCenterPage({ node, app, navigation, on }) {
   node.before(wiki.corner);
   node.addEventListener("scroll", wiki.mark, { passive: true });
   createCarry(node, center);
+  let held; // the line that a finger is on, until its menu is open or it is let go
+  const menuOf = (line, place, from) => on.menu(line.stop, place, from);
+  function letGo() {
+    clearTimeout(held?.timer);
+    held = undefined;
+  }
+  node.addEventListener("pointerdown", ({ target, isPrimary, pointerType, clientX: x, clientY: y }) => {
+    letGo();
+    const line = target.closest(".thin");
+    if (!line || !isPrimary || pointerType !== "touch" || target.closest('[aria-haspopup="menu"]')) return;
+    held = { x, y, timer: setTimeout(() => {
+      held.isOpen = true; // and the click that comes when it is let go is not one
+      menuOf(line, { x, y, width: 0, height: 0 }, line);
+    }, HOLD.ms) };
+  });
+  node.addEventListener("pointermove", ({ clientX, clientY }) => { if (held && !held.isOpen && Math.hypot(clientX - held.x, clientY - held.y) > HOLD.still) letGo(); });
+  node.addEventListener("pointercancel", letGo);
+  node.addEventListener("pointerup", () => clearTimeout(held?.timer));
+  node.addEventListener("contextmenu", (event) => {
+    const line = event.target.closest(".thin");
+    if (!line) return;
+    event.preventDefault();
+    if (event.pointerType !== "touch") menuOf(line, { x: event.clientX, y: event.clientY, width: 0, height: 0 }, event.target);
+  });
   const clicked = ({ target }) => {
+    if (held?.isOpen) return letGo();
     const pressed = target.closest("button");
     center.forget();
     if (!pressed && getSelection().isCollapsed && !target.closest("form, .writer, .late, [contenteditable]")) on.close();
+    if (pressed?.act === "more") return menuOf(pressed.closest(".thin"), pressed, pressed);
     if (pressed?.act === "back") {
       center.leave();
       on.redraw();
@@ -98,6 +153,11 @@ export function createCenterPage({ node, app, navigation, on }) {
   for (const one of [node, wiki.corner]) one.addEventListener("click", clicked);
 
   return {
+    /** The menu of the row that the keys chose, below it. */
+    showMenu(id) {
+      const { x, bottom } = node.querySelector(".thin.chosen").getBoundingClientRect();
+      on.menu(id, { x: x + 10, y: bottom, width: 0, height: 0 });
+    },
     /** @param {any} view what is in the place of the conversation, or nothing */
     update(view) {
       node.hidden = !view;
@@ -114,7 +174,10 @@ export function createCenterPage({ node, app, navigation, on }) {
       shown = view;
       if (!isOver) below = view;
       node.className = `page of-${view.kind}`;
-      if (view.kind === "log") drawChanges(log, view);
+      if (view.kind === "log") drawChanges(log, view, { chosen: center.chosen(), open(stop) {
+        center.run(stop);
+        on.redraw();
+      } });
       else if (view.kind === "profile") drawProfile(log, view, app);
       else draw[view.kind](body, view, view.kind === "pages" ? note : app);
       note.hidden = !view.note;

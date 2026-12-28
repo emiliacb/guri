@@ -142,7 +142,7 @@
 .offer > span:first-child, .offer-go span { min-width: 0; overflow-wrap: anywhere; }
 .offer-acts { display: flex; gap: 12px; }
 .offer-act { border-radius: var(--corner-mark); color: var(--text); font-weight: 500; }
-.offer-act:last-child { color: var(--quiet); }
+.offer-act + .offer-act { color: var(--quiet); }
 .offer-go { display: flex; align-items: center; gap: 5px; min-width: 0; border-radius: var(--corner-mark); color: var(--quiet); text-align: left; }
 @media (hover: hover) and (pointer: fine) { :is(.offer-act, .offer-go):hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
 @media (pointer: coarse) { :is(.offer-act, .offer-go) { min-height: 44px; } .offer-act { min-width: 44px; } .offer { align-items: center; } }

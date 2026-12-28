@@ -45,6 +45,8 @@ export function createPreviews(app, { prepare = (_, card) => card, onChange = ()
       return asked.get(address);
     },
     known: (address) => known.get(address),
+    /** The next time it is asked for again. */
+    forget(address) { for (const one of [known, asked]) one.delete(address); },
   };
 }
 

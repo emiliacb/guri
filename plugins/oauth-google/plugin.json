@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Login with Google", "help": "Log in to guri with an account of Google", "uses": ["login/check", "login/link", "login/open", "config/save"], "fields": ["client_id", "domain", "url"] },
+  "about": { "options": [{"name": "domain", "title": "Domain", "help": "Only accounts of this domain log in"}], "title": "Login with Google", "help": "Log in to guri with an account of Google", "uses": ["login/check", "login/link", "login/open", "config/save"], "fields": ["client_id", "domain", "url"] },
   "oauth-google/client": { "function": "client", "when": "oauth-google", "key": { "name": "google-client-secret", "title": "client secret of Google, to log in", "url": "https://console.cloud.google.com/auth/clients", "env": "GOOGLE_CLIENT_SECRET" }, "help": "whether the gateway has the client secret of Google, for the settings of its plugin" },
   "POST /logins/google": {
     "function": "login",
