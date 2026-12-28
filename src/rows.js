@@ -116,7 +116,7 @@ export function seenBy(guri, person) {
   const host = hosts.length > 1 || !guri.hosts.find(runs) ? runs : undefined;
   const accounts = guri.accountsFor(person);
   const reads = (id) => mine.has(id);
-  const shown = (messages) => messages.filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
+  const shown = (messages) => messages.filter(({ channel: id, path, at, content }) => mine.has(id) && (!content.child || mine.has(content.child)) && at >= guri.sessions.sinceOf(path, person))
     .map(({ path: _, said: __, content, ...row }) => ({ ...row, content: shownOf(guri, content, reads) }));
 
   const isKnown = ({ name, model }) => !isGuest || name === person || channel.some(({ path }) => model ? guri.botsIn(path).includes(name) : guri.isIn(name, path));
