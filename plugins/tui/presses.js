@@ -20,7 +20,7 @@ export function pressesOf({ thread, under, room, left, width, top, reply, extra,
   const presses = texts.filter((one) => one.end > covered && one.start < room + under).flatMap(({ id, author, named, start, end: last, edited, quote, thread: answers, offer }) => [
     ...(quote?.channel && start > covered ? [{ top: start - 1, bottom: start, ...across, run: () => navigation.find(quote) }] : []),
     { top: Math.max(start, covered), bottom: Math.min(last, room + under), ...across, run: choose(id) },
-    ...[offer && (() => offer.channel ? center.run(id, "o") : choose(id)()), answers && (() => center.run(id, "t")), edited && (() => center.run(id, "h"))].filter(Boolean).map((run, i) => ({ top: last - 1 - i, bottom: last - i, ...across, run })).filter(({ bottom }) => bottom > covered && bottom <= room + under),
+    ...[offer?.channel && (() => center.run(id, "o")), answers && (() => center.run(id, "t")), edited && (() => center.run(id, "h"))].map((run, i) => ({ run, i })).filter(({ run }) => run).map(({ run }, i) => { const bottom = last - i - (offer && !offer.channel ? offer.rows : 0); return { top: bottom - 1, bottom, ...across, run }; }).filter(({ bottom }) => bottom > covered && bottom <= room + under),
     ...(offer?.isOpen && last > covered && last <= room + under ? [["Add", "a"], ["Dismiss", "d"]].map(([word, key]) => {
       const from = left + offer.at + OFFER_ACTS.indexOf(word);
       return { top: last - 1, bottom: last, from, to: from + word.length, run: () => center.run(id, key) };

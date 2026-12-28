@@ -13,8 +13,9 @@ import { askedIn, isCommand } from "./turns.js";
 
 const HEARD = /^message\/[^/]+\/heard$/;
 const BEFORE = 10; // the messages that it can read before the one that it hears
+const LONGEST = 200; // characters of a goal, which every screen shows whole beside what accepts it
 
-/** @typedef {{ to: string, goal: string, until?: number, offered?: string, answer?: { by: string, accepted: boolean, channel?: number } }} Offer `to` is who would be in charge, `until` the deadline in milliseconds, `offered` the agent that offers it, if it was not a plugin, and `channel` the chat that was opened */
+/** @typedef {{ to: string, goal: string, until?: number, plugin?: string, offered?: string, answer?: { by: string, accepted: boolean, channel?: number } }} Offer `to` is who would be in charge, `until` the deadline in milliseconds, `plugin` the one that offers it, `offered` the agent that does, if it was not a plugin, and `channel` the chat that was opened */
 
 const lineOf = ({ id, author, at, content: { text, offer } }) => ({ id, author, at, text, ...(offer && { offer: { to: offer.to, goal: offer.goal } }) });
 
@@ -38,7 +39,8 @@ export function createOffers(guri) {
   }
 
   /** @returns {number | undefined} the message since which a plugin hears a channel, which is the last yes, or nothing if somebody did not say it */
-  function hearsSince(channel, plugin, yeses = yesesIn(channel, plugin)) {
+  function hearsSince(channel, plugin) {
+    const yeses = yesesIn(channel, plugin);
     if (!yeses.length) return undefined;
     const path = guri.channelPath(channel);
     const isAlone = guri.pair(path)?.some(({ model, password }) => !model && !password); // the other one lost their access
@@ -51,11 +53,22 @@ export function createOffers(guri) {
     return since;
   }
 
+  /** Takes away the offers of plugins in a channel that nobody answered, of one `plugin` or of all. */
+  function withdraw(channel, plugin) {
+    const all = guri.find("c.id = ? AND m.content ->> '$.offer' IS NOT NULL", channel);
+    for (const message of all.filter(({ content: { offer } }) => offer?.plugin && !offer.answer && (!plugin || offer.plugin === plugin))) {
+      guri.alter(message.id, { offer: null });
+      guri.onChange(message);
+    }
+  }
+
   /** Opens the chat of an offer. Who accepts one for themselves does it for the other person: the one of the conversation, or who wrote the message. @returns {number} its channel */
-  function open({ channel, path, author, person: isPerson, content: { offer } }, goal, who) {
+  function open({ channel, path, author, person: isPerson, content: { offer } }, who) {
+    const { goal } = offer;
     const { person } = who;
     const mine = offer.to === person;
     const other = mine ? guri.pair(path)?.find(({ name, model }) => !model && name !== person)?.name ?? (isPerson ? author : person) : offer.to;
+    if (![...peopleIn(path), ...guri.botsIn(path)].includes(other)) throw new Fatal(`${other} is not in this conversation anymore`, 409);
     const bots = guri.agent(other).model ? [other] : [];
     guri.sessions.needOpen(who, bots);
     guri.needAccounts(person, bots);
@@ -75,15 +88,16 @@ export function createOffers(guri) {
       }
     },
 
-    /** Only what people wrote since the last of them said yes. */
+    /** Only what people wrote since the last of them said yes, without what it would not hear: commands, and what guri, a plugin or a routine writes in their name. */
     before(who) {
       const since = checkHearing(who);
       const people = JSON.stringify(peopleIn(guri.channelPath(who.channel)));
-      return guri.find("m.id IN (SELECT id FROM messages WHERE channel = ? AND id > ? AND id < ? AND author IN (SELECT value FROM json_each(?)) AND content ->> '$.text' <> '' AND content ->> '$.child' IS NULL ORDER BY id DESC LIMIT ?)", who.channel, since, who.heard, people, BEFORE).map(lineOf);
+      return guri.find("m.id IN (SELECT id FROM messages WHERE channel = ? AND id > ? AND id < ? AND author IN (SELECT value FROM json_each(?)) AND content ->> '$.text' <> '' AND content ->> '$.child' IS NULL AND content ->> '$.system' IS NULL AND content ->> '$.quiet' IS NULL AND content ->> '$.asked' IS NULL AND content ->> '$.first' IS NULL ORDER BY id DESC LIMIT ?)", who.channel, since, who.heard, people, BEFORE)
+        .filter((message) => !isCommand(message)).map(lineOf);
     },
 
     offer({ message: id, to, goal, until }, who) {
-      const { tool, bot, channel, work, heard } = who;
+      const { tool, bot, plugin, channel, work, heard } = who;
       if (!tool) {
         checkHearing(who);
         if (Number(id) !== heard) throw new Fatal("a plugin only offers a task on the message that it hears", 403);
@@ -93,21 +107,22 @@ export function createOffers(guri) {
       if (message.content.offer) throw new Fatal("that message has an offer already", 409);
       const name = String(to).replace(/^@/, "");
       if (![...peopleIn(message.path), ...guri.botsIn(message.path)].includes(name)) throw new Fatal(`${name} is not in this conversation`, 400);
-      const wanted = String(goal).trim();
+      const wanted = String(goal).replace(/\s+/g, " ").trim();
       if (!wanted) throw new Fatal("the goal is missing", 400);
-      guri.alter(message.id, { offer: { to: name, goal: wanted, until: until ? whenOf(until) : undefined, offered: tool ? bot : undefined } });
+      if (wanted.length > LONGEST) throw new Fatal(`the goal has more than ${LONGEST} characters`, 400);
+      guri.alter(message.id, { offer: { to: name, goal: wanted, until: until ? whenOf(until) : undefined, ...(tool ? { offered: bot } : { plugin }) } });
       guri.onChange(message);
       return {};
     },
 
-    answer(message, { accept, goal }, who) {
+    answer(message, { accept }, who) {
       const { offer } = message.content;
       if (!offer) throw new Fatal("that message has no offer", 404);
       if (offer.answer) throw new Fatal(`${offer.answer.by} answered it already`, 409);
       if (typeof accept !== "boolean") throw new Fatal("accept is true or false", 400);
       // Together, so closing in the middle does not leave a chat whose offer can be accepted again.
       const channel = guri.db.transaction(() => {
-        const made = accept ? open(message, String(goal ?? "").trim() || offer.goal, who) : undefined;
+        const made = accept ? open(message, who) : undefined;
         guri.alter(message.id, { offer: { answer: { by: who.person, accepted: accept, channel: made } } });
         return made;
       })();
@@ -115,11 +130,10 @@ export function createOffers(guri) {
       return { join: channel };
     },
 
-    /** The plugins that can hear a channel, with its `people`, who of them has each one `on`, and whether it `hears`. */
-    of: (channel, said) => hearers().map(({ plugin, help }) => {
-      const yeses = yesesIn(channel, plugin, said);
-      return { plugin, title: guri.plugins.about(plugin).title, help, people: peopleIn(guri.channelPath(channel)), on: yeses.map(({ author }) => author), hears: Boolean(hearsSince(channel, plugin, yeses)) };
-    }),
+    /** The plugins that can hear a channel, with its `people` and who of them has each one `on`. */
+    of: (channel, said) => hearers().map(({ plugin, help }) => ({
+      plugin, title: guri.plugins.about(plugin).title, help, people: peopleIn(guri.channelPath(channel)), on: yesesIn(channel, plugin, said).map(({ author }) => author),
+    })),
 
     /** The same for several channels, by channel, only where there are several people. */
     inEach(channels) {
@@ -132,7 +146,14 @@ export function createOffers(guri) {
       if (typeof on !== "boolean") throw new Fatal("on is true or false", 400);
       if (on && !hearers().some((one) => one.plugin === plugin)) throw new Fatal(`there is no plugin called ${plugin} that hears`, 404);
       guri.save({ channel, author: person, content: { hears: plugin, on } });
+      if (!on) withdraw(channel, plugin);
       guri.onChange();
+    },
+
+    /** A person is not in some channels anymore, or in none: what they let plugins hear there is offered to nobody. */
+    leave(person, channels) {
+      const theirs = guri.find("m.content ->> '$.hears' IS NOT NULL").filter(({ author, channel }) => author === person && (!channels || channels.includes(channel)));
+      for (const channel of new Set(theirs.map((one) => one.channel))) withdraw(channel);
     },
   };
 }
@@ -150,12 +171,8 @@ export const offersPaths = (guri, messageOf) => ({
     run: (input, who) => guri.offers.offer(input, who),
   },
   "PUT /messages/:id/offer": {
-    by: "person", params: ["id", "accept", "goal?"], help: "accept the task that a message offers, with accept true and maybe another goal, which opens its chat, or dismiss it with false. Only once, for everybody there",
-    run: ({ id, ...answer }, who) => guri.offers.answer(messageOf(id, who), answer, who),
-  },
-  "GET /channels/:channel/hearers": {
-    by: "person", params: ["channel"], help: "the plugins that can hear what people write in a channel, with who has each one on there. One only hears when everybody who is there has it on",
-    run: ({ channel }, { person }) => guri.offers.of(guri.enter(channel, person)),
+    by: "person", params: ["id", "accept"], help: "accept the task that a message offers, with accept true, which opens its chat, or dismiss it with false. Only once, for everybody there",
+    run: ({ id, accept }, who) => guri.offers.answer(messageOf(id, who), { accept }, who),
   },
   "PUT /channels/:channel/hearers/:plugin": {
     by: "person", params: ["channel", "plugin", "on"], help: "let a plugin hear what is written in a channel, or not, with on true or false. It is off until everybody who is there turns it on",

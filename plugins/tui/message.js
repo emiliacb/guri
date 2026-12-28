@@ -42,7 +42,14 @@ export function opening(rows, addresses, titleOf) {
   });
 }
 
-/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, one if it has a thread, and a last one if it offers a task. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, `titleOf` says what the address of a preview is called, and `code` is which of its codes is chosen. With codes, `codes` of what it gives has the rows of each one. */
+/** A task that is offered, whole, because a person accepts what they read. What answers it is always in the last row. */
+function offerRows(text, room) {
+  const rows = wrap(text, room);
+  const isBeside = Bun.stringWidth(rows.at(-1)) + 2 + OFFER_ACTS.length <= room;
+  return [...rows.slice(0, isBeside ? -1 : undefined).map((row) => paint(90, row)), `${isBeside ? `${paint(90, rows.at(-1))}  ` : ""}${paint(1, OFFER_ACTS)}`];
+}
+
+/** The rows of a message, after the one that it quotes, with one more if nobody wrote it at that moment, one if it was edited, one if it has a thread, and the last ones if it offers a task. The text hangs to the right of the name, and a reply on its way has `loading` instead. Gray until a bot reads it. With `again` the name is left out, `titleOf` says what the address of a preview is called, and `code` is which of its codes is chosen. With codes, `codes` of what it gives has the rows of each one. */
 export function messageRows({ person, author, content, waiting, color, edited, thread }, width, again = false, picked = false, titleOf, code) {
   const called = picked ? paint(7, `@${author}`) : color ? tint(color, `@${author}`) : `@${author}`;
   const notice = content.system && !person; // no name, only what happened
@@ -60,11 +67,12 @@ export function messageRows({ person, author, content, waiting, color, edited, t
   if (edited) rows.push(paint(90, clean(editedBy(edited))));
   if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
   const offer = !drawn && offerOf({ content });
-  if (offer) rows.push(offer.isOpen ? `${paint(90, short(clean(offer.text), Math.max(8, room - OFFER_ACTS.length - 2)))}  ${paint(1, OFFER_ACTS)}` : paint(90, short(`${offer.channel ? "→ " : ""}${clean(offer.text)}`, room)));
+  if (offer?.isOpen) rows.push(...offerRows(clean(offer.text), room));
+  else if (offer) rows.push(paint(90, short(`${offer.channel ? "→ " : ""}${clean(offer.text)}`, room)));
 
   const out = above ? ["", ...(again ? [] : [who]), ...rows] : ["", ...rows.map((row, i) => (i || again ? " ".repeat(indent) : who) + row)];
   const before = 1 + (content.quote ? 1 : 0) + (above && !again ? 1 : 0);
-  return codes.length ? Object.assign(out, { codes: codes.map(({ start, end }) => ({ start: start + before, end: end + before })) }) : out;
+  return Object.assign(out, codes.length && { codes: codes.map(({ start, end }) => ({ start: start + before, end: end + before })) }, offer && { offered: offer.isOpen ? offerRows(clean(offer.text), room).length : 1 });
 }
 
 /**

@@ -75,7 +75,7 @@ test("the options of the conversation turn it on, say what it does and what the 
   await click(".menu .item", "On");
   await until(() => guri.offers.of(channel)[0].on.includes("emilia"), "it is on");
   await ana.ask(`PUT /channels/${channel}/hearers/task-finder`, { on: true });
-  await until(() => guri.offers.of(channel)[0].hears, "it hears");
+  await until(() => guri.offers.of(channel)[0].on.length === 2, "it hears");
 });
 
 test("a phone has the same, large enough for a finger", async () => {
@@ -104,6 +104,13 @@ test("in the terminal the keys and the mouse answer it", async () => {
   await terminal.click("Add", { after: "ana: Write the summary" });
   await until(() => answerOf(first)?.accepted, "it is added");
   await terminal.sees("→ ana: Write the summary");
+
+  const long = `Send ${"the contract and the invoice ".repeat(6)}to Rome`;
+  const third = offers("I will send all of it", long);
+  await terminal.sees("to Rome · ");
+  if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/terminal-long.txt`, terminal.shown());
+  await terminal.click("Dismiss", { after: "to Rome" });
+  await until(() => answerOf(third)?.accepted === false, "what was read whole is dismissed");
 });
 
 test("in the window it has the same line", async () => {

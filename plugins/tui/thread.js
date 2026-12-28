@@ -42,7 +42,7 @@ export function threadRows(items, width, { app, picked, chosenId, titleOf, follo
       codes.push(...(own.codes ?? []).map((code, i) => ({ id: `code ${id} ${i}`, start: rows.length + code.start, end: rows.length + code.end })));
       rows.push(...opening(linked(own), addresses, titleOf));
       if (addresses.size) shown.push({ addresses, start, end: rows.length });
-      if (message.content.text) written.push({ id: `message ${id}`, author: message.author, named: Bun.stripANSI(textOf(rows[start])).indexOf(`@${message.author}`), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), offer: offer && { ...offer, at: Bun.stringWidth(Bun.stripANSI(textOf(rows.at(-1))).split(OFFER_ACTS)[0]) }, text: safe(message.content.text) });
+      if (message.content.text) written.push({ id: `message ${id}`, author: message.author, named: Bun.stripANSI(textOf(rows[start])).indexOf(`@${message.author}`), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), offer: offer && { ...offer, rows: own.offered, at: Bun.stringWidth(Bun.stripANSI(textOf(rows.at(-1))).split(OFFER_ACTS).slice(0, -1).join(OFFER_ACTS)) }, text: safe(message.content.text) });
     }
   }
   return { rows, asked, opened, written, codes, shown, split };

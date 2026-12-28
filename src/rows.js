@@ -132,3 +132,22 @@ export function seenBy(guri, person) {
     search: (words, { channel, ...which }) => shown(guri.search(words, channel ? [channel] : [...mine], which)),
   };
 }
+
+/** The private conversations of a level: the last one where somebody wrote goes first. The order that a person gives them lasts until the next message. */
+export function byTime(level) {
+  const moved = Math.max(0, ...level.map(({ position = 0 }) => position));
+  const isByHand = level.every(({ last }) => last <= moved);
+  const placeOf = ({ position, last }) => isByHand ? position ?? last : last;
+  return level.sort((a, b) => placeOf(b) - placeOf(a));
+}
+
+/**
+ * The channels inside another one: the last one where somebody wrote goes first, until somebody gives them an order. Then the new ones go at the end.
+ * place() numbers the ones that it orders from 0. Older data can have all the channels numbered at once, where a level in the order of its paths is one that nobody ordered.
+ */
+export function byActivity(level) {
+  const placed = level.filter(({ position }) => position !== undefined).sort((a, b) => a.position - b.position);
+  const isByHand = placed[0]?.position === 0 || placed.some(({ path }, i) => path < placed[i - 1]?.path);
+  const placeOf = ({ position }) => isByHand ? position ?? Number.MAX_SAFE_INTEGER : 0;
+  return level.sort((a, b) => placeOf(a) - placeOf(b) || b.last - a.last);
+}
