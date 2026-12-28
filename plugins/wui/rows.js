@@ -12,10 +12,9 @@ import { withHint } from "./tooltip.js";
 
 /** What goes before the name: the icon of a channel or of a page, or who a private conversation is with. One inside another has none. */
 function leadOf(row, app) {
-  const { view, name, more, depth, apart, isPage } = row;
-  if (apart === "favorite" && isPage) return icon("book", { size: 15 });
-  if (view) return more || depth ? "" : element("span", "dot");
+  const { name, depth, icon: own } = row;
   if (depth) return "";
+  if (own !== undefined) return own ? icon(own, { size: 15 }) : element("span", "dot");
   return name.startsWith("@") ? avatar(app, name) : icon(row.private ? "lock" : "hash", { size: 15 });
 }
 
@@ -55,12 +54,12 @@ function channelNode() {
 }
 
 function updateChannel(node, row, app) {
-  const { title, actions = [], view, more, depth = 0, unfolded, name: place } = row;
+  const { title, actions = [], view, more, depth = 0, unfolded, name: place, icon: own } = row;
   const [open, acts, dot] = node.children;
   const text = row.text ?? "";
-  const name = view || depth ? title : title.replace(/^[@#]/, ""); // the icon says it
+  const name = own !== undefined || depth ? title : title.replace(/^[@#]/, ""); // the icon says it
 
-  if (isNew(node, "lead", [place, row.private, more, depth, app.colorOf(place?.slice(1))])) open.children[0].replaceChildren(leadOf(row, app));
+  if (isNew(node, "lead", [place, row.private, own, depth, app.colorOf(place?.slice(1))])) open.children[0].replaceChildren(leadOf(row, app));
   say(open.children[1], name);
   say(open.children[2], text);
   open.title = [name, text].filter(Boolean).join(" · ");

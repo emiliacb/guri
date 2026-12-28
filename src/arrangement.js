@@ -3,7 +3,7 @@
  * A part is a view of a plugin, by its path, or one of OWN. The gateway keeps it by person, and the browser loads this file too.
  */
 
-/** The parts that guri has without any plugin. A `list` starts unfolded. */
+/** The parts that guri has without any plugin. A `list` starts below the area of links. */
 const OWN = [
   { id: "favorites", title: "Favorites", icon: "star", list: true, side: "left" },
   { id: "channels", title: "Channels", icon: "hash", list: true, side: "left" },
@@ -52,8 +52,25 @@ const idsIn = (saved) => PLACES.flatMap((side) => listOf(saved?.[side]).flat().f
 /** The parts that there are, with the ones that something saved has of a plugin that is off, which keep their place. */
 export const withOff = (saved, parts) => [...idsIn(saved).filter(({ id }) => !parts.some((one) => one.id === id)), ...parts];
 
+/**
+ * How many groups, from the top of the left, are the area of links, where any part is a link with its icon. It is the cut that leaves the fewest parts on the wrong side: lists over it, or views below it.
+ * @param {string[][]} groups the ones of the left
+ * @param {{ id: string, list: boolean }[]} parts
+ */
+export function linksOf(groups, parts) {
+  const isView = (ids) => ids.length === 1 && !parts.find(({ id }) => id === ids[0]).list;
+  let wrong = groups.filter(isView).length;
+  let best = { count: 0, wrong };
+  for (const [i, ids] of groups.entries()) {
+    wrong += isView(ids) ? -1 : 1;
+    if (wrong < best.wrong || (wrong === best.wrong && isView(ids))) best = { count: i + 1, wrong };
+  }
+  return best.count;
+}
+
 export const frontOf = (ids, { on }) => ids.find((id) => on.includes(id)) ?? ids[0];
-export const isFolded = ({ id, list }, { folded }) => folded[id] ?? !list;
+/** Until the person says it, a link is folded and a list is not. */
+export const isFolded = (id, { folded }, isLink) => folded[id] ?? isLink;
 
 /** @returns {Spot} */
 export function spotOf(places, id) {
