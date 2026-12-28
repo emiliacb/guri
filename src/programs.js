@@ -61,8 +61,9 @@ export function pluginPaths(guri, paths) {
     if (!RESET.test(path) && (isOff(plugin, config) || (when && !ownOf(when, config)))) continue;
     const before = paths.get(path);
     if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
-    const { view, by } = { ...before, ...facts };
+    const { view, by, kind, paths: asked } = { ...before, ...facts };
     if (view && !(allows("owner", by) && path.includes(" "))) throw new Fatal(`${path}, of the plugin ${plugin}, is a view, so it needs a role in "by", like "member", and a route, like "GET /${plugin}"`);
+    if (view && kind === "pages" && !asked?.list) throw new Fatal(`${path}, of the plugin ${plugin}, is a view of pages, so it needs in "paths" what the screens ask for them, like the one of the plugin wiki`);
     const run = async (input, who = {}) => guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url, origins: guri.origins });
     if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
     paths.set(path, { ...before, ...facts, ...(key && !needsKey({ plugin, when, key }, config) ? { key: undefined } : {}), path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
