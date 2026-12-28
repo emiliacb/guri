@@ -27,7 +27,7 @@ const groupNode = ({ title }) => text(title, { size: 12.5, weight: 600, color: "
 
 const LINE = 19.5; // how tall the name in the bar is
 const UPWARD = [CORNER.large, CORNER.large, 0, 0];
-const BOX = { pad: 1, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING };
+const BOX = { pad: 1, radius: CORNER.large, fill: "floating", border: "line", shadow: FLOATING };
 
 /**
  * What fits, below the field.
@@ -59,7 +59,7 @@ export function searchTree(app, drawer, { seeking, notice, written, keys, room }
   const closed = { w, h, radius: isShort ? CORNER.small : CORNER.medium, shadow: LOW, edge: "strong", role: "button", label: isShort ? "Search" : HINT, expanded: false, do: ["seek", "", "search"] };
   const open = { w: isShort ? Math.min(400, room - 56) : 520, radius: CORNER.large, shadow: FLOATING, raised: true, role: "dialog", label: "Search" };
   return row({ key: "search room", w, h },
-    col({ key: "search", pin: [0, 0, null, null], clips: true, grows: Boolean(seeking), ...(!isShort || seeking ? { fill: "raised", border: "line" } : { hover: "hover" }), ...(seeking ? open : closed), ...(isShort && !seeking && { shadow: undefined, edge: undefined }) },
+    col({ key: "search", pin: [0, 0, null, null], clips: true, grows: Boolean(seeking), ...(!isShort || seeking ? { fill: "floating", border: "line", ...(!seeking && { hover: "hover" }) } : { hover: "hover" }), ...(seeking ? open : closed), ...(isShort && !seeking && { shadow: undefined, edge: undefined }) },
       row({ key: "seek", h: seeking ? 43 : h, px: seeking ? 14 : isShort ? 6.5 : 10, gap: seeking ? 9 : 8, wide: true }, icon("search", { size: 15 }), seeking?.pieces?.map(pieceNode), field, !seeking && !isShort && text(keys, { key: "its keys", enter: "found", size: 12, color: "faint" })),
       seeking && col({ key: "finds", wide: true, sides: [1, 0, 0, 0], enter: "found" }, notice && text(notice, { color: "bad", size: 13, px: 14, pt: 8, wrap: true, role: "status" }), { ...foundList(app, drawer, 460), leaves: 120, moves: false })));
 }
@@ -79,7 +79,7 @@ export function finderTree(app, drawer, seeking, from, notice, written, bar) {
   const list = foundList(app, drawer, 320);
   const finder = (side, gap, props, ...inside) => [away(from, ["leave"]), col({ key: "finder", over: { key: from, side, align: "start", gap, ...(over && { fit: true }) }, enter: "menu", role: "dialog", label: "Search", ...props }, inside)];
   // What is chosen over the field is written over its name in the bar, and what fits goes up from the line over it. It opens at once.
-  if (over) return [finder("top", 4.5, { w: 280, enter: undefined, radius: UPWARD, fill: "raised", shadow: [-10, 24, 0.14, 0.5, -12] }, col({ pin: [0, 0, 0, 0], radius: UPWARD, sides: [1, 1, 0, 1] }), about && text(about, { size: 12.5, color: "quiet", px: 14, pt: 9, pb: 3, wrap: true }), list, problem),
+  if (over) return [finder("top", 4.5, { w: 280, enter: undefined, radius: UPWARD, fill: "floating", shadow: "up" }, col({ pin: [0, 0, 0, 0], radius: UPWARD, sides: [1, 1, 0, 1] }), about && text(about, { size: 12.5, color: "quiet", px: 14, pt: 9, pb: 3, wrap: true }), list, problem),
     col({ key: "writing", over: { key: `value of ${over}`, side: "top", align: "start", gap: -LINE, fit: true }, h: LINE }, roomNode(seeking, written, bar),
       findField(seeking, isList ? seeking.hint : NOWHERE, { line: LINE, pt: undefined, grow: undefined, basis: undefined, pin: [0, -2, 0, 0], label: missing || isList ? heading : HINT, size: 13, weight: written ? 500 : 400, ...(missing && { color: "bad" }) }))];
   return finder(from === "place" && app.state.channel !== null ? "top" : "bottom", 4, { w: 400, ...BOX }, seekRow(seeking, HINT, written), problem, list);

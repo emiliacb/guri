@@ -25,7 +25,7 @@ function linked(app, run) {
 }
 
 const runsOf = (app, spans) => spans.flatMap(({ text: s, bold, italic, strike, code, bare, href }) => linked(app, {
-  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "code" }), ...(href && !(bare && isPage(app)) && { do: ["open", href], color: "link", under: "faint", help: href }),
+  s, ...(bold && { weight: 650 }), ...(italic && { italic }), ...(strike && { strike }), ...(code && { mono: true, fill: "sunk" }), ...(href && !(bare && isPage(app)) && { do: ["open", href], color: "link", under: "faint", help: href }),
 }));
 
 const lineOf = (app) => isPage(app) ? 24 : 22.5;
@@ -92,17 +92,18 @@ function tableNode(app, { rows, align }, key) {
     const anywhere = i > 0 && spans.some(({ code }) => code); // a long code is cut, and not as wide as it is
     return col({ pt: 5, pb: 5, pr: 20, minw: anywhere ? 165 : 75, ...(i < rows.length - 1 && { pb: 6, sides: [0, 0, 1, 0] }) }, written(app, spans, { ...(!i && { weight: 650 }), anywhere, mid: align[column] === "center", right: align[column] === "right" }));
   };
-  return { ...col({ scroll: "x", drags: true, key: `${key} table`, wide: true }, rows.flatMap((cells, i) => Array.from({ length: columns }, (_, column) => cell(cells[column], i, column)))), t: "table", columns };
+  const table = { ...col({ scroll: "x", drags: true, key: `${key} table`, shrink: true, px: 14, py: 2, radius: CORNER.large, fill: "sunk", shadow: "sunk" }, rows.flatMap((cells, i) => Array.from({ length: columns }, (_, column) => cell(cells[column], i, column)))), t: "table", columns };
+  return row({ wide: true }, table);
 }
 
 /** The button has its own column, so no text goes below it, also one that is scrolled. */
 function codeNode(app, { language, text: code }, key) {
   const copy = copiedCode(code);
   const button = `${key} copy`;
-  return row({ isCode: true, wide: true, middle: false, group: true, fill: "raised", border: "line", radius: CORNER.large, py: 1 },
+  return row({ isCode: true, wide: true, middle: false, group: true, fill: "sunk", shadow: "sunk", radius: CORNER.large },
     col({ grow: 1, basis: 0, shrink: true },
-      language && text(language, { size: 12, line: 15.6, color: "quiet", px: 13, pt: 7 }),
-      col({ scroll: "x", drags: true, key: `${key} code`, wide: true, pl: 13, pr: 12, py: 9 }, text(code.replace(/\t/g, "  "), { mono: true, size: 13.05, line: 20.2275, color: "read", select: true }))),
+      language && text(language, { size: 12, line: 15.6, color: "quiet", px: 12, pt: 7 }),
+      col({ scroll: "x", drags: true, key: `${key} code`, wide: true, px: 12, py: 9 }, text(code.replace(/\t/g, "  "), { mono: true, size: 13.05, line: 20.2275, color: "read", select: true }))),
     copy.trim() && col({ pt: 4, pr: 4, hovered: true }, iconButton(app.state?.copied === button ? "check" : "copy", app.state?.copied === button ? "Copied" : "Copy", ["code", button, copy], { size: 14, key: button })));
 }
 

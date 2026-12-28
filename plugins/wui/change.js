@@ -51,7 +51,7 @@ export function createChanges({ panel, say, copy, shortcuts, tries }) {
 
   /** The colors are seen at once, and until they are saved. */
   async function paint(option, given) {
-    tries({ ...option.value, ...given });
+    tries(given);
     if (!await save(option, option.change, given)) tries();
   }
 
@@ -120,7 +120,7 @@ export function createChanges({ panel, say, copy, shortcuts, tries }) {
     /** One of the three colors of the page, which is seen in it while it is chosen. */
     async part(option, pressed) {
       const { part, color: before } = pressed;
-      const color = await shadeFrom({ color: before, from: pressed, sees: (color) => tries({ ...option.value, [part]: color }) });
+      const color = await shadeFrom({ color: before, from: pressed, sees: (color) => tries({ [part]: color }) });
       if (color && color !== before) await paint(option, { [part]: color });
       else tries();
     },

@@ -15,10 +15,11 @@ pub const SPACE: f32 = 2.0;
 /// The header of a sidebar, which does not scroll. The right one beside the conversation has none, and its first title is on the line of the one of the conversation.
 const TOP: f32 = 52.0;
 const BARE: f32 = 10.0;
-/// At each side of a title, and of what a sidebar has, and the line of its edge.
+/// At each side of a title, and of what a sidebar has.
 pub const PAD: f32 = 8.0;
 pub const SIDE: f32 = 10.0;
-pub const LINE: f32 = 1.0;
+/// Around the sidebars beside the conversation, and around it, the frame of the window is seen.
+pub const FRAME: f32 = 8.0;
 /// Over a part with a title, or under one.
 pub const AIR: f32 = 14.0;
 /// What the buttons of the window take of a header that starts at the left of the window.
@@ -249,7 +250,11 @@ impl Side {
     }
     /// How wide what is in it is.
     pub fn room(&self) -> f32 {
-        self.wide - 2.0 * SIDE - LINE
+        self.wide - self.frame() - 2.0 * SIDE
+    }
+    /// What it has of the frame of the window, at its side and over it.
+    pub fn frame(&self) -> f32 {
+        if self.over { 0.0 } else { FRAME }
     }
     /// Where the scroll will be.
     pub fn goal(&self) -> f32 {
@@ -369,7 +374,7 @@ impl Places {
     /// Where what scrolls in a sidebar starts.
     pub fn top(&self, side: usize) -> f32 {
         let is_lined = || self.groups.iter().find(|group| group.side == 1).is_some_and(|group| !group.bare || group.front == "agents");
-        if side == 1 && (!self.sides[1].over || is_lined()) { BARE } else { TOP }
+        self.sides[side].frame() + if side == 1 && (!self.sides[1].over || is_lined()) { BARE } else { TOP }
     }
 
     /// What the button of a sidebar over the conversation takes of the line of its first title.
@@ -380,7 +385,7 @@ impl Places {
 
     /// Where the button and the name of the header are, with this much of each sidebar beside the conversation.
     pub fn heads(&self, left: f32) -> (f32, f32) {
-        let at = (left + START).max(LIGHTS);
+        let at = (left + FRAME + START).max(LIGHTS);
         (at, at + BUTTON + GAP - 6.0) // the name is 6 inside its box
     }
 
@@ -393,7 +398,7 @@ impl Places {
     pub fn start(&self) -> (f32, f32) {
         let [left, _] = self.beside();
         let (at, name) = self.heads(left);
-        (at - left, name - GAP - at)
+        (at - left - FRAME, name - GAP - at)
     }
 
     pub fn part_of(&self, id: &str) -> Option<&Part> {
@@ -411,7 +416,7 @@ impl Places {
 
     /// Where the left of what a side has is, when the side is where it goes.
     pub fn left_of(&self, side: usize, out: f32) -> f32 {
-        if side == 0 { out - self.sides[0].wide + SIDE } else { self.size.get()[0] - out + LINE + SIDE }
+        if side == 0 { out - self.sides[0].wide + self.sides[0].frame() + SIDE } else { self.size.get()[0] - out + SIDE }
     }
 
     /// Puts each part in its place of the plan. The ones that were there are found again, so they go on from where they are.

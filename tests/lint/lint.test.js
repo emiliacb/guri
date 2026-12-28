@@ -106,8 +106,8 @@ const ON_PURPOSE = {
 };
 /** What is missing today. A line goes when its screen has it. */
 const MISSING = {
-  "card needs: desktop,tui": "only the page gives a card that waits for the person the color of what waits",
-  "type palette: desktop,tui": "only the page has the colors of the person, so src/panel.js takes that section out for the others",
+  "card needs: tui": "only the page and the window give a card that waits for the person the color of what waits",
+  "type palette: tui": "only the page and the window have the colors of the person, so src/panel.js takes that section out for the others",
   "offers resize: desktop": "only the terminal has the keys + and - for more or fewer rows of a part of a sidebar",
 };
 

@@ -127,12 +127,12 @@ export const isPalette = (one, other) => PARTS.every(({ name }) => one[name] ===
 /** The three colors of a screen, or nothing for the usual ones: what the person tries now goes over what they have. */
 export function colorsIn(app) {
   const mine = app.me().colors;
-  if (app.tried && mine && isPalette(app.tried, mine)) app.tried = undefined;
-  return app.tried ?? mine;
+  if (mine && Object.entries(app.tried ?? {}).every(([name, color]) => mine[name] === color)) app.tried = undefined;
+  return app.tried ? { ...PRESETS[0].colors, ...mine, ...app.tried } : mine;
 }
 
-/** Shows some colors in the whole screen before they are saved, and until they are. Without them it goes back to the ones that the person has. */
-export function tryColors(app, colors) {
-  app.tried = colors;
+/** Shows some of the three colors in the whole screen before they are saved, and until they are. Without them it goes back to the ones that the person has. */
+export function tryColors(app, some) {
+  app.tried = some && { ...app.tried, ...some };
   app.onChange();
 }

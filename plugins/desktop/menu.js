@@ -2,7 +2,7 @@
 import { CORNER, FLOATING, act, away, col, counter, dot, icon, row, text } from "./elements.js";
 import { allPressed, pressedFor } from "./keys.js";
 
-const BOX = { minw: 200, maxw: 300, pad: 6, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, enter: "menu", role: "menu" };
+const BOX = { minw: 200, maxw: 300, pad: 6, radius: CORNER.large, fill: "floating", border: "line", shadow: FLOATING, enter: "menu", role: "menu" };
 const isAt = (one, other) => one.join() === other.join();
 /** A menu that can be longer than the window goes through its rows. */
 const listed = (long, rows) => long ? col({ key: "menu list", scroll: "y", maxh: 420, shrink: true, wide: true }, rows) : rows;

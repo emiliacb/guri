@@ -19,6 +19,11 @@ export function widthsOf({ left, right, center }, asked, all, seen) {
   };
 }
 
+/** What is seen of the frame of a page and of a window around the sidebars and the conversation, in pixels. */
+export const FRAME = 8;
+/** What is left between the frame, with the sidebars that are `seen`. */
+export const framed = (all, seen) => all - FRAME * (2 + Object.values(seen).filter(Boolean).length);
+
 /**
  * What there is room for beside the text of the center, which keeps its width: at its left the column with the places around what is open, and with what that one leaves the titles of a page at its right.
  * @param {{ column: Limits, titles: number, text: number }} limits
