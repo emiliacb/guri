@@ -389,7 +389,7 @@ async function share({ path, put, limit }) {
   return {};
 }
 
-(async () => {
+void (async () => {
   let said = "";
   for await (const chunk of process.stdin) said += chunk;
   const input = JSON.parse(said);

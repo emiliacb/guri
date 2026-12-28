@@ -128,7 +128,7 @@ test("a person can write before the time: it still waits, unless its agent says 
 test("one that waits again and again has to ask the person in the end", async () => {
   const guri = await waiting();
   let hour = Date.parse("2030-01-01T09:00Z");
-  provider.at[page] = { shift: () => (provider.at[page].i = !provider.at[page].i) ? waitFor(new Date(hour + 3_600_000).toISOString().slice(0, 16)) : "later" };
+  provider.at[page] = { shift() { this.i = !this.i; return this.i ? waitFor(new Date(hour + 3_600_000).toISOString().slice(0, 16)) : "later"; } };
   let times = 0;
   for (; progressOf(guri, page).state === "waiting" && times < 50; hour += 3_600_000, times++) await at(guri, hour);
   expect(times).toBe(19); // and the turn of who opened it

@@ -94,7 +94,7 @@ test("it is only for that conversation: not for another one, nor for a chat insi
 });
 
 test("in a channel everybody who is there has to turn it on, also who gets in later", async () => {
-  const { emilia, ana, leo } = await enter();
+  const { emilia, ana } = await enter();
   await turn(emilia, "terminal");
   await write(emilia, "terminal", "one");
   await turn(ana, "terminal");
@@ -385,7 +385,7 @@ test("taking a message back takes the goal of its offer too", async () => {
 });
 
 test("who lost their access does not keep a group from being heard", async () => {
-  const { emilia, ana } = await enter();
+  const { emilia } = await enter();
   await turn(emilia, "terminal");
   await write(emilia, "terminal", "one");
   guri.sessions.remove("ana", "emilia");

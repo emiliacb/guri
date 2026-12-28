@@ -89,6 +89,38 @@ test("with too many machines at once, the one that was used least recently and d
   waits.catch(() => {});
 }, 20_000);
 
+test("when it cannot be asked whether a machine is busy, the start waits for a place as with none", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  const seen = watch(guri);
+  await wake(guri);
+  const working = guri.paths.get("agent/working");
+  const { run } = working;
+  working.run = () => { throw new Error("it cannot say"); };
+  boat.fail = ({ method, path }) => method === "POST" && path === "/sandboxes" ? { status: 429, code: "limit_reached", after: 1 } : undefined;
+  const waits = wake(guri, "helper");
+  await until(() => seen.at(-1)?.find(({ bot }) => bot === "helper")?.again);
+  working.run = run;
+  boat.fail = () => undefined;
+  await waits;
+  expect(boat.boxes).toHaveLength(2);
+  close(guri);
+});
+
+test("a machine that cannot be stopped gives no place, and the next idle one does", async () => {
+  boat = openBoat();
+  const guri = createOn();
+  boat.room = 2;
+  await wake(guri);
+  await wake(guri, "helper");
+  const [first] = boat.boxes;
+  boat.fail = ({ path }) => path === `/sandboxes/${first.id}/stop` ? { status: 500, code: "internal_error" } : undefined;
+  await wake(guri, "guri", "guri/emilia");
+  expect(boat.boxes.map(({ state }) => state)).toEqual(["ready", "archived", "ready"]);
+  expect(sentTo(`/${first.id}/stop`).length).toBeGreaterThan(0);
+  close(guri);
+});
+
 test("each start is told to boat once, and it is saved why it was", async () => {
   boat = openBoat();
   const guri = createOn();

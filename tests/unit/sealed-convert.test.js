@@ -12,7 +12,7 @@ import { KEY, PEOPLE, close, create, kept, keptOf, outside, say, settle, textsOf
 
 const FILES = ["chat.db", "chat.db-wal", "chat.db-shm"];
 /** The tables as they are today, without what a sealed database adds. */
-const TODAY = SCHEMA.replace(/,\n(  --.*\n)+  key TEXT,\n(  --.*\n)+  keys TEXT NOT NULL DEFAULT '\{\}'\n/, "\n").replace(/,\n(  --.*\n)+  key TEXT\n/, "\n");
+const TODAY = SCHEMA.replace(/,\n( {2}--.*\n)+ {2}key TEXT,\n( {2}--.*\n)+ {2}keys TEXT NOT NULL DEFAULT '\{\}'\n/, "\n").replace(/,\n( {2}--.*\n)+ {2}key TEXT\n/, "\n");
 const passes = Object.fromEntries(await Promise.all(PEOPLE.map(async (name) => [name, await keyOf(`the password of ${name}`, newSalt())])));
 
 test("a database of today is sealed after a copy of it, and the copy puts it back", () => {
