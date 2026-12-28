@@ -135,8 +135,8 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
   const isNear = (ids) => Boolean(goesHere && taken.near?.some((id) => ids.includes(id)));
   const placed = (line, over) => ({ ...line, rows: line.rows.map((row) => under(row || blank, inner, { over: { side: where, ...over } })) });
 
-  function linesOf(row, index, shift) {
-    const depth = Math.max(0, (row.depth ?? 0) + shift);
+  function linesOf(row, index) {
+    const { depth = 0 } = row;
     if (row.naming) return [` ${"  ".repeat(depth)}${lineRow(small, width - 3 - 2 * depth, row.naming.hint)} `];
     if (row.apart === "whose") {
       const { row: tabs, room } = tabsRow(row.tabs.map((tab) => ({ ...tab, front: tab.current, chosen: tab.current && index === chosen, does: { run: () => only(tab.path), ...(row.leads && { menu: does(row, index).menu }) } })), inner);
@@ -159,9 +159,8 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
 
   /** What a part has below its title. The row after it makes it taller. */
   function bodyOf({ ids, front, titled, rows: own, most: wanted, note, failed, isShort, bare, heads }, first) {
-    const shift = (titled ? 0 : 1) - Math.min(...own.map(({ depth = 0 }) => depth));
     const says = note ? wrap(clean(note), width - 5).map((row) => paint(failed ? 31 : 90, fit(`${titled ? " " : "   "}${row}`, inner))) : [];
-    const all = [...partLines(own.map((row, i) => ({ row, index: first + i, rows: linesOf(row, first + i, shift) })), width), ...(says.length ? [{ rows: bare ? says.map((text) => rowOf({ text, menu: does(heads[0], first).menu })) : says }] : [])];
+    const all = [...partLines(own.map((row, i) => ({ row, index: first + i, rows: linesOf(row, first + i) })), width), ...(says.length ? [{ rows: bare ? says.map((text) => rowOf({ text, menu: does(heads[0], first).menu })) : says }] : [])];
     const count = countOf(all);
     const inside = (place.parts ??= {})[front] ??= {};
     if (rowsOf(front) || inside.wanted !== wanted) inside.all = false;
@@ -197,7 +196,7 @@ export function sidebarRows({ groups, rows, current, chosen, held, carried }, wh
 
   const { rows: head } = placed({ rows: where === "left" ? [rowOf({ text: paint(1, " guri "), run: home }, " ".repeat(Math.max(0, inner - 6))), ""] : groups[0]?.bare ? [] : [""] }, { ids: groups[0]?.ids, is: "before" });
   if (groups.length && isNear(groups[0].ids) && !taken.spot.join) head.push(underlined(head.pop()));
-  const foot = rows.flatMap((row, index) => row.apart === "me" ? linesOf(row, index, 0) : []);
+  const foot = rows.flatMap((row, index) => row.apart === "me" ? linesOf(row, index) : []);
   const room = Math.max(0, height - head.length - foot.length);
   const isOver = () => root && root.from < place.top && place.top < root.to;
   let list = scrolled(lines, room, follow, place);

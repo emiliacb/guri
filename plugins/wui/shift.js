@@ -59,6 +59,7 @@ export function createShift({ navigation, stage, rowsOf, on }) {
     carried = { node, row, where, copy, list: node.parentNode, by: { x: x - left, y: y - top } };
     on.taken();
     moving.take(row);
+    on.draw(); // Favorites comes, if it was hidden
   }
 
   /** The list that is under the mouse where the row can be left, with its rows. */

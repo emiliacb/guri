@@ -35,6 +35,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 .view-link { display: flex; align-items: center; height: var(--row); border-radius: var(--corner); color: var(--quiet); }
 .view-link .open { flex: 1; padding-left: 8px; }
 .view-link .news { margin-right: 8px; }
+.view-link .turn { margin-right: 4px; }
+.view-link .part-more:has(+ .turn:not([hidden])) { margin-right: 0; }
 
 .list { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .note { padding: 6px 8px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
@@ -182,6 +184,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .row:not(:hover, :focus-within, .chosen) .extra { visibility: hidden; } /* their room stays, so the name is cut at the same place */
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   .part-more { visibility: hidden; }
+  .view-link:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   :is(.part-top:hover, .part-top:focus-within, [data-by="keys"] .part-top:has(.chosen), [data-by="keys"] .part-top.chosen) .part-more, .part-more[aria-expanded="true"] { visibility: visible; }
   .part-tab:hover { color: var(--text) !important; }
   .titled:hover .part-turn { opacity: 1; }
