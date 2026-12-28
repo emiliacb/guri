@@ -38,7 +38,7 @@ exec "${process.execPath}" -e "require('net').createServer().listen($5, '127.0.0
     ran: () => readFileSync(log, "utf8"),
     /** Whether a proxy that it started still runs. */
     proxying: () => [...readFileSync(log, "utf8").matchAll(/pid=(\d+)/g)].some(([, pid]) => Bun.spawnSync(["kill", "-0", pid]).exitCode === 0),
-    break: () => writeFileSync(join(folder, "broken"), ""),
+    break: (now = true) => now ? writeFileSync(join(folder, "broken"), "") : rmSync(join(folder, "broken")),
     breakProxy: (broken = true) => broken ? writeFileSync(join(folder, "no-proxy"), "") : rmSync(join(folder, "no-proxy")),
     close: () => server.stop(true),
   };

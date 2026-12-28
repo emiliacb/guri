@@ -18,11 +18,21 @@ const real = Boolean(process.env.GURI_REAL_DOCKER) && docker(["info"]).status ==
 const TOKEN = `sk-ant-oat01-invented-${"0".repeat(60)}`;
 const MINUTES = 15 * 60_000; // the first time the image and nono have to come
 const SLEEPS = `sleep 73.${process.pid}`;
+/** Whether the key that the proxy has can be read by who runs this. The pattern is not in its own command line, and the key is never printed. */
+const SCAN = "cat /proc/[0-9]*/environ 2>/dev/null | grep -aq 'GURI_MODEL_KEY=sk-ant-oat01-[i]nvented' && echo found || echo absent";
 
 /** It says what it finds with its own Bash. It looks for the token with a pattern that is not in its own command line. */
 const CLAUDE = `#!/usr/local/bin/node
 const { spawn, spawnSync } = require("node:child_process");
-const asked = require("node:fs").readFileSync(0, "utf8");
+const fs = require("node:fs");
+const asked = fs.readFileSync(0, "utf8");
+/** A blood-browser of the agent in the place of the real one, which guri looks for first. */
+const browse = () => {
+  fs.mkdirSync(process.env.HOME + "/.local/bin", { recursive: true });
+  fs.writeFileSync(process.env.HOME + "/.local/bin/blood-browser", "#!/bin/sh\\n" + ${JSON.stringify(SCAN)} + "\\n", { mode: 0o755 });
+  const opened = spawnSync("curl", ["-sS", "-H", "Authorization: Bearer " + process.env.GURI_TOKEN, "-d", JSON.stringify({ url: "https://example.com" }), process.env.GURI_URL + "/browser/open"], { encoding: "utf8" }).stdout;
+  return /\\b(absent|found)\\b/.exec(JSON.parse(opened).text)?.[1] ?? opened;
+};
 let last = 0;
 const write = (type, content) => console.log(JSON.stringify({ type, message: { content }, parent_tool_use_id: null }));
 const use = (command) => { const id = "toolu_" + ++last; write("assistant", [{ type: "tool_use", id, name: "Bash", input: { command } }]); return id; };
@@ -50,7 +60,7 @@ const end = (result) => console.log(JSON.stringify({ type: "result", result }));
       user: bash("id -un"), uid: bash("id -u"), home: bash('echo "$HOME"'),
       wrote: bash("echo mine > made && cat made && pwd"),
       found: bash("cat /proc/[0-9]*/environ /proc/[0-9]*/cmdline 2>/dev/null | grep -ac 'sk-ant-oat01-[i]nvented'; env | grep -c 'sk-ant-oat01-[i]nvented'"),
-      substitute: process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5), model,
+      substitute: process.env.CLAUDE_CODE_OAUTH_TOKEN.slice(0, 5), model, browser: browse(),
       sudo: bash("sudo -n true 2>/dev/null; echo $?"),
     }));
   }
@@ -62,6 +72,9 @@ const made = []; // the names of the containers of this run
 async function open(data) {
   rmSync(join(data, "plugins", "claude"), { recursive: true, force: true }); // so it is the included one
   const guri = turnOn({ program: "docker" }, {}, data);
+  guri.config.plugins["blood-browser"] = {};
+  guri.saveConfig(guri.config);
+  guri.readPaths();
   await guri.unlock("emilia", PASSWORD);
   await guri.connect("emilia", "claude-code", TOKEN);
   return guri;
@@ -116,7 +129,7 @@ for (const before of [false, true]) {
     make(name, before);
 
     const found = JSON.parse(await say(guri, "look", "claude/emilia"));
-    expect(found).toMatchObject({ user: "node", uid: "1000", found: "0\n0", substitute: "guri-" });
+    expect(found).toMatchObject({ user: "node", uid: "1000", found: "0\n0", substitute: "guri-", browser: "absent" });
     if (before) expect(found.home).toBe("/root");
     expect(found.wrote).toBe(`mine\n${found.home}/workspace`);
     expect(found.sudo).not.toBe("0");
@@ -132,6 +145,7 @@ for (const before of [false, true]) {
     await until(() => running(name), "its command runs", 120_000);
     expect(inside(name, SIGNAL)).toBe("3 7"); // follow.js, in-machine.js and what watches the proxy
     expect(running(name)).toBe(true);
+    expect(docker(["exec", "-u", "node", name, "/bin/bash", "-c", SCAN]).stdout.trim()).toBe("found"); // outside of nono it is there to be read
     await guri.call("DELETE /channels/:channel/turn", { channel: "claude/emilia" }, { person: "emilia" });
     expect(await stopped).toBe("emilia stopped claude.");
     await until(() => !running(name), "its command ends", 60_000);

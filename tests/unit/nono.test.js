@@ -180,6 +180,25 @@ test("a turn of a machine where nono stopped working ends once, and says why", a
   close(guri);
 }, 30_000);
 
+test("what was said of a machine without nono is not said of the one that is made after it is deleted", async () => {
+  nono = openNono();
+  nono.break();
+  boat = openBoat();
+  Object.assign(RELEASE, nono.release);
+  const guri = turnOn(boat);
+  provider.answers = [[["bash", { command: "true" }]], "done"];
+  await say(guri, "@guri hello");
+  const said = () => JSON.stringify(guri.machines);
+  await until(() => said().includes("The keys are not hidden"), "it is said", 10_000);
+  boat.boxes.splice(0, 1, { id: "bx_other", labels: {} }); // deleted: nothing of it is found, and the next one gets another id
+  nono.break(false);
+  provider.answers = [[["bash", { command: "true" }]], "done again"];
+  expect(await say(guri, "@guri again")).toBe("done again");
+  await until(() => said().includes("was deleted"), "the new one is said", 10_000);
+  expect(said()).not.toContain("The keys are not hidden");
+  close(guri);
+}, 40_000);
+
 test("a container keeps that nono ran in it too", async () => {
   nono = openNono();
   Object.assign(RELEASE, nono.release);

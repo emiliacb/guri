@@ -325,7 +325,7 @@ async function start(who, machine, ttlSeconds) {
       else if (state === "archived") doing = "waking";
       if (!box && had) machine.gone = DELETED;
       if (state === "archived" && machine.now?.state === "on") machine.gone = undefined;
-      if (state === "archived") machine.note = undefined;
+      if (state === "archived" || !box) machine.note = undefined; // nono said nothing of the one that comes
       await tell(who, machine, doing, { text: both(machine.gone, machine.note) });
       if (!box) {
         machine.known = false;
