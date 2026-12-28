@@ -1,9 +1,10 @@
 /** A guri with its data in a temporary folder, and a provider that says what each test wants. It never uses a real account, key or port. */
-import { mkdirSync, writeFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "./folders.js";
 import { createJoin } from "../src/client.js";
-import { Guri, runProgram } from "../src/guri.js";
+import { Guri } from "../src/guri.js";
+import { runProgram } from "./programs.js";
 import { servePlugins } from "../src/programs.js";
 import { SOCKET, serve } from "../src/server.js";
 
@@ -70,6 +71,13 @@ export function createData() {
   return dir;
 }
 
+/** For a gateway in a process of its own, which has the plugins as they are: in a Mac a turn would download the machine of the agents and make it. */
+export function turnOffMachine(dir) {
+  const path = join(dir, "config.json");
+  const config = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+  writeFileSync(path, JSON.stringify({ ...config, plugins: { ...config.plugins, machine: { enabled: false } } }));
+}
+
 /** A plugin with views: one with notes, one that is empty and one that fails. `asked` says who asked for each one, and `done` what the actions did. */
 export const views = { asked: [], done: [] };
 globalThis.viewsForTests = views;
@@ -133,10 +141,9 @@ const nearIn = (dir) => ({
 const { readPaths } = Guri.prototype;
 Guri.prototype.readPaths = function () {
   readPaths.call(this);
+  if (!this.config.plugins?.machine) for (const path of this.paths.keys()) if (path.startsWith("host/machine/")) this.paths.delete(path); // it is on by itself in a Mac, and it runs things
   for (const [path, one] of Object.entries(nearIn(this.dir))) this.paths.set(path, { ...one, path }); // after the ones of the plugins, which Auto takes first
 };
-const which = Bun.which;
-Bun.which = (name, options) => ["container", "docker", "podman"].includes(name) ? null : which(name, options); // the real ones of who runs this are never used
 
 /** Its plugins are asked by HTTP, but in this process, so they reach answerForTests. */
 export function openGuri(dir, key) {

@@ -2,15 +2,15 @@
 import { MODES, blockOf, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, linkText, optionsHere, pagesOf, pagesPath, renameOf, threadOf, createDrawn } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
-import { createColumn, listingButton, listingMenu, placesRows } from "./column.js";
+import { aroundOf, createColumn, listingButton, listingMenu, placesRows } from "./column.js";
 import { titled } from "./views.js";
 import { composerTree, machineTree, placeTree } from "./composer.js";
 import { createDraft } from "./draft.js";
 import { createEdges } from "./edges.js";
 import { createEdits } from "./edits.js";
-import { col, part, row } from "./elements.js";
+import { away, col, part, row } from "./elements.js";
 import { awayTree, noticeTree } from "./notices.js";
-import { finderTree, listTree } from "./finder.js";
+import { SEARCH, finderTree, listTree, searchTree } from "./finder.js";
 import { createForm } from "./form.js";
 import { FORMAT_KEYS, createFormat } from "./format.js";
 import { goalTree, headerTree } from "./header.js";
@@ -36,8 +36,6 @@ import { NOTE, createWriter } from "./writer.js";
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
 const ASKED_MS = 1000; // a board that opens shows what it had, until it has what it asked for
 const LEAST = 420; // how wide a conversation is, also where that is not enough room for it
-const AROUND = 40; // what it has at its sides
-const CORNERED = 58; // and at each one where the button of the places is over it
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
@@ -126,23 +124,29 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     return words && !navigation.small()?.place && noticeTree(words, { isDone: !state.notice });
   }
 
+  /** The key of what the field that finds a channel opens next to, which is "search" for the one of the header. */
+  const placeOf = (now) => now.over ?? from ?? (isWhole ? "search" : center.isAlone() ? "header" : "place");
+  const isSearch = () => Boolean(small?.place) && !small.list && placeOf(small) === "search";
+  const finding = () => isSearch() ? SEARCH : "find";
+
   /** Before the trees, because the field is born with the first one that has it. */
   function followSmall() {
     const now = navigation.small();
     if (now === small && now?.turn === turn) return;
     turn = now?.turn;
-    if (now && now === small) return void window.write("find", now.start);
+    if (now && now === small) return void window.write(finding(), now.start);
     window.forget("find", "naming");
+    if (isSearch()) window.write(SEARCH, "");
     isWhole = Boolean(now) && !now.start && !now.over;
-    if (now) window.write(now.place ? "find" : "naming", now.start);
-    focus = now ? now.place ? "find" : "naming" : focus ?? "draft"; // what closed it can have opened a menu
     small = now;
+    if (now) window.write(now.place ? finding() : "naming", now.start);
+    focus = now ? now.place ? finding() : "naming" : focus ?? "draft"; // what closed it can have opened a menu
     if (!now) from = undefined;
   }
 
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
-    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list && !small.over ? listTree(navigation.drawer(), small) : small?.place ? finderTree(app, navigation.drawer(), small, small.over ?? from ?? (isWhole ? "search" : center.isAlone() ? "header" : "place"), state.notice, window.field("find").text, breadth) : undefined;
+    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list && !small.over ? listTree(navigation.drawer(), small) : isSearch() ? away("search room", ["leave"]) : small?.place ? finderTree(app, navigation.drawer(), small, placeOf(small), state.notice, window.field("find").text, breadth) : undefined;
     window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), settings.shades.isOpen() && settings.shades.tree(), menu.isOpen() && menu.tree(), app.link && awayTree(linkText(app, workspaces.name()), { canRetry: app.link === "lost" }))); // always there, or what closes would have nowhere to do it
   }
 
@@ -209,7 +213,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     drawClocks();
     const column = navigation.column();
     const taken = column?.isBeside ? edges.width("column") : 0;
-    const around = column ? 2 * CORNERED : AROUND;
+    const around = aroundOf(column);
     const wide = Math.max(LEAST, Math.min(WIDE, window.width - around - (isNarrow() ? 0 : widthOf("right")) - widthOf("left") - taken)); // as with both sidebars, so its lines stay while one comes or goes
     const isHome = !shownView && channel === null;
     breadth = Math.min(isHome ? HOME : wide, room - taken - around);
@@ -221,7 +225,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, column ? withColumn(column.id, { isOpen: column.isBeside, width: edges.width("column"), room, draw: conversation, inside: () => listing(taken), corner: (!state.isNarrow || navigation.center.goesBack()) && listingButton(column), menu: column.isOver && listingMenu(room, listing) }) : conversation(room))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") }, right: { open: open.right, wide: widthOf("right"), over: isNarrow() }, in: [col({ key: "centre" },
-        headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: keysOf("search"), room }),
+        headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: searchTree(app, drawer, { seeking: isSearch() ? small : undefined, notice: state.notice, written: window.field(SEARCH).text, keys: keysOf("search"), room }) }),
         part("said")),
       open.right && !right && col({ key: "behind", pin: [0, 0, 0, 0], do: ["side", "right"] }), // not a modal, which would take the keys from the field
       ...sides.trees()].filter(Boolean) },
@@ -346,15 +350,15 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       from = at;
       navigation.seek(start ?? undefined);
     },
-    step: (by) => navigation.type(window.field("find").text, by),
+    step: (by) => navigation.type(window.field(finding()).text, by),
     near(i) {
       reached = `word ${i}`; // it is seen already
       navigation.near(i);
     },
-    found: () => navigation.finish(window.field("find").text),
+    found: () => navigation.finish(window.field(finding()).text),
     leave: () => navigation.leave(),
     unpiece: (at) => navigation.drop(at),
-    complete: () => navigation.complete() || navigation.type(window.field("find").text, 1), // without an operator to complete, Tab goes down
+    complete: () => navigation.complete() || navigation.type(window.field(finding()).text, 1), // without an operator to complete, Tab goes down
     name: () => navigation.finish(window.field("naming").text),
     unname: () => navigation.leave(),
     word: (i) => navigation.pick(i),
@@ -503,7 +507,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   function hear(said, isFocused) {
     focused = isFocused !== false;
     if (said.rubric === false) modes.splice(0, modes.length, ...modesHere()); // the program can say it when the navigation has the list already
-    if (said.typed === "find") navigation.type(said.text);
+    if (small?.place && said.typed === finding()) navigation.type(said.text);
     if (said.asks) void previews.answer(said.asks);
     if (said.format) format.hear(said.format);
     if (said.typed === NOTE) writing.wrote();

@@ -191,7 +191,7 @@ test("with less motion a new channel only fades, and with the keys it is there a
 const search = (part) => value(`(() => {
   const box = document.querySelector(".search");
   const moves = box.getAnimations().find((one) => one.transitionProperty === "--open");
-  if (${part} !== undefined) { moves.pause(); moves.currentTime = moves.effect.getTiming().duration * ${part}; }
+  if (${part} !== undefined) for (const one of box.getAnimations()) { one.pause(); one.currentTime = one.effect.getTiming().duration * ${part}; }
   const { width, height, right } = box.getBoundingClientRect();
   return { size: [width, height], right: Math.round(right), lasts: moves?.effect.getTiming().duration };
 })()`);
@@ -213,6 +213,7 @@ for (const how of ["mouse", "keys"]) test(`the field of Search grows from its pl
   expect(await value('[document.activeElement === window.field, window.field.value, window.field.ariaExpanded]')).toEqual([true, "sal", "true"]);
   expect([panel.right, panel.size[0]]).toEqual([field.right, 520]);
 
+  await slowly(0.1); // so a slow computer sees it too
   await escape();
   await until(async () => (await search()).lasts === 160, "it closes");
   const closing = await search(0.5);
@@ -222,6 +223,7 @@ for (const how of ["mouse", "keys"]) test(`the field of Search grows from its pl
   await until(async () => (await search()).lasts > 160, "it opens again");
   const again = await search(0);
   expect(again.size.map(Math.round)).toEqual(closing.size.map(Math.round)); // from where it was
+  await slowly(1);
   await goesOn();
   await until(async () => !(await search()).lasts, "it is open again");
   await clickNow("#thread");
@@ -232,9 +234,11 @@ for (const how of ["mouse", "keys"]) test(`the field of Search grows from its pl
 
 test("at half of the time to open, Search is between its field and its panel", async () => {
   const field = await search();
+  await slowly(0.1);
   await openSearch.keys();
   await until(async () => (await search()).lasts === 240, "it opens");
   const opening = await search(0.5);
+  await slowly(1);
   await goesOn();
   await still();
   expect([isBetween(opening, field, await search(), 0.15), opening.right]).toEqual([true, field.right]);

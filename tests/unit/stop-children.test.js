@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from "bun:test";
-import { runProgram } from "../../src/gateway.js";
 import { newFolder } from "../folders.js";
+import { runProgram } from "../programs.js";
 import { until } from "../setup.js";
 
 test("stopping a command leaves no child, also one that the first kill did not reach", async () => {
