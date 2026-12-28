@@ -270,7 +270,7 @@ export function createHand({ stage, parts, sides, on }) {
         if (y < seen + size + (size > row ? 0 : row / 4)) return { side, i, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
       } else {
         const isWith = to?.join && !to.favors && to.side === side && to.i === i; // its title went up to where the hand was
-        const [start, end] = isWith ? [top, top + 2 * row] : [seen + row * 0.2, seen + row * 1.1];
+        const [start, end] = isWith ? [top, top + 2.4 * row] : [seen + row * 0.2, seen + row * 1.3];
         if (y < start) return { side, i };
         if (y < end) return { side, i, join: true };
       }

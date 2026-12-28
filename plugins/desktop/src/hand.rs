@@ -243,7 +243,7 @@ impl Places {
                 }
             } else {
                 let is_with = aim.is_some_and(|to| to == Spot { join: true, ..above }); // its title went up to where the hand was
-                let (start, end) = if is_with { (top, top + 2.0 * ROW) } else { (seen + ROW * 0.2, seen + ROW * 1.1) };
+                let (start, end) = if is_with { (top, top + 2.4 * ROW) } else { (seen + ROW * 0.2, seen + ROW * 1.3) };
                 if at < start {
                     return above;
                 }

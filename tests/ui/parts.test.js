@@ -139,6 +139,27 @@ test("over the title of another one it goes together with it, as a tab", async (
   await gone("#left .channel", "sales");
 });
 
+test("Wiki goes as a tab of a list from above, and out of it to where it was", async () => {
+  await reset();
+  const first = await take("Wiki");
+  const near = await headOf("Channels");
+  await go(first, near, { steps: 24 });
+  await go(near, { ...near, x: near.x + 2 }, { steps: 20 });
+  const seen = await parts();
+  await mouse("mouseReleased", near);
+  await shows(seen);
+  expect(seen).toBe("Board,Routines,Files,Favorites,Channels+Wiki,Direct messages | Agents");
+  await still();
+  const tab = await value(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(document.querySelector(".part-tab[aria-label='Wiki']").getBoundingClientRect())`);
+  await mouse("mouseMoved", tab, "none");
+  await mouse("mousePressed", tab);
+  const back = { x: tab.x, y: first.y };
+  await go(tab, back, { steps: 24 });
+  await Bun.sleep(200);
+  await mouse("mouseReleased", back);
+  await shows(FIRST);
+});
+
 test("a sidebar without parts leaves its room, and comes out again when one is carried near it", async () => {
   await reset();
   await ofPart("Agents", "Hide");
