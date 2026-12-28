@@ -33,6 +33,7 @@
 [data-by="keys"] :is(.menu, .popup, .dialog, .backdrop), .words { transition-duration: 0ms !important; }
 
 .menu { min-width: 200px; max-width: min(300px, 100vw - 16px); max-height: var(--available-height); overflow: hidden auto; padding: 5px; }
+.about { max-width: 260px; margin: 0; line-height: 1.4; }
 .label { display: block; padding: 4px 9px 5px; color: var(--quiet); font-size: 12.5px; overflow-wrap: anywhere; }
 .item { position: relative; display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 4px 9px; border-radius: var(--corner-small); outline: 0; }
 .item > .icon { color: var(--quiet); }

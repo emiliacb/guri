@@ -28,6 +28,23 @@ export const levelOptions = ({ alerts = "", usual }, choose) => Object.entries({
   .map(([level, title]) => ({ title, checked: level === alerts, run: () => choose(level) }));
 
 /**
+ * The options for what the plugins of guri can hear in a channel, each one with a line `about` what it does and who else let it.
+ * @param {{ plugin: string, title: string, help: string, people: string[], on: string[] }[]} hearers
+ * @param {string} me
+ * @param {(plugin: string, on: boolean) => void} choose
+ */
+export const hearerOptions = (hearers, me, choose) => hearers.map(({ plugin, title, help, people, on }) => {
+  const others = people.filter((name) => name !== me);
+  const missing = others.filter((name) => !on.includes(name));
+  const mine = on.includes(me);
+  const said = [[others.filter((name) => on.includes(name)), "on"], [missing, "off"]].filter(([names]) => names.length).map(([names, is]) => `${names.join(", ")} ${names.length > 1 ? "have" : "has"} it ${is}.`);
+  return {
+    title, is: "hears", key: !mine ? "Off" : missing.length ? "Waiting" : "On", about: [`${help}.`, ...said].join(" "),
+    inside: [true, false].map((is) => ({ title: is ? "On" : "Off", checked: is === mine, run: () => choose(plugin, is) })),
+  };
+});
+
+/**
  * Where a person is told of what no screen of theirs has seen. Without a linked service there is nothing to choose.
  * @param {{ away?: string, ways?: string[] }} mine
  * @param {(bridge: string) => void} choose

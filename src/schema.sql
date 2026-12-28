@@ -176,6 +176,9 @@ CREATE TABLE IF NOT EXISTS messages (
   read INTEGER REFERENCES messages(id)
 );
 
+-- What people let the plugins hear is asked for each time that something changes.
+CREATE INDEX IF NOT EXISTS hears ON messages (channel) WHERE content ->> '$.hears' IS NOT NULL;
+
 -- What each person or bot has in each channel, or in 0, which is for all the ones where they have nothing seen: what was already there when they
 -- arrived is not new for them. The private conversations have no row of who is in them, because their path says it.
 CREATE TABLE IF NOT EXISTS seen (

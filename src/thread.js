@@ -23,6 +23,25 @@ export function channelText({ deadline, goal, description }) {
 /** What a message says of its thread, below its text. */
 export const answersOf = ({ count }) => `${count} answer${count === 1 ? "" : "s"}`;
 
+/** When a task has to be ready, as people say it. */
+function untilText(until) {
+  const end = new Date(until);
+  const days = Math.round((new Date(until).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+  const day = ["today", "tomorrow"][days] ?? end.toLocaleDateString("en-GB", days > 1 && days < 7 ? { weekday: "long" } : { day: "numeric", month: "short" });
+  const hour = end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return hour === "23:59" ? day : `${day} ${hour}`;
+}
+
+/**
+ * The line of the task that a message offers, below its text, until somebody dismisses it.
+ * @returns {{ text: string, isOpen: boolean, channel?: number } | undefined} it `isOpen` until somebody answers it, and then `channel` is its chat, for who can read it
+ */
+export function offerOf({ content: { offer } }) {
+  if (!offer || offer.answer?.accepted === false) return undefined;
+  const { to, goal, until, answer } = offer;
+  return { text: [`${to}: ${goal}`, until && untilText(until)].filter(Boolean).join(" · "), isOpen: !answer, channel: answer?.channel };
+}
+
 /** What a bot is doing, with a mark that moves. */
 export const loadingText = (work, ms) => `${"⠖⠲⢲⢰⣰⣠⣄⣆⡆⡖"[Math.floor(ms / 100) % 10]} ${work.queued ? queueText(work.queued) : work.machine ? machineText(work.machine) : `${work.tool ? `using ${work.tool}` : work.type === "command" ? "working" : "thinking"} ${Math.floor(ms / 1000)}s`} · Esc stops it`;
 
