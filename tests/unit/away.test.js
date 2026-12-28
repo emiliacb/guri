@@ -57,7 +57,7 @@ test("it is off until the person turns it on, starts from then, and only says wh
   guri.channelId("guri/emilia/trip");
   await say(guri, "hello", "guri/emilia/trip");
   await later(guri, 1);
-  expect(pigeon.sent).toEqual([{ to: { box: "7" }, text: "guri answered in @guri/trip", id: `away-emilia-${guri.lastId()}` }]);
+  expect(pigeon.sent).toEqual([{ to: { box: "7" }, text: "guri answered in guri/trip", id: `away-emilia-${guri.lastId()}` }]);
   turnOn(guri, "emilia", "");
   write(guri, "@emilia again");
   await later(guri, 3_600);
