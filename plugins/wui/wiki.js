@@ -169,6 +169,12 @@ export function createWiki(app, navigation, on) {
   function retitles(heading) {
     let was;
     let channel;
+    heading.addEventListener("dblclick", () => {
+      if (heading.isContentEditable || center.shown().page.archived || !renamesHere(app.placeName(app.state.channel), app.views())) return;
+      heading.setAttribute("contenteditable", "plaintext-only");
+      heading.focus();
+      getSelection().selectAllChildren(heading);
+    });
     heading.addEventListener("focus", () => { [was, channel] = [heading.textContent, app.state.channel]; });
     heading.addEventListener("keydown", (event) => {
       event.stopPropagation(); // they are not shortcuts
