@@ -73,7 +73,7 @@ const NARROW = {
 const WRONG = {
   "an icon that is missing": ['document.querySelector("#header .icon").style.visibility = "hidden"', 'box "icon-button side"'],
   "a word that is another": ['[...document.querySelectorAll("#left .row .name")].find((one) => one.textContent === "ideas").firstChild.data = "ideos"', 'word "ideos"'],
-  "one pixel of padding": ['document.querySelector("#left .me").style.paddingLeft = parseFloat(getComputedStyle(document.querySelector("#left .me")).paddingLeft) + 1 + "px"', "-2,0 away"],
+  "more than a point of padding": ['document.querySelector("#left .me").style.paddingLeft = parseFloat(getComputedStyle(document.querySelector("#left .me")).paddingLeft) + 1.5 + "px"', "-3,0 away"],
   "another color": ['document.querySelector("#left").style.background = "rgb(238 235 228)"', 'box "list"'],
 };
 

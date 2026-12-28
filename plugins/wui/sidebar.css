@@ -69,7 +69,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .status { margin-top: 12px; font-size: 12px; font-weight: 600; }
 .part-rows > .status:first-child { margin-top: 0; }
 .status .open { gap: 4px; }
-.status .total { padding-left: 4px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.status .total { padding-left: 4px; font-size: inherit; font-weight: 500; font-variant-numeric: tabular-nums; }
 .status .icon { transition: transform 150ms var(--ease-out); }
 [data-by="keys"] .status .icon { transition: none; }
 @media (prefers-reduced-motion: reduce) { .status .icon { transition: none; } }
