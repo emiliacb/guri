@@ -6,7 +6,7 @@
  * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js what was changed before in changes.js and log.js, what changed between two texts in compare.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, the colors to choose in shades.js, what a conversation shows in thread.js, who is an agent and the color of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
-import { connect, nameFor, ownName, problemAt, tellApart, whereOf } from "./client.js";
+import { connect, linkText, nameFor, ownName, problemAt, tellApart, whereOf } from "./client.js";
 import { readPlace } from "./places.js";
 import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
@@ -47,15 +47,13 @@ import { isAgent } from "./who.js";
 export { colorOf, isAgent, pictureOf } from "./who.js";
 export { PIXELS, widthsOf } from "./widths.js";
 export { createWork, workTexts } from "./works.js";
-export { connect, nameFor, ownName, problemAt, tellApart, whereOf };
+export { connect, linkText, nameFor, ownName, problemAt, tellApart, whereOf };
 
 const MOST = 3_000; // messages of a conversation that a screen has at once, when it goes up and down a long one
 
 /** The waits between the tries to reach a gateway that went away. The last one is the one of all that follow. */
 export const WAITS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
 const KEPT = 20; // channels whose messages are not asked for again
-/** What a screen says meanwhile. When `app.link` is "lost" it offers app.retry(). @param {string} name the one of the gateway */
-export const linkText = ({ link }, name) => ({ again: "Connecting again…", lost: problemAt(name, { away: true }) })[link] ?? "";
 
 /**
  * What a UI shows and does, over a stream that opens again on its own. The gateway sends rows, and this keeps them: a UI reads all of
@@ -72,7 +70,6 @@ export function createApp(where, { state, quit }) {
   const alerts = createAlerts({ call: gateway.call, placeName: (channel) => app.titleOf(channel), notify: (one) => app.onNotify(one) });
   const made = new Map(); // what the UI asked for since the last change, to make it once
   let hello = {}; // who the stream is for
-  let ahead = 0; // milliseconds that the clock of this screen goes before the one of the gateway
   let commands = [];
   let last; // the id of the last message that arrived
   let lastAt; // and its `at`, which tells it from the one that another copy of the data has with that id
@@ -293,7 +290,6 @@ export function createApp(where, { state, quit }) {
     if (id) [last, lastAt] = [id, data.at];
     if (event === "hello") {
       hello = data;
-      ahead = Date.now() - data.now;
       if (data.other) startOver();
       if (data.last !== last) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, so each channel is asked for again
       for (const list of lists.values()) list.stale = true;
@@ -474,6 +470,7 @@ export function createApp(where, { state, quit }) {
       return other;
     },
     call: gateway.call,
+    now: gateway.now,
     download: gateway.download,
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, how) => follow(await visit(place, how), how?.stays),
@@ -551,8 +548,6 @@ export function createApp(where, { state, quit }) {
     /** Whether the person can use what has that `by`, to hide what the gateway would refuse. */
     can: (by) => allows(hello.role, by),
     last: () => last ?? 0,
-    /** The time in the gateway, to compare with the ones that it gives. */
-    now: () => Date.now() - ahead,
     views: () => sorted("view"),
     view: listOf,
     refresh,
