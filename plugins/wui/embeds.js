@@ -57,6 +57,8 @@ export function createDrawn(app, previews) {
     if (!isNew(host, "text", [embedsVersion(app), pagesOf(app)?.map(({ link }) => link), app.state.channel])) return;
     const words = element("div", "text", element("p", "", `![[${asked}]]`));
     linkAndEmbed(app, words, previews, { inPage });
+    // The tooltip of the page is not found by its id from inside the shadow of a field.
+    for (const link of words.querySelectorAll(".page-link")) link.title = link.parentElement.payload.text;
     if (!words.querySelector(".embed")) attend(words, previews);
     host.shadowRoot.replaceChildren(inPage ? element("div", "wiki", words) : words); // with the letters of where it is
   }
