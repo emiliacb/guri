@@ -55,9 +55,10 @@ function aboutOf({ changed, verified }) {
  * @param {boolean} [options.showsHalf] whether a page has on the screen what is half written in it, and not what is saved
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
  * @param {(path: string) => string} [options.readPicture] for createNavigation()
+ * @param {(section?: string) => void} [options.openSettings] for createNavigation()
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, listsTitles, readPicture, openSettings }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -344,6 +345,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     (message.thread || app.can("member")) && { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
     ...(offerOf(message)?.isOpen ? [["adds its task", "Add", "a", true], ["dismisses its task", "Dismiss", "d", false]].map(([title, name, key, accept]) => ({ title, name, key, run: () => edit("PUT /messages/:id/offer", { id: message.id, accept, to: message.content.offer.to, goal: message.content.offer.goal }) })) : []),
     offerOf(message)?.channel && { title: "goes to its task", key: "o", run: () => go(offerOf(message).channel) },
+    openSettings && offerOf(message)?.settings && { title: "opens the settings that solve it", key: "o", run: () => openSettings(offerOf(message).settings) },
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
     !(message.content.system && !message.person) && { title: "shows who wrote it", key: "p", run: () => openProfile(message.author) },
     ...linksOf(message).slice(0, 1).map(({ to }) => ({ title: `goes to ${to}`, key: "l", run: () => follow(to) })),
