@@ -1,7 +1,7 @@
 /** The data of the row of a view that is open, next to its conversation. */
 import { monthOf, pickedIn, stepped } from "guri/ui";
 import { calendarRows } from "./filters.js";
-import { hitsOf, rowOf, textOf } from "./hits.js";
+import { hitsOf, rowOf, textOf, under } from "./hits.js";
 import { areaRows, lineRow, moveIn } from "./line.js";
 import { paint, wrap } from "./markdown.js";
 import { clean, fit } from "./text.js";
@@ -77,10 +77,16 @@ export function placeBeside(center, { left, width, line, redraw, write }) {
   };
 }
 
+/** @type {WeakMap<object, string>} the month that is seen for each written line, when it is not its own */
+const months = new WeakMap();
+
 /** The month of the time that is written, where a click chooses another day. */
-function monthRows(written, write, redraw) {
-  const [day, time] = pickedIn(written);
-  return calendarRows({ ...monthOf(day, { from: day }), pick: (one) => write(`${one} ${time}`), turn: (by) => write(stepped(`${day} ${time}`, "Month", by)) }, redraw);
+function monthRows(line, width, write, redraw) {
+  const [day, time] = pickedIn(line.text);
+  const shown = months.get(line) ?? day;
+  const turn = (by) => months.set(line, stepped(`${shown.slice(0, 8)}01`, "Month", by).slice(0, 10));
+  const rows = calendarRows({ ...monthOf(shown, { from: day }), at: day, pick: (one) => write(`${one} ${time}`), turn }, redraw);
+  return ["", ...rows].map((row) => under(row, width, { keeps: true, run() {} })); // a click between the days would leave the field
 }
 
 /**
@@ -103,7 +109,7 @@ function besideRows({ about, groups, actions, hides }, width, { chosen, run, lea
     ...acts.map((row) => rowOf(" ", ...row.flatMap((one, i) => [...(i ? ["  "] : []), one]))),
   ];
   const written = !asked ? [] : asked.long ? areaRows(line, room, Math.max(1, Math.min(AREA, height - 4))) : [lineRow(line, room, "")];
-  const month = asked?.time ? ["", ...monthRows(line.text, write, redraw)] : [];
+  const month = asked?.time ? monthRows(line, width, write, redraw) : [];
   const field = asked && [top.length + 1, top.length + 1 + written.length + (height > MONTH ? month.length : 0)];
   if (asked) top.push("", paint(36, ` ${asked.hint}`), ...written.map((row) => ` ${row}`), ...month);
   return { field, rows: [
