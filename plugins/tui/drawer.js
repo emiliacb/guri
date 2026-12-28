@@ -86,7 +86,7 @@ export function drawerRows(items, chosen, room, width, on) {
     }
     /** With the words that were looked for underlined. */
     const lit = (said) => marked(said, marks).map(([part, isMarked]) => isMarked ? `\x1b[4m${part}\x1b[24m` : part).join("");
-    const text = fit(fit(clean(title), column - 2) + "  " + clean(help), inner);
+    const text = fit(fit(clean(title), column - 2) + "  " + clean(help ?? ""), inner);
     const inside = at[0] === chosen || header ? paint(header ? 1 : 7, ` ${lit(text)} `) : ` ${lit(text.slice(0, column))}${paint(90, lit(text.slice(column)))} `;
     return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(at[0]), wheel: on.move, keeps: true });
   });
