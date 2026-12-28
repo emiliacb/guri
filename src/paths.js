@@ -15,6 +15,7 @@ import { unknownIn } from "./config.js";
 import { EMPTY, FIELDS } from "./db.js";
 import { ALONE, heardAlone } from "./alone.js";
 import { draftsPaths } from "./drafts.js";
+import { fullNameFor } from "./fullname.js";
 import { Fatal, cut, label, need } from "./guri.js";
 import { hostsPaths } from "./hosts.js";
 import { offersPaths } from "./offers.js";
@@ -37,6 +38,7 @@ import { stickersPaths } from "./stickers.js";
 import { peoplePaths } from "./people.js";
 import { chatsPaths } from "./chats.js";
 import { askedIn } from "./turns.js";
+import { userName } from "./who.js";
 
 const PAGE = 500; // messages in one answer
 const COMPACT = `Summarize this conversation, in the language it is in. The summary will replace the earlier messages, so include what is needed to go on: decisions, facts, what is pending, names of files, and who said what, where and when if it matters. If there is already an earlier summary, include what it says. Answer only with the summary, without using tools.`;
@@ -54,7 +56,7 @@ export function createPaths(guri) {
     const { work } = who;
     if (!work) throw new Error("write it in the channel, as a /command");
     needPerson(who);
-    if (!guri.pair(guri.channelPath(work.channel))) throw new Error(`/${name} only works in a private conversation. Write @${who.bot} alone to go to yours`);
+    if (!guri.pair(guri.channelPath(work.channel))) throw new Error(`/${name} only works in a private conversation. Write ${userName(who.bot)} alone to go to yours`);
     return work;
   };
 
@@ -68,7 +70,7 @@ export function createPaths(guri) {
   /** Whose channels these are: for a bot, the person behind the work, also when another bot gave it. */
   const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
   const actorOf = ({ tool, bot, person }) => tool ? bot : person;
-  const nameOf = (written) => String(written).replace(/^@/, "");
+  const nameOf = (written) => String(written).replace(/^@/, "").toLowerCase();
   /** The channel that was named, or the one of the turn. The person has to be in it. */
   const channelOf = (named, who) => guri.enter(who.tool ? reach(named, who) : named ?? who.channel ?? "", personOf(who));
   const show = (channel, person) => {
@@ -127,7 +129,7 @@ export function createPaths(guri) {
    * and the place are the ones of the sidebar, for everybody.
    * @returns {Member} how it is now
    */
-  function editAgent({ name, profile, picture, model, color, status, before }, who) {
+  function editAgent({ name, fullname, profile, picture, model, color, status, before }, who) {
     const { person, bot, tool } = who;
     const agent = guri.agent(nameOf(name));
     const hex = color && Bun.color(color, "hex");
@@ -142,7 +144,7 @@ export function createPaths(guri) {
     if ((profile !== undefined && agent.model) || model || (!tool && (status !== undefined || before !== undefined))) needAdmin(who, "change an agent");
 
     guri.checkModel(model);
-    guri.editRow("agents", agent.name, { ...(!tool && { status, before }), model: model || undefined, color: hex || undefined, picture: picture === "-" ? "" : picture, profile: profile === "-" ? "" : profile }, actorOf(who));
+    guri.editRow("agents", agent.name, { ...(!tool && { status, before }), fullname: fullNameFor(guri, fullname, agent, who), model: model || undefined, color: hex || undefined, picture: picture === "-" ? "" : picture, profile: profile === "-" ? "" : profile }, actorOf(who));
     if (profile !== undefined && agent.model && !tool && guri.can(who, "owner")) guri.people.accept(agent.name, person); // also if it is the same text
     guri.onChange();
     guri.onSettings();
@@ -331,11 +333,12 @@ export function createPaths(guri) {
         if (guri.agent(name)) throw new Fatal("that name already exists", 409);
         guri.saveAgent({ name, model: model || null, password: null, creator: actorOf(who) });
         editAgent({ name, profile }, who);
-        return `Created ${name}. Write @${name} alone to talk to it in private${model ? ", or subscribe it to a channel in the options of that channel" : ""}.`;
+        return `Created ${name}. Write ${userName(name)} alone to talk to it in private${model ? ", or subscribe it to a channel in the options of that channel" : ""}.`;
       },
     },
     "PATCH /agents/:name": {
-      by: "guest bot", as: "profile", params: ["name", "profile?", "picture?"], texts: ["profile"], help: "see the profile of an agent, or change it: who a person is, or the personality and the work of a bot. With - it is removed. The picture is the bytes of an image in base64, 4 MB at most, or - for the little animal: a bot changes its own, from a file of its machine or one that it made there, and the ones of the bots that it created",
+      by: "guest bot", as: "profile", params: ["name", "fullname?", "profile?", "picture?"], texts: ["fullname", "profile"], help: "change what an agent has: its full name, which people see instead of the name and is only of its person, or of a bot and then an admin changes it; its profile; and its picture, which is the bytes of an image in base64, 4 MB at most, or - for the little animal. An empty full name, or a profile with -, is removed",
+      tool: { params: ["name", "profile?", "picture?"], help: "see the profile of an agent, or change it: who a person is, or the personality and the work of a bot. With - it is removed. The picture is the bytes of an image in base64, 4 MB at most, or - for the little animal: a bot changes its own, from a file of its machine or one that it made there, and the ones of the bots that it created" },
       async run(changes, who) {
         const { picture } = changes;
         if (guri.people.isGuest(personOf(who)) && nameOf(changes.name) !== personOf(who)) throw new Fatal("a guest only sees and changes their own profile here", 403);
@@ -508,7 +511,7 @@ export function createPaths(guri) {
         if (guri.pair(path)) throw new Fatal("in a private conversation its agent gets everything", 400);
         if (who.tool && guri.isPrivate(path)) throw new Fatal("in a private channel only a person can choose what an agent gets, in its options", 403); // what the agent read could have asked for it
         guri.attention.setLevel(name, id, level ?? "mentions");
-        return `@${name} in ${path}: ${guri.attention.agentsIn(path)[name]}`;
+        return `${userName(name)} in ${path}: ${guri.attention.agentsIn(path)[name]}`;
       },
     },
     "GET /statuses": { by: "guest", help: "the statuses that a channel or an agent can have, in their order", run: () => guri.statuses() },

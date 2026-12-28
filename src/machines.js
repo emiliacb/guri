@@ -1,5 +1,6 @@
 /** What the machines of the agents do, in the words that every screen shows. It says "computer", for who never heard of machines. */
 import { when } from "./thread.js";
+import { userName } from "./who.js";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -13,17 +14,17 @@ export const NOT_HIDDEN = "The keys are not hidden from the agents here: ";
 /** The text of a machine that was made again, which can also say that the keys are not hidden. */
 export const both = (gone, note) => [gone, note].filter(Boolean).join(". ") || undefined;
 
-/** The sentence of a machine, which `Machine` in rows.js describes. The one that starts has its seconds. */
-export function machineText({ bot, state, at = Date.now(), text, again }) {
+/** The sentence of a machine, which `Machine` in rows.js describes, with the name that is shown of its agent in `called`. The one that starts has its seconds. */
+export function machineText({ bot, called, state, at = Date.now(), text, again }) {
   const now = Date.now();
   const why = text ? `: ${text}` : "";
-  if (state === "asleep") return `The computer of ${bot} is asleep. It wakes up when it has to run something`;
+  if (state === "asleep") return `The computer of ${called} is asleep. It wakes up when it has to run something`;
   const hidden = text?.indexOf(NOT_HIDDEN) ?? -1;
-  if (state === "on" && hidden === 0) return `The keys are not hidden from the agents in the computer of ${bot}: ${text.slice(NOT_HIDDEN.length)}`;
-  if (state === "on" && hidden > 0) return `The computer of ${bot} is new: ${text.slice(0, hidden)}The keys are not hidden from the agents in it: ${text.slice(hidden + NOT_HIDDEN.length)}`;
-  if (state === "on") return `The computer of ${bot} is new${why}`;
-  if (state === "failed") return `The computer of ${bot} did not start${why}${again ? `. Write to @${bot} again ${again > now ? `in ${inTime(again - now)}` : "now"}` : ""}`;
-  const doing = state === "waking" ? `Waking up the computer of ${bot}` : `Starting the computer of ${bot} for this channel`;
+  if (state === "on" && hidden === 0) return `The keys are not hidden from the agents in the computer of ${called}: ${text.slice(NOT_HIDDEN.length)}`;
+  if (state === "on" && hidden > 0) return `The computer of ${called} is new: ${text.slice(0, hidden)}The keys are not hidden from the agents in it: ${text.slice(hidden + NOT_HIDDEN.length)}`;
+  if (state === "on") return `The computer of ${called} is new${why}`;
+  if (state === "failed") return `The computer of ${called} did not start${why}${again ? `. Write to ${userName(bot)} again ${again > now ? `in ${inTime(again - now)}` : "now"}` : ""}`;
+  const doing = state === "waking" ? `Waking up the computer of ${called}` : `Starting the computer of ${called} for this channel`;
   return doing + why + (again > now ? `. It tries again in ${inTime(again - now)}` : ` · ${Math.max(0, Math.floor((now - at) / 1_000))}s`);
 }
 
@@ -48,7 +49,7 @@ export function machineLines(machines) {
   const lines = ORDER.flatMap((state) => machines.filter((one) => one.state === state && (state !== "on" || one.text)))
     .map((one) => ({ text: machineText(one), state: one.state, moves: one.state === "starting" || one.state === "waking" || one.again > Date.now() }));
   const asleep = machines.filter(({ state }) => state === "asleep");
-  const names = asleep.map(({ bot }) => bot);
+  const names = asleep.map(({ called }) => called);
   const text = names.length > 1 ? `The computers of ${names.slice(0, -1).join(", ")} and ${names.at(-1)} are asleep. Each one wakes up when it has to run something` : asleep.map(machineText).join();
   return text ? [...lines, { text, state: "asleep", moves: false }] : lines;
 }

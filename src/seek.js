@@ -5,12 +5,17 @@ import { OPERATORS, VALUES, lastWord, operatorOf, parseQuery, takeOperators, tex
 import { bare, byLevel, isPath, whole } from "./places.js";
 import { when } from "./thread.js";
 import { titleOf, viewOf } from "./view.js";
+import { fullnameOf, shownName, shownPlace, userName } from "./who.js";
 
 /** What the place of the next message says while there is none. */
 export const NOWHERE = "Choose a place";
 
 /** The only row of a list where nothing fits, so its box does not close. */
 export const NOBODY = { id: "nothing", title: "Nothing has that name", help: "", header: true };
+
+/** A place as it is found: a private conversation by the user name of who it is with. */
+const foundAs = (place) => place.startsWith("@") ? userName(place) : place;
+const storedAs = (place) => place.startsWith("@") ? place.toLowerCase() : place;
 
 /** The first choice is not one that only writes an operator, unless there is nothing else. */
 const firstOf = (items) => {
@@ -47,11 +52,13 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   const placesFor = (stays) => stays ? known().filter(({ name }) => viewOf(app.views(), name)?.kind !== "pages") : known();
 
   const stateOf = ({ id, progress }) => (progress && partOf(progress, app.me()?.name)) ?? (app.work(id) ? "working" : undefined);
-  /** A page says in which one it is, because two can have the same title. */
+  const fullnameIn = (place) => place.startsWith("@") ? fullnameOf(app, storedAs(place).slice(1)) : "";
+  const saysFullname = (place, word) => !word.startsWith("#") && bare(fullnameIn(place)).includes(word.replace(/^@/, ""));
+  /** A page says in which one it is, because two can have the same title, and somebody their full name. */
   function itemOf(place) {
     const title = titleOf(app.views(), place.name);
     const above = place.name.split("/").slice(0, -1).join("/");
-    return { id: place.id, title, icon: title === place.name ? undefined : viewOf(app.views(), place.name).icon, help: PARTS[stateOf(place)] ?? (above && title !== place.name ? titleOf(app.views(), above) : "") };
+    return { id: place.id, title: title === place.name ? foundAs(title) : title, icon: title === place.name ? undefined : viewOf(app.views(), place.name).icon, help: [fullnameIn(place.name), PARTS[stateOf(place)] ?? (above && title !== place.name ? titleOf(app.views(), above) : "")].filter(Boolean).join(" · ") };
   }
   /** What needs the person goes first, and then what works now, but not the one that is open already. */
   const urgency = (place) => place.id === here() ? 2 : { needs: 0, working: 1 }[stateOf(place)] ?? 2;
@@ -70,7 +77,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   /** One that the gateway found: a message, or a channel with something of a plugin. */
   const foundItem = ({ channel, message, title, where, text, at }, marks) => ({
     id: `found ${message ?? `in ${channel}`}`, title, marks, icon: message ? "message" : viewOf(app.views(), app.placeName(channel))?.icon ?? "hash",
-    help: [message && app.titleOf(channel), where, at && when(at), text].filter(Boolean).join(" · "), run: () => message ? find({ id: message, channel }) : go(channel),
+    help: [message && shownPlace(app, app.placeName(channel)), message ? shownName(app, where, at) : where, at && when(at), text].filter(Boolean).join(" · "), run: () => message ? find({ id: message, channel }) : go(channel),
   });
 
   /** Asks the gateway while something is written, one question at a time. What is on the screen stays until the next answer. */
@@ -92,15 +99,15 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   }
 
   /** The values that are offered for an operator. */
-  const valuesOf = (name) => name === "from" ? app.agents().map((one) => `@${one.name}`)
-    : name === "in" ? [...app.views().flatMap((view) => view.in ?? []), ...placesFor(true).map((place) => place.name)] : VALUES[name];
+  const valuesOf = (name) => name === "from" ? app.agents().map((one) => userName(one.name))
+    : name === "in" ? [...app.views().flatMap((view) => view.in ?? []), ...placesFor(true).map((place) => foundAs(place.name))] : VALUES[name];
   /** The values of the operator that is being written. */
   function valueItems(text) {
     const { name, value } = operatorOf(lastWord(text)) ?? {};
     if (!name) return [];
     const word = bare(value).replace(/^[@#]/, "");
-    const fit = valuesOf(name).filter((one) => bare(one).includes(word)).sort((a, b) => bare(b).replace(/^[@#]/, "").startsWith(word) - bare(a).replace(/^[@#]/, "").startsWith(word));
-    return fit.map((one) => ({ id: `operator ${name}:${one}`, title: textOf({ name, value: one }), help: OPERATORS[name], icon: "search", piece: { name, value: one } }));
+    const fit = valuesOf(name).filter((one) => bare(one).includes(word) || saysFullname(one, word)).sort((a, b) => bare(b).replace(/^[@#]/, "").startsWith(word) - bare(a).replace(/^[@#]/, "").startsWith(word));
+    return fit.map((one) => ({ id: `operator ${name}:${one}`, title: textOf({ name, value: one }), help: fullnameIn(one) || OPERATORS[name], icon: "search", piece: { name, value: one } }));
   }
   /** The operators whose name is being written, or all of them while nothing is. */
   function nameItems(text, but = []) {
@@ -126,11 +133,11 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const words = nameOf(parseQuery(text).words);
     const found = foundItems();
     const name = view ? words : words && whole(words);
-    const full = !view && name && (/^[@#]/.test(name) ? name : `#${name}`);
+    const full = !view && name && (/^[@#]/.test(name) ? storedAs(name) : `#${name}`);
     const exists = view ? found.some(({ title, header }) => !header && bare(title) === bare(name)) : known().some((one) => one.name === full);
     const created = !app.can("member") || !name || values.length || exists || !(view ? isPath(name.toLowerCase()) : canBeMade(full)) ? []
       : view ? [{ id: `create page ${name}`, title: `Create ${name}`, help: "", icon: "plus", run: () => app.call(`${view.path.replace("GET", "POST")}/pages`, { name }).then(({ join }) => go(join)).catch(({ message }) => { state.notice = message; }).finally(redraw) }]
-        : [{ place: full, title: `Create ${full}`, help: "" }];
+        : [{ place: full, title: `Create ${foundAs(full)}`, help: "" }];
     return [...group("Filters", "filters", values), ...names, ...found, ...(values.length ? [] : nothing()), ...created];
   }
 
@@ -152,11 +159,11 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     if (!name) return [...operators, ...places.toSorted((a, b) => urgency(a) - urgency(b)).map(itemOf)];
 
     const word = bare(name);
-    const full = /^[@#]/.test(name) ? name : `#${name}`;
-    const rank = (title) => title === full || title === `@${name}` ? 0 : bare(title).startsWith(word) || bare(title).slice(1).startsWith(word) ? 1 : 2;
-    const found = places.filter((one) => bare(one.name).includes(word)).sort((a, b) => rank(a.name) - rank(b.name) || isEnded(a) - isEnded(b) || byLevel(a.name, b.name));
+    const full = /^[@#]/.test(name) ? storedAs(name) : `#${name}`;
+    const rank = (title) => title === full || title === `@${name.toLowerCase()}` ? 0 : bare(title).startsWith(word) || bare(title).slice(1).startsWith(word) ? 1 : 2;
+    const found = places.filter((one) => bare(one.name).includes(word) || saysFullname(one.name, word)).sort((a, b) => rank(a.name) - rank(b.name) || isEnded(a) - isEnded(b) || byLevel(a.name, b.name));
     const isNew = app.can("member") && !known().some((one) => !rank(one.name)) && canBeMade(full);
-    const created = isNew ? [{ place: full, title: `Create ${full}`, help: "" }] : [];
+    const created = isNew ? [{ place: full, title: `Create ${foundAs(full)}`, help: "" }] : [];
     if (over) return upward(found, created);
     if (!queryOf(seeking)) return [...found.map(itemOf), ...operators, ...created];
     const kinds = Map.groupBy(found.filter((one) => viewOf(app.views(), one.name)?.kind !== "pages"), kindOf); // the plugin of the pages finds them, with what they say
@@ -197,7 +204,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     openInside(id) {
       const above = app.placeName(id);
       const inside = known().filter(({ name }) => name !== above && isWithin(name, above) && viewOf(app.views(), name)?.kind !== "pages").map((place) => ({ ...itemOf(place), title: place.name.slice(above.length + 1), run: () => go(place.id) }));
-      openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(nameOf(text))))), { heading: `Search in ${above}`, hint: "the name of a subchannel" });
+      openList((text) => inside.filter(({ title }) => bare(title).includes(bare(whole(nameOf(text))))), { heading: `Search in ${shownPlace(app, above)}`, hint: "the name of a subchannel" });
     },
     /**
      * @param {string} [given] what is already written, like #trips/. A page writes nothing, because it is read by its title
@@ -205,7 +212,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
      */
     open(given, { stays, missing, pieces = [] } = {}) {
       const over = given === undefined ? "place" : undefined; // from the name over the field, which is what is written in
-      const start = given ?? (app.titleOf(here()) === app.placeName(here()) ? app.placeName(here()) : "");
+      const start = given ?? (storedAs(app.titleOf(here())) === app.placeName(here()) ? app.titleOf(here()) : "");
       begin({ start, text: start, stays, over, missing, pieces, ...(missing ? { heading: "A channel is missing", hint: NOWHERE } : { hint: "channel or @agent" }) });
       seeking.chosen = best();
       if (pieces.length) seeking.asking = ask(seeking);

@@ -9,7 +9,7 @@ test("a message is only seen as waiting if its agent is busy, or if nobody reads
   const works = {};
   const said = [];
   const ended = [];
-  const app = { state: { channel: 1 }, places: () => places, placeName: nameOf, titleOf: nameOf, messages: () => said, work: (id) => works[id] };
+  const app = { state: { channel: 1 }, agents: () => [], views: () => [], places: () => places, placeName: nameOf, titleOf: nameOf, messages: () => said, work: (id) => works[id] };
   const work = createWork(app, () => {}, (bot, { name }) => ended.push(`${bot} in ${name}`));
   const add = (id, text) => said.push({ id, channel: 1, waiting: true, content: { text } });
   const queued = () => work.queued(1).map(({ id }) => id);

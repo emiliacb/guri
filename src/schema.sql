@@ -79,6 +79,8 @@ CREATE TABLE IF NOT EXISTS agents (
   -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of
   -- the channel, and the start of the ones of the other people there.
   profile TEXT,
+  -- What the screens show instead of the name, like Emilia Cabral, as fullname.js lets it be. Two can have the same. NULL to show the name.
+  fullname TEXT,
   -- Of the name on the screen, as #rrggbb. NULL for the usual one.
   color TEXT,
   -- The file of the folder of the images with the picture that was chosen, as pictures.js writes it. NULL for the little animal.

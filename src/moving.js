@@ -1,5 +1,6 @@
 /** Where the rows of a sidebar go when they are moved: among the ones of their level, or to the favorites and out of them. The browser loads this file too. */
-import { byId, titleOf } from "./view.js";
+import { byId } from "./view.js";
+import { shownPlace } from "./who.js";
 
 const isDirect = ({ name }) => name.startsWith("@");
 const siblings = (rows, row) => rows.filter((one) => row.apart ? one.apart === row.apart : !one.apart && !one.part && !one.view && !one.does && !one.header && one.parent === row.parent && isDirect(one) === isDirect(row));
@@ -18,7 +19,7 @@ export function createMoving({ app, parts, edit, told, channels }) {
 
   const favorites = () => app.me().sidebars?.favorites ?? [];
   const after = (channel) => favorites()[favorites().indexOf(channel) + 1] ?? null;
-  const sayOf = (channel) => titleOf(app.views(), byId(app.places(), channel)?.name ?? String(channel));
+  const sayOf = (channel) => shownPlace(app, byId(app.places(), channel)?.name ?? String(channel));
   const add = (channel, before) => edit("PATCH /sidebars", { favorite: channel, before: before === null ? null : String(before) });
   const remove = (channel) => edit("PATCH /channels/:channel", { channel, favorite: false });
 

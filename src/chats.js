@@ -13,6 +13,7 @@ import { Fatal, SAVED, opens } from "./db.js";
 import { stateKey } from "./guri.js";
 import { AWAY, isPutAway, lastMove, moveOf, peoplesState } from "./people-chats.js";
 import { askedIn, decide, isCommand } from "./turns.js";
+import { shownName } from "./who.js";
 
 const CHECK_MS = 60_000; // the longest timer: one does not count while the computer sleeps
 const AGAIN = "Try again";
@@ -149,10 +150,10 @@ export function createChats(guri) {
     const host = guri.hosts.label(guri.hosts.ofMessage(lastAsk(chat)));
     const on = guri.pair(opening.path)?.find(({ model }) => !model)?.name;
     const row = (state, step, since, more) => ({ agent, by: opening.author, ...(state === "needs" && { on }), from, state, column: COLUMN[state], step, host, since, waits: [], ...more });
-    if (isArchived(chat)) return row("archived", guri.agent(archived.by)?.model ? `by ${archived.by}` : "", archived.at, { result: archived.as === "done" ? lastWord(chat)?.content.end?.done ?? "" : undefined });
+    if (isArchived(chat)) return row("archived", guri.agent(archived.by)?.model ? `by ${shownName(guri, archived.by)}` : "", archived.at, { result: archived.as === "done" ? lastWord(chat)?.content.end?.done ?? "" : undefined });
 
     const stop = stopOf(chat);
-    if (stop) return row("stopped", `Stopped by ${stop.content.by}${behind(channel)}`, stop.at);
+    if (stop) return row("stopped", `Stopped by ${shownName(guri, stop.content.by)}${behind(channel)}`, stop.at);
     const state = guri.stateOf(agent, channel);
     const work = next(state);
     const key = stateKey(agent, channel);

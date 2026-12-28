@@ -93,21 +93,21 @@ test("a gateway that opens asks for them, and a plugin that fails does not stop 
 
 test("the words of what a machine does", () => {
   const now = Date.now();
-  const texts = (...machines) => machineLines(machines).map(({ text }) => text);
-  const starting = { bot: "claude", state: "starting", at: now - 12_100 };
-  expect(machineText(starting)).toBe("Starting the computer of claude for this channel · 12s");
-  expect(machineText({ ...starting, state: "waking", at: now + 9_000 })).toBe("Waking up the computer of claude · 0s"); // the clock of the gateway can be ahead
-  expect(machineText({ ...starting, text: "too many", again: now + 41_500 })).toBe("Starting the computer of claude for this channel: too many. It tries again in 42s");
-  expect(machineText({ ...starting, state: "failed", text: "no key" })).toBe("The computer of claude did not start: no key");
-  expect(machineText({ ...starting, state: "failed", text: "too many", again: now + 3_500_000 })).toBe("The computer of claude did not start: too many. Write to @claude again in 59 min");
-  expect(machineText({ ...starting, state: "failed", text: "too many", again: now - 1 })).toBe("The computer of claude did not start: too many. Write to @claude again now");
-  expect(loadingText({ type: "step", machine: starting }, 3_000)).toEndWith(" Starting the computer of claude for this channel · 12s · Esc stops it");
+  const texts = (...machines) => machineLines(machines.map((one) => ({ called: one.bot, ...one }))).map(({ text }) => text);
+  const starting = { bot: "claude", called: "Claude the Second", state: "starting", at: now - 12_100 };
+  expect(machineText(starting)).toBe("Starting the computer of Claude the Second for this channel · 12s");
+  expect(machineText({ ...starting, state: "waking", at: now + 9_000 })).toBe("Waking up the computer of Claude the Second · 0s"); // the clock of the gateway can be ahead
+  expect(machineText({ ...starting, text: "too many", again: now + 41_500 })).toBe("Starting the computer of Claude the Second for this channel: too many. It tries again in 42s");
+  expect(machineText({ ...starting, state: "failed", text: "no key" })).toBe("The computer of Claude the Second did not start: no key");
+  expect(machineText({ ...starting, state: "failed", text: "too many", again: now + 3_500_000 })).toBe("The computer of Claude the Second did not start: too many. Write to @Claude again in 59 min");
+  expect(machineText({ ...starting, state: "failed", text: "too many", again: now - 1 })).toBe("The computer of Claude the Second did not start: too many. Write to @Claude again now");
+  expect(loadingText({ type: "step", machine: starting }, 3_000)).toEndWith(" Starting the computer of Claude the Second for this channel · 12s · Esc stops it");
   expect(loadingText({ type: "step" }, 3_000)).toEndWith(" thinking 3s · Esc stops it");
 
   expect(texts({ bot: "claude", state: "on" })).toEqual([]);
   expect(texts({ bot: "claude", state: "on", text: "its files are gone" })).toEqual(["The computer of claude is new: its files are gone"]);
   expect(texts({ bot: "claude", state: "on", text: both("its files are gone", `${NOT_HIDDEN}no nono`) })).toEqual(["The computer of claude is new: its files are gone. The keys are not hidden from the agents in it: no nono"]);
   expect(texts({ bot: "claude", state: "asleep" })).toEqual(["The computer of claude is asleep. It wakes up when it has to run something"]);
-  expect(machineLines([{ bot: "a", state: "asleep" }, { ...starting, bot: "b" }, { bot: "c", state: "asleep" }]).map(({ text, moves }) => [text, moves])).toEqual([
+  expect(machineLines([{ called: "a", state: "asleep" }, { ...starting, called: "b" }, { called: "c", state: "asleep" }]).map(({ text, moves }) => [text, moves])).toEqual([
     ["Starting the computer of b for this channel · 12s", true], ["The computers of a and c are asleep. Each one wakes up when it has to run something", false]]);
 });

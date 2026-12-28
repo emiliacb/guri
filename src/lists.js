@@ -1,7 +1,8 @@
 /** What each part of the sidebars shows, as rows. What is done with them is in sidebar.js. The browser loads this file too. */
 import { changed, frontOf } from "./arrangement.js";
 import { pageRows, pagesOut } from "./pages.js";
-import { byId, channelIn, titleOf, viewOf } from "./view.js";
+import { byId, channelIn, viewOf } from "./view.js";
+import { shownPlace } from "./who.js";
 
 export const headOf = (id) => `part ${id}`;
 /** Whether a row says that it has something new. A chat with an agent says it by its state, and the rest by the messages that nobody read, also in what it hides. */
@@ -35,7 +36,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
       const view = viewOf(app.views(), place.name);
       const isFirst = place.name === `#${view?.channel}`;
       const id = `favorite ${place.id}`;
-      const row = { ...place, id, channel: place.id, apart: "favorite", ...(view && { icon: view.icon ?? "" }), title: titleOf(app.views(), place.name), unseen: app.unseen(place.id), says: "opens it", does: () => go(place.id), ...(isFirst && { link: view.path }) };
+      const row = { ...place, id, channel: place.id, apart: "favorite", ...(view && { icon: view.icon ?? "" }), title: shownPlace(app, place.name), unseen: app.unseen(place.id), says: "opens it", does: () => go(place.id), ...(isFirst && { link: view.path }) };
       const naming = isFirst && view.kind === "pages" && pages?.naming();
       return [row, ...(naming ? pageRows(app, { top: id, pages: app.view(view.path).pages ?? [], naming }) : [])]; // a wiki that is only here has no other place for the name of a page
     });

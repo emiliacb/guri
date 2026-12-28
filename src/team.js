@@ -2,6 +2,7 @@
 import { OF_AGENTS } from "./config.js";
 import { isOver } from "./roles.js";
 import { action, change, choice, colorChoices, colorHelp, ending, list, ownNote, picture, text, withNow, write } from "./setting.js";
+import { shownName, userName } from "./who.js";
 
 const ALONE = "what only they could open stays closed until they use their recovery code, and without one it is lost";
 const ROLE_HELP = { admin: "Does what a member does, changes the agents, the plugins and the settings of guri, and invites others", member: "Talks with the agents in private, creates channels and has agents run commands", guest: "Only talks in the channels where you add them, and no agent runs a command for them" };
@@ -16,7 +17,7 @@ const seesRole = (guri, who, name) => name === who.person || guri.can(who, "admi
 
 export function team(guri, who) {
   const [people, agents] = [false, true].map((isAgent) => guri.agents().filter(({ model }) => Boolean(model) === isAgent));
-  const rowsOf = (all, helpOf) => all.map((one) => ({ name: one.name, title: `@${one.name}`, help: helpOf(one), color: one.color ?? undefined, to: `@${one.name}` }));
+  const rowsOf = (all, helpOf) => all.map((one) => ({ name: one.name, title: shownName(guri, one.name), help: [one.fullname && userName(one.name), helpOf(one)].filter(Boolean).join(" · "), color: one.color ?? undefined, to: `@${one.name}` }));
   const roles = rolesFor(guri, who.person).map((one) => ({ ...one, help: one.value === "guest" ? ROLE_HELP.guest : `${ROLE_HELP[one.value]}. Invite only who you trust to run commands` }));
   return [
     { options: [list("agents", "Agents", rowsOf(agents, ({ model }) => model))] },
@@ -49,6 +50,7 @@ async function agentGroups(guri, who, { name, added }) {
   return [
     { options: [
       pictureOf(`agent.${name}`, agent, canChange || creator === who.person),
+      canChange ? write(`agent.${name}.fullname`, "Full name", `What people see as its name. Without one they see ${name}, and ${userName(name)} still mentions it`, { kind: "line", value: agent.fullname ?? "", change: to("fullname") }) : agent.fullname && text(`agent.${name}.fullname`, "Full name", "Only an admin changes it", { value: agent.fullname }),
       canChange ? choice(`agent.${name}.model`, "Model", "The one that answers, for everybody", { value: model, choices: withNow(models, model, `${model}, which is not there now`), change: to("model") }) : text(`agent.${name}.model`, "Model", "Only an admin changes it", { value: model }),
       text(`agent.${name}.color`, "Color", "Each agent chooses its own: ask it for another one", { value: colorOf(color) }),
       canChange ? write(`agent.${name}.profile`, "Profile", "Its personality, what it is for and how it works", { kind: "long", value: profile ?? "", note, change: to("profile") }) : text(`agent.${name}.profile`, "Profile", "Only an admin changes it", { kind: "long", value: profile ?? "It has none", note }),
@@ -86,17 +88,17 @@ function personGroups(guri, who, { name }) {
     ] },
     { title: "Channels", options: [
       free.length && action(`person.${name}.add`, "Add to a channel", "And to the ones inside it. They read all that was written there", { label: "Add", fields: [{ name: "channel", title: "The channel", type: "choice", value: free[0].value, choices: free }], change: change("PUT /channels/:channel/members/:name", { name }) }),
-      ...inside.filter(({ path }) => !inside.some((one) => path.startsWith(`${one.path}/`))).map(({ id, path }) => ending(`person.${name}.out.${id}`, `#${path}`, "They read and write in it", "Take out", `@${name} does not see #${path} anymore`, change("DELETE /channels/:channel/members/:name", { name, channel: id }))),
+      ...inside.filter(({ path }) => !inside.some((one) => path.startsWith(`${one.path}/`))).map(({ id, path }) => ending(`person.${name}.out.${id}`, `#${path}`, "They read and write in it", "Take out", `${shownName(guri, name)} does not see #${path} anymore`, change("DELETE /channels/:channel/members/:name", { name, channel: id }))),
     ] },
     { title: "Access", options: canChange ? [
       (me === guri.owner() || (!password && !salt)) && action(`person.${name}.invite`, password ? "Give a new password" : "Invite again", password ? "For who lost theirs. With it they lose the accounts that they connected, and their computers are disconnected" : "What they wrote is still there", { label: "Get a link", confirm: role === "guest" ? undefined : [RISK, lostBy(guri)].filter(Boolean).join(". "), change: inviting({ name }) }),
-      password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore, and what the agents do for them stops. What they wrote stays", "Remove", `@${name} loses their access now: their screens close, their computers are disconnected, and what they write from other services does not arrive. Only another invitation of the owner gives it back${guri.sealed ? `, and ${ALONE}` : ""}. Invited again, they do not get back their private conversations or what they added`, change("DELETE /agents/:name/password", { name })),
+      password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore, and what the agents do for them stops. What they wrote stays", "Remove", `${shownName(guri, name)} loses their access now: their screens close, their computers are disconnected, and what they write from other services does not arrive. Only another invitation of the owner gives it back${guri.sealed ? `, and ${ALONE}` : ""}. Invited again, they do not get back their private conversations or what they added`, change("DELETE /agents/:name/password", { name })),
     ] : [] },
   ];
 }
 
 /** The view of each one, which a row of the team goes to. */
 export const memberSections = (guri, who, added) => guri.agents().map(({ name, model }) => ({
-  name: `@${name}`, title: `@${name}`, help: model ? "An agent" : "A person", under: "team", by: "member",
+  name: `@${name}`, title: shownName(guri, name), help: `${userName(name)} · ${model ? "An agent" : "A person"}`, under: "team", by: "member",
   groups: () => (model ? agentGroups : personGroups)(guri, who, { name, added }),
 }));

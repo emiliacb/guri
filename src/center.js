@@ -13,6 +13,7 @@ import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
 import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, placeIn } from "./links.js";
 import { offerOf, threadOf, when } from "./thread.js";
 import { byId, channelIn, givenBy, line, pageOf, readView, viewOf } from "./view.js";
+import { shownName, userName, withNames } from "./who.js";
 
 const EMPTY = {
   list: "Nothing here yet. Ask an agent for it in any conversation.",
@@ -29,9 +30,9 @@ const TEXT = "text"; // the stop of what a page says
 export const MODES = [{ name: "source", title: "Source" }, { name: "live", title: "Live preview" }, { name: "preview", title: "Preview" }];
 
 /** What is said below the text of a page: who edited it last, and who verified it after. */
-function aboutOf({ changed, verified }) {
+function aboutOf(app, { changed, verified }) {
   if (!changed) return "";
-  const [edited, checked] = [changed, verified].map((one) => one && `by ${one.by}, ${when(one.at)}`);
+  const [edited, checked] = [changed, verified].map((one) => one && `by ${shownName(app, one.by, one.at)}, ${when(one.at)}`);
   const isSame = verified?.at === changed.at && verified.by === changed.by;
   return [isSame ? `Edited and verified ${checked}` : `Edited ${edited}`, !isSame && checked && `Verified ${checked}`, verified?.until < Date.now() && "Verification expired"].filter(Boolean).join(" · ");
 }
@@ -68,7 +69,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   let moving; // the same for one that was left there, until the board says it. With `was`, the columns from before
   let found = 0; // how many times a message was looked for
   let wanted; // the heading of a link that was followed, until its page is there
-  const filtering = createFiltering({ state, edit, redraw });
+  const filtering = createFiltering({ app, edit, redraw });
   const unfolded = new Set(); // the changes that say what there was before
 
   const covers = () => Boolean(state.center);
@@ -146,7 +147,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   function logShown(place) {
     const { log, error } = changes.of(place) ?? {};
     const now = place.now ?? byId(app.messages(state.channel), place.message)?.content.text;
-    const rows = changesOf(log ?? [], now, place.restore && withoutIds).map((one) => ({ ...one, open: unfolded.has(one.id), restores: Boolean(unfolded.has(one.id) && place.restore && one.before) }));
+    const rows = changesOf(log ?? [], now, place.restore && withoutIds, (name, at) => shownName(app, name, at)).map((one) => ({ ...one, open: unfolded.has(one.id), restores: Boolean(unfolded.has(one.id) && place.restore && one.before) }));
     return { kind: "log", title: place.title, rows, note: error || (!log ? "…" : rows.length ? "" : "Nothing was changed yet."), failed: Boolean(error) };
   }
 
@@ -165,11 +166,12 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   }
 
   function profileShown(name) {
+    const called = shownName(app, name);
     const { model, profile, picture, unaccepted } = app.agents().find((one) => one.name === name) ?? {};
-    const empty = model ? `Nothing is said about ${name} yet. Ask an agent to write it.` : name === state.person ? "Nothing is said about you yet. Write it in your settings, in Profile." : `Nothing is said about ${name} yet.`;
+    const empty = model ? `Nothing is said about ${called} yet. Ask an agent to write it.` : name === state.person ? "Nothing is said about you yet. Write it in your settings, in Profile." : `Nothing is said about ${called} yet.`;
     const does = model || name === state.person ? [{ id: "picture", title: "Change picture" }, ...(picture ? [{ id: "animal", title: "Use the little animal" }] : [])] : [];
     const doing = doingOf(app.places(), name, state.person);
-    return { kind: "profile", title: `Profile of ${name}`, name, role: model ? `Agent · ${model}` : "Person", about: `${unaccepted ? "It does not run on the computer of the gateway until the owner accepts this profile, in Team of the settings.\n\n" : ""}${profile || empty}`, does, doing, idle: doing.length ? "" : "No open chats that you can see", note: "" };
+    return { kind: "profile", title: `Profile of ${called}`, name, called, role: [userName(name), model ? `Agent · ${model}` : "Person"].join(" · "), about: `${unaccepted ? "It does not run on the computer of the gateway until the owner accepts this profile, in Team of the settings.\n\n" : ""}${profile || empty}`, does, doing, idle: doing.length ? "" : "No open chats that you can see", note: "" };
   }
 
   /** @param {string} [data] the bytes of an image, in base64. Without them it is the little animal again */
@@ -200,7 +202,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   /** All the cards of a board in their order, and the ones that its filters leave, with the held one in its place. */
   function boardOf({ columns, filters }) {
     const chosen = filters && filtering.read(filters);
-    const all = placed(columns).map((column) => ({ ...column, cards: chosen ? sorted(column.cards, chosen) : column.cards }));
+    const all = placed(columns).map((column) => ({ ...column, cards: (chosen ? sorted(column.cards, chosen) : column.cards).map((card) => ({ ...card, text: withNames(app, card.text), note: withNames(app, card.note) })) }));
     const seen = chosen ? all.map((column) => ({ ...column, cards: seenOf(column.cards, chosen) })) : all;
     const card = held?.at !== undefined && byId(seen[held.to].cards, held.id);
     return { all, seen: card ? seen.with(held.to, { ...seen[held.to], cards: seen[held.to].cards.filter((one) => one !== card).toSpliced(held.at, 0, card) }) : seen };
@@ -253,7 +255,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
       const text = textOf(path, page);
       const half = state.half?.[text.id];
       const outline = outlineOf(half?.written ?? text.content.text);
-      return [{ pages, page: { ...page, ...(half && !showsHalf && { body: { ...page.body, text: half.written } }), about: aboutOf(page), isUnsaved: Boolean(half), mode: modeOf(page), writes: writesOf(page), text, outline, chats } }, page.body.text.length];
+      return [{ pages, page: { ...page, ...(half && !showsHalf && { body: { ...page.body, text: half.written } }), about: aboutOf(app, page), isUnsaved: Boolean(half), mode: modeOf(page), writes: writesOf(page), text, outline, chats } }, page.body.text.length];
     },
   };
 
@@ -312,7 +314,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
 
   /** What a page said before is its text again, as one more change of it. */
   const restore = (page, text) => saveText(app, page, text, page.edited.versions).then((theirs) => {
-    if (theirs) state.notice = `${theirs.edited.author} changed it before you. Look at the page, and open its changes again`;
+    if (theirs) state.notice = `${shownName(app, theirs.edited.author)} changed it before you. Look at the page, and open its changes again`;
     state.center = undefined;
   }, ({ message }) => { state.notice = message; }).finally(redraw);
 
@@ -347,7 +349,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
     !(message.content.system && !message.person) && { title: "shows who wrote it", key: "p", run: () => openProfile(message.author) },
     ...linksOf(message).slice(0, 1).map(({ to }) => ({ title: `goes to ${to}`, key: "l", run: () => follow(to) })),
-    message.edited && { title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) },
+    message.edited && { title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.called} wrote` }) },
   ].filter(Boolean) });
   const stop = (id, title, run, more) => ({ id, ...more, does: [{ title, run }] });
   const codeStops = (text, of) => picksCodes ? codesOf(parseMarkdown(text)).map((code, i) => ({ id: `code ${of} ${i}`, does: [{ title: "copies it", name: "Copy", key: "c", run: () => copy(copiedCode(code.text)) }] })) : [];
