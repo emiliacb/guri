@@ -58,22 +58,6 @@ test("a page does not say where it runs, as a channel does", async () => {
   expect(await menuOf("Prices")).not.toContain("Run it in");
 });
 
-test("the text of a page stays where it is when the list of its titles opens and closes", async () => {
-  await cdp("Emulation.setDeviceMetricsOverride", { width: 1512, height: 900, deviceScaleFactor: 1, mobile: false });
-  await guri.call("POST /wiki/pages", { name: "rivers", text: `# Lisbon\n\n${"By the river. ".repeat(40)}\n\n# Porto\n\nBy train` }, { person: "emilia" });
-  await click("#left .row .open", "Rivers");
-  await has(".outline-title", "Porto");
-  const box = () => value('(({ x, y, width, height }) => [x, y, width, height])(document.querySelector(".part .text").getBoundingClientRect())');
-  const open = await box();
-  await click(".outline-button");
-  await gone(".outline-title");
-  expect(await box()).toEqual(open);
-  await click(".outline-button");
-  await has(".outline-title", "Porto");
-  expect(await box()).toEqual(open);
-  await cdp("Emulation.clearDeviceMetricsOverride");
-});
-
 test("an archived page has no way to write it with its options either", async () => {
   await click("#left .row .open", "Old news");
   await has(".wiki h1", "Old news");

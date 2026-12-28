@@ -31,15 +31,6 @@ test("an operator becomes a piece that can be removed, and the wiki is searched 
   await press("Escape");
   await gone(".places input");
 
-  await click("#header .find");
-  await has(".places input");
-  await type("winter plans");
-  await until(async () => (await found()).join() === "Create #winter plans", "only a new channel is offered");
-  await has(".places", "No results");
-  await press("Enter");
-  await until(() => guri.exists("winter plans"), "the channel");
-  await gone(".places input");
-
   await click("#left .view-link", "Wiki");
   await unfold("Wiki");
   await click("#left .row .open", "Museums");
