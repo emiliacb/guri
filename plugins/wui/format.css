@@ -9,21 +9,21 @@
 .kind .icon { color: var(--quiet); }
 @media (hover: hover) and (pointer: fine) { .kind:hover { background: var(--hover); } }
 
-.page-bar { position: sticky; z-index: 1; top: 0; margin: 0 -14px 8px; padding: 4px; border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--raised); box-shadow: 0 -20px var(--back), 0 calc(-1 * var(--over)) var(--back); } /* its first words start where the text does */
+.page-bar { position: sticky; z-index: 1; top: 0; margin: 0 -14px 8px; padding: 4px; border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--fill); box-shadow: 0 -20px var(--fill), 0 calc(-1 * var(--over)) var(--fill); } /* its first words start where the text does */
 .page-bar.away { display: none; }
 .page-bar .gap { margin-inline: 3px; } /* all of them fit over the text */
 .page-bar .formats { justify-content: space-between; }
-.page-bar::after { content: ""; position: absolute; inset: calc(100% + 1px) 0 auto; height: 14px; background: linear-gradient(var(--back), transparent); pointer-events: none; }
+.page-bar::after { content: ""; position: absolute; inset: calc(100% + 1px) 0 auto; height: 14px; background: linear-gradient(var(--fill), transparent); pointer-events: none; }
 .page-bar .formats > ui-tooltip-trigger:is(:nth-child(2), :nth-child(3)) { display: none; } /* they are in the menu of what the line is */
 
-.selected-bar { position: fixed; z-index: 20; padding: 4px; border: 1px solid var(--strong); border-radius: var(--corner-large); background: var(--raised); box-shadow: var(--floating); transform-origin: 20px bottom; transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out); }
+.selected-bar { position: fixed; z-index: 20; padding: 4px; border: 1px solid var(--strong); border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--floating); transform-origin: 20px bottom; transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out); }
 .selected-bar.below { transform-origin: 20px top; }
 .selected-bar.away { visibility: hidden; }
 [data-by="keys"] .selected-bar { transition: none; }
 @starting-style { .selected-bar { opacity: 0; transform: scale(0.97); } }
 @media (prefers-reduced-motion: reduce) { .selected-bar { transition-property: opacity; } @starting-style { .selected-bar { transform: none; } } }
 
-.phone-bar { position: absolute; z-index: 1; inset: 0 0 var(--tuck); display: flex; align-items: center; border-radius: inherit; background: var(--side); }
+.phone-bar { position: absolute; z-index: 1; inset: 0 0 var(--tuck); display: flex; align-items: center; border-radius: inherit; background: var(--fill); }
 .phone-bar .formats { min-width: 0; }
 
 @media (max-width: 759.98px), (pointer: coarse) { .kind { height: 40px; } }

@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chmodSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { PRESETS } from "../../src/palette.js";
 import { createPanel, placeIn } from "../../src/panel.js";
 import { PASSWORD, addPlugin, client, createData, createGateway, lastRead, provider, say, until } from "../setup.js";
 
@@ -62,8 +63,8 @@ afterAll(() => {
 
 test("each one gets their sections, and every option is one that they can use", async () => {
   const names = async (who) => (await read(who)).map(({ name }) => name).filter((name) => !name.startsWith("plugins/"));
-  expect(await names(emilia)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "team", "plugins", "advanced", "encryption", "@guri", "@emilia", "@ana", "@helper"]);
-  expect(await names(ana)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "team", "@guri", "@emilia", "@ana", "@helper"]);
+  expect(await names(emilia)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "colors", "sidebars", "machines", "team", "plugins", "advanced", "encryption", "@guri", "@emilia", "@ana", "@helper"]);
+  expect(await names(ana)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "colors", "sidebars", "machines", "team", "@guri", "@emilia", "@ana", "@helper"]);
   expect((await emilia.ask("GET /settings?section=team")).sections.map(({ name }) => name)).toEqual(["team"]);
   expect((await ana.ask("GET /settings?section=advanced")).sections).toEqual([]);
   for (const [who, person] of [[emilia, "emilia"], [ana, "ana"]]) {
@@ -123,6 +124,17 @@ test("the shortcuts that are used most are seen, the rest is folded, and only a 
   const folded = ([{ items }]) => items[0].options.map(({ name }) => name);
   expect(folded(more.options)).toEqual(["keys.waits-above", "keys.edge-left"]);
   expect(folded((await groups(true))[2].options)).toContain("keys.next-part");
+});
+
+test("the colors are only offered by a screen that is painted with them", async () => {
+  const names = async (more) => {
+    const panel = createPanel({ app: { call: () => ana.ask("GET /settings") }, redraw() {}, ...more });
+    panel.read();
+    await until(() => panel.read().sections.length);
+    return panel.read().sections.map(({ name }) => name);
+  };
+  expect(await names({ colors: true })).toContain("colors");
+  for (const more of [{}, { terminal: true }]) expect(await names(more)).not.toContain("colors");
 });
 
 test("keys that a shortcut of the terminal has say so, because no other screen shows it", async () => {
@@ -205,6 +217,19 @@ test("a person changes what is theirs, and nothing of another person", async () 
   await expect(ana.ask("PUT /agents/emilia/password", { old: PASSWORD, password: "another one" })).rejects.toMatchObject({ status: 403 });
   const { id } = guri.sessions.list("emilia")[0];
   await expect(ana.ask(`DELETE /sessions/${id}`)).rejects.toMatchObject({ status: 404 });
+});
+
+test("each person has three colors, one at a time or all, and nobody else sees them", async () => {
+  const mine = async () => (await option(ana, "colors")).value;
+  expect(await mine()).toEqual(PRESETS[0].colors); // who chose none
+  await ana.ask("PUT /colors", { accent: "#FFCC00" });
+  expect([await mine(), (await option(ana, "colors")).own.isChosen]).toEqual([{ ...PRESETS[0].colors, accent: "#ffcc00" }, true]);
+  await change(ana, await option(ana, "colors"), PRESETS[2].colors);
+  expect([config().colors, (await option(ana, "colors")).own.isChosen]).toEqual([{ ana: PRESETS[2].colors }, false]);
+  expect((await option(emilia, "colors")).value).toEqual(PRESETS[0].colors);
+  await expect(ana.ask("PUT /colors", { start: "red" })).rejects.toMatchObject({ status: 400 });
+  await ana.ask("PUT /colors");
+  expect([config().colors, await mine()]).toEqual([undefined, PRESETS[0].colors]);
 });
 
 test("ana cannot do what is only of the owner", async () => {
