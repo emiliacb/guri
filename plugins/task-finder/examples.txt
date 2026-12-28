@@ -135,6 +135,16 @@ you have to reply to the supplier today
 you have to get the quote for the new roof
 we need you to check the backup
 hey, you need to water the plants while I'm away
+you have to sign the contract today
+you have to send the designs to the client
+you have to cancel the hotel booking
+you have to print the labels before noon
+you have to update the price list
+you have to ask the bank for a new card
+you have to fix the sink this weekend
+you have to prepare the slides for Monday
+you have to book the venue for the dinner
+you have to order the cake today
 
 # asks es
 me mandás el contrato mañana?
@@ -329,6 +339,16 @@ tienes que avisar al equipo del cambio de horario
 tienes que cargar la nafta antes del viaje
 tienes que revisar la propuesta esta tarde
 tienes que imprimir las etiquetas hoy
+che, hay que cambiar el filtro del aire
+che, hay que regar las plantas
+Sofi, hay que escanear los recibos hoy
+Martín, hay que publicar la nota antes del mediodía
+che, hay que avisar al cliente
+dale, hay que imprimir los carteles
+che, hay que cargar la tarjeta del estacionamiento
+vas a tener que llamar al banco
+che, hay que limpiar la pileta
+che, hay que mandar las medidas
 
 # asks mixed
 me mandás el invoice mañana?
@@ -633,6 +653,11 @@ voy a devolver el taladro al vecino
 voy a imprimir las entradas hoy
 voy a elegir el proveedor esta semana
 voy a medir el ambiente para el mueble
+voy a redactar la propuesta hoy
+voy a grabar el video mañana
+voy a actualizar la lista de precios
+voy a configurar el router esta tarde
+voy a ordenar las facturas del mes
 
 # promises mixed
 mañana te mando el invoice
