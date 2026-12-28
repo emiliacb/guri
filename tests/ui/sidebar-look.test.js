@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, has, login, mouse, open, press, settled, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, has, login, mouse, open, press, settled, still, value, write } = createBrowser(guri);
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
@@ -36,6 +36,24 @@ test("the clock of a chat that says nothing is in line with its name", async () 
   await has("#right .job .since");
   const middle = (selector) => value(`(({ y, height }) => Math.round(y + height / 2))(document.querySelector("#right .job ${selector}").getBoundingClientRect())`);
   expect(Math.abs(await middle(".since") - await middle("b"))).toBeLessThanOrEqual(1);
+});
+
+test("the button of each sidebar is at its end of the top bar, also while they are closed", async () => {
+  const ends = () => value(`(() => {
+    const { left, right } = document.querySelector("#header").getBoundingClientRect();
+    const boxes = [...document.querySelectorAll("#header button")].filter((one) => one.checkVisibility()).map((one) => [one.ariaLabel, one.getBoundingClientRect()]).sort(([, one], [, other]) => one.left - other.left);
+    const [[first, start], [last, end]] = [boxes[0], boxes.at(-1)];
+    return { first, last, room: [start.left - left, right - end.right] };
+  })()`);
+  for (const does of ["Hide", "Show"]) {
+    const { first, last, room } = await ends();
+    expect([first, last]).toEqual([`${does} the left sidebar`, `${does} the right sidebar`]);
+    expect(room[0]).toBe(room[1]);
+    expect(room[0]).toBeLessThan(20);
+    for (const side of ["left", "right"]) await click(`#header [aria-label="${does} the ${side} sidebar"]`);
+    await has(`#header [aria-label="${does === "Hide" ? "Show" : "Hide"} the right sidebar"]`);
+    await still();
+  }
 });
 
 test("a sidebar that was closed, or is a drawer now, is where it was left", async () => {
