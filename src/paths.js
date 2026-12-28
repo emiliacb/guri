@@ -478,22 +478,22 @@ export function createPaths(guri) {
       },
     },
     "POST /channels": {
-      by: "person bot", params: ["channel", "goal?", "host?"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside a private conversation needs a goal, and from an agent any one inside another does. With an agent in it, it starts with its goal, in the host that it says, of the ones in your row of GET /agents",
+      by: "person bot", params: ["channel", "goal?", "host?", "mine?"], help: "create a channel, or one inside another like terminal/trip or @guri/trip. One inside a private conversation needs a goal, which the other one there is asked for, or with mine true who creates it does for them if both are people, and from an agent any one inside another does. An agent starts with it, in the host that it says, of the ones in your row of GET /agents",
       tool: { params: ["channel"] },
       call: '{channel, goal?, move?}: creates a channel like trip, or one inside another like terminal/trip, in your name. One inside another always needs its goal, also in a channel of several people. A name can have single spaces, always without quotes, like terminal/new trip. With move true it takes the screen of the person there. {channel, goal, text, waits?, host?}: opens a chat with an agent, or with yourself, that the person who asks sees. channel is like @guri/review login redirect fix: the agent, and a name that has to be understood alone, in a list with many others: in up to five words and 40 characters, say what is done and about what, with the topic of a pull request and not only its number. goal is what has to be true to end it, in one sentence. text is all that it needs to know: whoever does it is new there and knows nothing of this conversation. waits has the ids of the chats that have to be done before, like [12]. host is where its commands run, if you have more than one place: without it, where yours do. Nothing comes back by itself: if you need something from it, say in text what its agent has to send you. End your answer and do not wait for it.',
-      run({ channel, move, goal, host, text, waits }, who) {
+      run({ channel, move, goal, host, text, waits, mine }, who) {
         if (!who.tool || move) checkScreen(who);
         if (!who.tool) {
           const path = guri.pathOf(channel, who.person);
           guri.sessions.needOpen(who, guri.pair(path) ? guri.botsIn(path) : []);
         }
-        const id = who.tool ? guri.chats.make({ channel, goal, text, waits, host }, who) : guri.create(channel, who.person, who.person, String(goal ?? ""), host);
+        const id = who.tool ? guri.chats.make({ channel, goal, text, waits, host }, who) : guri.create(channel, who.person, who.person, String(goal ?? ""), host, mine === true);
         return !who.tool || move ? moving(id) : `Created ${guri.channelPath(id)}. Its id is ${id}.`;
       },
     },
     "PATCH /channels/:channel": {
       by: "person bot", params: ["channel?", "name?", ...FIELDS.map((field) => `${field}?`), "favorite?", "before?"],
-      help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent, and favorite, true or false, puts any channel in the Favorites of the sidebar. The one of a chat with an agent is its column: to do, in progress, blocked or done, until something new happens in it. In done its goal is met: its agent stops, and what waits for it starts",
+      help: "change what a channel has. An empty value removes it. In a private conversation the status is the one of the agent, and favorite, true or false, puts any channel in the Favorites of the sidebar. The one of a chat is its column: to do, in progress, blocked or done, until something new happens in it. In done its goal is met: its agent stops, and what waits for it starts. Between people, who is in charge starts with in progress",
       call: `{channel?, name?, favorite?, ${FIELDS.join(", ")}}: changes what you send of the channel, and "" removes it. name is its new last name: always use it for this, never SQL. deadline is like 2027-01-31 or 2027-01-31 18:00. favorite, true or false, puts it in the favorites of the person who asks, or takes it out. The status of a chat with an agent moves it to a column of the board, only when a person asks you to: to do, in progress, blocked or done, and "" leaves it where what happens says.`,
       /** `before` is the channel it goes above, or null for the end. */
       run({ channel, name, before, favorite, ...changes }, who) {

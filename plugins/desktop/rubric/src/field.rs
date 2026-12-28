@@ -753,7 +753,7 @@ fn row(field: &Field, index: usize, pieces: &[Piece], whole: &Style, places: &Pl
 
 /// How many times the size of the text the space between two columns is, and a column that can fold.
 const GAP: f32 = 1.2;
-const WIDE: f32 = 8.0;
+const WIDE: f32 = 5.0;
 
 fn cells<'a>(field: &Field, pieces: &'a [Piece<'a>]) -> impl Iterator<Item = &'a [Piece<'a>]> {
     pieces.split(|piece| field.is_gap(piece)).filter(|cell| !cell.is_empty())
