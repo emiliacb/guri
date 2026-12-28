@@ -15,14 +15,14 @@
     "function": "create",
     "by": "member bot",
     "params": ["name", "inside?", "text?"],
-    "help": "create a page of the wiki, or one inside the page with that id, with its text. If it is there already, only its id comes back",
+    "texts": ["name", "text"], "help": "create a page of the wiki, or one inside the page with that id, with its text. If it is there already, only its id comes back",
     "call": "{name, inside?, text?}: makes a page of the wiki with a text in Markdown, or one inside the page whose path you give. Do not write its title again in the text. [[name]] is a link to another page."
   },
   "PATCH /wiki/pages": {
     "function": "save",
     "by": "member bot",
-    "params": ["channel?", "text", "from?"],
-    "help": "save the whole text of a page of the wiki. from is the one that it had when you read it: if somebody changed it since, yours is not saved",
+    "params": ["channel?", "text?", "from?"],
+    "texts": ["text"], "help": "save the whole text of a page of the wiki. from is the one that it had when you read it: if somebody changed it since, yours is not saved",
     "call": "{channel, text, from}: saves the whole text of a page, in Markdown, over the one that you read with wiki/read. Then only say in a few words what you changed. Saving a page also says that you verified it all, so check the rest of it too. A ^id at the end of a block is where links go: leave it there."
   },
   "POST /wiki/pages/mark": { "function": "mark", "by": "member", "params": ["channel", "source", "nth?", "id"], "help": "write the id of a block of a page at its end, so [[page#^id]] goes to it. source is what the block says, and nth which one it is of the ones that say the same. It is no version of the page" },
@@ -33,8 +33,8 @@
     "help": "say that all that a page of the wiki says is still right, without changing it. from is the one that it had when you read it",
     "call": "{channel, from}: says in your name that a page is up to date. Only after you checked everything that it says against where it comes from, like the code, the web or who knows it, and never because it only looks right. If something is wrong, save the page with it fixed. from is the one that wiki/read gave."
   },
-  "GET /wiki/settings": { "function": "settings", "by": "admin", "settings": "plugins", "help": "how long the verification of a page lasts" },
+  "GET /wiki/settings": { "function": "settings", "by": "admin", "settings": "plugin", "help": "how long the verification of a page lasts" },
   "PUT /wiki/settings": { "function": "saveSettings", "by": "admin", "params": ["days"], "help": "change how many days the verification of a page lasts, or 0 so it never expires" },
-  "GET /wiki/mode": { "function": "modeSettings", "by": "member", "settings": "profile", "help": "how you see a page when you open it" },
+  "GET /wiki/mode": { "function": "modeSettings", "by": "member", "settings": "plugin", "help": "how you see a page when you open it" },
   "PUT /wiki/mode": { "function": "saveMode", "by": "member", "params": ["mode"], "help": "choose how you see a page when you open it: source, live or preview" }
 }

@@ -19,12 +19,12 @@ const call = (path, input, channel = "guri/emilia") => guri.call(path, input, { 
 const write = async (channel, text) => (await emilia.ask("POST /messages", { channel, text })).id;
 
 test("without a wiki there is one empty page, and the first one creates it", async () => {
-  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, mode: "preview", lists: [], chats: [] } });
+  expect(await read()).toEqual({ kind: "pages", title: "Wiki", pages: [{ name: "Home", title: "Wiki", isHome: true, channel: null, link: "wiki", inside: [] }], page: { channel: null, name: "Home", title: "Wiki", body: { id: null, text: "", images: {}, from: "0.0", edited: false }, mode: "preview", lists: [], chats: [] } });
   const trip = await create("Lisbon trip");
   const inside = await create("museums", trip);
   const { pages, page } = await read(inside);
   expect(pages).toEqual([
-    { name: "Home", title: "Wiki", channel: guri.channelId("wiki"), link: "wiki", version: "", inside: [] },
+    { name: "Home", title: "Wiki", isHome: true, channel: guri.channelId("wiki"), link: "wiki", also: [], version: "", inside: [] },
     { name: "lisbon trip", title: "Lisbon trip", channel: trip, link: "lisbon trip", version: "", also: [], inside: [{ name: "museums", title: "Museums", channel: inside, link: "museums", version: "", also: ["lisbon trip/museums"], inside: [] }] },
   ]);
   expect(page).toMatchObject({ channel: inside, name: "museums", title: "Museums", body: { text: "" } });
@@ -40,7 +40,7 @@ test("a page is one text, which is saved whole over the version that was read", 
   await save(page, "Eat **fish**");
   expect(await bodyOf(page)).toMatchObject({ text: "Eat **fish**", edited: true });
   await expect(save(page, "Eat meat", from)).rejects.toMatchObject({ status: 409 });
-  await expect(save(page, " ")).rejects.toMatchObject({ status: 400 });
+  await expect(save(page)).rejects.toMatchObject({ status: 400 });
   expect((await emilia.ask(`GET /messages/${(await bodyOf(page)).id}/log`)).map(({ was }) => was)).toEqual([{ text: "Eat fish" }]);
 });
 
@@ -280,7 +280,7 @@ test("a verification expires after the days that the owner says, and never witho
   expect(verified.until).toBeUndefined();
   await emilia.ask("PUT /wiki/settings", { days: "2" });
   expect((await read(page)).page.verified.until).toBe(verified.at + 2 * 86_400_000);
-  const { sections } = await emilia.ask("GET /settings?section=plugins");
+  const { sections } = await emilia.ask("GET /settings?section=plugins/wiki");
   expect(sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "wiki.days")).toMatchObject({ value: 2, min: 0 });
   guri.sql("UPDATE messages SET at = 1 WHERE id = ?", (await bodyOf(page)).id);
   expect(await call("wiki/read", { channel: "wiki/tickets" })).toContain("verified: by emilia, 1970-01-01T00:00:00.001Z, and it expired");
@@ -322,6 +322,18 @@ test("two that save the first text of a page at once do not both keep theirs", a
   expect((await bodyOf(page)).text).toBe("one");
 });
 
+test("a page made only of messages of its channel is emptied, and own/keep needs a text", async () => {
+  const page = await create("loose");
+  await write(page, "one");
+  await write(page, "two");
+  await save(page, "");
+  expect((await bodyOf(page)).text).toBe("");
+  await save(page, "three");
+  expect((await bodyOf(page)).text).toBe("three");
+  const who = { plugin: "wiki", person: "emilia", channel: page };
+  expect(() => guri.call("own/keep", { channel: page, parts: [], versions: 0, upto: 0 }, who)).toThrow("text is missing");
+});
+
 test("who is not in a page does not see it", async () => {
   const ana = await client(guri).login("ana");
   expect((await ana.ask(`GET /wiki?channel=${guri.channelId("wiki/food")}`)).page).toMatchObject({ channel: null, body: { text: "" } });
@@ -350,7 +362,9 @@ test("what was read of a page before another change is not verified", async () =
 });
 
 test("each person chooses the mode in which they open the pages", async () => {
-  const [group] = (await emilia.ask("GET /settings?section=profile")).sections[0].groups.filter(({ title }) => title === "Wiki");
+  const viewOf = async (who) => (await who.ask("GET /settings?section=plugins/wiki")).sections[0];
+  const { groups: [group, everybody], under } = await viewOf(emilia);
+  expect([group.title, everybody.title, under]).toEqual(["Only for you", "For everybody", "plugins"]);
   expect(group.options).toMatchObject([{ name: "wiki.mode", value: "preview", choices: [{ value: "source", title: "Source" }, { value: "live", title: "Live preview" }, { value: "preview", title: "Preview" }] }]);
   await emilia.ask("PUT /wiki/mode", { mode: "source" });
   await expect(emilia.ask("PUT /wiki/mode", { mode: "loud" })).rejects.toMatchObject({ status: 400 });

@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chmodSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { createPanel } from "../../src/panel.js";
+import { createPanel, placeIn } from "../../src/panel.js";
 import { PASSWORD, addPlugin, client, createData, createGateway, lastRead, provider, say, until } from "../setup.js";
 
 const dir = createData();
@@ -24,10 +24,10 @@ addPlugin(dir, "dice", `
   export const secret = () => ({ options: [{ name: "key", title: "Key", type: "secret", value: "SECRET", fields: [{ name: "key" }], change: { path: "PUT /dice" } }] });`, {
   "agent/wake": facts("roll"),
   "PUT /dice": facts("change", { by: "member" }),
-  "GET /dice/options": facts("options", { by: "member", settings: "accounts" }),
-  "GET /dice/bad": facts("bad", { by: "member", settings: "accounts" }),
+  "GET /dice/options": facts("options", { by: "member", settings: "plugin" }),
+  "GET /dice/bad": facts("bad", { by: "member", settings: "plugin" }),
   "GET /dice/lucky/:agent": facts("lucky", { by: "owner", settings: "agent" }),
-  "GET /dice/secret": facts("secret", { by: "owner", settings: "plugins" }),
+  "GET /dice/secret": facts("secret", { by: "owner", settings: "plugin" }),
 });
 addPlugin(dir, "cloud", "export const place = () => \"far away\";", { about: { title: "Cloud", loses: "The agents work here again." }, "agent/place": facts("place") });
 addPlugin(dir, "lamp", "export const open = () => {};", { "lamp/ui/open": facts("open") });
@@ -61,17 +61,18 @@ afterAll(() => {
 });
 
 test("each one gets their sections, and every option is one that they can use", async () => {
-  expect((await read(emilia)).map(({ name }) => name)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "agents", "people", "plugins", "advanced", "encryption"]);
-  expect((await read(ana)).map(({ name }) => name)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "agents"]);
-  expect((await emilia.ask("GET /settings?section=agents")).sections.map(({ name }) => name)).toEqual(["agents"]);
-  expect((await ana.ask("GET /settings?section=people")).sections).toEqual([]);
+  const names = async (who) => (await read(who)).map(({ name }) => name).filter((name) => !name.startsWith("plugins/"));
+  expect(await names(emilia)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "team", "plugins", "advanced", "encryption", "@guri", "@emilia", "@ana", "@helper"]);
+  expect(await names(ana)).toEqual(["profile", "sessions", "accounts", "notifications", "shortcuts", "sidebars", "machines", "team", "@guri", "@emilia", "@ana", "@helper"]);
+  expect((await emilia.ask("GET /settings?section=team")).sections.map(({ name }) => name)).toEqual(["team"]);
+  expect((await ana.ask("GET /settings?section=advanced")).sections).toEqual([]);
   for (const [who, person] of [[emilia, "emilia"], [ana, "ana"]]) {
     const options = optionsOf(await read(who));
     expect(new Set(options.map(({ name }) => name)).size).toBe(options.length);
     for (const one of options) {
       expect(one.title, one.name).toBeTruthy();
       const changes = [one.change, one.remove?.change].filter(Boolean);
-      expect(changes.length > 0, one.name).toBe(!["text", "list"].includes(one.type));
+      if (one.type !== "picture") expect(changes.length > 0, one.name).toBe(!["text", "list", "map"].includes(one.type)); // the picture of another one is only seen
       for (const { path: route } of changes) expect(guri.can({ person }, guri.paths.get(route).by), route).toBe(true);
     }
   }
@@ -132,8 +133,50 @@ test("keys that a shortcut of the terminal has say so, because no other screen s
 
 test("the sessions are a section under the profile, which says how many are open", async () => {
   expect(await option(ana, "security.sessions")).toMatchObject({ type: "text", value: String(guri.sessions.list("ana").length), to: "sessions" });
-  expect((await read(ana)).find(({ name }) => name === "sessions").under).toBe("profile");
+  expect((await read(ana)).find(({ name }) => name === "sessions")).toMatchObject({ under: "profile" });
   expect((await option(ana, "sessions")).items).toHaveLength(guri.sessions.list("ana").length);
+});
+
+test("each plugin has a view of its own, where a person only finds what they can use", async () => {
+  const view = async (who, name) => (await read(who)).find((section) => section.name === `plugins/${name}`);
+  const titles = ({ groups }) => groups.flatMap(({ options }) => options).map(({ title }) => title);
+  expect(await view(emilia, "wiki")).toMatchObject({ title: "Wiki", part: "Plugins", under: "plugins", icon: "book" });
+  expect(titles(await view(emilia, "wiki"))).toEqual(["Open pages in", "Days that a verification lasts"]);
+  expect(titles(await view(ana, "wiki"))).toEqual(["Open pages in"]);
+  expect([(await view(ana, "wiki")).under, await view(ana, "files")]).toEqual([undefined, undefined]);
+  for (const [route, body] of [["GET /wiki/settings"], ["PUT /wiki/settings", { days: 3 }]]) await expect(ana.ask(route, body)).rejects.toMatchObject({ status: 403 });
+  expect((await ana.ask("GET /settings?section=plugins/files")).sections).toEqual([]);
+
+  const list = (await read(emilia)).find(({ name }) => name === "plugins");
+  expect(list.groups.flatMap(({ options }) => options).every(({ name }) => name.startsWith("plugin."))).toBe(true);
+  expect(await option(emilia, "plugin.wiki")).toMatchObject({ value: true, to: "plugins/wiki" });
+  expect((await option(emilia, "plugin.routines")).to).toBeUndefined();
+  expect((await view(emilia, "cloud")).part).toBeUndefined(); // it can only be taken away
+  await change(emilia, await option(emilia, "plugin.wiki"), false);
+  expect([await view(emilia, "wiki"), await view(ana, "wiki"), (await option(emilia, "plugin.wiki")).to]).toEqual([undefined, undefined, undefined]);
+  await change(emilia, await option(emilia, "plugin.wiki"), true);
+});
+
+test("an admin finds in the view of a plugin what an admin can change, and nothing that is only of the owner", async () => {
+  guri.people.give("ana", "admin", "emilia");
+  const names = async (section) => optionsOf((await ana.ask(`GET /settings?section=plugins/${section}`)).sections).map(({ name }) => name);
+  expect(await names("wiki")).toEqual(["wiki.mode", "wiki.days"]);
+  expect([await names("board"), await names("files"), await names("cloud")]).toEqual([["board.summaries"], [], []]);
+  expect((await option(ana, "plugin.wiki")).to).toBe("plugins/wiki");
+  expect((await option(ana, "plugin.files")).to).toBeUndefined();
+  await change(ana, await option(ana, "wiki.days"), 3);
+  await change(ana, await option(ana, "wiki.days"), 0);
+  guri.people.give("ana", "member", "emilia");
+});
+
+test("a person who left the menu for a view of a plugin that is not there anymore is in the one before it", () => {
+  const sections = [{ name: "profile", part: "You" }, { name: "sessions", under: "profile" }, { name: "plugins", part: "This guri" }, { name: "plugins/dice", part: "Plugins", under: "plugins" }];
+  const [profile, sessions, plugins, dice] = sections;
+  expect(placeIn(sections, "sessions", true)).toEqual({ listed: [profile, plugins, dice], section: sessions, isKnown: true, above: profile, lit: profile });
+  expect(placeIn(sections, "plugins/dice")).toMatchObject({ section: dice, above: plugins, lit: dice });
+  expect(placeIn(sections, "plugins/dice", true).above).toBeUndefined();
+  expect(placeIn(sections, "plugins/gone")).toMatchObject({ section: plugins, isKnown: true });
+  expect(placeIn(sections, "none")).toMatchObject({ section: profile, isKnown: false });
 });
 
 test("no key, token or password is given back, only whether it is there", async () => {
@@ -161,14 +204,14 @@ test("a person changes what is theirs, and nothing of another person", async () 
 
 test("ana cannot do what is only of the owner", async () => {
   const before = readFileSync(path, "utf8");
-  for (const [route, body] of [["PATCH /config", { effort: "low" }], ["PUT /plugins/dice", { on: false }], ["POST /invites", { name: "bea" }], ["DELETE /agents/emilia/password"]]) await expect(ana.ask(route, body)).rejects.toMatchObject({ status: 403 });
+  for (const [route, body] of [["PATCH /config", { bash_seconds: 60 }], ["PATCH /agents/guri/config", { effort: "low" }], ["PUT /plugins/dice", { on: false }], ["POST /invites", { name: "bea" }], ["DELETE /agents/emilia/password"]]) await expect(ana.ask(route, body)).rejects.toMatchObject({ status: 403 });
   expect(readFileSync(path, "utf8")).toBe(before);
   expect(guri.agent("bea")).toBeUndefined();
 });
 
 test("a bot reaches none of it, also with call", async () => {
   const before = [readFileSync(path, "utf8"), guri.agents().map(({ password }) => password)];
-  const routes = ["GET /settings", "PATCH /config", "PUT /plugins/:name", "PUT /drafts/:name", "DELETE /plugins/:name", "POST /links", "DELETE /links/:bridge", "POST /invites", "PUT /agents/:name/password", "DELETE /agents/:name/password", "DELETE /sessions/:id", "PUT /agents/:name/accounts/:model"];
+  const routes = ["GET /settings", "PATCH /config", "PATCH /agents/:name/config", "PUT /plugins/:name", "PUT /drafts/:name", "DELETE /plugins/:name", "POST /links", "DELETE /links/:bridge", "POST /invites", "PUT /agents/:name/password", "DELETE /agents/:name/password", "DELETE /sessions/:id", "PUT /agents/:name/accounts/:model"];
   for (const route of routes) {
     provider.answers = [[["call", { path: route, input: JSON.stringify({ name: "dice", on: false, effort: "low", bridge: "pigeon", channel: "terminal", id: "others", password: "a new password", old: PASSWORD, model: "mine", secret: "token-x" }) }]], "done"];
     await say(guri, "@guri do it");
@@ -183,24 +226,26 @@ test("a bot reaches none of it, also with call", async () => {
 });
 
 test("a value of config.json is checked, and what was written by hand stays", async () => {
-  writeFileSync(path, `{\n    "note": "by hand",\n    "defaults": { "bots": ["guri"], "max_steps": 7 },\n    "channels": { "sales": { "effort": "low", "mine": 1 } },\n    "zoo": { "a": [1, 2] }\n}\n`, { mode: 0o640 });
+  writeFileSync(path, `{\n    "note": "by hand",\n    "defaults": { "bots": ["guri"], "bash_seconds": 7 },\n    "channels": { "sales": { "effort": "low", "mine": 1 } },\n    "zoo": { "a": [1, 2] }\n}\n`, { mode: 0o640 });
   chmodSync(path, 0o640);
   guri.readConfig();
   const before = readFileSync(path, "utf8");
-  for (const wrong of [{ effort: "huge" }, { max_steps: 0 }, { max_steps: "many" }, { max_steps: 1.5 }, { max_steps: null }, { bash_seconds: 1e9 }, { listen: "0.0.0.0:80" }, { constructor: "x" }, {}, { effort: "high", max_steps: -1 }]) {
+  for (const wrong of [{ bash_seconds: 0 }, { bash_seconds: "many" }, { bash_seconds: 1.5 }, { bash_seconds: null }, { bash_seconds: 1e9 }, { listen: "0.0.0.0:80" }, { constructor: "x" }, {}, { effort: "high" }, { bash_chars: 5_000, bash_seconds: -1 }]) {
     await expect(emilia.ask("PATCH /config", wrong)).rejects.toMatchObject({ status: 400 });
   }
+  for (const wrong of [{ effort: "huge" }, { max_steps: 0 }, { bash_seconds: 60 }, {}, { effort: "high", max_steps: -1 }]) await expect(emilia.ask("PATCH /agents/guri/config", wrong)).rejects.toMatchObject({ status: 400 });
+  for (const name of ["ana", "nobody"]) await expect(emilia.ask(`PATCH /agents/${name}/config`, { effort: "high" })).rejects.toMatchObject({ status: 404 });
   expect(readFileSync(path, "utf8")).toBe(before);
 
-  await change(emilia, await option(emilia, "default.max_steps"), "30");
-  const effort = await option(emilia, "default.effort");
+  await change(emilia, await option(emilia, "default.bash_seconds"), "30");
+  const effort = await option(emilia, "agent.guri.effort");
   expect(effort).toMatchObject({ value: "medium", note: expect.stringContaining("1 channel has its own") });
   await change(emilia, effort, "high");
-  expect(config()).toEqual({ note: "by hand", defaults: { bots: ["guri"], max_steps: 30, effort: "high" }, channels: { sales: { effort: "low", mine: 1 } }, zoo: { a: [1, 2] } });
-  expect(Object.keys(config())).toEqual(["note", "defaults", "channels", "zoo"]);
+  expect(config()).toEqual({ note: "by hand", defaults: { bots: ["guri"], bash_seconds: 30 }, channels: { sales: { effort: "low", mine: 1 } }, zoo: { a: [1, 2] }, agents: { guri: { effort: "high" } } });
+  expect(Object.keys(config())).toEqual(["note", "defaults", "channels", "zoo", "agents"]);
   expect(readFileSync(path, "utf8")).toStartWith('{\n    "note"');
   expect(statSync(path).mode & 0o777).toBe(0o640);
-  expect(guri.setting("effort", "/")).toBe("high");
+  expect(["guri", "helper"].map((name) => guri.setting("effort", "/", name))).toEqual(["high", "medium"]);
 });
 
 test("a plugin keeps a value of its own, and without any it has no name in config.json", async () => {
@@ -216,11 +261,11 @@ test("when it cannot be written, config.json is the one of before", async () => 
   const before = readFileSync(path, "utf8");
   chmodSync(dir, 0o500);
   try {
-    await expect(emilia.ask("PATCH /config", { effort: "low" })).rejects.toThrow();
+    await expect(emilia.ask("PATCH /config", { bash_seconds: 60 })).rejects.toThrow();
   } finally { chmodSync(dir, 0o700); }
   expect(readFileSync(path, "utf8")).toBe(before);
   writeFileSync(path, `${before}oops`);
-  await expect(emilia.ask("PATCH /config", { effort: "low" })).rejects.toThrow("config.json");
+  await expect(emilia.ask("PATCH /config", { bash_seconds: 60 })).rejects.toThrow("config.json");
   expect(readFileSync(path, "utf8")).toBe(`${before}oops`);
   writeFileSync(path, before);
   expect(readdirSync(dir).filter((name) => name.endsWith(".new"))).toEqual([]);
@@ -280,10 +325,9 @@ test("a plugin adds its options, only for who can use them, and one that is wron
 });
 
 test("a plugin adds options to each agent, only for who can use them", async () => {
-  const agents = async (who) => optionsOf(await read(who)).find(({ name }) => name === "agents").items;
-  expect((await agents(emilia)).find(({ name }) => name === "guri").options.at(-1)).toEqual({ name: "agent.guri.dice.lucky", title: "Lucky", type: "text", value: "guri" });
+  expect(await option(emilia, "agent.guri.dice.lucky")).toEqual({ name: "agent.guri.dice.lucky", title: "Lucky", type: "text", value: "guri" });
   expect(await option(emilia, "agent.helper.dice.wrong")).toMatchObject({ title: "The options of dice cannot be shown", value: "no luck" });
-  expect((await agents(ana)).flatMap(({ options }) => options).filter(({ name }) => name.includes("dice"))).toEqual([]);
+  expect(await option(ana, "agent.guri.dice.lucky")).toBeUndefined();
 });
 
 test("the link with another service, and who loses their access loses it too", async () => {
@@ -341,7 +385,7 @@ test("the screens know that something changed, and not with each message", async
   await Bun.sleep(50);
   expect(count()).toBe(0);
   let seen = 0;
-  for (const does of [() => emilia.ask("PATCH /agents/guri", { profile: "helps" }), () => emilia.ask("PATCH /config", { effort: "low" }), () => client(guri).login("emilia"), () => emilia.ask("DELETE /sessions/others"), () => emilia.ask("DELETE /agents/emilia/accounts/mine")]) {
+  for (const does of [() => emilia.ask("PATCH /agents/guri", { profile: "helps" }), () => emilia.ask("PATCH /config", { bash_seconds: 60 }), () => client(guri).login("emilia"), () => emilia.ask("DELETE /sessions/others"), () => emilia.ask("DELETE /agents/emilia/accounts/mine")]) {
     await does();
     await until(() => count() > seen);
     seen = count();

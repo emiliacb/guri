@@ -26,7 +26,7 @@ test("it only answers to its own page", async () => {
 
 test("it asks for the password", async () => {
   await login();
-  expect([await place(), await value('document.querySelector("#field").placeholder')]).toEqual(["#", "Message…"]);
+  expect([await place(), await value('document.querySelector("#field").placeholder')]).toEqual(["Choose a place", "Message…"]);
   await write("#terminal");
   await until(async () => (await place()).includes("#terminal"), "#terminal is open");
 });
@@ -70,7 +70,7 @@ test("the private conversations are under the channels, and Space opens one and 
   await press("ArrowLeft");
   for (let i = 0; i < 3; i++) await press("ArrowDown"); // one is the title
   await shows("direct", ">ana,guri,helper");
-  expect(await value('[...document.querySelectorAll("#left :is(.titled, .row)")].map((one) => one.querySelector(".name").textContent).join()')).toBe("Favorites,Channels,sales,terminal,trip,Direct messages,ana,guri,helper");
+  expect(await value('[...document.querySelectorAll("#left :is(.titled, .row)")].map((one) => one.querySelector(".name").textContent).join()')).toBe("Channels,sales,terminal,trip,Direct messages,ana,guri,helper");
   for (let i = 0; i < 4; i++) await press("ArrowUp");
   await shows("left", ">sales,terminal,·trip");
   await press(" ", " ");
@@ -118,9 +118,11 @@ test("a channel is dragged to another place, without a status that is not seen t
   await press("d", "d");
   expect(await value('document.querySelector("#field").value')).toBe("d");
   await press("Backspace");
-  const [start, end] = [await boxOf("sales"), await boxOf("trip")];
+  const start = await boxOf("sales");
   await mouse("mousePressed", start);
   await mouse("mouseMoved", { ...start, y: start.y + 8 });
+  await Bun.sleep(400); // Favorites comes over them
+  const end = await boxOf("trip");
   await mouse("mouseMoved", { ...start, y: end.y + 10 });
   await mouse("mouseReleased", { ...start, y: end.y + 10 });
   await shows("left", "terminal,·trip,sales");
@@ -237,7 +239,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   await write("#sales");
   expect(await titles()).not.toContain("Notes");
   const { places } = guri.config.sidebars?.emilia ?? {};
-  for (const part of ["channels", "direct"]) await guri.call("PATCH /sidebars", { part, side: "hidden" }, { person: "emilia" });
+  await guri.call("PATCH /sidebars", { part: "channels", side: "hidden" }, { person: "emilia" });
   await value("window.before = true");
   addViews(guri);
   await until(() => value('!window.before && document.readyState === "complete"'), "the page is loaded again, because there is another plugin");
@@ -470,7 +472,7 @@ test("who logs in next in the tab does not get what the one before wrote", async
     await leave();
     await until(() => value('Boolean(document.querySelector("#door input[type=password]"))'), "the door");
     for (const [selector, text] of [["#door input", "emilia"], ["#door input[type=password]", PASSWORD]]) {
-      await value(`document.querySelector("${selector}").focus()`);
+      await value(`document.querySelector("${selector}").select()`);
       await cdp("Input.insertText", { text });
     }
     await press("Enter", "\r");

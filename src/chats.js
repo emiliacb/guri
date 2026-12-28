@@ -251,6 +251,7 @@ export function createChats(guri) {
 
   /** Makes a chat: a channel, with what has to be done in it. The one above has to be there. Between people, `to` is who is in charge and `offered` the bot that proposed it, if one did. With `isLinked` a message there leads to it already. */
   function start(path, author, goal, { text, from, waits = [], to, offered, isLinked, ...sent }) {
+    guri.clearSettings(path);
     // Together, so closing in the middle does not leave a channel without what has to be done in it.
     const channel = guri.db.transaction(() => {
       const id = guri.channelId(path);
@@ -303,7 +304,7 @@ export function createChats(guri) {
     const person = who.starter ?? who.person;
     const path = guri.pathOf(channel, person);
     if (path.includes("/") && !String(goal ?? "").trim()) throw new Fatal(`${path} is inside another channel, so it needs a goal: send in goal, in one sentence, what has to be true to end it. If there is nothing to end, write in the channel above`, 400);
-    if (isPeoples(path)) throw new Fatal("only a person asks something of another one. Say to the person what they could ask", 403);
+    if (isPeoples(path)) throw new Fatal("only a person asks something of another one. Offer it to the person with the call message/offer", 403);
     return isInside(channel, person) ? open(input, who) : guri.create(channel, person, who.bot, String(goal ?? ""));
   }
 
@@ -522,7 +523,7 @@ export function chatsPaths(guri) {
       },
     },
     "POST /channels/:channel/progress": {
-      by: "member", params: ["channel", "is", "text?", "until?"], help: "say how a chat between two people is. Who is in charge says that they started, failed, with why in text, asks, with the question in text, or waits, with until in UTC, like 2027-01-31T09:00. Any of the two says that it is done, with its result in text if it has one, or that it is reopened",
+      by: "member", params: ["channel", "is", "text?", "until?"], texts: ["text"], help: "say how a chat between two people is. Who is in charge says that they started, failed, with why in text, asks, with the question in text, or waits, with until in UTC, like 2027-01-31T09:00. Any of the two says that it is done, with its result in text if it has one, or that it is reopened",
       run: ({ channel, is, text, until }, { person }) => ({ id: guri.chats.move(chatOf(channel, person), person, { is, text: String(text ?? ""), until: is === "waits" ? whenOf(until) : undefined }) }),
     },
     "POST /channels/:channel/archive": {

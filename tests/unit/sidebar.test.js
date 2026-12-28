@@ -16,7 +16,7 @@ beforeEach(() => {
     places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); return Promise.resolve(); };
-  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), pages: { add() {}, naming: () => undefined }, mine: () => [[{ title: "Settings", run: say("settings") }], [{ title: "Log out", run: say("quit") }]] });
+  sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), pages: { add() {}, naming: () => undefined }, mine: () => [[{ title: "Log out", run: say("quit") }]] });
 });
 const PARTS = ["part", "whose", "me"];
 /** The rows without the titles of the parts. */
@@ -46,11 +46,13 @@ test("what the other person writes in a chat marks it, and it is the next one th
   expect([marked(), sides.near(1, true), sides.news().right]).toEqual([["contract"], 8, true]);
 });
 
-test("a part with nothing in it has no arrow, and a click on it changes nothing", () => {
-  const favorites = () => sides.sidebar("left").rows.find(({ of }) => of === "favorites");
-  expect([favorites().folded, favorites().says, favorites().count || 0]).toEqual([undefined, "is empty", 0]);
-  sides.click("left", "part favorites");
-  expect(did).toEqual([]);
+test("Favorites is not there while it is empty where it is at first, and comes for what can go there", () => {
+  const favorites = () => sides.sidebar("left").groups.find(({ front }) => front === "favorites");
+  expect(favorites()).toBeUndefined();
+  sides.moving.take(sides.sidebar("left").rows.find(({ id }) => id === 5));
+  expect(favorites().note).toBe("Leave it here");
+  sides.moving.leave();
+  expect(favorites()).toBeUndefined();
 });
 
 test("the chats are at the right by their part, and not with the conversations", () => {
@@ -105,13 +107,12 @@ test("the arrows go through the titles and the person, and Enter opens each one"
   sides.press("up");
   expect(chosen()).toBe("Board");
   sides.press("enter");
-  expect(did.join()).toBe("view GET /board");
+  expect(did.at(-1)).toBe("view GET /board");
   sides.enter("left", "me");
   expect(sides.press("m")).toBe(false); // nothing moves it, so it is for the text
   sides.enter("left", "me");
   sides.press("enter");
-  expect(sides.question().items.map(({ title }) => title)).toEqual(["Settings", "Log out"]);
-  sides.press("up");
+  expect(sides.question().items.map(({ title }) => title)).toEqual(["Log out"]);
   sides.press("enter");
   expect(did.at(-1)).toBe("quit");
 });
@@ -127,7 +128,7 @@ test("a click does the same, and the keys stay in the text", () => {
   expect(did).toEqual(["view GET /board"]);
   sides.click("left", "me");
   sides.pick(0);
-  expect([did.at(-1), sides.isOpen()]).toEqual(["settings", false]);
+  expect([did.at(-1), sides.isOpen()]).toEqual(["quit", false]);
   sides.click("left", "me");
   sides.press("escape");
   expect(sides.isOpen()).toBe(false);
@@ -277,7 +278,7 @@ test("the pages of an open wiki are rows with a parent, which the arrows go in a
   const pages = [{ channel: 3, title: "Wiki", depth: 0 }, { channel: 4, title: "Trip", depth: 0 }, { channel: 10, title: "Food", depth: 1 }];
   app.view = (path) => (path === "GET /wiki" ? { pages, loaded: true } : { items: [], loaded: true });
   app.state.unfolded = {};
-  app.me = () => ({ sidebars: { favorites: [], places: changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", folded: false }) } });
+  app.me = () => ({ sidebars: { favorites: [], places: changed(arranged(undefined, sidePartsOf(views)), { part: "GET /wiki", side: "left", before: "direct" }) } });
   app.state.channel = 4;
   let naming;
   sides = createSidebars({ app, go() {}, view() {}, mine: () => [], pages: { add() {}, naming: () => naming } });

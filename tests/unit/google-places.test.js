@@ -24,8 +24,8 @@ const REFUSED = "does not let the agents use their account in this place";
 const got = () => provider.requests.map(({ messages }) => messages.at(-1).content).filter(Array.isArray).map(([{ content }]) => content).join("\n");
 
 test("only its person says where, and it begins in private", async () => {
-  const { sections } = await emilia.ask("GET /settings?section=accounts");
-  expect(sections[0].groups.find(({ title }) => title === "Gmail and Calendar").options.find(({ name }) => name === "google.place")).toMatchObject({ type: "choice", value: "private" });
+  const { sections } = await emilia.ask("GET /settings?section=plugins/google");
+  expect(sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "google.place")).toMatchObject({ type: "choice", value: "private" });
   await expect(setPlace(emilia, "everywhere")).rejects.toMatchObject({ status: 400 });
   expect(await use(guri, SEARCH, {}, "terminal")).toContain(REFUSED);
   expect(await use(guri, "PATCH /google/account", { place: "all" })).toContain("path can be");

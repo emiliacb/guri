@@ -38,10 +38,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createAttention } from "./attention.js";
-import { createMembers } from "./members.js";
+import { MADE, createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
-import { DEFAULTS, readJson, setTalks, talksOf, writeWhole } from "./config.js";
-import { Db, FIELDS, Fatal, WORKING, opens } from "./db.js";
+import { DEFAULTS, OF_AGENTS, readJson, renamedSettings, setTalks, settingsFor, talksOf, writeWhole } from "./config.js";
+import { Db, FIELDS, Fatal, WORKING, need, opens } from "./db.js";
 import { Logins } from "./logins.js";
 import { setFavorite } from "./arranging.js";
 import { createHosts } from "./hosts.js";
@@ -73,7 +73,7 @@ export const ACK = "👍"; // a bot that answers only this wakes nobody
 const ASK = /^(provider|agent)\/([^/]+)\/ask$/; // the paths that answer for the bots
 
 /** What config.json can change in each channel. One uses its own value, or the one of the closest channel above. The `bots` get what names them, unless somebody chose another thing in the options of the channel, which is in the table seen, and the first one attends the commands that name nobody. In one that is `private` nobody else can join, and whoever is in the channel above is not in it either. */
-const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.entries(DEFAULTS).map(([name, { first }]) => [name, first])) };
+const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.entries({ ...DEFAULTS, ...OF_AGENTS }).map(([name, { first }]) => [name, first])) };
 
 // ─── Types ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -137,6 +137,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [by]
  * @property {boolean} [cut]
  * @property {string} [host]
+ * @property {number} [once]
  * @property {number} [asked]
  * @property {number[]} [open]
  * @property {After} [after]
@@ -213,7 +214,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {OpenCall} [open]
  */
 
-/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { at?: number }>>, sidebars?: Record<string, { places?: any, favorites?: number[] }>, roles?: Record<string, string> }} Config skills/edit-config says what each field is */
+/** @typedef {{ server?: { listen?: string, url?: string, proxies?: string[], web?: boolean }, defaults?: Record<string, any>, channels: Record<string, Record<string, any>>, agents?: Record<string, Record<string, any>>, plugins?: Record<string, any>, shortcuts?: { move_key?: string, people?: Record<string, Record<string, string>> }, talks?: Record<string, Record<string, { at?: number }>>, sidebars?: Record<string, { places?: any, favorites?: number[] }>, roles?: Record<string, string> }} Config skills/edit-config says what each field is */
 
 /**
  * Who asks for a path. It comes from the session or from the turn, never from the input.
@@ -241,11 +242,12 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [as] its name as a tool of a bot
  * @property {string} help what it does, in one sentence. One that replaces another keeps the one it had
  * @property {string[]} [params] what it takes, also what its route names with a colon. For one with a name, what follows the command, in order. One ending in ? is optional
+ * @property {string[]} [texts] the ones of its input that have to be texts
  * @property {{ help?: string, params?: string[] }} [tool] what is different for a bot
  * @property {string} [call] what a bot reads of it in the help of path/call, for the ones that are not a tool of their own
  * @property {{ name: string, title: string, url: string, env?: string, when?: string }} [key] the API key that it needs, and the environment variable that can have it. With `when` it needs it only if its plugin has that field in config.json
  * @property {string} [when] for a plugin: the name in `plugins` of config.json that turns it on. Without a value there, it is as if the plugin did not say this path
- * @property {string} [settings] the section of GET /settings where what it returns goes, "accounts", "machines", "plugins" or "profile", or "agent" for each agent, whose name comes in `agent`: { title?, options }, for the person who asks. settings.js says what an Option is
+ * @property {string} [settings] the section of GET /settings where what it returns goes: "plugin" for the one of its plugin, "machines", or "agent" for each agent, whose name comes in `agent`. It is { title?, options }, for the person who asks: what an admin or the owner has to reach, by its `by`, is for everybody, and the rest of each person. settings.js says what an Option is
  * @property {boolean} [previews] it gets an address of the internet in `of` and returns { card }, a Card of previews.js, or null if it shows nothing. Every person can ask for any address, so it has to refuse the ones of this computer and of its network
  * @property {string} [login] for a route "POST /logins/<name>": the title of a service, and then the screens offer it as another way to log in. logins.js says who comes in, and skills/make-plugin what it takes and returns
  * @property {string} [view] its title, if what it returns is a View. It has to be a route that a person can reach, and the channel on their screen comes in `channel`
@@ -310,12 +312,6 @@ export { indented, label };
 
 /** Of what a bot has in a channel. */
 export const stateKey = (bot, channel) => `${bot} ${channel}`;
-
-/** Throws if the input lacks something that a path needs. */
-export function need({ params = [], tool }, input, bot = false) {
-  const missing = (bot ? tool?.params ?? params : params).find((param) => !param.endsWith("?") && [undefined, null, ""].includes(input[param]));
-  if (missing) throw new Fatal(`"${missing}" is missing`, 400);
-}
 
 // ─── The program ─────────────────────────────────────────────────────────────────────────────────
 
@@ -463,11 +459,11 @@ export class Guri extends Db {
   // The accounts of the people
 
   /** Opens the accounts of a person, who has just logged in. */
-  async unlock(person, password) {
+  async unlock(person, password, isLost = () => false) {
     if (this.unlocked.has(person)) return;
     const salt = this.agent(person).salt ?? newSalt();
     this.sql("UPDATE agents SET salt = ? WHERE name = ?", salt, person);
-    this.open(person, await keyOf(password, salt));
+    await keyOf(password, salt).then((key) => isLost() || this.open(person, key)); // or the keys that they held would be taken up again
   }
 
   /** Opens the accounts of a person with their key, which comes from their password or from a session of theirs. */
@@ -486,10 +482,10 @@ export class Guri extends Db {
   }
 
   /** A new password is a new key. The accounts that are open are sealed again with it, and the ones that are not are lost: a plugin still waits for its secret. */
-  async rekey(person, password) {
+  async rekey(person, password, checkAccess = () => {}) {
     const { accounts = {} } = this.unlocked.get(person) ?? {};
     const salt = newSalt();
-    const key = await keyOf(password, salt);
+    const key = await keyOf(password, salt).finally(checkAccess);
     const names = Object.keys(this.agent(person).subscriptions).filter((name) => name in accounts || name.includes("/"));
     const sealed = Object.fromEntries(names.map((name) => [name, accounts[name] ? seal(key, `${person}/${name}`, accounts[name]) : ""]));
     this.sql("UPDATE agents SET salt = ?, subscriptions = ? WHERE name = ?", salt, JSON.stringify(sealed), person);
@@ -502,8 +498,9 @@ export class Guri extends Db {
   async connect(person, model, secret) {
     const { account } = this.models.find(({ name }) => name === model) ?? {};
     if (!account) throw new Fatal(`${model} does not use the account of anybody`);
-    if (secret !== null && !this.unlocked.has(person)) throw new Fatal("log in again to connect an account", 401);
-    const whole = secret === null ? null : await this.call(account.path, { text: String(secret) }, { person });
+    const opened = this.unlocked.get(person) ?? null;
+    const whole = secret === null ? null : opened && await this.call(account.path, { text: String(secret) }, { person });
+    if (secret !== null && this.unlocked.get(person) !== opened) throw new Fatal("log in again to connect an account", 401); // or an old session would save it under a new key
     this.keepAccount(person, model, whole);
     this.onSettings();
   }
@@ -629,6 +626,9 @@ export class Guri extends Db {
     return [...inside, ...levels.flatMap(byTime)].map(({ position: _, last: __, nth: ___, ...row }) => row);
   }
 
+  /** Whether a channel is a page of a view, which its errors call by that. */
+  isPagePath = (path) => this.views().some(({ channel, kind }) => kind === "pages" && path.startsWith(`${channel}/`));
+
   /** Changes the last name of a channel. Its settings are by path, so they go with it. */
   rename(id, wanted, by) {
     this.readConfig();
@@ -638,15 +638,13 @@ export class Guri extends Db {
 
     if (!isPath(name) || name.includes("/")) throw new Fatal(`a name can only have ${NAMES}`);
     if (this.agentIn(from) || this.views().some(({ channel }) => channel === from)) throw new Fatal(`${from} cannot have another name`);
-    if (this.exists(to) || this.agent(to)) throw new Fatal(`there is already something called ${to}`, 409);
-    const channels = Object.entries(before.channels).map(([path, settings]) => [`${path}/`.startsWith(`${from}/`) ? to + path.slice(from.length) : path, settings]);
-    this.saveConfig(this.config = { ...before, channels: Object.fromEntries(channels) });
+    if (this.exists(to) || this.agent(to)) throw new Fatal(this.isPagePath(from) ? `there is already a page called ${name}` : `there is already something called ${to}`, 409);
+    const channels = renamedSettings(this, from, to);
+    this.saveConfig({ ...before, channels: { ...settingsFor(this, to), ...channels } }); // with both names until it has the new one, because a private channel that is left without its settings in the middle is open
     try {
       this.change("channels", id, by, { name: from.slice(from.lastIndexOf("/") + 1) }, { name }, () => this.moveChannel(from, to));
-    } catch (error) {
-      this.saveConfig(this.config = before);
-      throw error;
-    }
+      this.config = { ...before, channels };
+    } finally { this.saveConfig(this.config); }
     this.refreshViewOf(from);
     this.onChange();
     return id;
@@ -681,16 +679,23 @@ export class Guri extends Db {
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${indented(JSON.stringify(part))}`).join("\n");
   }
 
+  /** What a new channel does before it is there. */
+  clearSettings(path) {
+    this.readConfig();
+    const channels = settingsFor(this, path);
+    if (JSON.stringify(channels) !== JSON.stringify(this.config.channels)) this.saveConfig(this.config = { ...this.config, channels });
+  }
+
   /** @param {Config} config */
   saveConfig = (config) => writeWhole(join(this.dir, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
 
   // Who is in each channel, and what they can read
 
-  /** @returns {any} the value of the channel, or of the closest one above */
-  setting(name, channel) {
-    const value = (channel === "/" ? this.config.defaults : this.config.channels[channel])?.[name];
+  /** @returns {any} the value of the channel, or of the closest one above, and then the one of the `bot` */
+  setting(name, channel, bot) {
+    const value = (channel === "/" ? { ...this.config.defaults, ...this.config.agents?.[bot] } : this.config.channels[channel])?.[name];
     if (value !== undefined) return value;
-    return channel === "/" ? SETTINGS[name] : this.setting(name, parentOf(channel));
+    return channel === "/" ? SETTINGS[name] : this.setting(name, parentOf(channel), bot);
   }
 
   /** @returns {Member[] | undefined} the two agents of a private conversation, nothing if it is not one */
@@ -722,6 +727,7 @@ export class Guri extends Db {
    * @returns {string} its path
    */
   pathOf(target, author) {
+    if (typeof target !== "string" && typeof target !== "number") throw new Fatal("a channel is its name or its id", 400);
     if (typeof target === "number" || /^\d+$/.test(target)) {
       const known = this.channelPath(Number(target));
       if (!known) throw this.people.missing(author, "that channel is not there anymore");
@@ -732,7 +738,7 @@ export class Guri extends Db {
     const pair = pairs.find((candidate) => this.channels().some((path) => `${path}/`.startsWith(`${candidate}/`))) ?? pairs[0];
     const path = name ? whole([pair, ...inside].join("/")) : whole(target.replace(/^#/, ""));
 
-    if (!isPath(path)) throw new Fatal(`"${target}" is not a valid channel. A name can only have ${NAMES}`);
+    if (!isPath(path)) throw new Fatal(`"${target}" is not a valid ${this.isPagePath(path) ? "page" : "channel"}. A name can only have ${NAMES}`);
     if (name && !this.agent(name)) throw this.people.missing(author, `there is nobody called ${name}`);
     return path;
   }
@@ -741,16 +747,17 @@ export class Guri extends Db {
    * @param {string | number} target
    * @param {string} author
    * @param {boolean} [joining] they get in if they are not, unless it is private
+   * @param {boolean} [isAdded] somebody who can adds them, also to a private one
    * @returns {number} the id of a channel that exists and they are in
    */
-  enter(target, author, joining = false) {
+  enter(target, author, joining = false, isAdded = false) {
     const path = this.pathOf(target, author);
     const inside = this.isIn(author, path);
 
     if (!inside && !joining && this.people.isGuest(author)) throw this.people.missing(author);
     if (!inside && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
-    const hidden = path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).find((one) => this.isPrivate(one) && !this.isIn(author, one)); // the one above, or it would say what is inside
-    if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Only the owner of guri can open it to others, in config.json`, 403); // an id does not say its name
+    const hidden = path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).find((one) => this.isPrivate(one) && !this.isIn(author, one) && !(isAdded && one === path)); // the one above, or it would say what is inside
+    if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Who made it, or an admin who is in it, can add people`, 403); // an id does not say its name
     if (!this.exists(path)) throw new Fatal(`there is no channel #${path}`, 404);
     if (!inside && !joining) throw Object.assign(new Fatal(`you are not in #${path}`, 403), { join: path }); // a screen offers it
     if (!inside) this.addMember(path, author);
@@ -758,11 +765,11 @@ export class Guri extends Db {
     return this.channelId(path);
   }
 
-  join = (target, author) => this.enter(target, author, true);
+  join = (target, author, isAdded = false) => this.enter(target, author, true, isAdded);
 
-  addMember(path, name) {
+  addMember(path, name, joined = 1) {
     this.attention.join(name, path);
-    this.sql("INSERT INTO seen (agent, channel, joined) VALUES (?, ?, 1) ON CONFLICT (agent, channel) DO UPDATE SET joined = 1", name, this.channelId(path));
+    this.sql("INSERT INTO seen (agent, channel, joined) VALUES (?1, ?2, ?3) ON CONFLICT (agent, channel) DO UPDATE SET joined = ?3", name, this.channelId(path), joined);
     if (this.sealed) this.locks.settle();
     this.onChange();
   }
@@ -777,12 +784,13 @@ export class Guri extends Db {
 
     if (inside) this.enter(parentOf(path), author);
     else if (this.agent(path)) throw new Fatal(`${path} is the name of an agent`, 409);
-    if (this.exists(path)) throw new Fatal(`#${path} already exists`, 409);
+    if (this.exists(path)) throw new Fatal(this.isPagePath(path) ? `there is already a page called ${path.slice(path.lastIndexOf("/") + 1)}` : `#${path} already exists`, 409);
     const pair = this.pair(path);
     if (pair) this.needAccounts(author, this.botsIn(path));
     if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });
     if (pair) return this.chats.ask(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: this.channelId(parentOf(path)), host, mine, place: { path } }); // it is not a command
-    this.addMember(path, author); // even when the one above is enough, so they stay in if this one becomes private
+    this.clearSettings(path);
+    this.addMember(path, author, MADE); // even when the one above is enough, so they stay in if this one becomes private
     const id = this.channelId(path);
     if (goal.trim()) this.startGoal(id, goal.trim());
     if (inside) this.dispatch({ channel: this.channelId(parentOf(path)), author: by, content: { text: "opened a subchannel", child: id } });
@@ -873,7 +881,7 @@ export class Guri extends Db {
    */
   dispatch(draft) {
     const message = this.save({ ...draft, content: { ...draft.content, sticker: this.stickers.named(draft) } });
-    const { person, author, channel, path, content } = message;
+    const { person, author, path, content } = message;
 
     if (content.text !== undefined) this.refreshViewOf(path);
     this.chats.changed(message);
@@ -892,10 +900,10 @@ export class Guri extends Db {
 
   /**
    * @param {string} text
-   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string, host?: string }} from `host` is the one that they chose
+   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string, host?: string, once?: number }} from `host` is the one that they chose
    * @returns {Message}
    */
-  send(text, { channel: target, author, via, quote, sticker, host }) {
+  send(text, { channel: target, author, via, quote, sticker, host, once }) {
     this.readConfig(); // it may have been edited by hand
     const channel = this.enter(target, author);
     const path = this.channelPath(channel);
@@ -904,7 +912,7 @@ export class Guri extends Db {
     if (quote) quote = this.quotes.check(quote, channel);
     const woken = this.wakes(text, path, author, quote);
     this.needAccounts(author, woken);
-    const message = this.hosts.explain(this.dispatch({ channel, author, content: { text, via, quote, sticker, host: this.hosts.choose(host, author, { id: channel, path }) } }), author, host, woken[0]);
+    const message = this.hosts.explain(this.dispatch({ channel, author, content: { text, via, quote, sticker, once, host: this.hosts.choose(host, author, { id: channel, path }) } }), author, host, woken[0]);
     this.pump();
     this.offers.hear(message);
     return message;
@@ -916,10 +924,10 @@ export class Guri extends Db {
    * @param {{ text: string, from: number, by: string, person: string }} change `from` is how many versions it had when they read it, and `person` who it is changed for, also when a bot does it
    * @returns {Message}
    */
-  edit(message, { text, from, by, person }) {
+  edit(message, { text, from, by, person, page }) {
     const { id, content: { system, child, first, sticker, offer }, edited: { versions } = { versions: 1 } } = message;
     if (system || child || first || sticker || isCommand(message)) throw new Fatal("that message cannot be changed", 400);
-    if (!text.trim()) throw new Fatal("text is missing", 400);
+    if (!text.trim() && !page) throw new Fatal("text is missing", 400);
     if (from !== versions) throw new Fatal(`somebody changed it, and it has ${versions} versions now. Read it again, and send that number in from`, 409);
     this.people.checkEdit(id, by, person);
     if (!this.amend(message, by, { text })) return message;
@@ -952,6 +960,7 @@ export class Guri extends Db {
 export { runProgram, sizesIn } from "./gateway.js";
 export { page } from "./page.js";
 export { excerptOf, hasAll, plain, wordsIn } from "./search.js";
-export { LOAD, LOAD_MS, loadOf } from "./load.js";
+export { computerKey, computerOf } from "./hosts.js";
+export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
 export { WORKSPACE, linesTo, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, readJson, writeWhole };
+export { Fatal, need, readJson, writeWhole };

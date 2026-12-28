@@ -26,7 +26,7 @@ export function createMoving({ app, parts, edit, told, channels }) {
   function channelOf({ id, apart, of, channel, name, empty, naming, header, view, does }) {
     if (apart === "favorite") return channel;
     if (apart === "part") return ofPart(of);
-    if (naming || header || view || ["whose", "me"].includes(apart)) return undefined;
+    if (naming || header || view || ["whose", "me", "settings"].includes(apart)) return undefined;
     return byId(app.places(), id)?.id ?? (empty && !does && name.startsWith("@") ? name : undefined);
   }
   /** The first page of a wiki. */
@@ -39,14 +39,14 @@ export function createMoving({ app, parts, edit, told, channels }) {
   function favor(channel, before) {
     const isOne = favorites().includes(channel);
     if (isOne && (before === channel || before === after(channel))) return;
-    add(channel, before);
+    void add(channel, before);
     if (parts.places().folded.favorites) parts.change({ part: "favorites", folded: false });
     if (!isOne) told({ text: `${sayOf(channel)} is in your favorites`, undo: () => remove(channel) });
   }
 
   function takeOut(channel) {
     const next = after(channel);
-    remove(channel);
+    void remove(channel);
     told({ text: `${sayOf(channel)} is not in your favorites`, undo: () => add(channel, next) });
   }
 
@@ -64,12 +64,12 @@ export function createMoving({ app, parts, edit, told, channels }) {
     const rows = siblings(all, row);
     const at = rows.filter((one) => all.indexOf(one) < to).length;
     if (rows[at] === row || rows[at - 1] === row) return;
-    if (row.channel) edit("PATCH /sidebars", { favorite: row.channel, before: rows[at] ? String(rows[at].channel) : null });
-    else edit("PATCH /channels/:channel", { channel: row.id, ...beforeOf(rows[at] ?? hiddenAfter(rows.at(-1))) });
+    if (row.channel) void edit("PATCH /sidebars", { favorite: row.channel, before: rows[at] ? String(rows[at].channel) : null });
+    else void edit("PATCH /channels/:channel", { channel: row.id, ...beforeOf(rows[at] ?? hiddenAfter(rows.at(-1))) });
   }
 
   return {
-    canMove, drop,
+    canMove, drop, ofPart,
     /** Whether the mouse can take a row somewhere. */
     canTake: (row) => canMove(row) || (row.apart !== "part" && channelOf(row) !== undefined),
     /** What makes the first page of a part a favorite, if it has one: before another one, or null for the end. Without a place, one that is a favorite stays where it is. */
@@ -85,7 +85,9 @@ export function createMoving({ app, parts, edit, told, channels }) {
       return carried.over = true;
     },
     isOver: () => Boolean(carried?.over),
-    /** It is left in the favorites, `before` another one or null for the end, or `out` of them, or as it was. */
+    /** Whether the mouse has a row that can be a favorite. */
+    isCarrying: () => carried?.channel !== undefined,
+    /** It is left in the favorites, `before` another one or null for the end, or `out` of them, which takes it back to its part, or as it was. */
     leave({ before, out } = {}) {
       const { channel } = carried ?? {};
       carried = undefined;

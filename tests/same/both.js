@@ -83,7 +83,7 @@ export const section = (name) => async (page, window) => {
 };
 /** Goes to a channel, or to a chat like @claude/prices page. */
 export const go = (name) => async (page, window) => {
-  const place = await until(() => window.state.app.places().find((one) => one.name === name), `the window has ${name}`);
+  const place = await until(() => window.app.places().find((one) => one.name === name), `the window has ${name}`);
   await page.value(`location.hash = ${JSON.stringify(`/${addressOf(name)}`)}`);
   await window.hear({ act: ["go", place.id] });
 };
@@ -91,7 +91,7 @@ export const options = click('#header button[aria-label^="What to do"]');
 /** The options of a row, with the right button of the mouse. */
 export const menuOf = (name) => async (page, window) => {
   const at = await placeOf(page, LEFT, name);
-  const { id } = window.state.app.places().find((one) => one.name === `#${name}`);
+  const { id } = window.app.places().find((one) => one.name === `#${name}`);
   await Promise.all([page.mouse("mousePressed", at, "right").then(() => page.mouse("mouseReleased", at, "right")), window.hear({ act: ["options", id, undefined, "left"], ...at })]);
 };
 /** Opens the link of an invitation. */
@@ -253,12 +253,12 @@ export async function openBoth(chrome, first, { mode = "light", width = 1440, st
 
   /** Back to the start screen, with nothing open or written. */
   async function leave() {
-    for (let i = 0; i < 2; i++) await Promise.all([page.press("Escape"), window.key("escape")]); // a menu, and what it has inside
-    await page.value(`location.hash = ""; document.querySelectorAll(".list").forEach((one) => one.scrollTop = 0)`);
+    await page.value(`location.hash = ""; document.querySelectorAll(".list").forEach((one) => one.scrollTop = 0)`); // before Escape, which stops the work of a chat
     await window.hear({ act: ["home"] });
+    for (let i = 0; i < 2; i++) await Promise.all([page.press("Escape"), window.key("escape")]); // a menu, and what it has inside
     await rest();
     if (await page.value('(() => { const field = document.querySelector("#field"); field.focus(); field.setSelectionRange(0, field.value.length); return Boolean(field.value); })()')) await page.press("Backspace");
-    const { field, write } = window.state.window;
+    const { field, write } = window.window();
     if (field("draft").text) {
       write("draft", "");
       await window.hear({ typed: "draft", ...field("draft") });

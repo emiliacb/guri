@@ -13,7 +13,7 @@ addPlugin(dir, "shut", 'export const run = () => ({ output: "", errors: "", code
 const guri = createGateway(dir);
 const desktop = createDesktop(guri);
 const { key, press, sees, shown, write, nodes } = desktop;
-const runsIn = (place) => until(() => nodes().some(({ label }) => label === `Runs in ${place}`), `it runs in ${place}`);
+const runsIn = (place) => until(() => nodes().some(({ label }) => label?.replace("Auto. ", "") === `Runs in ${place}`), `it runs in ${place}`);
 
 beforeAll(async () => {
   guri.create("sales", "emilia");
@@ -30,6 +30,7 @@ test("where it runs is next to where they write, only when there is more than on
   guri.onChange();
   await runsIn("Far server");
   await press("host");
+  await sees("Auto runs in Far server now");
   expect(shown()).not.toContain("Run it in");
   await press("Gateway computer");
   await until(() => !shown().includes("Far server"), "the menu is closed");
@@ -88,7 +89,8 @@ test("an agent with a profile that the owner has not accepted says it there", as
   await press("@guri");
   await until(() => nodes().find(({ label }) => label === "Gateway computer cannot be used now"), "it says so");
   await press("host");
-  await press("Auto: nothing runs, as Gateway computer cannot be used now");
+  await sees("Auto: nothing runs, as Gateway computer cannot be used now");
+  await press("Auto");
   await sees("you have not accepted the profile of its agent");
   guri.people.accept("guri", "emilia");
   guri.onChange();

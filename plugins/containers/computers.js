@@ -9,7 +9,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, readJson, writeWhole } from "guri";
+import { Fatal, computerKey, readJson, writeWhole } from "guri";
 import { MAX_ERRORS, describe } from "./containers.js";
 
 const CODE_MS = 10 * 60_000;
@@ -29,7 +29,6 @@ const codes = new Map();
 const links = new Map();
 
 const hashOf = (token) => new Bun.CryptoHasher("sha256").update(String(token)).digest("hex");
-const keyOf = ({ bot, channel, starter, person }) => `${bot}/${channel}/${starter ?? person}`;
 
 /** @returns {{ computers: Computer[], places: Record<string, string> }} */
 const memoryOf = (dir) => readJson(join(dir, "computers.json"), { computers: [], places: {} });
@@ -43,7 +42,25 @@ function linkOf(id) {
 /** Changes what is saved of a computer. */
 const update = (dir, id, changes) => save(dir, { computers: memoryOf(dir).computers.map((one) => one.id === id ? { ...one, ...changes } : one) });
 
-const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["undefined", "number"].includes(typeof one.at) && ["undefined", "string"].includes(typeof one.text);
+const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["at", "removed"].every((field) => ["undefined", "number"].includes(typeof one[field])) && ["undefined", "string"].includes(typeof one.text);
+
+/** How loaded a computer says it is, with only what is a load. */
+function loadSaid({ cpu, memory, disk } = {}) {
+  const pair = (one) => Array.isArray(one) && one.length === 2 && one.every((n) => Number.isFinite(n) && n >= 0) && one[1] > 0 ? one : undefined;
+  return { cpu: Number.isFinite(cpu) && cpu >= 0 && cpu <= 1 ? cpu : undefined, memory: pair(memory), disk: pair(disk) };
+}
+
+const heardLoad = (link, load) => { if (load) Object.assign(link, { load: loadSaid(load), loadAt: Date.now() }); };
+
+/** The load of a computer that says it now. One older than a minute is asked again, and older than two it is not given. */
+function loadNow(link) {
+  const now = Date.now();
+  if (now - (link.loadAt ?? 0) >= 60_000 && now - (link.askedAt ?? 0) >= 60_000) {
+    link.askedAt = now;
+    link.send({ load: true });
+  }
+  return now - link.loadAt < 120_000 ? link.load : undefined;
+}
 
 /** What a computer says of its containers goes in one list with the ones of everybody, and a wrong one would break it. */
 function check(machines) {
@@ -144,10 +161,10 @@ export const options = (_, { url }) => ({ title: "", options: [
 ] });
 
 /** host/computer/status */
-export const statusFar = (_, { dir }) => ({ places: memoryOf(dir).computers.map(({ id, name, person, at }) => {
+export const statusFar = ({ load } = {}, { dir }) => ({ places: memoryOf(dir).computers.map(({ id, name, person, at }) => {
   const away = !links.get(id)?.send;
   return {
-    id, name, person, away, at: away ? at : undefined,
+    id, name, person, away, at: away ? at : undefined, load: load && !away ? loadNow(links.get(id)) : undefined,
     options: [{ name: "remove", type: "action", title: "Disconnect it", label: "Disconnect", danger: true, confirm: `No agent will run in ${name} anymore, and their files stay in it`, change: { path: "DELETE /computers/:computer", input: { computer: id } } }],
   };
 }) });
@@ -186,11 +203,12 @@ function hear(link) {
 }
 
 /** POST /computers/stream. `open` changes each time that the program of the computer opens, and `jobs` are the ones that it has. */
-export async function stream({ token, open, jobs, machines }, who) {
+export async function stream({ token, open, jobs, machines, load }, who) {
   const { id } = await computerOf(who, token);
   check(machines);
   const link = linkOf(id);
   link.cut?.();
+  heardLoad(link, load);
   let beat;
   let cut;
   const body = new ReadableStream({
@@ -243,11 +261,12 @@ function sendTo(link, job, open = link.open) {
 }
 
 /** POST /computers/results. What arrives twice is heard once. It returns the jobs that nobody waits for here. */
-export async function results({ token, events, machines }, who) {
+export async function results({ token, events, machines, load }, who) {
   const { id } = await computerOf(who, token);
   check(machines);
   const link = linkOf(id);
   hear(link);
+  heardLoad(link, load);
   if (keep(who.dir, id, machines)) await who.call("agent/machines/refresh");
   const unknown = new Set();
   for (const { job: name, n, line, ran, error } of events) {
@@ -275,8 +294,7 @@ function choose({ dir, starter, person }, key) {
 
 /** Waits for the computer of an agent, for a while. */
 async function reach(who) {
-  if (!who.bot || !who.channel || !(who.starter ?? who.person)) throw new Fatal("it is not known who a computer is for");
-  const key = keyOf(who);
+  const key = computerKey(who);
   const stopped = Promise.withResolvers();
   const stop = () => stopped.reject(who.signal.reason);
   who.signal?.addEventListener("abort", stop);
@@ -303,8 +321,8 @@ async function giveTo(who, isTurn, program, { patience, heard }) {
   const link = await reach(who);
   const { promise, resolve, reject } = Promise.withResolvers();
   const id = crypto.randomUUID();
-  const { bot, channel, starter, person } = who;
-  const order = { job: id, isTurn, program, bot, channel, person: starter ?? person };
+  const { bot, channel, starter, person, removed } = who;
+  const order = { job: id, isTurn, program, bot, channel, person: starter ?? person, removed };
   const job = { id, isTurn, order, n: 0, patience, heard, end: resolve, fail: reject };
   const stop = () => {
     link.stops.add(id);
@@ -341,6 +359,6 @@ export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ id, pe
 
 /** host/computer/place */
 export function placeFar(_, who) {
-  const { name = "a computer" } = choose(who, keyOf(who)) ?? {};
+  const { name = "a computer" } = choose(who, computerKey(who)) ?? {};
   return { text: describe(`in ${name}, a computer of the person`), commands: `in an environment of ${who.bot}, in ${name}` };
 }
