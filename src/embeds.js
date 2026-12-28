@@ -1,4 +1,5 @@
-/** What ![[page]] and ![[page#heading]] show of a page inside of a text, as every screen has it. The browser loads this file too. */
+/** What ![[page]], ![[page#heading]] and ![[page#^block]] show of a page inside of a text, as every screen has it. The browser loads this file too. */
+import { withoutIds } from "./blocks.js";
 import { pagesOf, pagesPath, sectionOf } from "./links.js";
 import { pageOf } from "./view.js";
 
@@ -74,7 +75,7 @@ export function embedsOf(app, { inPage = false } = {}) {
       const found = name ? pageOf(pages, name) : page ?? pages.find(({ channel }) => channel === app.state.channel);
       const body = found?.channel === null ? { text: "" } : found && bodyOf(app, found);
       if (found && body === undefined) return { title: heading ? "" : found.title };
-      const part = !body ? undefined : heading ? sectionOf(body.text, heading) : { at: "", text: body.text };
+      const part = !body ? undefined : heading ? sectionOf(body.text, heading) : { at: "", text: withoutIds(body.text) };
       if (!part) return { isMissing: true };
       const key = `${found.channel}#${part.at}`;
       const rest = left ?? { count: MOST };

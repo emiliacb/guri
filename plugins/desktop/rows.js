@@ -70,9 +70,9 @@ const rootRow = ({ id, name, title, alert, fresh }, how, side) => row({ key: `ro
   fresh && row({ px: 6 }, newsDot(`new in ${id}`)),
   act("search", "Search inside", ["seek", { inside: id }, "inside"], { key: "search inside" }), act("plus", "New subchannel", ["seek", `${name}/`, "new inside"], { key: "new inside" }), act("more", "What to do with it", optionsOf({ id }, `more ${id}`, side), { key: `more ${id}` }));
 
-/** All the agents, or one. */
-const onlyRow = (app, { tabs }, how) => row({ key: "agents", h: ONLY, pt: 4, pb: 6, scroll: "x", drags: true, wide: true, gap: 2, role: "navigation", label: "Agents", ...ringed(how), radius: CORNER.medium }, tabs.map(({ title, path, current, news }) => row({
-  key: `agent ${path ?? "all"}`, h: 36, minw: 36, radius: 36 * CORNER.avatar, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "All the agents", help: path ?? "All agents", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected" }),
+/** The work of everybody, or of one. */
+const onlyRow = (app, { tabs }, how) => row({ key: "agents", h: ONLY, pt: 4, pb: 6, scroll: "x", drags: true, wide: true, gap: 2, role: "navigation", label: "Whose work", ...ringed(how), radius: CORNER.medium }, tabs.map(({ title, path, current, news }) => row({
+  key: `agent ${path ?? "all"}`, h: 36, minw: 36, radius: 36 * CORNER.avatar, center: true, hover: current ? "selected" : "hover", role: "tab", label: path ?? "Everybody", help: path ?? "Everybody", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "selected" }),
 }, path ? avatar(app, path, 30) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && badge(5, 5, { key: `needs ${path}`, label: `${path} needs you`, role: "status" }))));
 
 /** The conversation with an agent, in one line. */
@@ -80,9 +80,8 @@ const talkRow = ({ id, title, text: said, fresh }, how, side) => row({ key: `wor
   text(title, { size: 14, weight: 500, cut: true, shrink: true }), text(said, { size: 12.5, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }), fresh && newsDot(`yours ${id}`));
 
 /** The work of an agent in a channel. What it asks for has two lines. */
-function jobRow(app, { id, title, text: said, part, fresh, agent, progress }, how, side) {
+function jobRow(app, { id, title, text: said, live, fresh, agent, progress }, how, side) {
   const about = plainText(said ?? "");
-  const live = part === "working";
   const h = JOB + (fresh && about.length * LETTER > how.wide - AROUND ? LINE : 0);
   return row({ key: `work ${id}`, enter: "line", h, pl: SIDE, pr: 4, gap: 10, radius: CORNER.medium, wide: true, group: true, role: "button", label: `${title}: ${about}`, help: [title, about].filter(Boolean).join(" · "), ...(how.current && { fill: "selected" }), ...ringed(how), do: ["row", id, side], alt: optionsOf({ id }, undefined, side) },
     row({ w: LEAD, center: true, ...(isOver(progress) && { opacity: 0.55 }) }, agent ? avatar(app, agent) : icon("hash", { size: 15 })),
