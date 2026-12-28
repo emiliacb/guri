@@ -63,7 +63,6 @@
 .seek { display: flex; align-items: center; gap: 9px; padding: 0 14px; border-bottom: 1px solid var(--line); color: var(--quiet); }
 .seek .small { height: 42px; padding: 0; border: 0; border-radius: 0; background: none; }
 .places .problem { padding: 8px 14px 0; }
-.seek .icon:last-child { display: none; }
 .seek:has(.piece) .small { flex: 1 1 0; width: auto; min-width: 120px; }
 .seek ui-command-input { flex: 1; min-width: 0; }
 .seek:has(.piece) { flex-wrap: wrap; }
@@ -71,30 +70,29 @@
 .piece { display: inline-flex; align-items: center; gap: 4px; height: 24px; max-width: 100%; padding: 0 6px 0 8px; border-radius: var(--corner-small); background: var(--hover); color: var(--text); font-size: 13px; }
 .piece span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .piece:hover { background: var(--selected); }
-.piece .icon:last-child { display: block; color: var(--quiet); }
+.piece .icon:last-child { color: var(--quiet); }
 /* The operators are a row of pieces over what is found, and not one more list after it. */
 .with-operators { display: flex; flex-wrap: wrap; align-content: start; column-gap: 4px; }
 .with-operators > * { width: 100%; }
 .places .options > .operator { width: auto; }
 .operator :is(.icon, small) { display: none; }
 .options mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; }
-/* While no conversation is open its field is where the place was, and red if a message was sent without one. */
-.stays { width: 230px; border: 0; border-radius: 0; background: none; box-shadow: none; }
-.stays ui-command { display: grid; gap: 6px; }
-.stays .seek { gap: 4px; width: 150px; height: 24px; padding: 0 7px; border: 1px solid color-mix(in srgb, var(--faint) 45%, var(--strong)); border-radius: var(--corner-small); background: var(--raised); }
-.missing .seek { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--back)); color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); }
-.stays .seek .icon:first-child { display: none; }
-.stays .seek .icon:last-child { display: block; }
-.stays .seek ui-command-input { flex: 1; min-width: 0; }
-.stays .seek .small { width: 100%; height: 100%; font-size: 13px; }
-.missing .small { color: var(--bad); caret-color: var(--bad); }
-.missing .small::placeholder { color: var(--bad); }
-.stays .options { max-height: min(322px, var(--space) - 72px); mask: none; } /* it would hide its border and its shadow */
-.stays :is(.options, .problem) { border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--raised); box-shadow: var(--floating); }
-.stays .problem { padding: 8px 14px; }
+/* The name over the field is where the next one is written, with what fits over it and the best next to it. Red if a message was sent without one. */
+.popup.over { width: 260px; border: 0; border-radius: 0; background: none; box-shadow: none; transition: none; }
+/* The library would put it under a name that has little over it. It stays over, and the options get shorter. */
+.popup.over { position: fixed !important; inset: auto auto calc(100dvh - var(--name-bottom)) var(--name-left) !important; margin: 0 !important; }
+.over ui-command { display: flex; flex-direction: column-reverse; gap: 6px; }
+.over .seek { width: 240px; height: 24px; border: 0; border-radius: var(--corner-small); background: var(--raised); color: var(--text); }
+.over .seek .icon { display: none; }
+.over .seek .small { width: 100%; height: 100%; font-size: 13px; font-weight: 500; }
+.missing .seek { background: color-mix(in srgb, var(--bad) 10%, var(--back)); box-shadow: 0 0 0 1px var(--bad), 0 0 0 4px color-mix(in srgb, var(--bad) 18%, transparent); }
+.missing .small, .missing .small::placeholder { color: var(--bad); caret-color: var(--bad); }
+.over .options { max-height: min(330px, var(--name-top) - 14px); mask: none; } /* it would hide its border and its shadow */
+.over :is(.options, .problem) { border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--raised); box-shadow: var(--floating); }
+.over .problem { padding: 8px 14px; }
 @media (max-width: 759.98px), (pointer: coarse) {
-  .stays .seek { height: 40px; }
-  .stays .seek .small { font-size: 16px; }
+  .over .seek { height: 40px; }
+  .over .seek .small { font-size: 16px; }
 }
 :root:has(.places[data-open]) .tooltip { display: none; }
 @media (hover: hover) and (pointer: fine) { .words .option:hover { background: var(--hover); } }
@@ -141,7 +139,7 @@ ui-dialog-title { display: block; font-size: 16px; font-weight: 600; letter-spac
 .dialog p:not(.problem) { color: var(--quiet); }
 .dialog .command { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--back); }
 .dialog code { flex: 1; min-width: 0; overflow-x: auto; font: 13px ui-monospace, monospace; user-select: all; white-space: nowrap; }
-.dialog code a { display: block; color: var(--accent); text-underline-offset: 3px; }
+.dialog code a { display: block; }
 .command .button { min-width: 82px; }
 .buttons { display: flex; justify-content: end; gap: 8px; margin-top: 4px; }
 .question .buttons { margin-top: 20px; }

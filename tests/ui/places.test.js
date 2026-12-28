@@ -120,11 +120,11 @@ test("in the browser a click on the place finds another one, or creates it", asy
   await browser.clickOn("#where .place", "#terminal");
   await fieldHas("#terminal");
   expect((await drawer()).split(",").length).toBeGreaterThan(4);
-  expect(await drawer()).toContain(">terminal,");
+  expect((await drawer()).split(",").at(-1)).toBe(">terminal"); // next to the name
   await browser.cdp("Input.insertText", { text: "trip" });
-  await lists(">terminal/long trip,terminal/old trip,Create #trip");
-  await browser.press("ArrowDown");
-  await lists("terminal/long trip,>terminal/old trip,Create #trip");
+  await lists("Create #trip,terminal/old trip,>terminal/long trip");
+  await browser.press("ArrowUp");
+  await lists("Create #trip,>terminal/old trip,terminal/long trip");
   await shot("place-list");
   await browser.press("Enter", "\r");
   await browser.opens("#terminal/old trip");
@@ -150,7 +150,7 @@ test("in the browser a click on the place finds another one, or creates it", asy
   expect(await small()).toBe("#terminal/Not this");
   await erase();
   await browser.cdp("Input.insertText", { text: "sales" });
-  await until(async () => (await drawer()).startsWith(">sales"), drawer);
+  await until(async () => (await drawer()).endsWith(">sales"), drawer);
   await browser.clickOn(".option", "sales");
   await browser.opens("#sales");
   await browser.clickOn("#where .place", "#sales");
@@ -228,8 +228,8 @@ test("the options of a row are the same in the two screens", async () => {
   await terminal.press("\x0f");
   await terminal.sees("Enter chooses · ↑ ↓ move · Escape goes back");
   const inTerminal = terminal.shown().split("\n").flatMap((row) => row.match(/│ {1,2}([A-Z][^│]*?)( ›)? *│/)?.[1].trim() ?? []);
-  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,What @guri gets,Search inside…,New channel inside…,Rename…");
-  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,What @guri gets,Search inside…,New channel inside…,Rename…"); // what is inside has a button of its own
+  expect(inTerminal.join()).toBe("Open,See what is inside,Add to favorites,Notify me of,Agents,Search inside,New channel inside,Rename");
+  expect(inBrowser).toBe("Open,Add to favorites,Notify me of,Agents,Search inside,New channel inside,Rename"); // what is inside has a button of its own
 });
 
 test("in the terminal each option does what it says", async () => {
@@ -238,7 +238,7 @@ test("in the terminal each option does what it says", async () => {
   await terminal.press("\x0f", DOWN, DOWN, DOWN, "\r");
   await terminal.sees("✓ As usual: only what is for me");
   await terminal.press(ESCAPE);
-  await terminal.sees("New channel inside…");
+  await terminal.sees("New channel inside");
   await terminal.press(DOWN, DOWN, DOWN, "\r");
   await terminal.sees("Enter goes · ↑ ↓ choose · Escape cancels");
   await terminal.press("made here", "\r");

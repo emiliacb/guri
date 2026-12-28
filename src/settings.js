@@ -112,7 +112,7 @@ function security(guri, { person, screen }) {
   const closing = (id) => change("DELETE /sessions/:id", { id: String(id) });
   return [
     { title: "Security", options: [
-      secret("security.password", "Password", "To log in. A new one closes your other sessions, and takes away the accounts of other services that you log in with: link them again after", {
+      secret("security.password", "Password", "To log in. A new one closes your other sessions, disconnects the computers that you added, and takes away the accounts of other services that you log in with: link them again after", {
         value: true, change: change("PUT /agents/:name/password", { name: person }),
         fields: [{ name: "old", title: "The password that you have", type: "secret" }, { name: "password", title: "The new password", help: `${MIN_PASSWORD} characters or more`, type: "secret", again: true }],
       }),
@@ -247,8 +247,8 @@ function people(guri, { person: me }) {
       choice(`person.${name}.role`, "Role", ROLE_HELP[role], { value: role, choices: roles, change: change("PUT /agents/:name/role", { name }, "role") }),
       free.length && action(`person.${name}.add`, "Add to a channel", "And to the ones inside it. They read all that was written there", { label: "Add", fields: [{ name: "channel", title: "The channel", type: "choice", value: free[0].value, choices: free }], change: change("PUT /channels/:channel/members/:name", { name }) }),
       ...inside.filter(({ path }) => !inside.some((one) => path.startsWith(`${one.path}/`))).map(({ id, path }) => ending(`person.${name}.out.${id}`, `#${path}`, "They read and write in it", "Take out", `@${name} does not see #${path} anymore`, change("DELETE /channels/:channel/members/:name", { name, channel: id }))),
-      (isOwner || (!password && !salt)) && action(`person.${name}.invite`, password ? "Give a new password" : "Invite again", password ? "For who lost theirs. With it they lose the accounts that they connected" : "What they wrote is still there", { label: "Get a link", confirm: role === "guest" ? undefined : confirm, change: inviting({ name }) }),
-      password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore. What they wrote stays", "Remove", `@${name} loses their access now: their screens close, and what they write from other services does not arrive. Only another invitation of the owner gives it back${guri.sealed ? `, and ${ALONE}` : ""}`, change("DELETE /agents/:name/password", { name })),
+      (isOwner || (!password && !salt)) && action(`person.${name}.invite`, password ? "Give a new password" : "Invite again", password ? "For who lost theirs. With it they lose the accounts that they connected, and their computers are disconnected" : "What they wrote is still there", { label: "Get a link", confirm: role === "guest" ? undefined : confirm, change: inviting({ name }) }),
+      password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore, and what the agents do for them stops. What they wrote stays", "Remove", `@${name} loses their access now: their screens close, their computers are disconnected, and what they write from other services does not arrive. Only another invitation of the owner gives it back${guri.sealed ? `, and ${ALONE}` : ""}`, change("DELETE /agents/:name/password", { name })),
     ];
   }
 

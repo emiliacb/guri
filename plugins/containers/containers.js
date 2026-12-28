@@ -15,7 +15,7 @@ const SETTINGS = { program: "docker", image: "node:24", idle_seconds: 1_800 };
 const START_SECONDS = 600; // the first time the image has to come
 const SPARE_SECONDS = 10;
 const STOP_MS = 500;
-const MAX_ERRORS = 1_000;
+export const MAX_ERRORS = 1_000;
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 const MISSING = /no such container|no container with|not found/i; // as docker, podman and the one of Apple say it
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -140,7 +140,7 @@ async function runThere(who, { script, stop }, { env = {}, input, seconds, maxCh
   clearTimeout(container.idle);
   let ended = false;
   let end;
-  const over = heard ? who.signal?.stopped : who.signal; // a turn goes on in its container while the gateway is closed
+  const over = heard ? who.signal?.stopped ?? who.signal : who.signal; // a turn goes on in its container while the gateway is closed
   try {
     const name = await up(who);
     end = async () => { for (; !ended; await Bun.sleep(STOP_MS)) await ask({ ...who, signal: undefined }, ["exec", name, "/bin/bash", "-c", stop], { seconds: SPARE_SECONDS }).catch(() => {}); }; // again, because it can be about to start
@@ -170,9 +170,9 @@ export async function run(program, who) {
 }
 
 /** host/containers/turn. Runs a program without a limit of time, and gives guri each line that it writes, with agent/heard. */
-export async function turn({ command, listener }, who) {
+export async function turn({ command, listener, heard }, who) {
   let sent = Promise.resolve();
-  const heard = (line) => { sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); }; // the program asks again what gets lost
+  heard ??= (line) => { sent = sent.then(() => who.call("agent/heard", { listener, line })).catch(() => {}); }; // the program asks again what gets lost. A computer of a person brings its own `heard`
   const pid = `/tmp/guri-${crypto.randomUUID()}`;
   const script = `${WORKSPACE}; echo $$ > ${pid}; exec ${command.map(quote).join(" ")}`;
   const ran = await runThere(who, { script, stop: `[ ! -e ${pid} ] || kill -TERM "$(cat ${pid})"` }, { heard, seconds: undefined, maxChars: MAX_ERRORS });
@@ -198,6 +198,16 @@ export async function reset(_, who) {
     if (code !== 0 && !MISSING.test(errors)) throw new Error(`a container did not stop: ${cut(errors.trim(), MAX_ERRORS)}`);
   }
   writeWhole(join(who.dir, "containers.json"), JSON.stringify({ ...memory, containers: {} }));
+}
+
+/** Turns off the containers of all the agents. */
+export async function stopAll(who) {
+  for (const key of Object.keys(memoryOf(who.dir).containers)) {
+    const { code, errors = "" } = await ask(who, ["stop", nameOf(who.dir, key)]);
+    if (code !== 0 && !MISSING.test(errors)) throw new Error(`a container did not stop: ${cut(errors.trim(), MAX_ERRORS)}`);
+    clearTimeout(containerOf(who.dir, key).idle);
+    remember(who.dir, key, "asleep");
+  }
 }
 
 /** host/containers/list. One that was on when the gateway closed has its idle time again, because nobody else stops it. */
@@ -254,11 +264,16 @@ export async function saveSettings({ program, image, idle_seconds: chosen }, who
   return {};
 }
 
-/** host/containers/place */
-export const place = (_, { bot, settings }) => ({
-  text: [
-    `Your commands run in a Linux container of your own, only for this channel and the person who asks, made from the image ${settingsOf({ settings }).image}, in the folder workspace of your home: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. It starts with your first command and stops when you have been idle for a while: the programs that you left running end, /tmp is emptied and the rest of its disk stays.`,
+/** What a bot has to know of its container, which is `where`. */
+export function describe(where) {
+  return [
+    `Your commands run in a Linux container of your own, ${where}, only for this channel and the person who asks, in the folder workspace of your home: leave your files there. The files that you or others have in other channels are not in it, and nobody gets the ones of this one: what another agent needs to know has to be in what you write to it, and what others should have, in your answer. It starts with your first command and stops when you have been idle for a while: the programs that you left running end, /tmp is emptied and the rest of its disk stays.`,
     "guri itself runs outside of it, where you cannot reach: its code, its data and its settings are not here. Use your other tools for that.",
-  ].join("\n\n"),
-  commands: `in a container of ${bot}`,
-});
+  ].join("\n\n");
+}
+
+/** host/containers/place */
+export const place = (_, { bot, settings }) => ({ text: describe(`made from the image ${settingsOf({ settings }).image}`), commands: `in a container of ${bot}` });
+
+export { openComputer } from "./computer.js";
+export { addCode, joinComputer, listFar, options, peopleFar, personRemoved, placeFar, remove, reset as resetComputers, results, runFar, stream, turnFar } from "./computers.js";

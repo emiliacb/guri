@@ -34,9 +34,10 @@ function shownOf(guri, content, reads) {
 
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once
 
-/** Asks the plugins that have the machines of the bots what each one does now and how many there can be, and keeps it. */
+/** Asks the plugins that have the machines of the bots what each one does now, which is kept in `guri.machines`, who can use them and how many there can be. */
 export async function readMachines(guri) {
   try {
+    await guri.hosts.readPeople();
     guri.machines = await guri.call("agent/machines");
     await guri.hosts.readRooms();
     guri.onChange();
@@ -100,6 +101,8 @@ export function seenBy(guri, person) {
     row.shut = guri.hosts.shutFor(person, row.path);
     if (hosts.length > 1 || !guri.hosts.find(host) || row.shut === host) row.host = host;
   }
+  const runs = guri.hosts.usual(person); // where what is written with no place picked yet runs
+  const host = hosts.length > 1 || !guri.hosts.find(runs) ? runs : undefined;
   const accounts = guri.accountsFor(person);
   const reads = (id) => mine.has(id);
   const shown = (messages) => messages.filter(({ channel: id, content }) => mine.has(id) && (!content.child || mine.has(content.child)))
@@ -115,7 +118,7 @@ export function seenBy(guri, person) {
   return {
     rows: {
       channel,
-      agent: guri.agents().filter(isKnown).map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), ...(!guri.people.isAccepted(name) && { unaccepted: true }), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().filter(isKnown).map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), ...(!guri.people.isAccepted(name) && { unaccepted: true }), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: guri.views().filter(({ path }) => guri.can({ person }, guri.paths.get(path).by)).map((view, order) => ({ id: view.path, ...view, order })),
     },

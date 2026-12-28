@@ -13,7 +13,7 @@ const RUNS = 20; // the last ones that a person is told of
 
 /** @param {import("./guri.js").Guri} guri */
 export function createLater(guri) {
-  const find = (plugin, where = "TRUE", ...values) => guri.find(`c.path = ? AND m.content ->> '$.first' IS NOT NULL AND m.content ->> '$.stopped' IS NULL AND ${where}`, channelOf(guri, plugin), ...values);
+  const find = (plugin, where = "TRUE", ...values) => guri.find(`c.path = ? AND m.content ->> '$.first' IS NOT NULL AND m.content ->> '$.stopped' IS NULL AND ${where}`, channelOf(guri, plugin), ...values).filter(({ author, at }) => at >= guri.sessions.accessOf(author).since); // not of who had that name before
   const isBusy = (id) => [...guri.states.values()].some(({ turn, waiting }) => [...turn, ...waiting].some(({ content }) => content.asked === id));
   // Some have the id only in `routine`. People's own messages can have `asked` true, which SQLite reads as 1.
   const WRITTEN = (m = "") => `(json_type(${m}content, '$.asked') = 'integer' AND ${m}content ->> '$.asked' = $id OR ${m}content ->> '$.routine' = $id)`;

@@ -15,7 +15,7 @@ const small = (label, action, ink) => button(label, action, "", { small: true, i
 
 /** By type, what is at the end of the row of an option. `at` finds the option again. */
 const CONTROLS = {
-  text: ({ value, to }) => [value !== "" && (isLink(String(value)) ? linkText : text)(String(value ?? ""), { color: "quiet", under: "strong", anywhere: true, right: true, maxw: 364 }), to && small("Change", ["set", "section", to])],
+  text: ({ value, to }) => [value !== "" && (isLink(String(value)) ? linkText : text)(String(value ?? ""), { color: isLink(String(value)) ? "text" : "quiet", anywhere: true, right: true, maxw: 364 }), to && small("Change", ["set", "section", to])],
   meters: () => [],
   write: ({ title, name, value, kind, min, max }, at, isNew) => kind === "long" ? [small("Edit", ["set", "write", at])] : [
     isNew && button("Save", ["set", "line", at], "primary", { small: true, key: `save ${name}` }),
@@ -23,7 +23,7 @@ const CONTROLS = {
   ],
   choice: ({ value, choices, other }, at) => choices.length && choices.every(({ color }) => color) ? [
     row({ gap: 10 }, choices.map((one, i) => row({ key: `dot ${at} ${i}`, w: 20, h: 20, radius: 10, round: true, fill: one.color, role: "radio", label: one.title, help: one.title, checked: one.value === value, do: ["set", "pick", at, i] }, one.value === value && col({ pin: [-4, -4, -4, -4], radius: 14, round: true, border: "text" })))),
-    other && small("Another…", ["set", "other", at]),
+    other && small("Another", ["set", "other", at]),
   ] : [row({ key: `choose ${at}`, h: 26, px: 10, gap: 5, radius: CORNER.small, fill: "raised", border: "strong", hover: "hover", shadow: LOW, role: "button", label: "Choose", do: ["set", "choose", at] }, text(choices.find((one) => one.value === value)?.title ?? "none", { size: 13, weight: 500, cut: true, maxw: 220 }), icon("chevron-down", { size: 13 }))],
   switch: ({ title, value, now }, at) => [now !== undefined && short(value ? "not on yet" : "not off yet"), row({ key: `switch ${at}`, w: 36, h: 22, pad: 3, radius: 11, round: true, fill: "strong", role: "switch", label: title, checked: Boolean(value), do: ["set", "turn", at] }, col({ pin: [0, 0, 0, 0], radius: 11, round: true, fill: "accent", shown: Boolean(value) }), col({ w: 16, h: 16, radius: 8, round: true, x: value ? 14 : 0, fill: "#ffffff", shadow: [1, 2, 0.25, 0.25] }))],
   secret: ({ value, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), small(value ? "Change" : "Connect", ["set", "secret", at])],
@@ -167,7 +167,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     },
     choose(i) {
       const option = shown[i];
-      menu.open(option.title, () => [option.choices.map(({ title, value }) => ({ title, checked: value === option.value, run: () => save(option, option.change, value) })), ...(option.other ? [[{ title: "Another one…", run: () => does.other(i) }]] : [])], { key: `choose ${i}`, align: "end" });
+      menu.open(option.title, () => [option.choices.map(({ title, value }) => ({ title, checked: value === option.value, run: () => save(option, option.change, value) })), ...(option.other ? [[{ title: "Another one", run: () => does.other(i) }]] : [])], { key: `choose ${i}`, align: "end" });
     },
     wait(i) { waiting = shown[i].name; },
     async pressed(keys) {

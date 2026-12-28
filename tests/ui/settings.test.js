@@ -76,7 +76,7 @@ test("a color is chosen or written, and a wrong one can be written again", async
   await press("\r");
   await chooses("✓ Green");
   await press(UP, UP);
-  await chooses("Another one…");
+  await chooses("Another one");
   await press("\r", "nocolor\r");
   await sees('I do not know the color "nocolor"');
   await press("\x15", "orange\r");

@@ -1,4 +1,4 @@
-/** What the mouse takes: a row of a sidebar to another place of its list, the title of a part to any place of the two sidebars, the end of a part to make it taller, and the card of a board to a column. */
+/** What the mouse takes: a row of a sidebar to another place of its list, or to the favorites and out of them, the title of a part to any place of the two sidebars, the end of a part to make it taller, and the card of a board to a column. */
 import { LEAST_ROWS, placeBefore } from "guri/ui";
 import { targetOf } from "./titles.js";
 
@@ -12,7 +12,7 @@ export function placeIn(cards, { id, at = Infinity, after = false }) {
 /** @param {{ navigation: any }} options */
 export function createDrag({ navigation }) {
   let dragged; // with the one that it is `over`, which for a part is a place of a sidebar
-  const { parts } = navigation;
+  const { parts, moving } = navigation;
 
   /** The part that is taken, with what targetOf() says of where it is now. Its plugin can go off in the middle. */
   function part() {
@@ -22,20 +22,45 @@ export function createDrag({ navigation }) {
 
   return {
     /** What a side, or the center, has to draw of it. */
-    in: (where) => dragged?.where === where ? dragged : undefined,
+    in(where) {
+      if (dragged?.favors) return { id: dragged.id, over: dragged.line?.where === where ? dragged.line.index : undefined };
+      return dragged?.where === where ? dragged : undefined;
+    },
+    /** What leaving a row there does to the favorites. */
+    says: () => dragged?.favors ? "Leave it to have it in your favorites" : dragged?.isOut ? "Leave it to take it out of your favorites" : "",
     part,
     /** How many rows a part has while its end is dragged. */
     rowsOf: (id) => dragged?.tall === id ? dragged.rows : undefined,
     /** @param {any} taken what the mouse took @param {any} below what it is over now @param {import("./titles.js").Over} [place] the one of a sidebar where it is */
     move(taken, below, place) {
-      if (!dragged && below?.id === taken.id) return;
+      if (!dragged && below?.id === taken.id && below.where === taken.where) return;
+      if (taken.part && place?.ids?.includes("favorites") && parts.favors(taken.part)) { // it goes there as a row
+        if (dragged?.part) parts.leave(true);
+        if (!dragged?.favors) moving.take(taken.row);
+        moving.over();
+        dragged = { ...taken, part: undefined, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
+        return;
+      }
       if (taken.part) {
-        if (!dragged) parts.take(taken.part);
+        if (dragged?.favors) moving.leave();
+        if (!dragged?.part) parts.take(taken.part);
         dragged = { part: taken.part, over: place };
         return;
       }
-      const over = below?.where === taken.where ? below.index : undefined;
-      dragged = { ...taken, over, at: below?.at, after: below?.after, places: taken.where === "center" && over !== undefined && navigation.center.takesPlace(taken.id, over) };
+      if (!dragged && taken.where !== "center") moving.take(taken.row);
+      const isFavorite = taken.where !== "center" && taken.row.apart === "favorite";
+      if (taken.where !== "center" && !isFavorite && place?.ids?.includes("favorites")) {
+        moving.over();
+        dragged = { ...taken, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
+        return;
+      }
+      if (isFavorite && below?.row?.apart !== "favorite") {
+        dragged = { ...taken, isOut: !place?.ids?.includes("favorites") };
+        return;
+      }
+      const over = below?.where === taken.where && (taken.where === "center" || moving.canMove(taken.row)) ? below.index : undefined;
+      const index = taken.where === "center" ? taken.index : navigation.sidebar(taken.where).rows.findIndex(({ id }) => id === taken.id); // Favorites can have opened over it
+      dragged = { ...taken, index, over, at: below?.at, after: below?.after, places: taken.where === "center" && over !== undefined && navigation.center.takesPlace(taken.id, over) };
     },
     /** The end of a part goes some rows down, or up. */
     pull({ part: tall, rows, all }, by) {
@@ -51,6 +76,7 @@ export function createDrag({ navigation }) {
     cancel() {
       const was = Boolean(dragged);
       if (dragged?.part) parts.leave(true);
+      moving.leave();
       dragged = undefined;
       return was;
     },
@@ -63,7 +89,12 @@ export function createDrag({ navigation }) {
         parts.leave();
         return true;
       }
-      const { where, id, index, over = index, places, tall, rows, all } = dragged ?? {};
+      const { where, id, index, over = index, places, tall, rows, all, favors, line, isOut } = dragged ?? {};
+      if (favors || isOut) {
+        dragged = undefined;
+        moving.leave(favors ? { before: line?.row.channel ?? null } : { out: true });
+        return true;
+      }
       const at = places ? placeIn(navigation.center.shown().columns[over].cards, dragged) : undefined;
       if (!this.cancel()) return false;
       if (tall) parts.change({ part: tall, rows: rows < all ? rows : null });

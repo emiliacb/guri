@@ -168,7 +168,7 @@ test("a new page gets its name in the list of the pages", async () => {
 
 test("Ctrl+O shows the options of the page that is open", async () => {
   await press("\x0f");
-  await sees("New page inside…");
+  await sees("New page inside");
   await press(ESCAPE);
 });
 
@@ -176,7 +176,7 @@ test("Ctrl+O shows the options of the page that the keys chose in the list", asy
   await press(LEFT); // to the pages, which are at the left
   await until(async () => { await press(UP); return terminal.chosen().includes("Lisbon trip"); });
   await press("\x0f");
-  await click("Rename…");
+  await click("Rename");
   await until(() => seen().includes("Enter renames it") && seen().includes("   Lisbon trip"), seen); // its name, and not where it is
   await press(ESCAPE, ESCAPE);
   await until(() => !seen().includes("Escape goes back"));
@@ -184,19 +184,19 @@ test("Ctrl+O shows the options of the page that the keys chose in the list", asy
 
 test("a page gets another name, and one inside it, from its options", async () => {
   await press("\x0f");
-  await sees("Rename…");
-  await click("Rename…");
+  await sees("Rename");
+  await click("Rename");
   await sees("Enter renames it");
   await press("\r");
   await until(() => !seen().includes("Enter renames it")); // it has that name already
   await press("\x0f");
-  await click("Rename…");
+  await click("Rename");
   await sees("Enter renames it");
   await press("Tiles\r");
   await reads("Tiles");
   await until(() => !seen().includes("Museums"));
   await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN); // under the two ways to see it
-  await chooses("New page inside…");
+  await chooses("New page inside");
   await press("\r");
   await sees("Enter creates it");
   await press("blue\r");
@@ -204,14 +204,14 @@ test("a page gets another name, and one inside it, from its options", async () =
   await click("Tiles", { after: "Board" });
   await reads("Tiles");
   await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, DOWN);
-  await chooses("Rename…");
+  await chooses("Rename");
   await press("\r", "museums\r");
   await reads("Museums");
   await click("   Wiki");
   await reads("Wiki");
   await press("\x0f");
-  await sees("New page inside…");
-  expect(seen()).not.toContain("Rename…"); // the plugin needs the name of the first one
+  await sees("New page inside");
+  expect(seen()).not.toContain("Rename"); // the plugin needs the name of the first one
   await press(ESCAPE);
   await click("Museums", { after: "Board" });
   await reads("Museums");
@@ -283,10 +283,23 @@ test("the titles of a page are at its right, or behind a row over its text, and 
     for (let i = 0; i < 40 && !seen().includes("≡"); i++) await terminal.wheel(/(old|new) \d+\./.exec(seen())[0], { down: false });
   };
   await top();
+  const buttons = () => seen().split("\n").find((row) => /Edit +≡/.test(row))?.indexOf("≡");
+  const open = buttons();
   await click("≡"); // closes the list at its side
   await until(() => !seen().includes("On this page"));
+  expect(buttons()).toBeGreaterThan(open); // the text has the columns of the list
   await click("≡");
   await sees("On this page");
+  await click("Edit"); // while it is written, its title gets another name in its place
+  await sees("Cancel");
+  await click("Museums", { after: "│ " });
+  await press("\x15", "halls\r");
+  await until(() => /│ Halls +Cancel/.test(seen()), () => `the new name over the text:\n${seen()}`);
+  await click("Halls", { after: "│ " });
+  await press("\x15", "Museums\r");
+  await until(() => /│ Museums +Cancel/.test(seen()), () => `the old name again:\n${seen()}`);
+  await click("Cancel");
+  await sees("Edit");
   await click("Old", { after: "On this page" });
   await sees("▎Old");
   await click("New", { after: "▎Old" });
@@ -349,7 +362,7 @@ test("in a narrow terminal a page has all the width, and the columns one below t
   terminal.screen.terminal.resize(80, 24);
   await until(() => seen().includes("the tile one"));
   await press("\x0f");
-  await click("New page inside…");
+  await click("New page inside");
   await sees("Routines"); // the field is in the left bar, which there is no room for
   await press("small\r");
   await sees("◧ Wiki/Museums/Small");

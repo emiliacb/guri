@@ -41,7 +41,7 @@ test("each path of the core says who can reach it", () => {
   const core = [...guri.paths.values()].filter(({ plugin }) => !plugin).map(({ path, by = "code", slash, as }) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
   expect(core).toEqual([
     "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest",
-    "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "PUT /agents/:name/password | anyone", "POST /invites | admin",
+    "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
     "PUT /agents/:name/role | admin", "DELETE /agents/:name/password | admin", "DELETE /channels/:channel/members/:name | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
     "pass/keep | plugin", "view/refresh | plugin", "path/call | guest bot call", "GET /messages | guest bot read", "GET /preview | guest", "GET /search | guest",
     "POST /messages | guest bot", "PATCH /messages/:id | guest bot", "GET /messages/:id/log | guest bot", "DELETE /messages/:id | guest", "DELETE /channels/:channel/turn | guest bot", "POST /images | guest",
@@ -136,6 +136,11 @@ const ROUTES = {
   "PUT /board/filters": [{ needs: true }, 401, 200, 200],
   "GET /board/settings": [undefined, 401, 403, 200],
   "PATCH /board/settings": [{ summaries: "sonnet" }, 401, 403, 200],
+  "GET /files": [undefined, 401, 200, 200],
+  "POST /files/nothing/open": [{}, 401, 404, 404],
+  "GET /files/nothing/file": [undefined, 401, 404, 404],
+  "DELETE /files/nothing": [undefined, 401, 404, 404],
+  "GET /files/settings": [undefined, 401, 403, 200],
   "GET /github/apps/guri": [undefined, 401, 403, 200],
   "POST /github/apps/nobody": [undefined, 401, 403, 404],
   "DELETE /github/apps/guri": [undefined, 401, 403, 404],

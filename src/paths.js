@@ -212,10 +212,11 @@ export function createPaths(guri) {
     ...loginPaths(guri),
     "PUT /agents/:name/password": {
       by: "anyone", params: ["name", "password", "code?", "old?"],
-      help: "choose your password with the code of an invitation, or change it with the one that you have, in old. Your other sessions are closed, and the accounts of other services that you log in with are taken away",
+      help: "choose your password with the code of an invitation, or change it with the one that you have, in old. Your other sessions are closed, the computers that you added are disconnected, and the accounts of other services that you log in with are taken away",
       async run({ name, ...given }, who) {
         await guri.sessions.setPassword(String(name), given, who);
-        return "Your password changed, and your other sessions were closed. If you logged in with an account of another service, link it again.";
+        await guri.call("person/removed", { name: String(name) }, who);
+        return "Your password changed, your other sessions were closed and your computers disconnected. If you logged in with an account of another service, link it again.";
       },
     },
     ...peoplePaths(guri),

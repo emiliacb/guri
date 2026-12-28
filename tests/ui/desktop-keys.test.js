@@ -159,13 +159,13 @@ test("a shortcut is changed by pressing it, and the menu bar has it too", async 
   await press("section shortcuts");
   await press("⌘K: Searches");
   await sees("Press the keys…");
-  expect(barKeys("Search…")).toBe("");
+  expect(barKeys("Search")).toBe("");
   await key("a");
   await sees("a shortcut is a letter");
   await key("cmd+y");
   await sees("⌘Y");
   expect(guri.config.shortcuts.people.emilia).toEqual({ search: "main+y" });
-  expect(barKeys("Search…")).toBe("cmd+y");
+  expect(barKeys("Search")).toBe("cmd+y");
   await press("⌘Y: Searches");
   await key("escape");
   await until(() => !shown().includes("Press the keys…"));

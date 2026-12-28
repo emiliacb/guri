@@ -1,0 +1,90 @@
+/** What the bots do for a person who loses their access. Their name can be of somebody else later, who did not ask for it. */
+import { afterEach, expect, setSystemTime, test } from "bun:test";
+import { attendRoutines, chatWith, close, createGuri, provider, settle, until } from "../setup.js";
+
+let guri;
+afterEach(() => {
+  setSystemTime();
+  close(guri);
+});
+const texts = (path) => guri.find("c.path = ?", path).map(({ content }) => content.text);
+const write = (text, channel, author) => guri.send(text, { channel, author });
+const join = (name) => guri.sessions.setPassword(name, { password: "another one", code: guri.sessions.invite(name).code }, {});
+
+test("their turns that run or wait stop, and the ones of others go on", async () => {
+  guri = createGuri();
+  guri.create("trip", "emilia");
+  guri.join("trip", "ana");
+  provider.at = { trip: [new Promise(() => {}), "for emilia"] };
+  write("@guri first", "trip", "ana");
+  await until(() => guri.turns.size === 1);
+  write("@guri of emilia", "trip", "emilia");
+  write("@guri second", "trip", "ana");
+  await Bun.sleep(5); // its time has to be before
+  guri.sessions.remove("ana", "emilia");
+  await join("ana");
+  await settle(guri);
+  expect(texts("trip").filter(Boolean)).toEqual(["@guri first", "@guri of emilia", "@guri second", "emilia stopped guri.", "for emilia", "emilia stopped guri."]);
+
+  provider.at = { trip: ["for the new one"] };
+  write("@guri hello", "trip", "ana");
+  await settle(guri);
+  expect(texts("trip").at(-1)).toBe("for the new one");
+});
+
+test("what they asked is not answered together with what somebody new with their name asks", async () => {
+  guri = createGuri();
+  guri.create("trip", "emilia");
+  guri.join("trip", "ana");
+  const busy = Promise.withResolvers();
+  provider.at = { trip: [busy.promise, "for the new one"] };
+  write("@guri of emilia", "trip", "emilia");
+  await until(() => guri.turns.size === 1);
+  write("@guri old", "trip", "ana");
+  await Bun.sleep(5);
+  guri.sessions.remove("ana", "emilia");
+  await join("ana");
+  write("@guri new", "trip", "ana");
+  busy.resolve("for emilia");
+  await settle(guri);
+  expect(texts("trip").filter(Boolean)).toEqual(["@guri of emilia", "@guri old", "@guri new", "for emilia", "emilia stopped guri.", "for the new one"]);
+});
+
+test("a chat of theirs that waits for a time does not go on then", async () => {
+  setSystemTime(new Date("2030-01-01T08:00Z"));
+  guri = createGuri();
+  const page = "guri/ana/page";
+  provider.at = { terminal: [[chatWith({ agent: "guri", text: "do page", goal: "page is there", name: "page" })], "I asked for it"], [page]: [[["call", { path: "chat/wait", input: JSON.stringify({ until: "2030-01-01T09:00" }) }]], "later", "wrong"] };
+  write("@guri do it", "terminal", "ana");
+  await settle(guri);
+  expect(texts(page)).toContain("later");
+  setSystemTime(new Date("2030-01-01T08:10Z"));
+  guri.sessions.remove("ana", "emilia");
+  await join("ana");
+  const before = texts(page);
+  setSystemTime(new Date("2030-01-01T09:01Z"));
+  guri.pump();
+  await settle(guri);
+  expect(texts(page)).toEqual(before);
+});
+
+test("their routines do not run, and somebody new with their name does not see them", async () => {
+  guri = createGuri();
+  setSystemTime(new Date("2030-01-01T08:00Z"));
+  const routine = (text, person) => guri.call("POST /routines", { first: "09:00", every: "1d", text }, { person });
+  const mine = async (person) => (await guri.call("GET /routines", {}, { person })).rows.filter(({ status }) => status === "Active").map(({ title }) => title);
+  await routine("read the mail of ana", "ana");
+  await routine("water the plants", "emilia");
+  setSystemTime(new Date("2030-01-01T08:10Z"));
+  guri.sessions.remove("ana", "emilia");
+  for (const [day, joins] of [["01", false], ["02", true]]) {
+    if (joins) await join("ana");
+    setSystemTime(new Date(`2030-01-${day}T09:01Z`));
+    await attendRoutines(guri);
+    await settle(guri);
+  }
+  expect(guri.find("json_type(m.content, '$.asked') = 'integer'").map(({ author }) => author)).toEqual(["emilia", "emilia"]);
+  expect([await mine("ana"), await mine("emilia")]).toEqual([[], ["water the plants"]]);
+  await routine("hers", "ana");
+  expect(await mine("ana")).toEqual(["hers"]);
+});

@@ -83,6 +83,26 @@ test("a favorite stays in its part too, and the row that was opened is the one t
   expect(did.at(-1)).toBe('PATCH /sidebars {"favorite":4,"before":"6"}');
 });
 
+test("Wiki and one of its pages can be favorites, and a row without a conversation of its own cannot", () => {
+  const { moving, parts } = sides;
+  sides.click("left", "part GET /wiki");
+  const { rows } = sides.sidebar("left");
+  const row = (id) => rows.find((one) => one.id === id);
+  expect([4, 1, "favorite 6", "part GET /wiki", "part GET /board", "me"].map((id) => moving.canTake(row(id)))).toEqual([true, true, true, false, false, false]);
+  me = { ...me, sidebars: { ...me.sidebars, favorites: [6] } };
+  moving.take(row(4));
+  expect([moving.over(), moving.over()]).toEqual([true, false]);
+  moving.leave({ before: 6 });
+  expect([did.at(-1), told.at(-1).text]).toEqual(['PATCH /sidebars {"favorite":4,"before":"6"}', "Trip is in your favorites"]);
+  parts.take("GET /wiki");
+  const { seen } = parts.carried();
+  const rest = seen.left.filter((ids) => !ids.includes("GET /wiki"));
+  parts.aim({ side: "left", i: rest.findIndex((ids) => ids.includes("favorites")), join: true });
+  parts.leave();
+  expect(did.at(-1)).toBe('PATCH /sidebars {"favorite":3,"before":null}');
+  expect(heads("left").split(" ").slice(0, 4)).toEqual(["Board", "Wiki", "Notes", "Favorites"]);
+});
+
 test("only one row is marked, also with the favorites in the other sidebar", () => {
   const marked = () => ["left", "right"].map((where) => { const { rows, current } = sides.sidebar(where); return rows[current]?.id; });
   run("left", "part favorites", "To the right sidebar");
@@ -183,13 +203,15 @@ test("what the gateway refuses goes back, and what is new in a part that is fold
   expect(mark()).toBe(true);
 });
 
-test("Right goes from a title to what it has, and only Left folds it", () => {
+test("Right goes from a title to what it has, and only Left folds it", async () => {
   sides.enter("left", "part channels");
   sides.press("right");
   expect([chosen(), sides.hints().part]).toEqual(["#sales", "Channels"]);
   sides.press("left");
   sides.press("left");
   sides.press("right");
+  expect(did).toHaveLength(1); // the second one waits until the gateway did the first one
+  await Bun.sleep(0);
   expect(did.map((one) => one.split(" ").at(-1))).toEqual(['{"part":"channels","folded":true}', '{"part":"channels","folded":false}']);
   sides.enter("right", "whose work");
   sides.press("enter");
@@ -210,7 +232,7 @@ test("the keys choose what goes in a sidebar without anything, and Escape gives 
 
 test("a channel that gets another name is seen, wherever its part is", () => {
   const field = (where) => sides.sidebar(where).groups.flatMap(({ front, folded, rows }) => rows.some(({ naming }) => naming) ? [`${front} ${folded}`] : []).join();
-  const asks = () => { sides.menu(undefined, 5); sides.pick(sides.question().items.findIndex(({ title }) => title === "Rename…")); return [sides.where(), field(sides.where()), sides.naming()?.start]; };
+  const asks = () => { sides.menu(undefined, 5); sides.pick(sides.question().items.findIndex(({ title }) => title === "Rename")); return [sides.where(), field(sides.where()), sides.naming()?.start]; };
   sides.click("left", "part channels");
   expect(asks()).toEqual(["left", "channels false", "zoo"]);
   sides.close();

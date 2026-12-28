@@ -49,6 +49,7 @@ export function createUndo(redraw, places) {
 export function hintsNow(navigation, drag, says) {
   const part = drag.part();
   if (part) return { part: part.says, ways: [{ text: "Escape cancels" }] };
+  if (drag.says()) return { part: drag.says(), ways: [{ text: "Escape cancels" }] };
   const hints = navigation.hints();
   if (!says) return hints;
   // The keys that end it go first, because on a narrow screen not all of them fit.

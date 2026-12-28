@@ -102,19 +102,21 @@ export function peoplePaths(guri) {
     },
     "PUT /agents/:name/role": {
       by: "admin", params: ["name", "role"], help: "give a person another role below yours: admin, member or guest. It counts at once",
-      run({ name: written, role }, { person }) {
+      async run({ name: written, role }, who) {
         const name = personOf(written);
-        guri.people.check(person, name, role);
-        guri.people.give(name, role, person);
+        guri.people.check(who.person, name, role);
+        guri.people.give(name, role, who.person);
+        if (role === "guest") await guri.call("person/removed", { name }, who);
         return `${name}: ${role}`;
       },
     },
     "DELETE /agents/:name/password": {
       by: "admin", params: ["name"], help: "take away the access of a person with a role below yours. What they wrote stays, and an invitation of the owner gives it back",
-      run({ name: written }, { person }) {
+      async run({ name: written }, who) {
         const name = personOf(written);
-        if (name !== guri.owner()) guri.people.check(person, name);
-        guri.sessions.remove(name, person);
+        if (name !== guri.owner()) guri.people.check(who.person, name);
+        guri.sessions.remove(name, who.person);
+        await guri.call("person/removed", { name }, who);
         return `${name} cannot log in anymore.`;
       },
     },

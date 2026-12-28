@@ -184,7 +184,7 @@ test("the terminal has in a message the title of a preview, and an address alone
   const { markdownRows } = await import("../../plugins/tui/markdown.js");
   const [row] = markdownRows("![the pot](https://a.example/c) https://a.example/b", 80, false, () => "Tomatoes", true);
   expect(Bun.stripANSI(row)).toBe("Tomatoes (https://a.example/c) https://a.example/b");
-  expect(row).toContain("\x1b[4mhttps://a.example/b");
+  expect(row).toContain("\x1b[1mhttps://a.example/b");
 });
 
 test("only ![words](address) is a preview, and an address alone is known as one", () => {

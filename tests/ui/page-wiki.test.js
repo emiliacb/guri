@@ -51,7 +51,7 @@ test("a page is written in its place, and is read with its links", async () => {
   expect(await value('getComputedStyle(document.querySelector("footer")).opacity')).toBe("0");
   await type("lost"); // there is nowhere to write
   expect(await value('document.querySelector("#field").value')).toBe("");
-  await has(".mode", "Edit");
+  await has(".mode[aria-label=Edit]");
   await adds("We go to [[Lisbon trip]] in `[[code]]`");
   await has(".part", "We go to Lisbon trip in [[code]]");
   await gone(".wiki .quiet", "Nothing here yet");
@@ -72,12 +72,12 @@ test("a page is made from the list, alone or inside another one, and gets anothe
   await title("Lisbon trip");
   await click("#left .row.current .open");
   await click("#left .row.current [aria-label='What to do with it']");
-  await click(".menu .item", "New page inside…");
+  await click(".menu .item", "New page inside");
   await names("museums");
   await title("Museums");
   await click("#left .row.current .open");
   await click("#left .row.current [aria-label='What to do with it']");
-  await click(".menu .item", "Rename…");
+  await click(".menu .item", "Rename");
   await names("where to eat");
   await title("Where to eat");
   await opens("Where to eat");
@@ -95,7 +95,7 @@ test("a page is read by its title everywhere, and is never called a channel", as
   await gone(".option");
   await click("#header [aria-label='What to do with it']");
   await has(".menu", "Notify me of");
-  expect(await value('document.querySelector(".menu").innerText.startsWith("Where to eat")')).toBe(true);
+  expect(await value('document.querySelector(".menu .label")')).toBeNull();
   await press("Escape");
   await gone(".menu");
 });
@@ -242,8 +242,8 @@ test("the keys are in the page", async () => {
   await press("ArrowLeft"); // to the pages, which are at the left
   await until(async () => { await press("ArrowUp"); return value('document.querySelector("#left .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
   await control("o", 79);
-  await until(() => value('Boolean(document.querySelector(".menu")?.innerText.startsWith("Lisbon trip"))'), "the options of the chosen one");
-  await click(".menu .item", "Rename…");
+  await until(() => value('Boolean(document.querySelector(".menu .item"))'), "the options of the chosen one");
+  await click(".menu .item", "Rename");
   await until(() => value('document.querySelector("#left .small")?.value === "Lisbon trip"'), "its name");
   await press("Escape");
   await gone("#left .small");
@@ -256,10 +256,10 @@ test("the keys are in the page", async () => {
   await press("e", "e");
   await press("c", "c");
   await Bun.sleep(100);
-  await has(".mode", "Edit");
+  await has(".mode[aria-label=Edit]");
   expect(await value('document.activeElement.matches(".writer > .rubric")')).toBe(false);
   await mode("Source");
-  await click(".wiki h1");
+  await press("Escape"); // nothing is chosen
   await press("ArrowDown");
   await press("Enter", "\r");
   await until(() => value('document.activeElement.matches(".writer > .rubric")'), "the field has the keys");
@@ -277,7 +277,7 @@ test("a letter does nothing on a page, and neither a click nor a letter draws a 
   await click("#left .row .open", "Prices");
   await title("Prices");
   await click(".wiki h1");
-  const seen = () => value('[document.querySelectorAll(".wiki .chosen").length, document.querySelector(".mode").textContent, document.activeElement.matches(".writer > .rubric"), document.body.innerText.includes("copied")]');
+  const seen = () => value('[document.querySelectorAll(".wiki .chosen").length, document.querySelector(".mode").ariaLabel, document.activeElement.matches(".writer > .rubric"), document.body.innerText.includes("copied")]');
   const before = await seen();
   expect(before[0]).toBe(0);
   for (const letter of "abcdefghijklmnopqrstuvwxyz") await press(letter, letter);
@@ -353,7 +353,8 @@ test.each([[1440, 900], [390, 844]])("a page is written exactly where it is read
   const down = read.line[1] - isRead.line[1] - await value('document.querySelector(".page-bar").offsetHeight');
   expect(down).toBeGreaterThan(0);
   expect(down).toBeLessThan(9);
-  expect({ ...read, line: isRead.line }).toEqual(isRead);
+  expect(read.title[1] - isRead.title[1]).toBe(read.line[1] - isRead.line[1]); // the bar is over the title
+  expect({ ...read, title: isRead.title, line: isRead.line }).toEqual(isRead);
   for (const how of ["Source", "Live preview"]) {
     await writes(how);
     expect(await seen()).toEqual(read);

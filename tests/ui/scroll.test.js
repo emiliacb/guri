@@ -121,7 +121,7 @@ test("the left sidebar of a phone fades over the person, and at the top when it 
 test("a box with a border fades what is in it, takes no more room and still goes away", async () => {
   await size(1300, 170);
   await click("#header [aria-label^='What to do']");
-  await has(".menu .item", "Rename…");
+  await has(".menu .item", "Rename");
   await still();
   expect(await strips(".menu")).toEqual([0, 24]);
   expect(await value(`(() => { const menu = ${node(".menu")}; const was = [...document.adoptedStyleSheets]; const all = menu.scrollHeight; const none = new CSSStyleSheet(); none.replaceSync(".menu::before, .menu::after { content: none !important; }"); document.adoptedStyleSheets = [...was, none]; const without = menu.scrollHeight; document.adoptedStyleSheets = was; return all - without; })()`)).toBe(0);
