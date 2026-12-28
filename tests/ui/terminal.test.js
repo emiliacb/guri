@@ -261,14 +261,14 @@ test("the actions of a row are done with their keys, and one that asks waits for
   await until(() => views.done.join() === "emilia taste");
   await chooses("milk");
   await press("x");
-  await chooses("throw away");
+  await chooses("Cancel");
   await sees("Is it over?");
   await press(ESCAPE);
   await until(() => !shown().includes("Is it over?"));
-  await press("x", DOWN, "\r");
+  await press("x", "\r");
   await chooses("milk");
   expect(views.done).toHaveLength(1);
-  await press("x", "\r");
+  await press("x", UP, "\r");
   await until(() => views.done.join() === "emilia taste,emilia throw");
   await press("3");
   await sees("there is no POST /notes/gone");
