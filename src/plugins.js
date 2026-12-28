@@ -51,6 +51,8 @@ export class Plugins {
   /** Not what is in the folder `included`: another binary may have left more. */
   isIncluded = (name) => PACKED ? Object.hasOwn(PACKED, `plugins/${name}/${name}.js`) : existsSync(join(this.included, name, `${name}.js`));
 
+  comesWithGuri = (name) => this.isIncluded(name) && !this.isOwn(name);
+
   /** Whether it is in the folder of the data. */
   isOwn = (name) => /^[a-z0-9_-]+$/.test(name) && existsSync(join(this.own, name, `${name}.js`));
 

@@ -1,15 +1,15 @@
 {
-  "about": { "title": "Routines", "help": "Ask an agent for the same thing again and again", "uses": ["later/list", "later/save", "later/stop", "later/again", "later/change", "GET /channels"] },
+  "about": { "title": "Routines", "help": "Ask an agent or a person for the same thing again and again", "uses": ["later/list", "later/save", "later/stop", "later/again", "later/change", "GET /channels"] },
   "service/routines/open": { "function": "open", "help": "writes the routines whose time came, and waits for the next one" },
   "GET /routines": { "function": "list", "by": "person", "help": "your routines, and the channels of their own that some have", "view": "Routines", "icon": "clock", "place": "center", "order": 2, "channel": "routines" },
   "POST /routines": {
     "function": "write",
     "by": "person bot",
-    "params": ["first?", "every?", "text?", "stop?"],
-    "help": "write a text at a time, and again after a while, in the conversation where it is asked for, where a bot does it. With nothing, your routines",
-    "call": "{first, every, text}: a routine, which only a person can ask for. It writes text at that time, in the name of the person, in this same conversation, where the bot that it names with @ answers, or you, with the files of the time before. first is in UTC, like 09:00 for the next one or 2027-01-31T09:00: turn the time of the person into it. every is once, or like every day or every 2 hours, or 15m, 2h, 1d or 1w. {stop}: stops the one with that number. {}: the ones of the person. To go on later in the chat where you are, use chat/wait and not this."
+    "params": ["first?", "every?", "text?", "who?", "stop?"],
+    "help": "write a text at a time, and again after a while, in the conversation where it is asked for, where a bot does it, or with a name in who, ask that person for it in a chat. With nothing, your routines",
+    "call": "{first, every, text}: a routine, which only a person can ask for. It writes text at that time, in the name of the person, in this same conversation, where the bot that it names with @ answers, or you, with the files of the time before. first is in UTC, like 09:00 for the next one or 2027-01-31T09:00: turn the time of the person into it. every is once, or like every day or every 2 hours, or 15m, 2h, 1d or 1w. With the name of a person in who, like ana, it asks them and no bot: text is what they have to do, and each time opens a chat between the two people. It is saved paused, and the person who asks has to resume it in the view Routines: tell them. {stop}: stops the one with that number. {}: the ones of the person. To go on later in the chat where you are, use chat/wait and not this."
   },
-  "PATCH /routines/:id": { "function": "change", "by": "person", "params": ["id", "text?", "first?", "every?", "paused?"], "help": "change what a routine of yours asks or when, or pause it" },
+  "PATCH /routines/:id": { "function": "change", "by": "person", "params": ["id", "text?", "first?", "every?", "paused?", "who?"], "help": "change what a routine of yours asks, when or who does it, an agent or a person, or pause it" },
   "POST /routines/:id/runs": { "function": "run", "by": "person", "params": ["id"], "help": "write a routine of yours now" },
   "DELETE /routines/:id": { "function": "stop", "by": "person", "params": ["id"], "help": "stop a routine of yours" }
 }

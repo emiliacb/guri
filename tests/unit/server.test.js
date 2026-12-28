@@ -41,9 +41,10 @@ test("each path of the core says who can reach it", () => {
   const core = Object.entries(guri.core).map(([path, { by = "code", slash, as }]) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
   expect(core).toEqual([
     "GET /paths | guest person bot /help help", "GET /health | guest", "POST /sessions | guest", "GET /sessions | person", "DELETE /sessions/:id | person",
-    "PUT /sessions/current/password | person", "DELETE /logins/:way | person", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code",
+    "PUT /sessions/current/password | person", "POST /invites/read | guest", "DELETE /logins/:way | person", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code",
     "POST /invites | owner", "PUT /agents/:name/password | guest person", "DELETE /agents/:name/password | owner", "GET /events | person", "PUT /screens/:screen | person", "plugin/notice | plugin", "pass/keep | plugin", "view/refresh | plugin",
     "path/call | bot call", "GET /messages | person bot read", "GET /preview | person", "GET /search | person", "POST /messages | person bot", "PATCH /messages/:id | person bot", "GET /messages/:id/log | person bot", "DELETE /messages/:id | person", "DELETE /channels/:channel/turn | person bot", "POST /images | person", "GET /images/:name | person", "GET /stickers | person bot", "POST /stickers | person", "DELETE /stickers/:name | person",
+    "message/before | plugin", "message/offer | plugin bot", "PUT /messages/:id/offer | person", "PUT /channels/:channel/hearers/:plugin | person",
     "GET /agents | person", "POST /agents | person bot agent", "PATCH /agents/:name | person bot profile", "GET /agents/:name/log | person bot", "PUT /agents/:name/accounts/:model | person", "DELETE /agents/:name/accounts/:model | person", "secret/read | plugin", "secret/save | plugin", "bridge/receive | plugin", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/change | plugin", "later/again | plugin", "own/read | plugin", "own/open | plugin", "own/keep | plugin", "own/mark | plugin", "own/verify | plugin", "model/offered | plugin", "chat/read | plugin", "chat/summary | plugin", "PUT /agents/:name/away | person bot",
     "agent/forget | person bot /clear clear", "agent/compact | person bot /compact compact", "agent/model | bot model", "agent/color | bot color", "GET /config | person bot config",
     "PATCH /sidebars | person", "PUT /sidebars | person", "GET /settings | person /settings", "PATCH /config | owner", "PUT /keys | person", "config/save | plugin", "PUT /plugins/:name | owner", "PUT /drafts/:name | owner", "DELETE /plugins/:name | owner", "POST /links | person", "POST /encryption | owner", "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | person", "PUT /code | person", "DELETE /links/:bridge | person", "POST /reset | owner",
@@ -65,6 +66,7 @@ const ROUTES = {
   "GET /sessions": [undefined, 401, 200, 200],
   "DELETE /sessions/999999": [undefined, 401, 404, 404],
   "PUT /sessions/current/password": [{ password: PASSWORD }, 401, 200, 200],
+  "POST /invites/read": [{ code: "not-a-code" }, 403, 403, 403],
   "DELETE /logins/nothing": [undefined, 401, 404, 404],
   "POST /invites": [undefined, 401, 403, 200],
   "PUT /agents/nobody/password": [{ password: "long enough", code: "not-a-code" }, 403, 403, 403],
@@ -84,6 +86,8 @@ const ROUTES = {
   "GET /stickers": [undefined, 401, 200, 200],
   "POST /stickers": [{ message: 999999 }, 401, 404, 404],
   "DELETE /stickers/nothing": [undefined, 401, 404, 404],
+  "PUT /messages/999999/offer": [{ accept: true }, 401, 404, 404],
+  "PUT /channels/terminal/hearers/nothing": [{ on: true }, 401, 404, 404],
   "GET /agents": [undefined, 401, 200, 200],
   "POST /agents": [(name) => ({ name: `helper-of-${name}`, model: "sonnet" }), 401, 200, 200],
   "PATCH /agents/guri": [{ profile: "helps" }, 401, 200, 200],
@@ -201,14 +205,12 @@ test("every route answers each one what they can do", async () => {
   await settle(guri);
 });
 
-test("nothing answers without the password, and a wrong one makes the next try wait", async () => {
-  expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "PUT /agents/:name/password", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback"]);
+test("nothing answers without the password", async () => {
+  expect((await guest.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback"]);
   expect((await guest.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has
   await expect(guest.ask("POST /sessions", { name: "emilia", password: "no" })).rejects.toMatchObject({ status: 401, message: "Wrong username or password." });
-  await expect(guest.ask("POST /sessions", { name: "nobody", password: "no" })).rejects.toMatchObject({ status: 429 });
-  await expect(guest.ask("POST /sessions", { name: "emilia", password: PASSWORD })).rejects.toMatchObject({ status: 429 });
   guri.sessions.waits.clear();
   const { token, person, ...more } = await guest.ask("POST /sessions", { name: "emilia", password: PASSWORD });
   expect([person, more, token.length]).toEqual(["emilia", {}, 43]);

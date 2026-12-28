@@ -185,7 +185,6 @@ function sourceLines({ body }, width, { chosen }) {
   });
 }
 
-/** The title of a page, which while it is written gets another name in its place. */
 function titleName(title, width, { retitle, retitled }) {
   if (retitled) return { text: ` ${retitled}`, keeps: true, run: () => {} };
   const shown = paint(1, fit(` ${title}`, width));
@@ -206,7 +205,7 @@ function pageLines(view, width, on) {
   const isChosen = on.chosen === "text" && !writing;
   const does = (text, key) => ({ text: paint(isChosen ? 7 : 4, text), run: () => on.run("text", key) });
   const says = about && wrap(clean(about), width - 10).map((text) => ({ text: paint(90, ` ${text}`), ...(body.edited && { run: () => on.run("text", "h") }) }));
-  const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Save"), run: writing.save }] : view.page?.archived ? [] : [does("Edit", "e")];
+  const acts = writing ? [{ text: paint(4, "Cancel"), run: writing.cancel }, "  ", { text: paint(4, "Done"), run: writing.save }] : view.page?.archived ? [] : [does("Edit", "e")];
   if (on.button) acts.push(" ", on.button);
   return [
     ...(title ? [{ index: "text", rows: [rowOf(titleName(clean(title), Math.max(1, width - 20), on), "  ", ...acts), ""] }] : []),

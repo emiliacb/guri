@@ -11,7 +11,7 @@ import { doingOf, isOver } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions } from "./keys.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
 import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, placeIn } from "./links.js";
-import { threadOf, when } from "./thread.js";
+import { offerOf, threadOf, when } from "./thread.js";
 import { byId, channelIn, givenBy, line, pageOf, readView, viewOf } from "./view.js";
 
 const EMPTY = {
@@ -110,14 +110,28 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
 
   /** The fields of an action, one after the other in the small field. */
   function askEach([field, ...rest], save, given = {}) {
-    const long = field.kind === "long";
-    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, time: field.time !== undefined, save: async (text) => {
-      given[field.name] = text;
+    const [long, { choices }] = [field.kind === "long", field];
+    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, time: field.time !== undefined, choices, chosen: choices?.findIndex(({ value }) => value === field.value), turn: 0, save: async (text) => {
+      if (choices && !choices[naming.chosen]) return void (state.notice = "Choose one of the list");
+      given[field.name] = choices ? choices[naming.chosen].value : text;
       if (rest.length) return void askEach(rest, save, given);
       const wrong = await save(given);
       if (wrong) state.notice = wrong;
       return true;
     } };
+  }
+
+  /** What is written in the field of something that is chosen, or a `step` in its choices. */
+  function chooseIn(text, step) {
+    const { choices, chosen, turn } = naming;
+    if (!step) {
+      const typed = text.trim();
+      const exact = choices.findIndex(({ title }) => title === typed);
+      naming.chosen = exact < 0 ? choices.findIndex(({ title }) => title.startsWith(typed)) : exact;
+    } else {
+      const next = (Math.max(chosen, 0) + step + choices.length) % choices.length;
+      Object.assign(naming, { chosen: next, start: choices[next].title, turn: turn + 1 });
+    }
   }
 
   /** Does an action of a view, after asking for its fields. */
@@ -327,6 +341,8 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
     { title: "quotes it", name: "Quote", key: "q", run: () => quote(message) },
     { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
+    ...(offerOf(message)?.isOpen ? [["adds its task", "Add", "a", true], ["dismisses its task", "Dismiss", "d", false]].map(([title, name, key, accept]) => ({ title, name, key, run: () => edit("PUT /messages/:id/offer", { id: message.id, accept }) })) : []),
+    offerOf(message)?.channel && { title: "goes to its task", key: "o", run: () => go(offerOf(message).channel) },
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
     !(message.content.system && !message.person) && { title: "shows who wrote it", key: "p", run: () => openProfile(message.author) },
     ...linksOf(message).slice(0, 1).map(({ to }) => ({ title: `goes to ${to}`, key: "l", run: () => follow(to) })),
@@ -584,6 +600,8 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     follow,
     ask,
     naming: () => naming,
+    chooseIn,
+    takeChoice: (index) => { naming.chosen = index; },
     leaveName() { naming = undefined; },
   };
 }

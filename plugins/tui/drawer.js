@@ -70,7 +70,8 @@ export function drawerRows(items, chosen, room, width, on) {
     lines.at(-1).push(i);
     used += size;
   });
-  const size = Math.min(lines.length, DRAWER_ROWS, room - 2); // without the borders
+  const said = on.about ? on.about.split("\n").flatMap((line) => wrap(clean(line), width - 2)).map((row) => ` ${paint(90, row.trimStart())}`) : [];
+  const size = Math.min(lines.length, DRAWER_ROWS, room - 2 - said.length); // without the borders
   if (size < 1 || inner < 10) return [];
 
   const first = Math.max(0, lines.findIndex((line) => line.includes(chosen)) - size + 1);
@@ -85,11 +86,11 @@ export function drawerRows(items, chosen, room, width, on) {
     }
     /** With the words that were looked for underlined. */
     const lit = (said) => marked(said, marks).map(([part, isMarked]) => isMarked ? `\x1b[4m${part}\x1b[24m` : part).join("");
-    const text = fit(fit(clean(title), column - 2) + "  " + clean(help), inner);
+    const text = fit(fit(clean(title), column - 2) + "  " + clean(help ?? ""), inner);
     const inside = at[0] === chosen || header ? paint(header ? 1 : 7, ` ${lit(text)} `) : ` ${lit(text.slice(0, column))}${paint(90, lit(text.slice(column)))} `;
     return rowOf({ text: paint(90, "│") + inside + paint(90, "│"), run: () => on.pick(at[0]), wheel: on.move, keeps: true });
   });
-  return [paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
+  return [...said, paint(90, `╭${line}╮`), ...rows, paint(90, `╰${line}╯`)];
 }
 
 /**
@@ -149,6 +150,7 @@ export function inputRows(label, line, cursor, width) {
   let column = start;
   let at = 0;
   let place;
+  const spots = []; // where the cursor can be
 
   function next() {
     rows.push(" ".repeat(indent));
@@ -159,6 +161,7 @@ export function inputRows(label, line, cursor, width) {
     const size = Bun.stringWidth(segment);
     if (column + size > width || (at >= cursor && column >= width)) next();
     if (!place && at >= cursor) place = { row: rows.length - 1, column };
+    spots.push({ at, row: rows.length - 1, column });
     if (segment === "\n") next();
     else {
       rows[rows.length - 1] += segment;
@@ -167,5 +170,12 @@ export function inputRows(label, line, cursor, width) {
     at += segment.length;
   }
   if (!place && column >= width) next();
-  return { rows, place: place ?? { row: rows.length - 1, column } };
+  spots.push({ at, row: rows.length - 1, column });
+  place ??= { row: rows.length - 1, column };
+  /** Where the cursor is one row up or down, if there is one. */
+  const near = (step) => {
+    const row = spots.filter((spot) => spot.row === place.row + step);
+    return (row.findLast((spot) => spot.column <= place.column) ?? row[0])?.at;
+  };
+  return { rows, place, near };
 }
