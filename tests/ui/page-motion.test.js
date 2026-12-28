@@ -150,4 +150,56 @@ test("with less motion a new channel only fades, and with the keys it is there a
   expect(await moved()).toEqual([]);
 });
 
+/** How Search is now: how long it takes, how much of it is seen, how wide its box is of what it will be, and whether what is in it moved. */
+const search = () => value(`(() => {
+  const one = document.querySelector(".places");
+  const [style, box] = [getComputedStyle(one), getComputedStyle(one, "::before")];
+  return { lasts: parseFloat(box.transitionDuration), seen: one.checkVisibility() ? Number(style.opacity) : 0, wide: new DOMMatrix(box.transform).a, moved: style.transform !== "none" };
+})()`);
+const command = async (key, code, modifiers = 0) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code, modifiers }); };
+const openSearch = { mouse: () => clickNow("#header .find"), keys: () => command("k", 75, 4) };
+const escape = () => command("Escape", 27);
+
+for (const [how, opens] of [["mouse", 0.18], ["keys", 0.12]]) test(`Search grows out of its field with the ${how}, has the letters that are typed at once, and turns around halfway`, async () => {
+  await still();
+  await slowly(0.05);
+  await openSearch[how]();
+  await cdp("Input.insertText", { text: "sal" });
+  await until(async () => (await search()).seen > 0.2, "it is seen");
+  const opening = await search();
+  expect(opening).toMatchObject({ lasts: opens, moved: false });
+  expect([opening.seen < 1, opening.wide > 0.94, opening.wide < 1]).toEqual([true, true, true]);
+  expect(await value('document.querySelector(".places input").value')).toBe("sal");
+  await escape();
+  await until(async () => (await search()).lasts === 0.08, "it closes"); // Escape is a key
+  const closing = await search();
+  expect(closing.wide).toBeGreaterThanOrEqual(opening.wide - 0.01); // from where it was
+  expect(closing.wide).toBeLessThan(1);
+  await openSearch[how]();
+  await until(async () => (await search()).lasts === opens, "it opens again");
+  const again = await search();
+  expect([again.seen > 0, again.seen < 1]).toEqual([true, true]);
+  await slowly(1);
+  await until(async () => (await search()).seen === 1, "it is open");
+  await slowly(0.05);
+  await clickNow("#thread");
+  await until(async () => (await search()).lasts === 0.12, "it closes with the mouse");
+  await slowly(1);
+  await gone(".places");
+});
+
+test("with less motion Search only fades", async () => {
+  await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  await still();
+  await slowly(0.05);
+  await openSearch.keys();
+  await until(async () => (await search()).seen > 0, "it is seen");
+  const { seen, wide } = await search();
+  expect([seen < 1, wide]).toEqual([true, 1]);
+  await slowly(1);
+  await cdp("Emulation.setEmulatedMedia", { features: [] });
+  await escape();
+  await gone(".places");
+});
+
 test("nothing failed in the page", () => expect(errors).toEqual([]));
