@@ -1,5 +1,5 @@
 /** The chooser of a color: one surface with all of them, and the little animal of its person in the one that is chosen. */
-import { HUES, VEIL, placeOf, shadeAt, stepIn } from "/ui.js";
+import { HUES, VEIL, placeOf, shadeAt, snapped, stepIn } from "/ui.js";
 import { paintAnimal } from "./avatar.js";
 import { button, element } from "./element.js";
 import "./sdk.js";
@@ -29,7 +29,7 @@ export function createShades() {
 
   function follow({ clientX, clientY }) {
     const { left, top, width, height } = surface.getBoundingClientRect();
-    show(placeOf(shadeAt([(clientX - left) / width, (clientY - top) / height])));
+    show(snapped([(clientX - left) / width, (clientY - top) / height]));
   }
 
   function end() {

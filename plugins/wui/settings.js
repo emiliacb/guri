@@ -129,13 +129,15 @@ export function createSettings({ node, app, redraw, shortcuts, on }) {
   /** One change of an option at a time. Then the keys go back to where they were. */
   async function change(act, pressed) {
     const row = pressed.closest(".setting");
+    const box = pressed.closest(".node")?.dataset.box; // the drawing is made again while it is asked
     if (row.busy) return;
     row.busy = true;
     await changes[act](pressed.option ?? row.option, act === "pick" ? pressed.choice : pressed, row);
     await changes.show();
     row.busy = false;
     if (node.hidden || node.contains(document.activeElement)) return;
-    const [first, ...rest] = pressed.isConnected ? [pressed] : row.querySelectorAll(".control button"); // the ones there were can be new
+    const drawn = box && node.querySelector(`.node[data-box="${CSS.escape(box)}"]`);
+    const [first, ...rest] = pressed.isConnected ? [pressed] : drawn ? [drawn.querySelector(".settings.more button") ?? drawn.querySelector("button")] : row.querySelectorAll(".control button"); // the ones there were can be new
     (rest.find((one) => one.act === act) ?? first)?.focus();
   }
 

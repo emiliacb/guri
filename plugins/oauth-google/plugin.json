@@ -3,7 +3,7 @@
   "oauth-google/client": { "function": "client", "when": "oauth-google", "key": { "name": "google-client-secret", "title": "client secret of Google, to log in", "url": "https://console.cloud.google.com/auth/clients", "env": "GOOGLE_CLIENT_SECRET" }, "help": "whether the gateway has the client secret of Google, for the settings of its plugin" },
   "POST /logins/google": {
     "function": "login",
-    "by": "guest person",
+    "by": "anyone",
     "login": "Google",
     "when": "oauth-google",
     "key": { "name": "google-client-secret", "title": "client secret of Google, to log in", "url": "https://console.cloud.google.com/auth/clients", "env": "GOOGLE_CLIENT_SECRET" },
@@ -12,7 +12,7 @@
   },
   "GET /logins/google/callback": {
     "function": "callback",
-    "by": "guest",
+    "by": "anyone",
     "when": "oauth-google",
     "params": ["state?", "code?", "error?"],
     "help": "where Google sends the browser back, which takes the answer to the screen that began"

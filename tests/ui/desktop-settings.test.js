@@ -75,6 +75,8 @@ test("a color is chosen with a dot, or in a surface that shows it on the little 
   expect(at()).toBe(`Color: ${shadeAt(placeOf(dot.fill))}`);
   const node = (is) => desktop.nodes().find(is);
   expect(node(({ behind }) => behind).behind).toBe(node(({ key: name }) => name === "shades").over.key); // or what is behind takes the mouse
+  await desktop.hear({ act: ["shade"], step: "down", at: [1, 0.5] });
+  expect(node(({ pin, thick }) => pin && thick === 2).pin[3]).toBe(229); // at the right: both ends are the same red
   for (const [step, x] of [["down", 0.1], ["move", 0.75], ["up", 0.75]]) await desktop.hear({ act: ["shade"], step, at: [x, 0.5] });
   expect([at(), animals().includes(shadeAt([0.75, 0.5]))]).toEqual([`Color: ${shadeAt([0.75, 0.5])}`, true]);
   await key("escape");
@@ -178,13 +180,17 @@ test("what an agent has is seen when it is opened", async () => {
   await until(() => guri.agent("helper").profile === "It helps");
 });
 
-test("an invitation asks for a yes, and gives a link to copy", async () => {
+test("an invitation says what the role that is chosen can do, and gives a link to copy", async () => {
   await press("section people");
   await press("Invite: Invite somebody");
-  await sees("Whoever can write to an agent");
+  await sees("Invite only who you trust");
+  await press("Their role");
+  await press("Guest");
+  await sees("Only talks in the channels where you add them");
+  expect(shown()).not.toContain("Invite only who you trust");
   await press("save");
   await until(() => shown().includes("/#"), () => shown());
-  expect(shown()).toContain("For somebody new, once and for a day. They");
+  expect(shown()).toContain("For somebody new, as guest, once and for a day. They");
   await press("copy the command");
   expect(said("copy")).toContain("/#");
   const link = desktop.nodes().find(({ runs }) => runs?.[0].do?.[0] === "open").runs[0];

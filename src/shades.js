@@ -7,7 +7,8 @@ const [LIGHTEST, DARKEST] = [0.75, 0.25];
 export const STEPS = [72, 25]; // each color that is seen is drawn once and kept, so there are not too many
 
 const between = (n) => Math.max(0, Math.min(1, n));
-const snapped = (place) => place.map((at, i) => Math.round(between(at) * STEPS[i]) / STEPS[i]);
+/** The closest place that has a color of its own. Both ends have the same red, so its color does not say in which one it was. */
+export const snapped = (place) => place.map((at, i) => Math.round(between(at) * STEPS[i]) / STEPS[i]);
 
 /** @returns {string} like #0b7285 */
 export function shadeAt(place) {

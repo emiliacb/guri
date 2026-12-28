@@ -2,7 +2,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { shadeAt } from "../../src/shades.js";
+import { placeOf, shadeAt } from "../../src/shades.js";
+import { colorOf } from "../../src/who.js";
 import { PASSWORD, addPlugin, client, createData, createGateway, provider, say, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, plain } from "../terminal.js";
 
@@ -69,6 +70,14 @@ test("/settings opens them in the place of the conversation, and the arrows go t
 test("a color is chosen from a few, or in a grid of all of them with the name in it", async () => {
   await go("profile");
   await press(DOWN, "\r");
+  await chooses("Teal");
+  await press(UP, "\r"); // nobody chose one yet, so it begins at the one that they have
+  const [across, down] = placeOf(colorOf({ colorOf() {} }, "emilia"));
+  const first = shadeAt([Math.round(across * 24) / 24, Math.round(down * 6) / 6]);
+  await until(() => terminal.output.includes(`${Bun.color(first, "ansi-16m")}@emilia`));
+  await press(ESCAPE);
+  await chooses("Color");
+  await press("\r");
   await chooses("Teal");
   await press(DOWN, "\r");
   await until(() => guri.agent("emilia").color === "#2b7a3d");
@@ -226,9 +235,13 @@ test("where to be told of what is not seen is chosen once there is a service, al
 test("a person is invited and removed", async () => {
   await go("people");
   await press("\r", "bea\r");
-  await sees("Invite only who could use it");
+  await chooses("✓ Member");
+  await sees("Invite only who you trust");
+  await press(DOWN);
+  await sees("Only talks in the channels where you add them");
+  expect(shown()).not.toContain("Invite only who you trust");
   await press("\r");
-  await sees("For bea, once and for a day");
+  await sees("For bea, as guest, once and for a day");
   await until(() => readFileSync(copied, "utf8").startsWith(`${guri.url}/#invite=`));
   await press("\r");
   await sees("@bea");
@@ -236,7 +249,9 @@ test("a person is invited and removed", async () => {
   await chooses("@ana");
   await press("\r");
   await title("Settings › People › @ana");
-  await press(DOWN, "\r");
+  await chooses("Role");
+  while (!chosen().includes("[Remove]")) await press(DOWN);
+  await press("\r");
   await sees("@ana loses their access now");
   await press(UP, "\r");
   await sees("ana cannot log in anymore");

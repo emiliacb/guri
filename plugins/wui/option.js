@@ -43,8 +43,31 @@ function meterNode({ title, value, text }) {
   return element("div", "meter", element("span", "", title), element("span", "value", text), bar);
 }
 
-const nodeBox = ({ title, state, off, agents }) => element("div", off ? "node off" : "node", element("b", "", title), element("span", "state", state),
-  ...agents.map((agent) => element("div", "on-it", element("span", "", agent.title), ...agent.load.map(meterNode))));
+const opened = new Set(); // the boxes of the map, by name
+
+/** A box of the map: a click on it opens what else there is to say of it, and what can be done with it. */
+function nodeBox({ name, title, state, off, load, about, agents, options }) {
+  const said = (text) => element("span", "more", text);
+  const head = button("box", "box-head", element("b", "", title), element("span", "state", state), ...load.map(meterNode), ...about.map(said),
+    ...agents.map((agent) => element("span", agent.asleep ? "on-it more" : "on-it", element("span", "", agent.title), said(agent.help), ...agent.load.map(meterNode))));
+  const node = element("div", off ? "node off" : "node", head, element("div", "settings more", ...options.map((option) => {
+    const row = optionNode();
+    updateOption(row, option);
+    row.classList.toggle("bare", option.type === "action"); // its button says it already
+    return row;
+  })));
+  node.dataset.box = name;
+  const show = () => {
+    node.classList.toggle("open", opened.has(name));
+    head.ariaExpanded = String(opened.has(name));
+  };
+  head.addEventListener("click", () => {
+    if (!opened.delete(name)) opened.add(name);
+    show();
+  });
+  show();
+  return node;
+}
 
 /** The computers around the one of the gateway. */
 function mapNode({ middle, around }) {
@@ -55,7 +78,6 @@ function mapNode({ middle, around }) {
 /** By type, what goes at the end of the row. */
 const CONTROLS = {
   text: ({ value, to, label = "Change" }) => [isLink(String(value)) ? Object.assign(linkNode(value), { className: "value" }) : quiet(String(value ?? "")), ...(to ? [Object.assign(press("go", label), { to })] : [])],
-  meters: ({ meters }) => meters.map(meterNode),
   map: (option) => [mapNode(option)],
   write: (option) => option.kind === "long" ? [press("write", "Edit")] : [lineForm(option)],
   color: dots,
@@ -80,7 +102,6 @@ export function updateOption(node, option) {
 
   if (node.option?.value !== option.value) problem.textContent = "";
   node.option = option;
-  node.classList.toggle("meters", option.type === "meters");
   node.classList.toggle("mapped", option.type === "map");
   title.textContent = option.title;
   help.textContent = option.help ?? "";
