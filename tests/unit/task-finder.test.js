@@ -1,6 +1,6 @@
 /** The tasks that are found in what people write to each other. */
 import { afterEach, expect, test } from "bun:test";
-import { examples } from "../../plugins/task-finder/classifier.js";
+import { createClassifier, examples } from "../../plugins/task-finder/classifier.js";
 import { find, heardBy, isSame, isSure } from "../../plugins/task-finder/finder.js";
 import { timeIn } from "../../plugins/task-finder/times.js";
 import { client, close, createData, createGateway, settle } from "../setup.js";
@@ -61,7 +61,15 @@ test.each([
 test("two goals are the same if they are of the same thing", () => {
   expect(isSame("Me mandás el contrato", "Te mando el contrato")).toBe(true);
   expect(isSame("Send me the contract", "Send me the invoice")).toBe(false);
+  expect(isSame("Get the price for Zendesk", "Get the price for Discord")).toBe(false);
   expect(isSame("", "Send me the invoice")).toBe(false);
+});
+
+test.each([367, 734])("it learns from %p sentences as from any other number", (length) => {
+  const learned = Array.from({ length }, (_, i) => examples[(i * 7) % examples.length]);
+  const classify = createClassifier(learned);
+  const right = learned.filter(({ kind, text }) => classify(text).odds > 0 === (kind !== "no"));
+  expect(right.length / length).toBeGreaterThan(0.9);
 });
 
 test("a message is for the only other one, or for who it names", () => {
@@ -100,6 +108,11 @@ async function talk(one, other, ...lines) {
   }
   return ids.map((id) => guri.find("m.id = ?", id)[0].content.offer);
 }
+
+test("it offers two tasks that differ only in who they are about", async () => {
+  const offers = await talk("emilia", "ana", ["ana", "you need to get the price for Zendesk"], ["ana", "you need to get the price for Discord"]);
+  expect(offers.map((offer) => offer?.goal)).toEqual(["Get the price for Zendesk", "Get the price for Discord"]);
+});
 
 test("it offers a task to who does it, once, with its time", async () => {
   const [asked, repeated, promised, timed] = await talk("emilia", "ana", ["ana", "me mandás el contrato firmado?"], ["emilia", "dale, te mando el contrato firmado mañana"], ["ana", "yo me encargo de la factura"], ["ana", "can you send me the invoice tomorrow"]);

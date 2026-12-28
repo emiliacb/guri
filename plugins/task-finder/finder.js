@@ -2,7 +2,7 @@
 import { createClassifier, examples, fold } from "./classifier.js";
 import { timeIn } from "./times.js";
 
-const SURE = 1.4; // the odds, as a logarithm, from which it is a task: higher finds fewer, and is wrong less. Chosen by cross validation over the examples that it learns, never with the held out ones
+const SURE = 1.2; // the odds, as a logarithm, from which it is a task: higher finds fewer, and is wrong less. Chosen by cross validation over the examples that it learns, never with the held out ones
 const LONGEST = 80; // characters of a goal
 const SENTENCE = 400; // characters: what is longer is pasted
 
@@ -54,7 +54,7 @@ export const isSure = ({ odds }) => odds > SURE;
 /** Whether two goals are of the same thing, also when one asks for it and the other promises it. The first word is the verb, which changes with who says it. */
 export function isSame(one, other) {
   const [few, many] = [one, other].map((goal) => wordsOf(goal)).map((words) => words.length > 1 ? words.slice(1) : words).sort((a, b) => a.length - b.length);
-  return few.length > 0 && few.filter((word) => many.includes(word)).length * 2 >= few.length;
+  return few.length > 0 && few.every((word) => many.includes(word));
 }
 
 /** @returns {string | undefined} who a message is for: the only other one of the conversation, or the only one that it names */
