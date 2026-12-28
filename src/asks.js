@@ -14,6 +14,7 @@ const SAYS = [
   ["ask, answer and end chats", "POST /channels/:channel/questions", "POST /channels/:channel/answers", "chat/ask", "chat/done", "chat/failed", "chat/wait"],
   ["archive chats, and stop what was going on", "POST /channels/:channel/archive", "DELETE /channels/:channel/turn", "later/stop"],
   ["change what every channel of guri has", "PATCH /config"],
+  ["change the name of this guri", "PUT /name"],
   ["change its own settings", "config/save"],
   ["create, change and delete statuses", "PUT /statuses/:name", "DELETE /statuses/:name"],
   ["keep and remove your accounts and secrets", "secret/save", "PUT /agents/:name/accounts/:model", "DELETE /agents/:name/accounts/:model"],
