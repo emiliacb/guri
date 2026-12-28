@@ -315,3 +315,14 @@ test("a title says that there is something new unless one of its rows says it", 
   app.fresh.add(1);
   expect([isNewAt("GET /board"), isNewAt("channels")]).toEqual([true, false]);
 });
+
+test("a part without rows keeps its title, and Left and the hints of a part without one say nothing of a title", async () => {
+  me.sidebars.favorites = [];
+  me.sidebars.places = { left: [["channels"]], right: [["favorites"]], hidden: [["agents"], ["direct"], ...VIEWS.map(({ path }) => [path])] };
+  expect([heads("right"), titles("right")]).toEqual(["Favorites", ["Favorites"]]);
+  expect(sides.options("right", "part favorites").flat().map(({ title }) => title)).toContain("To the left sidebar");
+  const { id } = sides.sidebar("left").rows.find(({ title }) => title === "#sales");
+  sides.enter("left", id);
+  sides.press("left");
+  expect([sides.sidebar("left").groups[0].bare, sides.sidebar("left").rows[sides.sidebar("left").chosen].id]).toEqual([true, id]);
+});

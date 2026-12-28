@@ -85,7 +85,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 
 /* ─── The work of the agents ─── */
 
-.whose { padding: 4px 0 6px; }
+.whose { display: flex; align-items: center; padding: 4px 0 6px; }
+.whose > .agents { flex: 1; min-width: 0; }
 .part-content:has(.whose) { display: flex; flex-direction: column; }
 .part-content:has(.whose) > .note { order: 1; }
 .row.chat-line { color: var(--text); }
@@ -182,6 +183,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .job .acts { position: absolute; inset: 0 0 0 auto; align-items: center; } /* in the place of the clock or the dot, so the text does not move */
   :is(.job:hover, .job:focus-within, [data-by="keys"] .job.chosen) :is(.since, .news) { visibility: hidden; }
   .row:not(:hover, :focus-within, .chosen) .extra { visibility: hidden; } /* their room stays, so the name is cut at the same place */
+  .whose:not(:hover, :focus-within, :has(.chosen)) > .extra { visibility: hidden; }
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
   .part-more { visibility: hidden; }
   .view-link:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
