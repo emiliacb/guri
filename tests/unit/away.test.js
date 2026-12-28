@@ -83,6 +83,25 @@ test("several together are one, and what was seen or is not for the person is no
   expect(texts()).toEqual(["5 new messages in #one, #two, #three and 1 more"]);
 });
 
+test("what is asked, done or refused in a chat is said with what was asked, and nothing of what they wrote", async () => {
+  const guri = openOn();
+  for (const person of ["emilia", "ana"]) turnOn(guri, person);
+  const told = async () => {
+    await later(guri, 60);
+    return pigeon.sent.splice(0).map(({ to, text }) => `${to.box} ${text}`);
+  };
+  const id = guri.create("ana/emilia/contract", "emilia", "emilia", "the SECRET is sent");
+  expect(await told()).toEqual(["8 emilia asks you: contract"]);
+  guri.chats.move(id, "ana", { is: "failed", text: "no SECRET" });
+  expect(await told()).toEqual(["7 ana cannot do it: contract"]);
+  guri.chats.move(id, "ana", { is: "waits", until: now + 60_000 });
+  setSystemTime(new Date(now += 60_000));
+  guri.chats.wake();
+  expect(await told()).toEqual(["8 It is time: contract"]);
+  guri.chats.move(id, "ana", { is: "done" });
+  expect(await told()).toEqual(["7 ana says it is done: contract"]);
+});
+
 test("a page is said by its title, as on the screens", async () => {
   const guri = openOn();
   turnOn(guri);
