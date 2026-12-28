@@ -84,6 +84,7 @@ test("a board has its columns, and the arrows go through them", async () => {
   await key("left");
   await key("enter");
   await sees("It goes away.");
+  await key("left");
   await key("enter");
   await until(() => globalThis.droppedForTests === 1);
 });

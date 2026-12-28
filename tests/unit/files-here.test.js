@@ -2,11 +2,12 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
 import { existsSync, readdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { folderOf } from "../../plugins/files/folder.js";
 import { serve } from "../../src/server.js";
 import { at, openBoat, turnOn } from "../boat.js";
 import { openBucket } from "../bucket.js";
 import { client, close, newPort, openGuri, until } from "../setup.js";
+
+const { folderOf } = await import("../../plugins/files/folder.js"); // only after guri, which says where its own package is
 
 setDefaultTimeout(20_000); // each one starts computers and programs
 let boat;
