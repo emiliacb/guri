@@ -3,6 +3,7 @@ use rune::rune_json::Value;
 use rune::{Anim, AnimExt, Curve, Easing, El, Spring, Transition, Vec2};
 
 use crate::draw::is;
+use crate::places::FRAME;
 use crate::ui::{DRAFT, Ui, number, string};
 
 const OUT: Easing = Easing::cubic(0.23, 1.0, 0.32, 1.0);
@@ -34,7 +35,7 @@ pub fn enter(node: &Value, made: El, by_keys: bool, less: bool) -> El {
     let (how, enter, exit) = match name {
         "" => return made.transition(Transition::none()), // or Rune would fade it in
         "left" => {
-            let away = if less { Transition::opacity() } else { Transition::offset(-number(node.get("w")).unwrap_or(0.0), 0.0).fade_last(0.001) };
+            let away = if less { Transition::opacity() } else { Transition::offset(-number(node.get("w")).unwrap_or(0.0) - FRAME, 0.0).fade_last(0.001) };
             let how = if is(node, "there") { Transition::asymmetric(Transition::none(), away) } else { away };
             let curve = if less { Curve::tween(0.15, Easing::Linear) } else { out(0.2) };
             return made.paint_order(1).transition(how).transition_motion(if by_keys || is(node, "there") { Anim::INSTANT } else { curve.into() }, if by_keys { Anim::INSTANT } else { curve.into() });

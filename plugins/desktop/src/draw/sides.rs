@@ -235,8 +235,8 @@ impl Drawing<'_> {
     /// An icon and a name, as the row of a view.
     fn row(&self, head: &Value, made: El) -> El {
         let here = is(head, "here");
-        let name = rune::text(string(head, "label").to_string()).font(TextStyle::new(14.0, if here { 500.0 } else { 400.0 }).lh(21.0)).color(self.color(if here { "text" } else { "quiet" })).group_color(self.color("text")).truncate();
-        let made = made.px(PAD).gap(PAD).child(rune::row().w(20.0).center().child(self.icon(head, 16.0, "faint"))).child(name);
+        let name = at_once(rune::text(string(head, "label").to_string())).font(TextStyle::new(14.0, if here { 500.0 } else { 400.0 }).lh(21.0)).color(self.color(if here { "text" } else { "quiet" })).group_color(self.color("text")).truncate();
+        let made = made.px(PAD).gap(PAD).child(at_once(rune::row()).w(20.0).center().child(self.icon(head, 16.0, "faint"))).child(name);
         if !is(head, "news") {
             return made;
         }
