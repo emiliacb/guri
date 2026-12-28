@@ -149,6 +149,7 @@ export function inputRows(label, line, cursor, width) {
   let column = start;
   let at = 0;
   let place;
+  const spots = []; // where the cursor can be
 
   function next() {
     rows.push(" ".repeat(indent));
@@ -159,6 +160,7 @@ export function inputRows(label, line, cursor, width) {
     const size = Bun.stringWidth(segment);
     if (column + size > width || (at >= cursor && column >= width)) next();
     if (!place && at >= cursor) place = { row: rows.length - 1, column };
+    spots.push({ at, row: rows.length - 1, column });
     if (segment === "\n") next();
     else {
       rows[rows.length - 1] += segment;
@@ -167,5 +169,12 @@ export function inputRows(label, line, cursor, width) {
     at += segment.length;
   }
   if (!place && column >= width) next();
-  return { rows, place: place ?? { row: rows.length - 1, column } };
+  spots.push({ at, row: rows.length - 1, column });
+  place ??= { row: rows.length - 1, column };
+  /** Where the cursor is one row up or down, if there is one. */
+  const near = (step) => {
+    const row = spots.filter((spot) => spot.row === place.row + step);
+    return (row.findLast((spot) => spot.column <= place.column) ?? row[0])?.at;
+  };
+  return { rows, place, near };
 }
