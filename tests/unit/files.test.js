@@ -2,9 +2,11 @@
 import { afterAll, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { filesOf, masterOf } from "../../plugins/files/files.js";
 import { openBucket } from "../bucket.js";
 import { newFolder } from "../folders.js";
+import "../../src/plugins.js";
+
+const { filesOf, masterOf } = await import("../../plugins/files/files.js"); // only after guri, which says where its own package is
 
 const bucket = openBucket();
 afterAll(() => bucket.close());

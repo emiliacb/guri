@@ -38,7 +38,7 @@ export function createForm({ window, redraw, focus, menu }) {
       focus(keyOf(i));
     },
     picked() { picker = undefined; },
-    turn() { form.isSure = !form.isSure; },
+    other() { form.isSure = !form.isSure; },
     cancel() {
       const { cancel } = form;
       close();
@@ -77,7 +77,7 @@ export function createForm({ window, redraw, focus, menu }) {
     name: () => form?.name,
     isOpen: () => Boolean(form),
     /** With a field open, it has the keys. Without one they start in what takes nothing away. */
-    keys: () => picker ? picker.keys : form.fields.some(isWritten) ? {} : { enter: ["form", form.label && form.isSure ? "save" : "cancel"], escape: ["form", "cancel"], ...(form.label && Object.fromEntries(["left", "right", "tab"].map((key) => [key, ["form", "turn"]]))) },
+    keys: () => picker ? picker.keys : form.fields.some(isWritten) ? {} : { enter: ["form", form.label && form.isSure ? "save" : "cancel"], escape: ["form", "cancel"], ...(form.label && Object.fromEntries(["left", "right", "tab"].map((key) => [key, ["form", "other"]]))) },
     /**
      * @param {{ name?: string, title: string, help?: string, folder?: string, command?: string, fields?: any[], confirm?: string, label?: string, danger?: boolean, save?: (given: any) => Promise<string | void>, cancel?: () => void }} asked
      * `save` returns what is wrong, and then it stays open. Without a `label` there is nothing to save, only something to read

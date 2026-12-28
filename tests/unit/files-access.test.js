@@ -1,9 +1,10 @@
 /** Who reaches the messages of the shared files: only their person. The bytes have their own tests in files-here.test.js. */
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
-import { folderOf } from "../../plugins/files/folder.js";
 import { serve } from "../../src/server.js";
 import { at, openBoat, turnOn } from "../boat.js";
 import { PASSWORD, client, close, newPort } from "../setup.js";
+
+const { folderOf } = await import("../../plugins/files/folder.js"); // only after guri, which says where its own package is
 
 setDefaultTimeout(60_000); // each one starts computers and programs
 let boat;
