@@ -45,7 +45,7 @@ test("two long texts with nothing in common do not make anybody wait", () => {
 test("the keys go to each change and to what is folded, and open it", () => {
   let chosen;
   const restored = [];
-  const log = createLog({ changes: { of: () => ({ log: [{ at: 1, by: "ana", was: { text: long.join("\n") } }] }) }, choose: (id) => { chosen = id; } });
+  const log = createLog({ comparesTexts: true, changes: { of: () => ({ log: [{ at: 1, by: "ana", was: { text: long.join("\n") } }] }) }, choose: (id) => { chosen = id; } });
   const place = { restore: (text) => restored.push(text) };
   const view = () => log.shown(place, long.toSpliced(10, 1, "other").join("\n"));
   const stops = () => log.stops(view(), place.restore);
