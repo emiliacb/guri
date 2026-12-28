@@ -211,6 +211,7 @@ test("a guest who leaves a channel keeps the keys of their private conversations
   const root = guri.channelId("ana/emilia");
   await emilia.ask(`PUT /channels/${guri.channelId("trips")}/members/ana`);
   await emilia.ask("PUT /agents/ana/role", { role: "guest" });
+  expect([guri.isIn("ana", "trips"), guri.locks.rowOf("ana").keys[guri.channelId("trips")]]).toEqual([false, undefined]);
   await emilia.ask(`PUT /channels/${guri.channelId("trips")}/members/ana`);
   await emilia.ask(`DELETE /channels/${guri.channelId("trips")}/members/ana`);
   expect([guri.isIn("ana", "ana/emilia"), guri.locks.rowOf("ana").keys[root] !== undefined, guri.locks.rowOf("ana").keys[guri.channelId("trips")]]).toEqual([false, true, undefined]);

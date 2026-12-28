@@ -734,7 +734,7 @@ export class Guri extends Db {
   pathOf(target, author) {
     if (typeof target === "number" || /^\d+$/.test(target)) {
       const known = this.channelPath(Number(target));
-      if (!known) throw new Fatal("that channel is not there anymore", 404);
+      if (!known) throw this.people.missing(author, "that channel is not there anymore");
       return known;
     }
     const [name, ...inside] = target.startsWith("@") ? target.slice(1).toLowerCase().split("/") : [""];
@@ -743,7 +743,7 @@ export class Guri extends Db {
     const path = name ? whole([pair, ...inside].join("/")) : whole(target.replace(/^#/, ""));
 
     if (!isPath(path)) throw new Fatal(`"${target}" is not a valid channel. A name can only have ${NAMES}`);
-    if (name && !this.agent(name)) throw new Fatal(`there is nobody called ${name}`, 404);
+    if (name && !this.agent(name)) throw this.people.missing(author, `there is nobody called ${name}`);
     return path;
   }
 
@@ -757,7 +757,7 @@ export class Guri extends Db {
     const path = this.pathOf(target, author);
     const inside = this.isIn(author, path);
 
-    if (!inside && !joining && this.people.isGuest(author)) throw new Fatal("that is not there, or you are not in it", 404); // without saying which
+    if (!inside && !joining && this.people.isGuest(author)) throw this.people.missing(author);
     if (!inside && this.agent(path.split("/")[0])) throw new Fatal(`#${path} is private`, 403);
     const hidden = path.split("/").map((_, i, names) => names.slice(0, i + 1).join("/")).find((one) => this.isPrivate(one) && !this.isIn(author, one)); // the one above, or it would say what is inside
     if (!inside && hidden && this.exists(hidden)) throw new Fatal(`${/^\d+$/.test(target) ? "that channel" : `#${hidden}`} is private. Only the owner of guri can open it to others, in config.json`, 403); // an id does not say its name
