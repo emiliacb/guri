@@ -532,14 +532,12 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
   return () => {
     if (closed) return;
     closed = true;
-    state.draft = navigation.asking() ? "" : editor.line;
-    state.selected = selection.kept();
+    Object.assign(state, { draft: navigation.asking() ? "" : editor.line, selected: selection.kept() });
     clearInterval(timer);
     undo.stop();
     editor.off("close", app.quit);
     editor.close();
-    stdin.off("data", onData);
-    stdin.pause(); // the keys wait for the next screen
+    stdin.off("data", onData).pause(); // the keys wait for the next screen
     stdout.off("resize", onResize);
     process.off("exit", leave);
     console.error = logError;
