@@ -23,13 +23,16 @@ afterAll(async () => {
 
 test("while there is no channel, its place over the field is gray", async () => {
   const colors = () => browser.value('(({ color }) => [color, getComputedStyle(document.querySelector("#where")).color].join("|"))(getComputedStyle(document.querySelector("#where .place")))');
+  await browser.still();
   const [text, quiet] = (await colors()).split("|");
   expect(text).toBe(quiet);
   await shot("label-none");
+  await terminal.sees("Choose a place");
   expect(terminal.shown().split("\n").at(-3)).toContain("Message…");
   expect([...terminal.rows].sort(([a], [b]) => a - b).at(-3)[1]).toMatch(/\x1b\[(38;5;244|90)m ?Choose a place ▾/);
   await browser.write("#terminal");
   await browser.opens("#terminal");
+  await browser.still(); // it changes its color little by little
   expect((await colors()).split("|")[0]).not.toBe(text);
 });
 
