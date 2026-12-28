@@ -43,3 +43,15 @@ test.skipIf(!isBuilt)("the field asks for the same ones, and gets what is known 
   expect(answers).toContain(null);
   expect(asked.filter(({ path }) => path === "/card/16-9.png")).toHaveLength(1);
 });
+
+test.skipIf(!isBuilt)("a table that is all selected is deleted", async () => {
+  await guri.call("POST /wiki/pages", { name: "seeds", text: "| Seed | Bed |\n| --- | --- |\n| Beans | North |" }, { person: "emilia" });
+  await press("Seeds");
+  await sees("Beans");
+  await mode("Live preview");
+  await until(() => nodes().some(({ t }) => t === "note"), "the field of the page");
+  await desktop.ask({ do: "click", key: "note" });
+  await desktop.key("cmd+a");
+  await desktop.key("backspace");
+  await until(() => Object.values(desktop.app.state.half ?? {})[0]?.written === "", () => `nothing is left: ${JSON.stringify(desktop.app.state.half)}`);
+});

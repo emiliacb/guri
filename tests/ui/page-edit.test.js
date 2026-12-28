@@ -160,5 +160,9 @@ test("a new table from the bar shows its cells, and the first one is written", a
   await cdp("Input.insertText", { text: "Clay" });
   await until(() => value('document.querySelector(".writer .rubric-box").textContent.trim() === "Clay"'), "the word");
   expect(await value('(({ textContent, scrollWidth, clientWidth }) => [textContent.length > 1, scrollWidth <= clientWidth])(document.querySelector(".page-bar .kind > span"))')).toEqual([true, true]); // the name of the format is whole
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", commands: ["selectAll"] });
+  await press("Backspace");
+  await until(() => value('!document.querySelector(".writer .rubric-box") && !document.querySelector(".writer .rubric").textContent'), "the table is deleted");
+  expect(await value('document.activeElement === document.querySelector(".writer .rubric")')).toBe(true); // and not the field of the messages
   expect(errors).toEqual([]);
 });
