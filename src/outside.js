@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { RELEASE } from "./nono.js";
-import { CLEAN } from "./shell.js";
+import { CLEAN, quote } from "./shell.js";
 
 const listening = new Map(); // by the id of each turn, what takes the lines that its program writes
 
@@ -12,6 +12,7 @@ export const heardPath = { by: "plugin", params: ["listener", "line"], help: "gi
 
 /** The files of src that go into the machine, which build.js puts in the binaries. */
 export const SENT = ["follow.js", "in-machine.js", "loop.js", "nono.js"];
+const OLD_NODE = "the node of this machine is too old to keep the key of a model from a debugger: it has to be 22.14 or later, or 23.7 or later in 23";
 const sh = (script) => ["/bin/sh", "-c", script];
 
 /**
@@ -30,7 +31,7 @@ export async function turnInside(guri, id, open, who) {
   let last = Promise.resolve();
   const failed = Promise.withResolvers();
   let [began, ended, listened] = [false, false, false];
-  let noted = Promise.resolve(); // what the host is keeping of the machine
+  let noted; // what the host is keeping of the machine
   let fatal; // why the program says that the turn cannot be done, and that to try again cannot help
 
   async function heard(line) {
@@ -40,10 +41,9 @@ export async function turnInside(guri, id, open, who) {
     if (news.over) ended = true;
     if (news.fatal) fatal = new Fatal(news.fatal);
     // It is said in the state of the machine, if its host has where.
-    if (news.note !== undefined) {
-      noted = guri.call("program/note", { text: news.note, ran: news.ran }, inside).catch((error) => { if (news.ran) throw error; }); // the host has to keep that it ran
-      await noted;
-    }
+    // Each ask says that nono ran, so it is kept also if the gateway was closed when it began.
+    if (news.note !== undefined || (news.ran && !noted)) noted = guri.call("program/note", { text: news.note ?? "", ran: news.ran }, inside).catch((error) => { if (news.ran) throw error; }); // the host has to keep that it ran
+    await noted;
     if (!n) return;
     if (answers.has(n) && Bun.peek.status(answers.get(n)) === "pending") return; // it asks again while it waits
     // A request to the API does not wait for the step that is being asked. One that comes again to a gateway that opened in the middle may have been done.
@@ -59,6 +59,8 @@ export async function turnInside(guri, id, open, who) {
 
   const files = SENT.map((name) => `echo ${Buffer.from(readFileSync(join(guri.plugins.root, "src", name))).toString("base64")} | base64 -d > ${folder}/${name}`);
   files.push(`echo ${Buffer.from(JSON.stringify(RELEASE)).toString("base64")} | base64 -d > ${folder}/nono.json`);
+  // An older node does not start with the NODE_OPTIONS of CLEAN.
+  files.push(`{ node -e 0 || { echo ${quote(JSON.stringify({ fatal: OLD_NODE }))}; exit 1; }; }`);
   const command = sh(`${CLEAN}; ${[`mkdir -p ${folder}`, `chmod 700 ${folder}`, ...files, `exec node ${folder}/${SENT[0]}`].join(" && ")}`);
   const closing = guri.stopping.promise.then(async () => {
     await Promise.allSettled(answers.values()); // a step that is on its way is saved

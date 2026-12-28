@@ -3,6 +3,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { protect, RELEASE } from "../../src/nono.js";
+import { machineLines } from "../../src/machines.js";
+import { CLEAN } from "../../src/shell.js";
 import { at, openBoat, turnOn, watch } from "../boat.js";
 import { openContainers, turnOn as containers } from "../containers.js";
 import { newFolder } from "../folders.js";
@@ -41,6 +43,7 @@ test("only the release with its hash runs, and what it wraps has its own home", 
   expect(spawnSync(name, args, { env, encoding: "utf8" }).stdout.trim()).toBe(`1 ${process.env.HOME} yes`);
   await protect(release, newFolder());
   expect(downloads).toHaveLength(2); // the wrong one, and once the good one
+  expect(ran()).not.toContain("updates=asked");
 });
 
 test("the proxy gets the key in its environment, and gives a substitute", async () => {
@@ -49,10 +52,19 @@ test("the proxy gets the key in its environment, and gives a substitute", async 
   const { url, substitute } = await guard.proxy({ upstream: "https://api.example.com", header: "Authorization", format: "Bearer {}" }, "real-key");
   expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/model$/);
   const line = ran().split("\n").find((one) => one.startsWith("proxy"));
-  expect(line).toContain(`key=real-key pass=${substitute}`);
+  expect(line).toContain(`updates=1 key=real-key pass=${substitute}`);
   expect(line.split(" key=")[0]).not.toContain("real-key");
   guard.close();
   await until(() => !nono.proxying());
+});
+
+test("a program that starts with a key does not listen for a debugger when a command signals it", async () => {
+  const program = Bun.spawn(["/bin/bash", "-c", `${CLEAN}; exec node -e 'console.log(1); setInterval(() => {}, 1000)'`], { env: process.env, stdout: "pipe", stderr: "pipe" });
+  await program.stdout.getReader().read();
+  program.kill("SIGUSR1");
+  await Bun.sleep(500);
+  program.kill("SIGKILL");
+  expect(await new Response(program.stderr).text()).not.toContain("Debugger listening");
 });
 
 test("where nono does not start, it says why", async () => {
@@ -160,13 +172,16 @@ test("the commands of a turn run under it, and the machine says when they cannot
   const guri = turnOn(boat);
   const seen = watch(guri);
   const ran = async () => {
-    provider.answers = [[["bash", { command: 'echo "wrapped=$GURI_WRAPPED"' }]], "done"];
+    provider.answers = [[["bash", { command: 'echo "wrapped=$GURI_WRAPPED$NODE_OPTIONS"' }]], "done"];
     await say(guri, "@guri run it");
     return provider.requests.at(-1).messages.at(-1).content[0].content;
   };
-  Object.assign(RELEASE, { files: {} });
+  Object.assign(RELEASE, nono.release, { url: "http://127.0.0.1:1/" }); // it cannot be downloaded
   expect(await ran()).toBe("wrapped=");
   expect(JSON.stringify(seen)).toContain("The keys are not hidden from this agent here");
+  // It is in the conversation and in the page of the computers.
+  expect(machineLines(guri.machines).map(({ text }) => text).join()).toContain("The keys are not hidden from this agent here");
+  expect(JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" }))).toContain("The keys are not hidden from this agent here");
   Object.assign(RELEASE, nono.release);
   expect(await ran()).toBe("wrapped=1");
   close(guri);
