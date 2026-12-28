@@ -8,7 +8,12 @@ use rune::tooling::{HeadlessStepper, HeadlessStepperConfig};
 
 use crate::SPEAKS;
 use crate::chord::event_of;
+use crate::compare::compare;
 use crate::ui::{Ui, number, say, string};
+
+/// Of what moves, until nothing does. What never ends does not count.
+const STEP: f64 = 0.05;
+const MOST_STEPS: usize = 20;
 
 pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
     let mut stepper = HeadlessStepper::new(app, HeadlessStepperConfig { size: Some(size), scale: 2.0, dark, ..Default::default() })?;
@@ -51,6 +56,9 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
                         runtime.window_focus(true);
                     }
                     "still" => { runtime.set_system_reduced_motion(true); }
+                    "light" => runtime.set_system_dark(false),
+                    "dark" => runtime.set_system_dark(true),
+                    "size" => stepper.resize((at("x"), at("y")), 2.0)?,
                     "hold" => held = true,
                     "go on" => held = false,
                     _ => {}
@@ -67,8 +75,12 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
         } else {
             stepper.step_frame()?;
             if test.is_some() {
-                stepper.update(|_, _| {}); // an image is read apart, and here nobody wakes the view when it is
-                stepper.step_frames(30)?;
+                for _ in 0..MOST_STEPS {
+                    if !stepper.runtime().animating() && stepper.runtime().next_wake().is_none() {
+                        break;
+                    }
+                    stepper.step_by(STEP)?;
+                }
             }
         }
         let Some(test) = test else { continue };
@@ -77,8 +89,12 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
             let png = rune::encode_png_rgba8(picture.width, picture.height, &picture.bytes).map_err(|error| format!("{error:?}"))?;
             std::fs::write(file, png).map_err(|error| error.to_string())?;
         }
+        let differs = match test.get("compare") {
+            Some(asked) => compare(stepper.read_rgba_buffer()?, asked)?,
+            None => Value::Null,
+        };
         let tree = if test.get("tree").is_some() { stepper.runtime().accessibility_json() } else { Value::Null };
-        say(json!({ "tested": test.get("id").cloned().unwrap_or_default(), "tree": tree, "clock": stepper.runtime().clock(), "moves": stepper.runtime().animating() }));
+        say(json!({ "tested": test.get("id").cloned().unwrap_or_default(), "tree": tree, "differs": differs, "clock": stepper.runtime().clock(), "moves": stepper.runtime().animating() }));
     }
     Ok(())
 }

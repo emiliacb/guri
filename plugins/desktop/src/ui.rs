@@ -470,6 +470,9 @@ impl Ui {
         if let Some(cache) = &self.cache {
             let image = cache.load(base64::decode(data));
             let still = (!still.is_empty()).then(|| cache.load(base64::decode(still)));
+            if self.headless {
+                let _ = still.as_ref().unwrap_or(&image).wait(); // it is read apart, and there nobody wakes the view when it is
+            }
             if name.starts_with("preview ") {
                 self.previews.borrow_mut().insert(name.to_string(), still.clone().unwrap_or_else(|| image.clone()));
             }
