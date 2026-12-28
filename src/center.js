@@ -2,7 +2,7 @@
  * What is in the center instead of a conversation: a view of a plugin that is a list or a board, or the page that a channel is. A list and a board
  * cover the conversation, and the input too. A page does the same until somebody writes it. The browser loads this file too.
  */
-import { canEdit, canKeep, saveText } from "./editing.js";
+import { canDelete, canEdit, canKeep, saveText } from "./editing.js";
 import { createFiltering } from "./filtering.js";
 import { handWith, placeOf, seenOf, sorted } from "./filters.js";
 import { isOver } from "./jobs.js";
@@ -37,7 +37,7 @@ export const MODES = [{ name: "source", title: "Source" }, { name: "live", title
  * @param {(start: string) => void} options.seek
  * @param {(message: any) => void} options.change writes a message or a page again
  * @param {(message: any, thread?: boolean) => void} options.quote answers a message, there or in a thread
- * @param {(id: number) => void} options.takeOut removes a message that nobody read
+ * @param {(id: number) => void} options.takeOut removes a message that waits
  * @param {(quoted: { id: number, channel?: number }) => void} options.find goes to the message that another one quotes
  * @param {(text: string) => void} options.copy
  * @param {any} options.changes what createChanges() has
@@ -326,19 +326,20 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
 
   /** @returns {Stop} */
   const stopOf = (message) => ({ id: `message ${message.id}`, message, does: [
-    canEdit(message) && { title: "changes it", name: "Edit", key: "e", run: () => change(message) },
-    message.waiting && message.author === state.person && { title: "removes it", name: "Remove", key: "r", run: () => takeOut(message.id) },
-    canKeep(app, message) && { title: "saves the sticker", name: "Save", key: "s", run: () => saveSticker(message.id) },
-    { title: "copies it", name: "Copy", key: "c", run: () => copy(message.content.text) },
-    { title: "quotes it", name: "Quote", key: "q", run: () => quote(message) },
-    (message.thread || app.can("member")) && { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
-    ...(offerOf(message)?.isOpen ? [["adds its task", "Add", "a", true], ["dismisses its task", "Dismiss", "d", false]].map(([title, name, key, accept]) => ({ title, name, key, run: () => edit("PUT /messages/:id/offer", { id: message.id, accept, to: message.content.offer.to, goal: message.content.offer.goal }) })) : []),
+    canEdit(message) && { title: "changes it", name: "Edit", image: "edit", key: "e", run: () => change(message) },
+    message.waiting && message.author === state.person && { title: "removes it", name: "Remove", image: "trash", key: "r", run: () => takeOut(message.id) },
+    canKeep(app, message) && { title: "saves the sticker", name: "Save", image: "plus", key: "s", run: () => saveSticker(message.id) },
+    { title: "copies it", name: "Copy", image: "copy", key: "c", run: () => copy(message.content.text) },
+    { title: "quotes it", name: "Quote", image: "reply", key: "q", run: () => quote(message) },
+    (message.thread || app.can("member")) && { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", image: "message", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
+    ...(offerOf(message)?.isOpen ? [["adds its task", "Add", "plus", "a", true], ["dismisses its task", "Dismiss", "x", "d", false]].map(([title, name, image, key, accept]) => ({ title, name, image, key, run: () => edit("PUT /messages/:id/offer", { id: message.id, accept, to: message.content.offer.to, goal: message.content.offer.goal }) })) : []),
     offerOf(message)?.channel && { title: "goes to its task", key: "o", run: () => go(offerOf(message).channel) },
     openSettings && offerOf(message)?.settings && { title: "opens the settings that solve it", key: "o", run: () => openSettings(offerOf(message).settings) },
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
     !(message.content.system && !message.person) && { title: "shows who wrote it", key: "p", run: () => openProfile(message.author) },
     ...linksOf(message).slice(0, 1).map(({ to }) => ({ title: `goes to ${to}`, key: "l", run: () => follow(to) })),
-    message.edited && { title: "shows its changes", name: "Changes", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) },
+    message.edited && { title: "shows its changes", name: "Changes", image: "clock", key: "h", run: () => openLog({ path: "GET /messages/:id/log", input: { id: message.id }, message: message.id, title: `Changes of what ${message.author} wrote` }) },
+    !message.waiting && canDelete(app, message) && { title: "deletes it", name: "Delete", image: "trash", key: "x", run: () => act(undefined, { title: "delete", confirm: "This message goes away for everybody, and it cannot be undone", path: "DELETE /messages/:id", input: { id: message.id } }) },
   ].filter(Boolean) });
   const stop = (id, title, run, more) => ({ id, ...more, does: [{ title, run }] });
   const codeStops = (text, of) => picksCodes ? codesOf(parseMarkdown(text)).map((code, i) => ({ id: `code ${of} ${i}`, does: [{ title: "copies it", name: "Copy", key: "c", run: () => copy(copiedCode(code.text)) }] })) : [];

@@ -256,10 +256,10 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     return true;
   }
 
-  /** Takes back a message that nobody read, and what it quoted is quoted again. @returns {Promise<string | undefined>} what it said */
-  async function takeBack(id) {
+  /** Takes back a message that waits, and what it quoted is quoted again. With `edits` only one that nobody read, to write it again. @returns {Promise<string | undefined>} what it said */
+  async function takeBack(id, edits) {
     const { quote } = byId(app.messages(state.channel), id)?.content ?? {};
-    const taken = await edit("DELETE /messages/:id", { id });
+    const taken = await edit("DELETE /messages/:id", { id, unread: edits || undefined });
     if (taken && quote?.channel === state.channel) quoting.start(quote);
     return taken?.text;
   }
@@ -270,7 +270,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     const last = !field.text() && app.messages(state.channel).findLast(({ waiting, author }) => waiting && author === state.person);
     if (!last) return false;
     taking = true;
-    void takeBack(last.id)
+    void takeBack(last.id, true)
       .then((text) => text && field.set([text, field.text()].filter(Boolean).join("\n"))) // something can have been typed meanwhile
       .finally(() => { taking = false; redraw(); });
     return true;

@@ -3,7 +3,7 @@ name: edit-config
 description: Change config.json by hand, with what each field is, of guri and of each included plugin
 ---
 
-`config.json` is in the folder of the data, `~/.guri`. It has no secrets. guri reads it again with each message and each request, so a change needs nothing else, except in the `listen`, `url` and `web` of `server`, and in which plugins are on: those wait for the gateway to open again. Every field is optional. The settings of guri change most of them too.
+`config.json` is in the folder of the data, `~/.guri`. It has no secrets. guri reads it again with each message and each request, so a change needs nothing else, except in the `listen`, `url` and `web` of `server`, and in which plugins are on: those wait for the gateway to open again. Every field is optional. The settings of guri change most of them too. An agent does not reach the file: it reads it with `GET /config`, and tells the person what to change and where.
 
 ```json
 {
@@ -71,7 +71,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## plugins
 
-What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: boat, email, files, own-bucket, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
+What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: blood-browser, boat, email, google, oauth-google, own-bucket, sentry, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
 
 | Field | What it is |
 |---|---|

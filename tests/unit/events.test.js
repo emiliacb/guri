@@ -92,7 +92,7 @@ test("after a cut a stream gets what it missed, and nothing twice", async () => 
   expect(textsOf(await listen("emilia", 0)).slice(-4)).toEqual(["two", "three", "ok", "four"]);
 });
 
-test("a message that was taken back goes away from the screens, also from the ones that come back", async () => {
+test("a message that was deleted goes away from the screens, also from the ones that come back", async () => {
   const [screen, other] = [await listen("emilia"), await listen("ana")];
   const answer = Promise.withResolvers();
   provider.answers = [answer.promise];
@@ -100,7 +100,7 @@ test("a message that was taken back goes away from the screens, also from the on
   await until(() => screen.of("work").some(({ bot }) => bot));
   const { id } = await screen.ask("POST /messages", { channel: "terminal", text: "@guri WRONG" });
   await until(() => screen.of("work").at(-1).waiting.includes(id));
-  await expect(other.ask(`DELETE /messages/${id}`)).rejects.toMatchObject({ status: 409 }); // it is not hers
+  await expect(other.ask(`DELETE /messages/${id}`)).rejects.toMatchObject({ status: 403 }); // it is not hers
   expect(await screen.ask(`DELETE /messages/${id}`)).toEqual({ text: "@guri WRONG" });
   for (const one of [screen, other]) {
     await until(() => one.of("message").at(-1).gone);
@@ -108,7 +108,7 @@ test("a message that was taken back goes away from the screens, also from the on
     expect(one.of("work").at(-1)).toMatchObject({ waiting: [] });
     expect(one.of("channel").findLast(({ path }) => path === "terminal").count).toBe(one.of("channel").find(({ path }) => path === "terminal").count + 1);
   }
-  await expect(screen.ask(`DELETE /messages/${id}`)).rejects.toMatchObject({ status: 409, message: "it was already read" });
+  await expect(screen.ask(`DELETE /messages/${id}`)).rejects.toMatchObject({ status: 404 });
   answer.resolve("done");
   await settle(guri);
 

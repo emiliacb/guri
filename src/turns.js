@@ -33,7 +33,19 @@ export function reduce(state, row) {
   if (text === undefined) return { ...state, turn, waiting };
   if (!row.direct) return { ...state, turn: [], waiting };
 
-  return start === undefined ? { ...state, past: [...state.past, turn].slice(-MAX_TURNS), turn: [], waiting } : { ...state, summary: start, past: [], turn: [], waiting };
+  return start === undefined ? { ...state, past: [...state.past, left(turn)].slice(-MAX_TURNS), turn: [], waiting } : { ...state, summary: start, past: [], turn: [], waiting };
+}
+
+/** What the next turns get of one, without what a person deleted. With nobody who asked it only its answer is left, as when the messages are read again. */
+function left(turn) {
+  const rows = turn.filter((row) => !row.gone);
+  return rows.length === turn.length || askedIn(rows) ? rows : turn.slice(-1);
+}
+
+/** A person deleted a message, and `cut` takes its text out of another one. The turn that has `read` it ends with it, because what its model said comes from there. */
+export function without(state, id, read, cut) {
+  const mark = (rows) => rows.map((row) => row.id === id ? { ...row, gone: true } : row);
+  return { ...state, summary: cut(state.summary), past: state.past.map((turn) => left(mark(turn))), turn: mark(state.turn), waiting: id <= read ? mark(state.waiting) : state.waiting.filter((row) => row.id !== id) };
 }
 
 /** The text of a message changed. */

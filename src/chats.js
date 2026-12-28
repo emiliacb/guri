@@ -438,6 +438,12 @@ export function createChats(guri) {
       const endsTurn = author === chat.agent && !content.child && !content.sent && (!content.system || content.failed);
       if (id === ask.id || (endsTurn && (content.end?.done !== undefined || !movedBy(chat, ask.at)))) release(channel);
     },
+    /** Somebody deleted a message. What a plugin says of the chat goes too, because it can come from there. */
+    deleted({ channel }) {
+      if (!known.has(channel)) return;
+      guri.alter(known.get(channel).opening.id, { summary: null });
+      read(channel);
+    },
     isColumn: (status) => COLUMNS.includes(status),
   };
 }
