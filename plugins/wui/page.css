@@ -101,8 +101,8 @@ kbd { flex: none; color: var(--quiet); font: 11.5px ui-sans-serif, system-ui, sa
 .small-button { height: 26px; gap: 5px; padding: 0 9px; border-radius: var(--corner-small); font-size: 13px; }
 .button[aria-disabled="true"] { opacity: 0.55; }
 
-.button, .icon-button, .send { transition: transform 160ms var(--ease-out); }
-.button:active, .icon-button:active, .send:active { transform: scale(0.97); }
+.button, .icon-button, .send, .offer-act { transition: transform 160ms var(--ease-out); }
+.button:active, .icon-button:active, .send:active, .offer-act:active { transform: scale(0.97); }
 
 @media (hover: hover) and (pointer: fine) {
   .icon-button:hover { background: var(--hover); color: var(--text); }
@@ -218,7 +218,9 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   #header h1 { font-size: 16px; } /* a phone zooms into a field with smaller letters */
 }
 [data-phone] {
-  :is(#header, nav) { --icon-button: 44px; }
+  --icon-button: 44px;
+  .button, .small, #goal, #chat .up, #header h1 .part { height: 44px; }
+  .link { min-height: 44px; }
   #header { padding: 0 8px; }
   @media (max-width: 759.98px) { #header { padding: 0 2px; } } /* so the icons end where the messages do */
   .icon:is([style*="/panel-"], [style*="/more."]) { --size: 24px !important; }
@@ -288,5 +290,5 @@ ui-field input:focus { border-color: var(--accent); outline: 0; box-shadow: 0 0 
 
 @media (prefers-reduced-motion: reduce) {
   .pulse { animation: none; }
-  .button:active, .icon-button:active, .send:active { transform: none; }
+  .button:active, .icon-button:active, .send:active, .offer-act:active { transform: none; }
 }

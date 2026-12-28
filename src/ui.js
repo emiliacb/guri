@@ -33,7 +33,7 @@ export { createPanel, isLink, saidApart } from "./panel.js";
 export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.js";
 export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
-export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";
+export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, offerOf, threadOf, when, writtenBy } from "./thread.js";
 export { createRetitle, optionsHere, renameOf, renamesHere } from "./options.js";
 export { titleOf } from "./view.js";
 export { critterOf } from "./critters.js";
@@ -44,6 +44,7 @@ export { connect };
 
 /** The waits between the tries to reach a gateway that went away. The last one is the one of all that follow. */
 export const WAITS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
+const KEPT = 20; // channels whose messages are not asked for again
 /** What a screen says meanwhile, by `app.link`. When it is "lost" it offers app.retry(). */
 export const LINK = { again: "Connecting again…", lost: "Could not connect to guri" };
 
@@ -95,9 +96,12 @@ export function createApp(where, { state, quit }) {
 
   /** Asks for the messages of a channel, once. If they are not for this person, the screen leaves it. */
   function load(channel) {
-    let thread = threads.get(channel);
-    if (channel === null || (thread && !thread.stale)) return thread?.loaded;
-    if (!thread) threads.set(channel, thread = { messages: new Map(), arrived: false });
+    if (channel === null) return;
+    const thread = threads.get(channel) ?? { messages: new Map(), arrived: false, stale: true };
+    threads.delete(channel); // the last one that was read goes last
+    threads.set(channel, thread);
+    if (threads.size > KEPT) threads.delete(threads.keys().next().value);
+    if (!thread.stale) return thread.loaded;
     thread.stale = false;
     const old = [...thread.messages.keys()]; // they stay on the screen until the new ones are here
     return thread.loaded = gateway.call("GET /messages", { channel }).then((found) => {
@@ -390,7 +394,7 @@ export function createApp(where, { state, quit }) {
       const lines = app.work(state.channel) ? [] : machineLines(app.machines(state.channel));
       if (!host && !lines.length) return undefined;
       const where = host && (host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
-      const value = !host ? stateWord({ state: lines[0].state }) : host.missing ? host.title : app.hosts(state.channel ?? state.to).find(({ checked }) => checked).title;
+      const value = !host ? stateWord({ state: lines[0].state }) : host.missing ? host.title : app.hosts(state.channel ?? state.to).find(({ checked }) => checked).short;
       const texts = lines.map(({ text }) => text);
       return { host, value, where, lines: texts, says: [host && !where.includes(value) && value, where, ...texts].filter(Boolean), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
     },
@@ -406,16 +410,18 @@ export function createApp(where, { state, quit }) {
       const found = hosts.find((one) => one.name === name);
       return !name || (found && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
     },
-    /** All of them, as options to choose one. */
+    /** All of them, as options to choose one. The title of Auto can say why it is another one, and `short` never does. */
     hosts(channel) {
       const now = app.host(channel);
       if (!now) return [];
       const picked = state.hosts[channel ?? ""] ?? "auto";
-      const option = (name, title) => ({ title, checked: name === picked, run() {
+      const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead;
+      const auto = instead ? `Auto: ${instead.runs ?? "nothing runs"}, as ${instead.skipped} cannot be used now` : "Auto";
+      const option = (name, title, short = title) => ({ title, short, checked: name === picked, run() {
         state.hosts[channel ?? ""] = name;
         tell("");
       } });
-      return [option("auto", "Auto"), ...app.me().hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
+      return [option("auto", auto, "Auto"), ...app.me().hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
     },
     last: () => last ?? 0,
     views: () => sorted("view"),
@@ -439,14 +445,15 @@ export function createApp(where, { state, quit }) {
     me: () => sorted("agent").find(({ name }) => name === state.person) ?? {},
     colorOf,
     master: () => hello.master,
-    /** @returns {Promise<boolean | void>} when it was attended, and false if there is no gateway, so the screen keeps what was written */
+    /** @returns {Promise<boolean | void>} when it was attended, and false if it was not sent, so the screen keeps what was written */
     send: (text, channel, quoted) => {
       const before = moves;
       let host = app.host(channel) && state.hosts[channel];
       const gone = host && host !== "auto" && !app.me().hosts.some(({ name, missing }) => name === host && !missing);
-      if (gone) {
-        tell(`${app.host(channel).title} cannot be used now, so this is Auto again`);
-        host = state.hosts[channel] = "auto";
+      if (gone) { // where it would go now may isolate less, so the person sends it again having seen that
+        tell(`${app.host(channel).title} cannot be used now, so this is Auto again. Send it again`);
+        state.hosts[channel] = "auto";
+        return Promise.resolve(false);
       }
       return turn = turn.then(() => submit(text, channel, before, quoted, host));
     },

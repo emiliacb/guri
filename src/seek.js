@@ -178,11 +178,11 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   };
 
   /** @param {(text: string) => any[]} list */
-  const openList = (list, { hint, heading, isKeys = false, over, chosen = firstOf(list("")) }) => begin({ start: "", text: "", hint, chosen, list, heading, isKeys, over });
+  const openList = (list, { hint, heading, isKeys = false, over, about, chosen = firstOf(list("")) }) => begin({ start: "", text: "", hint, chosen, list, heading, isKeys, over, about });
 
   return {
     asked: () => seeking,
-    /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. `isKeys` says that the title of each one is a key, and `over` the button that it opens over, if it is not alone. */
+    /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. `isKeys` says that the title of each one is a key, and `over` the button that it opens over, if it is not alone, with what there is to know `about` it. */
     openList,
     /** Looks for what a channel has inside by its name, in all its levels and also in what is archived. */
     openInside(id) {
@@ -234,7 +234,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
       return at >= 0;
     },
     near(index) { if (seeking && !items()[index]?.header) seeking.chosen = index; },
-    drawer: () => seeking && { items: items(), chosen: seeking.chosen },
+    drawer: () => seeking && { items: items(), chosen: seeking.chosen, about: seeking.about },
     /** Goes to the one that is chosen. With an error the field stays as it is. */
     async finish(index = seeking?.chosen) {
       const mine = seeking;

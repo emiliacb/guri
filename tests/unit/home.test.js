@@ -29,13 +29,14 @@ test("the arrows are for the text, because there is nothing over it to choose", 
 test("the computer is chosen from a list that is written over its button, without what cannot be used", async () => {
   const [hosts, computer] = [app.hosts, app.computer];
   const ran = [];
-  app.hosts = () => ["Auto", "Boat", "Far server"].map((title, i) => ({ title, checked: i === 1, run: () => ran.push(title) }));
+  app.hosts = () => ["Auto", "Boat", "Far server"].map((short, i) => ({ title: i ? short : "Auto: Boat, as Cloud cannot be used now", short, checked: i === 1, run: () => ran.push(short) }));
   app.computer = () => ({ value: "Boat", lines: ["The computer of guri is asleep"] });
   navigation.chooseHost();
-  expect(navigation.small()).toMatchObject({ place: true, over: "host" });
+  expect(navigation.small()).toMatchObject({ place: true, over: "host", about: "Auto: Boat, as Cloud cannot be used now\nThe computer of guri is asleep" });
+  expect(navigation.drawer().items.map(({ title }) => title)).toEqual(["Auto", "Boat", "Far server"]);
   expect(navigation.drawer().items[navigation.drawer().chosen].title).toBe("Boat");
   navigation.type("FAR");
-  expect(navigation.drawer().items.map(({ title }) => title)).toEqual(["The computer of guri is asleep", "Far server"]);
+  expect(navigation.drawer().items.map(({ title }) => title)).toEqual(["Far server"]);
   navigation.type("nowhere");
   expect(navigation.drawer().items.at(-1)).toMatchObject({ title: "Nothing has that name", header: true });
   navigation.finish("nowhere");
