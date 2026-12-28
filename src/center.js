@@ -11,17 +11,12 @@ import { createLog } from "./log.js";
 import { codesOf, copiedCode, parseMarkdown } from "./markdown.js";
 import { isMissing, linkOf, linksIn, outlineOf, pagesOf, pagesPath, placeIn } from "./links.js";
 import { aboutOf, textOf } from "./page-text.js";
+import { CHOOSE, EMPTY, placesOf } from "./none-open.js";
 import { profileOf } from "./profile.js";
 import { offerOf, threadOf } from "./thread.js";
 import { actionsOf, byId, capital, channelIn, givenBy, line, nested, pageOf, viewOf } from "./view.js";
 
-const EMPTY = {
-  list: "Nothing here yet. Ask an agent for it in any conversation.",
-  board: "Nobody has work yet. Ask an agent or a person for something, and here you see how it goes.",
-  pages: "Nothing here yet.",
-};
 const HIDDEN = "No chat fits these filters.";
-const CHOOSE = "Choose one at the left.";
 const BAR = "bar"; // the column of the stops over a board, whose cards have the number of theirs
 const PANEL = -1; // the one of its filters
 const FILTERS = "filters";
@@ -254,13 +249,6 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
     },
   };
 
-  /** The places of a part while none is open. The ones of a view with pages can be none. */
-  function placesOf({ title, isBeside, hasRows = true }, { pages, lists = [], loaded, error } = {}) {
-    const isEmpty = Boolean(loaded && !error && !pages.length && !lists.length);
-    const note = isEmpty ? EMPTY.pages : !isBeside ? "" : error || (hasRows ? CHOOSE : ""); // the list itself says what failed
-    return { path: state.center.path, kind: "places", title, isBeside, note, failed: Boolean(error && note === error), adds: isEmpty && app.can("member") ? [{ title: "new page", key: "n" }] : [] };
-  }
-
   /** What to draw, or nothing for a conversation. `note` is what to say when there is nothing else, or what `failed`. */
   function shown() {
     if (state.center?.log) return log.shown(state.center.log, state.center.log.now ?? byId(app.messages(state.channel), state.center.log.message)?.content.text);
@@ -272,9 +260,9 @@ export function createCenter({ app, column, changes, act, form, edit, go, seek, 
       state.center = undefined;
       return shown();
     }
-    if (state.center?.path && open?.list) return placesOf(open);
+    if (state.center?.path && open?.list) return placesOf(path, open);
     const { kind = "list", title, loaded, error, ...view } = app.view(path, true);
-    if (state.center?.path && own?.kind === "pages") return placesOf(open ?? { ...own, isBeside: true }, { ...view, loaded, error });
+    if (state.center?.path && own?.kind === "pages") return placesOf(path, open ?? { ...own, isBeside: true }, { ...view, loaded, error, canAdd: app.can("member") });
     const [what, count, hidden = ""] = READ[kind]({ ...view, path });
     const note = !loaded || count === undefined ? "…" : count ? hidden : state.center?.inside === undefined ? EMPTY[kind] : EMPTY.pages;
     return { path, kind, title: title || own?.title || "", ...what, note: error || note, failed: Boolean(error) };
