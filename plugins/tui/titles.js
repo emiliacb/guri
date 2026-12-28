@@ -18,8 +18,8 @@ const SIGNS = { bell: "!", board: "╥", book: "¶", bot: "@", clock: "○", has
 export function targetOf(parts, { id, seen }, over) {
   const own = spotOf(seen, id);
   const rest = over ? without(seen, id)[over.side] : [];
-  const at = over?.ids ? rest.findIndex((ids) => ids.some((one) => over.ids.includes(one))) : rest.length;
-  const link = Boolean(rest[at]) && (Boolean(over.link) || seen.links.includes(rest[at][0]));
+  const at = over?.link ? 0 : over?.ids ? rest.findIndex((ids) => ids.some((one) => over.ids.includes(one))) : rest.length;
+  const link = Boolean(over?.link || (rest[at] && seen.links.includes(rest[at][0])));
   const isPast = over?.is === "after" || (over?.is === "with" && own.side === over.side && own.i <= at); // on a title that it cannot be with, it goes to its other side
   const spot = !over || at < 0 ? own : over.is === "with" && !link && parts.joins(id, rest[at]) ? { side: over.side, i: at, join: true } : { side: over.side, i: isPast ? at + 1 : at, link };
   const moves = !isSame(spot, own);

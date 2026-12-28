@@ -25,7 +25,7 @@ export function createDrag({ navigation }) {
   return {
     /** What a side, or the center, has to draw of it. */
     in(where) {
-      if (dragged?.favors) return { id: dragged.id, over: dragged.line?.where === where ? dragged.line.id : undefined };
+      if (dragged?.favors) return { id: dragged.id, wasPart: dragged.wasPart, over: dragged.line?.where === where ? dragged.line.id : undefined };
       return dragged?.where === where ? dragged : undefined;
     },
     /** What leaving a row there does to the favorites. */
@@ -45,7 +45,7 @@ export function createDrag({ navigation }) {
         if (dragged?.part) parts.leave(true);
         if (!dragged?.favors) moving.take(taken.row);
         moving.over();
-        dragged = { ...taken, part: undefined, favors: true, line: below?.row?.apart === "favorite" ? below : undefined };
+        dragged = { ...taken, part: undefined, favors: true, wasPart: true, line: below?.row?.apart === "favorite" ? below : undefined };
         return;
       }
       if (taken.part) {
