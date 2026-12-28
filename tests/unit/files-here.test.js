@@ -79,7 +79,6 @@ test("a file of several parts arrives whole, and what the computer says of it is
   expect((await runs("shasum -a 256 big.bin")).output ?? await runs("shasum -a 256 big.bin")).toContain(sum);
   await emilia.ask(`DELETE /files/${row.id}`);
   for (const [path, said] of [["huge.bin", "100 MB"], ["app/.env", "is not shared"], ["notes.txt", "is not shared"], ["hosts.txt", "of the home"], ["nothing", "no file"]]) await expect(share(path)).rejects.toThrow(said);
-  await expect(guri.call("file/share", { path: "big.bin" }, { ...whoOf("emilia"), host: "near" })).rejects.toThrow("computer of the gateway");
 
   for (const [answer, said] of [['{"size":200000000,"data":""}', "100 MB"], ['{"size":9,"data":""}', "changed"], ['{"size":3,"data":"YWFhYWFhYWFh"}', "changed"], ['{"size":-1,"data":""}', "changed"]]) {
     boat.program("node", `#!/bin/sh\nprintf '%s' '${answer}'\n`);

@@ -8,9 +8,8 @@ import { fetchFor } from "./remote.js";
 import { PLACE, accountOf, headersOf, lastingOf, saveSecret, secretOf, without } from "./secret.js";
 import { NO_PROGRAM } from "./servers.js";
 
-const CONNECT_SECONDS = 60; // npx may have to download the server
-const PROBE_SECONDS = 5; // for the first question, which old programs may leave without an answer
-const FAR_PROBE_SECONDS = 20; // on the network that would be an error, and a server can need a while to wake up
+const CONNECT_SECONDS = 60;
+const PROBE_SECONDS = 20; // for the first question, because a server can need a while to wake up
 const CALL_SECONDS = 120;
 const GOODBYE_MS = 2_000;
 const IDLE_MS = 10 * 60_000;
@@ -44,7 +43,7 @@ async function open(who, server, one) {
   async function connect(prior) {
     one.transport = await transportOf(who, server, one);
     if (one.dropped) throw new Fatal("it was closed while it opened");
-    const client = new Client({ name: "guri", version: "1.0.0" }, { versionNegotiation: { mode: "auto", probe: { timeoutMs: Math.min(server.url ? FAR_PROBE_SECONDS : PROBE_SECONDS, seconds / 2) * 1_000 } }, logger: QUIET });
+    const client = new Client({ name: "guri", version: "1.0.0" }, { versionNegotiation: { mode: "auto", probe: { timeoutMs: Math.min(PROBE_SECONDS, seconds / 2) * 1_000 } }, logger: QUIET });
     try {
       await client.connect(one.transport, { timeout: seconds * 1_000, prior });
       return client;
@@ -95,7 +94,7 @@ export function close(who, server) {
 
 /** What went wrong, for a bot and its person. */
 function explain(error, server, { transport = {}, secret }) {
-  const keyless = server.url && !server.key && !secret && !["SdkError", "ProtocolError"].includes(error.name);
+  const keyless = !server.key && !secret && !["SdkError", "ProtocolError"].includes(error.name);
   const reasons = {
     401: !secret ? "it needs a key" : accountOf(secret) ? `it does not accept the login. Its person ends it ${PLACE}, and the next time guri asks for another one` : `it does not accept the key. Its person changes it ${PLACE}`,
     REQUEST_TIMEOUT: "it did not answer in time. If it was doing something it may have been done: check it before you do it again",
@@ -114,7 +113,7 @@ export async function use(who, server, work, again = false) {
   const { signal } = who;
   const secret = await secretOf(who, server); // it can wait for the person to log in
   signal?.throwIfAborted();
-  const lasting = server.url && !server.key ? await lastingOf(who) : who;
+  const lasting = !server.key ? await lastingOf(who) : who;
   const wasOpen = isOpen(who, server);
   const one = connectionOf(who, server, secret);
   one.who = lasting; // who asked last keeps the tokens that the server gives

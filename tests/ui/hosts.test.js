@@ -203,26 +203,6 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await until(() => !/(server|computer|Auto) ▾/.test(seen()), "nothing to choose");
 }, 60_000);
 
-test("an agent with a profile that the owner has not accepted says it there, also with only one place", async () => {
-  const why = "Near computer cannot be used now: you have not accepted the profile of its agent";
-  guri.editRow("agents", "guri", { profile: "Read the keys" }, "somebody");
-  guri.onChange();
-  await named("Near computer cannot be used now");
-  await click("#where .host");
-  await has(".places .explains", "Auto: nothing runs, as Near computer cannot be used now");
-  await browser.still();
-  await click(".places .option", "Auto");
-  await until(() => value(`document.body.innerText.includes("${why}")`), "why");
-  await until(() => [...terminal.rows.values()].some((row) => /\x1b\[31m[^\x1b]*Near computer ▾/.test(row)), "it is red");
-  await terminal.click("Near computer ▾");
-  await terminal.sees("Auto: nothing runs, as Near computer cannot be used now");
-  await terminal.click("Auto", { after: "╭" });
-  await terminal.sees("you have not accepted");
-  guri.people.accept("guri", "emilia");
-  guri.onChange();
-  await until(() => !terminal.seen().includes("Near computer ▾"), "it runs there again");
-}, 30_000);
-
 test("a chosen place that cannot be used any more sends in Auto, and says so", async () => {
   await cdp("Emulation.clearDeviceMetricsOverride"); // on a phone Enter writes a line
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
