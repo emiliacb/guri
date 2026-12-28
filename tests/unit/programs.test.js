@@ -8,10 +8,10 @@ import { openServices } from "../../src/gateway.js";
 import { Fatal, Guri } from "../../src/guri.js";
 import { PASSWORD, ROOT, addPlugin, client, close, createData, createGateway, createGuri, newPort, openGuri, until } from "../setup.js";
 
-const SLOW = `import { appendFileSync } from "node:fs";
+const SLOW = `import { appendFileSync, existsSync } from "node:fs";
 import { Fatal } from "guri";
 export async function answer(input, { signal, call, ...who }) {
-  const [, word, ms] = JSON.stringify(input.messages.at(-1)).match(/(wait|break|hang|run) (\\w+)/);
+  const [, word, ms] = JSON.stringify(input.messages.at(-1)).match(/(wait|hold|break|hang|run) (\\w+)/);
   const write = (what) => appendFileSync(who.dir + "/log", JSON.stringify({ what, ms, pid: process.pid, input, who, env: process.env.OTHER_KEY }) + "\\n");
   write("asked");
   signal.addEventListener("abort", () => write("stopped"));
@@ -19,6 +19,7 @@ export async function answer(input, { signal, call, ...who }) {
   while (word === "hang");
   if (word === "run") await call("program/run", { command: ["sleep", ms], seconds: 60 });
   if (word === "wait") await Bun.sleep(Number(ms));
+  while (word === "hold" && !existsSync(who.dir + "/" + ms)) await Bun.sleep(10);
   return { content: [{ type: "text", text: "answer " + ms }], stop: "end_turn" };
 }`;
 const guris = [];
@@ -36,7 +37,13 @@ function openSlow() {
   guris.push(guri);
   return guri;
 }
-const logOf = (dir, wanted) => existsSync(join(dir, "log")) ? readFileSync(join(dir, "log"), "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter(({ what }) => what === wanted) : [];
+/** Makes the waits before trying again short, but enough for the program that died to be gone. @returns {number[]} what each one had to be */
+function hurry(guri) {
+  const waits = [];
+  guri.bridges.pause = (ms) => { waits.push(ms); return Bun.sleep(200); };
+  return waits;
+}
+const logOf = (dir, wanted) => existsSync(join(dir, "log")) ? readFileSync(join(dir, "log"), "utf8").split("\n").slice(0, -1).map((line) => JSON.parse(line)).filter(({ what }) => what === wanted) : [];
 const write = (guri, text) => guri.send(text, { channel: "guri/emilia", author: "emilia" });
 const answers = (guri) => guri.find("m.author = 'guri' AND m.content ->> '$.text' IS NOT NULL").map(({ content }) => content.text);
 const isAlive = (pid) => { try { return process.kill(pid, 0); } catch { return false; } };
@@ -100,23 +107,30 @@ test("a stop reaches the provider, and when its program dies in the middle the b
   await until(() => logOf(guri.dir, "stopped").length);
 
   const notices = [];
+  const waits = hurry(guri);
   guri.onNotice = (_, text) => notices.push(text);
-  write(guri, "wait 1000");
+  write(guri, "hold ready");
   const { pid } = await until(() => logOf(guri.dir, "asked")[1]);
   process.kill(pid, "SIGKILL");
-  await until(() => answers(guri).includes("answer 1000"), "the answer", 10_000);
-  expect(answers(guri)).toEqual(["emilia stopped guri.", "answer 1000"]);
+  writeFileSync(join(guri.dir, "ready"), "");
+  await until(() => answers(guri).includes("answer ready"), "the answer", 10_000);
+  expect(answers(guri)).toEqual(["emilia stopped guri.", "answer ready"]);
+  expect(waits).toEqual([5_000]);
   expect(notices).toEqual(["guri failed in guri/emilia, retrying: the program of the plugin claude stopped in the middle"]);
   expect(logOf(guri.dir, "asked").map((one) => one.pid === pid)).toEqual([true, true, false]);
 }, 15_000);
 
 test("what a program asked guri for ends with it, and with a stop", async () => {
   const guri = openSlow();
-  const isRunning = () => Bun.spawnSync(["pgrep", "-f", "sleep 7123"]).stdout.length > 0;
-  write(guri, "run 7123");
+  const seconds = `7${process.pid}`; // the process id tells its program from the one of another run
+  const isRunning = () => Bun.spawnSync(["pgrep", "-f", `sleep ${seconds}`]).stdout.length > 0;
+  const again = Promise.withResolvers();
+  guri.bridges.pause = () => again.promise;
+  write(guri, `run ${seconds}`);
   await until(isRunning);
   process.kill(logOf(guri.dir, "asked")[0].pid, "SIGKILL");
   await until(() => !isRunning());
+  again.resolve();
   await until(isRunning, "the bot asks again", 10_000);
   guri.call("DELETE /channels/:channel/turn", { channel: "guri/emilia" }, { person: "emilia" });
   await until(() => !isRunning());
@@ -243,6 +257,7 @@ test("a bridge gives each message once, whenever its program dies, and only for 
   const guri = new Guri(dir);
   guris.push(guri);
   guri.onNotice = () => {};
+  const waits = hurry(guri);
   guri.bridges.replaceLinks(() => false, { bridge: "pigeon", from: "7", name: "", person: "emilia", channel: guri.channelId("terminal") });
   await expect(guri.call("peek/try")).rejects.toMatchObject({ status: 403, message: "the plugin peek does not open the bridge pigeon" });
   guri.bridges.open();
@@ -250,6 +265,7 @@ test("a bridge gives each message once, whenever its program dies, and only for 
   await until(() => texts().includes("two"), "the second one", 20_000);
   expect(texts()).toEqual([expect.stringMatching(/^one\n!?\[/), "two"]);
   expect(texts()[0]).not.toContain("could not read");
+  expect(waits.slice(0, 2)).toEqual([1_000, 2_000]);
   guri.stopping.resolve();
 }, 25_000);
 
@@ -268,18 +284,23 @@ test("what a plugin does on its own runs again when its program dies or cannot o
     failed = true;
     return spawn(["false"], options);
   });
+  const waits = hurry(guri);
   openServices(guri);
   await until(() => ran() === "aaab", "it ran", 15_000);
-  await Bun.sleep(1_500);
+  await Bun.sleep(500); // longer than a wait: what runs again would be here
   spy.mockRestore();
-  expect([ran(), failed]).toEqual(["aaab", true]);
+  expect([ran(), failed, waits.slice(0, 2)]).toEqual(["aaab", true, [1_000, 2_000]]);
 }, 20_000);
 
 test("an answer that takes longer than Bun waits arrives", async () => {
-  const guri = openSlow();
-  write(guri, "wait 13000");
-  await until(() => answers(guri).length, "the answer", 16_000);
-  expect(answers(guri)).toEqual(["answer 13000"]);
+  const { serve } = Bun;
+  const spy = spyOn(Bun, "serve").mockImplementation((options) => serve({ idleTimeout: 1, ...options })); // instead of its 10 s. It looks every 4 s
+  const guri = openGuri(createSlow());
+  guris.push(guri);
+  write(guri, "wait 5000");
+  await until(() => answers(guri).length, "the answer", 10_000);
+  spy.mockRestore();
+  expect(answers(guri)).toEqual(["answer 5000"]);
 }, 20_000);
 
 test("when the gateway dies in the middle its programs end, and the next one asks again and answers once", async () => {
@@ -291,16 +312,17 @@ test("when the gateway dies in the middle its programs end, and the next one ask
     return screen;
   };
   const first = open();
-  await (await enter()).call("POST /messages", { channel: "guri/emilia", text: "wait 1500" });
+  await (await enter()).call("POST /messages", { channel: "guri/emilia", text: "hold ready" });
   const { pid } = await until(() => logOf(dir, "asked")[0]);
   first.kill("SIGKILL");
   await until(() => !isAlive(pid));
+  writeFileSync(join(dir, "ready"), "");
 
   const second = open();
   const screen = await enter();
   const texts = async () => (await screen.call("GET /messages", { channel: "guri/emilia" })).map(({ content }) => content.text);
   await until(async () => (await texts()).length > 1, "the answer", 10_000);
-  expect(await texts()).toEqual(["wait 1500", "answer 1500"]);
+  expect(await texts()).toEqual(["hold ready", "answer ready"]);
   expect(logOf(dir, "asked")).toHaveLength(2);
   await screen.call("POST /messages", { channel: "guri/emilia", text: "hang it" });
   const stuck = await until(() => logOf(dir, "asked")[2]);
@@ -355,7 +377,10 @@ test("a draft whose code never ends loading goes back, and leaves no program beh
   const programs = () => Bun.spawnSync(["pgrep", "-f", `run-plugins .*${dir}`]).stdout.toString();
   await guri.call("GET /settings", {}, who); // which opens the program of the included plugins
   const before = programs();
+  const { timeout } = AbortSignal;
+  const spy = spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(500)); // instead of 5 s
   await expect(use()).rejects.toThrow("loop stays as it was: its code did not end loading");
+  spy.mockRestore();
   expect([existsSync(join(folder, "loop.js")), guri.paths.has("loop/run"), (await guri.call("GET /health")).ok]).toEqual([true, false, true]);
   await until(() => programs() === before, "its program ends");
 

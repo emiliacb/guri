@@ -102,4 +102,14 @@ test("what is pressed in a message and in the search is 44 points", async () => 
   await gone(".places");
 });
 
+test("the name, the face and the quote of a message are pressed on 44 points", async () => {
+  const channel = guri.channelId("sales");
+  guri.send("a plan", { channel, author: "emilia" });
+  guri.send("and this one?", { channel, author: "emilia", quote: guri.find("m.content ->> '$.text' = ?", "a plan")[0].id });
+  await has("#thread .quoted", "a plan");
+  await still();
+  const reach = (selector) => value(`(() => { const one = [...document.querySelectorAll(${JSON.stringify(selector)})].at(-1); one.scrollIntoView({ block: "center" }); const { left, top, height } = one.getBoundingClientRect(); const x = left + 10; const is = (y) => document.elementFromPoint(x, y)?.closest("button") === one; let from = top + height / 2; let to = from; while (is(from - 1)) from--; while (is(to + 1)) to++; return to - from + 1 >= 44; })()`);
+  for (const selector of ["#thread .who .face", "#thread .side .face", "#thread button.quoted:not([hidden])"]) expect([selector, await reach(selector)]).toEqual([selector, true]);
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

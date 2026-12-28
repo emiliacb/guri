@@ -39,9 +39,8 @@ const STEP = 2; // columns that a key moves the edge of a sidebar
 const COLUMNS = { left: { least: 16, first: 24, most: 48 }, right: { least: 22, first: 30, most: 60 }, center: 50 }; // of the sidebars, and what they leave to the conversation
 const PLACE_FIELD = 36; // columns
 const UNDOES = "Ctrl+Z undoes it";
+const NOTICE_ROWS = 4; // of what failed
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
-
-const notice = (text) => paint(31, clean(text).replace(/\n/g, " "));
 
 // ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -60,7 +59,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   let pasted; // the text of the paste that is arriving
   let drawn = [];
   let shown = { rows: [], hits: [], messages: [], texts: [], sides: [], left: 0, before: 0, cursor: "" }; // the last screen, without the selection. The rows start after `left` columns, what is written after `before` more, and the sidebars go over them
-  const selection = createSelection(() => settings.isOpen() ? "settings" : `${state.channel} ${center.shown()?.path}`);
+  const selection = createSelection(() => settings.isOpen() ? "settings" : `${state.channel} ${center.shown()?.path}`, state.selected);
   const asked = { ...saved.widths };
   const places = { left: {}, right: {}, center: {} }; // where the list of each sidebar is, and what is in the center
   let cards = []; // the channels that were opened that are on the screen
@@ -68,7 +67,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   let thread;
   let stale = true;
   let closed = false;
-  let since = 0;
   let moves = false; // whether a line of the machines changes with the time
   let queued = false;
   let attaching = Promise.resolve(); // the images that are on their way to the gateway, and the keys that came after them
@@ -276,7 +274,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const { left, width } = data;
     const height = tall();
     const work = app.work(state.channel);
-    since = work ? since || Date.now() : 0;
 
     const asking = navigation.asking();
     const written = asking ? "•".repeat(editor.line.length) : clean(editor.line).replaceAll(NEWLINE, "\n");
@@ -298,9 +295,10 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const { items, chosen, about } = navigation.drawer();
     const marked = selection.text();
     const [asks, telling] = view ? [] : [navigation.question.shown(), navigation.telling.shown()];
-    const free = Math.max(0, height - size - 3 - quoted.length - pieces.length);
+    const failure = state.notice && !app.link ? wrap(clean(state.notice).replace(/\n/g, " "), width).slice(0, NOTICE_ROWS).map((row) => paint(31, row)) : [];
+    const free = Math.max(0, height - size - 3 - failure.length - quoted.length - pieces.length);
     const options = asking ? accountRows(asking, width, navigation.press).slice(0, free) : items.length ? drawerRows(items, chosen, free, width, { about, pick: navigation.pick, move: (step) => moveChosen(chosen, step) }, small?.over && ((columns) => paint(small.missing ? "4;31" : 39, lineRow(line, columns, small.hint)))) : asks ? questionRows(asks, width, Math.floor(height / 2), (index) => { navigation.question.pick(index); redraw(); }) : telling ? tellingRows(telling, width, (index) => { navigation.telling.pick(index); redraw(); }) : [];
-    options.push(...quoted, ...pieces);
+    options.push(...failure, ...quoted, ...pieces);
     moves = computer?.moves;
     // why it did not start is read only here, so all of it is
     if (!view) options.push(...(computer?.lines.slice(0, computer.failed) ?? []).flatMap((text) => wrap(clean(text), width).map((row) => paint(31, row))));
@@ -316,7 +314,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
       thread = { ...said, above, isCut, busy: Boolean(work), width, chosenId, followed: thread?.followed, ...(!isReset && thread?.width === width && { total: thread.total, read: thread.read, wasCut: thread.wasCut }) };
       stale = false;
     }
-    const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Date.now() - since) } };
+    const reply = work && { author: work.bot ?? "guri", color: work.color, content: { system: work.type === "command", loading: loading(work, Math.max(0, Date.now() - (work.since ?? 0))) } };
     const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
     const extra = thread.isCut ? [] : (reply ? messageRows(reply, width) : []).map((text) => rowOf({ text, run: stop }));
     const all = [...thread.rows.slice(0, thread.split), ...extra, ...thread.rows.slice(thread.split)];
@@ -353,8 +351,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     if (did) status.push(paint(32, short(clean(did.text), Math.max(2, width - Bun.stringWidth(status.map(textOf).join("")) - UNDOES.length - 2))), "  ", { text: paint("4;90", UNDOES), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
     if (app.link) status.push(paint(90, linkText(app, rail.name())), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
-    else if (state.notice) status.push(notice(state.notice), ...rail.retry(state.notice));
-    else {
+    else if (rail.retry(state.notice).length) status.push(...rail.retry(state.notice).slice(1)); else {
       const said = computer && !view && !did ? short(clean([...(computer.host?.missing ? [computer.where] : []), ...computer.lines.slice(computer.failed)].join(" · ")), Math.max(10, rest - 24)) : ""; // room is left for the keys
       if (said) status.push(paint(90, said), "  ");
       if (!did || rest > 50) status.push(hintsRow(marked ? { part: "Selected", ways: [{ text: "Ctrl+C copies it", run: () => navigation.copy(marked, copy) }] } : hintsNow(navigation, drag, did ? "" : focused?.list.says), said ? rest - Bun.stringWidth(said) - 2 : rest, press));
@@ -521,17 +518,19 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     keys.write("\x05\x15"); // to the end, and everything before out
     editor.history.length = 0;
   };
-  const timer = setInterval(() => { if (since || moves || center.shown()?.kind === "board" || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null && !center.covers())) draw(); }, 100);
+  const timer = setInterval(() => { if (moves || center.shown()?.kind === "board" || app.work(state.channel) || Boolean(app.looking()) !== (isFocused() && state.channel !== null && !center.covers())) draw(); }, 100);
 
   return { redraw: refreshRow, write: (text) => keys.write(text.replaceAll("\n", NEWLINE)), stop() {
     if (closed) return;
     closed = true;
     state.draft = navigation.asking() ? "" : editor.line;
+    state.selected = selection.kept();
     clearInterval(timer);
     undo.stop();
     editor.off("close", close);
     editor.close();
     stdin.off("data", onData);
+    stdin.pause(); // the keys wait for the next screen
     stdout.off("resize", onResize);
     process.off("exit", leave);
     console.error = logError;
