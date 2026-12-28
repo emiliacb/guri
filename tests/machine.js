@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { serve } from "../plugins/machine/guest/serve.js";
 import { newFolder } from "./folders.js";
 
-/** @param {any} linux `LINUX` of the plugin @returns {{ opened: string[], on: () => boolean, close: () => void }} `opened` are the folders of data of the ones that were opened */
-export function openMachine(linux) {
+/** @param {any} linux `LINUX` of the plugin @param {string} [system] what its Linux says of its disk @returns {{ opened: string[], on: () => boolean, close: () => void }} `opened` are the folders of data of the ones that were opened */
+export function openMachine(linux, system) {
   const real = { ...linux };
   const servers = new Map();
   const opened = [];
@@ -26,6 +26,7 @@ export function openMachine(linux) {
         return true;
       };
       const place = {
+        system,
         off,
         async clock() {},
         async leave() {},

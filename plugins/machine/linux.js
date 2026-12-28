@@ -45,7 +45,7 @@ async function sh(command, options) {
   if (await ran.exited) throw new Error(`the machine could not be made: ${errors.trim().slice(-300)}`);
 }
 
-const FRESH = /^(fresh|seed|making)-/; // of a system that did not end its first start
+const FRESH = /^(fresh|seed|making)\b/; // of a system that did not end its first start
 /** Leaves a new disk for the system in `path`, and what it installs from in `seed`. Its Linux says `id` when somebody asks, so nobody takes the disk of another one for the one that started. */
 async function make(folder, path, seed, id, programs) {
   const making = mkdtempSync(join(folder, "making-"));
@@ -101,13 +101,15 @@ const isOpen = (path) => new Promise((done) => {
 });
 
 /** Keeps the disk of the system that answers, if this was its first start, whoever opened it: a gateway can close in the middle, and the next one finds it on. */
-function keep(folder, { system }) {
+export function keep(dir, { system }) {
   const [, made] = /^([0-9a-f]{12})-[0-9a-f]{12}$/.exec(system) ?? [];
-  const fresh = join(folder, `fresh-${system}.raw`);
-  if (!made || !existsSync(fresh)) return;
-  for (const name of readdirSync(folder)) if (/^system-/.test(name)) rmSync(join(folder, name), { force: true });
-  renameSync(fresh, join(folder, `system-${made}.raw`)); // it is open, and keeps its file
-  for (const name of readdirSync(folder)) if (FRESH.test(name)) rmSync(join(folder, name), { recursive: true, force: true });
+  if (!made) return;
+  const [folder, ready] = [folderOf(dir), `system-${made}.raw`];
+  try { renameSync(join(folder, `fresh-${system}.raw`), join(folder, ready)); } catch (error) { // it is open, and keeps its file
+    if (error.code === "ENOENT") return; // it was kept before, maybe by another gateway
+    throw error;
+  }
+  for (const name of readdirSync(folder)) if (name !== ready && (name.startsWith("system-") || FRESH.test(name))) rmSync(join(folder, name), { recursive: true, force: true });
 }
 
 /** Opens it, which makes it the first time, and waits until it answers. `say` gets what it is doing. */
@@ -115,7 +117,7 @@ async function open(dir, say, programs) {
   const socket = socketOf(dir);
   const folder = folderOf(dir);
   const found = await answers(socket);
-  if (found) return keep(folder, found);
+  if (found) return keep(dir, found);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const id = `${version(programs)}-${randomBytes(6).toString("hex")}`;
   const [ready, fresh, seed, homes, errors] = [`system-${version(programs)}.raw`, `fresh-${id}.raw`, `seed-${id}.iso`, "homes.raw", "errors"].map((name) => join(folder, name));
@@ -149,7 +151,7 @@ async function open(dir, say, programs) {
     throw new Error("its Linux did not answer in time");
   }
   if (isNew && now.system !== id) program.kill(); // it waits for the one that another gateway opened
-  keep(folder, now);
+  keep(dir, now);
 }
 
 const opening = new Map(); // by the folder of the data
