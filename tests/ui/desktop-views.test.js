@@ -336,11 +336,11 @@ test("v does not verify what is half written", async () => {
 });
 
 test("the field knows which links of the page have no page, also while they are written", async () => {
-  await guri.call("POST /wiki/pages", { name: "garden", text: "[[Lisbon trip]] [[winter plan]] [guide](https://example.com)" }, { person: "emilia" });
+  await guri.call("POST /wiki/pages", { name: "garden", text: "[[Lisbon trip]] [[winter plan#March|the plan]] [guide](https://example.com)" }, { person: "emilia" });
   await press("Garden");
   const missing = () => desktop.nodes().find(({ t }) => t === "note")?.missing;
   await writes();
-  expect(missing()).toEqual(["winter plan"]);
+  expect(missing()).toEqual(["winter plan#March"]);
   await write(" [[pots]]");
   await until(() => missing().includes("pots"), "the new link");
   await press("Cancel");
