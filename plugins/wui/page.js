@@ -267,9 +267,9 @@ function openChat(app) {
     leave();
   }
 
-  /** Takes back a message that nobody read, to write it again or to forget it. */
+  /** Takes back a message that waits, to write it again or to forget it. */
   async function takeBack(id, edits) {
-    const text = await navigation.takeBack(id);
+    const text = await navigation.takeBack(id, edits);
     if (!edits) navigation.quoting.leave();
     else if (text) editor.open([text, field.value].filter(Boolean).join("\n"));
   }

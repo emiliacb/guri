@@ -30,7 +30,7 @@ function shownOf(guri, content, reads, isSeen) {
   if (content.closed) return { text: CLOSED, system: true };
   const images = sizesIn(content.text, guri.images);
   const { answer } = content.offer ?? {};
-  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(content.quote && { quote: guri.quotes.shown(content.quote, isSeen) }), ...(answer && !reads(answer.channel) && { offer: { ...content.offer, answer: { ...answer, channel: undefined } } }), ...(Object.keys(images).length && { images }) };
+  return { ...Object.fromEntries(Object.entries(content).filter(([field]) => !HIDDEN.includes(field))), ...(opens({ content }) && { opens: true }), ...(content.quote && { quote: guri.quotes.shown(content.quote, isSeen) }), ...(answer && !reads(answer.channel) && { offer: { ...content.offer, answer: { ...answer, channel: undefined } } }), ...(Object.keys(images).length && { images }) };
 }
 
 const LONGEST_MS = 2 ** 31 - 1; // a timer of more than this ends at once

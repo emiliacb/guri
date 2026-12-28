@@ -41,6 +41,7 @@ import { MADE, createMembers } from "./members.js";
 import { Bridges } from "./bridges.js";
 import { DEFAULTS, OF_AGENTS, readJson, renamedSettings, setTalks, settingsFor, talksOf, writeWhole } from "./config.js";
 import { Db, FIELDS, Fatal, WORKING, isGone, need, opens } from "./db.js";
+import { take } from "./taking.js";
 import { Logins } from "./logins.js";
 import { setFavorite } from "./arranging.js";
 import { computerKey, computerOf, createHosts } from "./hosts.js";
@@ -80,7 +81,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
 /** @typedef {{ name: string, model: string | null, password: string | null, profile?: string | null, color?: string | null, picture?: string | null, creator?: string | null, subscriptions?: Record<string, string>, salt?: string | null, status?: string }} Member a person or a bot */
 
 /**
- * What a message holds. A field that is not here is of a plugin, and the screens get it as it is. Without its text when the person took it back before any bot read it:
+ * What a message holds. A field that is not here is of a plugin, and the screens get it as it is. Without its text when the person deleted it:
  *   - `text`: what somebody said. From a bot it also ends its turn, and it is empty when it chose not to answer.
  *   - `system`: comes with the `text` that answers a command, or that says what went wrong. The bot saves it, but it is not the bot who speaks.
  *   - `failed`: comes with a `system` text when what a person asked for did not end well, or with a `result`.
@@ -97,6 +98,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  *   - `added`: comes with a `system` text. The person that somebody added to the channel.
  *   - `nowhere`: comes with a `system` text. The id of the person that it tells that nothing can run for them, until something can.
  *   - `quote`: comes with a `text` of a person. The id of the message that it answers.
+ *   - `deleted`: comes without a `text`. Its author deleted it.
  *   - `first`: comes with a `text`. It is for later, so nobody answers it now: a plugin writes it again when its time comes.
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
  *   - `sticker`: the file of one, in the folder of the images. The `text` is its name between colons, like :wave:. Without a text it is one that the person has, with its `name`: stickers.js explains it.
@@ -122,6 +124,7 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * @property {string} [every]
  * @property {boolean} [stopped]
  * @property {boolean} [quiet]
+ * @property {boolean} [deleted]
  * @property {string} [sticker]
  * @property {string} [name]
  * @property {import("./offers.js").Offer} [offer]
@@ -335,7 +338,7 @@ export class Guri extends Db {
   jobs = new Map();
   /** @type {Map<string, number>} the last message that each bot has read in each channel, counting the step it is on */
   reading = new Map();
-  /** @type {Map<string, { bot: string, work: Work, stop: AbortController }>} what each bot is doing now in each channel */
+  /** @type {Map<string, { bot: string, work: Work, stop: AbortController, cuts: string[] }>} what each bot is doing now in each channel, and the texts that were deleted there meanwhile */
   turns = new Map();
   /** @type {Config | undefined} what config.json said when the gateway opened: which plugins are on cannot change until it opens again, because their keys are asked for and their bridges open only then */
   opened;
@@ -950,21 +953,7 @@ export class Guri extends Db {
     return changed;
   }
 
-  /** Takes back a message that no bot has started with. Its row stays without the text, because without a row the next message could get the same id, and a plugin that wrote it would do it again. */
-  take(id, person) {
-    const [message] = this.find("m.id = ?", id);
-    if (opens(message)) throw new Fatal("a chat needs what was asked first. Archive it to end it", 409);
-    const bots = [...this.states].filter(([, { bot, channel }]) => message?.author === person && message.channel === channel && message.content.text && this.asks(bot, message));
-    if (!bots.length || !bots.every(([key, { waiting }]) => id > (this.reading.get(key) ?? 0) && waiting.some((row) => row.id === id))) throw new Fatal("it was already read", 409);
-    this.alter(id, { text: null, host: null, offer: null });
-    this.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
-    this.attention.forget();
-    for (const [key, state] of bots) this.states.set(key, { ...state, waiting: state.waiting.filter((row) => row.id !== id) });
-    this.refreshViewOf(message.path);
-    this.chats.changed(message);
-    this.onChange({ id, channel: message.channel });
-    return message.content.text;
-  }
+  take = (id, person, unread) => take(this, id, person, unread);
 }
 
 export { runProgram, sizesIn } from "./gateway.js";

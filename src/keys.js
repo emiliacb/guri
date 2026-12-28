@@ -63,6 +63,7 @@ export const KEYS = {
     { keys: "o", does: "goes to that task once it is added" },
     { keys: "g", does: "goes to the one that it quotes" },
     { keys: "h", does: "shows its changes" },
+    { keys: "x", does: "deletes it, if you wrote it" },
     { keys: "m", does: "shows a page as Source, Live preview or Preview", terminal: true },
     { keys: "/", does: "opens the search, on a page" },
   ],

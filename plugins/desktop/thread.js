@@ -59,8 +59,9 @@ function messageNode(app, message, again, { asked, chosen, edits, top, busyWith 
   const quoted = quote && row({ maxw: 600, pt: 2, pb: 3 }, quoteNode(quote, quote.channel ? { key: `quoted ${id}`, role: "button", label: `Go to what ${author} quotes`, do: ["find", quote.id, quote.channel] } : {}));
   const change = canEdit(message) && iconButton("edit", `Change what ${author === app.state.person ? "you" : author} wrote`, ["edit", "start", id], { size: 14, w: 26, h: 26, fill: "back", key: `change ${id}` });
   const keeps = canKeep(app, message) && iconButton("plus", "Save this sticker", ["center", "follow", key, "s"], { size: 16, w: 26, h: 26, fill: "back", key: `keep ${id}`, help: "Save sticker" });
+  const more = iconButton("more", "What to do with it", ["center", "more", key], { size: 14, w: 26, h: 26, fill: "back", key: `more ${key}` });
   const startsWithCode = again && said?.trimStart().startsWith("```"); // its button to copy would be below these
-  const acts = row({ pin: [startsWithCode ? -22 : -4, 0, null, null], hovered: true }, iconButton("reply", "Quote", ["answer", id, "q"], { size: 14, w: 26, h: 26, fill: "back", key: `quote ${id}`, help: "Quote" }), (message.thread || app.can("member")) && iconButton("message", "Thread", ["answer", id, "t"], { size: 14, w: 26, h: 26, fill: "back", key: `thread ${id}`, help: "Thread" }), change, keeps);
+  const acts = row({ pin: [startsWithCode ? -22 : -4, 0, null, null], hovered: true }, iconButton("reply", "Quote", ["answer", id, "q"], { size: 14, w: 26, h: 26, fill: "back", key: `quote ${id}`, help: "Quote" }), (message.thread || app.can("member")) && iconButton("message", "Thread", ["answer", id, "t"], { size: 14, w: 26, h: 26, fill: "back", key: `thread ${id}`, help: "Thread" }), more, change, keeps);
   // Gray until it is read.
   const faded = (node) => message.waiting && node ? { ...node, opacity: 0.55 } : node;
   const act = (image, label, edited) => iconButton(image, label, ["take", id, edited], { size: 14, w: 26, h: 26, fill: "back", key: `${label} ${id}`, help: label });

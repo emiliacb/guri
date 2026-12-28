@@ -230,10 +230,11 @@ export function readingPaths(guri) {
       },
     },
     "chat/summary": {
-      by: "plugin", params: ["opening", "key", "text"], help: "replacing the sentence that everybody sees on a chat",
-      run({ opening, key, text }, who) {
+      by: "plugin", params: ["opening", "last", "key", "text"], help: "replacing the sentence that everybody sees on a chat, which comes from the message with the id last",
+      run({ opening, last, key, text }, who) {
         const [message] = guri.find("m.id = ?", Number(opening));
         if (!message || !chatsOf([message.channel], who).some((chat) => chat.opening === message.id)) throw new Fatal("there is no chat like that", 404);
+        if (guri.find("m.id = ? AND m.channel = ?", Number(last), message.channel)[0]?.content.text === undefined) throw new Fatal("that message was deleted", 409);
         guri.alter(message.id, { summary: { key: String(key), text: String(text), by: who.plugin } });
         return {};
       },

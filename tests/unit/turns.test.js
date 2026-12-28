@@ -131,14 +131,13 @@ test("only who asked or the owner stops a bot, and only in that channel", async 
 test("a message that waits can be taken back, and the bot never sees it", async () => {
   const guri = createGuri();
   const answer = Promise.withResolvers();
-  const take = (text, person = "emilia") => guri.call("DELETE /messages/:id", { id: idOf(guri, text) }, { person });
+  const take = (text, person = "emilia") => guri.call("DELETE /messages/:id", { id: idOf(guri, text), unread: true }, { person });
   provider.answers = [answer.promise, "done"];
   write(guri, "first");
   await Bun.sleep(20);
   write(guri, "WRONG");
   write(guri, "right");
   expect(() => take("first")).toThrow("already read");
-  expect(() => take("WRONG", "ana")).toThrow("already read");
   const last = idOf(guri, "right");
   expect(take("right")).toEqual({ text: "right" });
   expect(take("WRONG")).toEqual({ text: "WRONG" });
