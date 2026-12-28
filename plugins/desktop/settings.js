@@ -46,7 +46,8 @@ const nodeBox = ({ title, state, off, agents }, fill) => col({ gap: 6, px: 12, p
 /** The computers around the one of the gateway, each with a line to it. */
 function mapNode({ middle, around }) {
   const line = () => row({ w: 20, h: 1, fill: "strong" });
-  const side = (part) => col({ gap: 12, grow: 1, basis: 0, shrink: true }, around.filter((_, i) => i % 2 === part).map((one) => row({ middle: true, wide: true },
+  const trunk = (part) => around.filter((_, i) => i % 2 === part).length > 1 && { sides: part ? [0, 0, 0, 1] : [0, 1, 0, 0], border: "strong" };
+  const side = (part) => col({ gap: 12, grow: 1, basis: 0, shrink: true, ...trunk(part) }, around.filter((_, i) => i % 2 === part).map((one) => row({ middle: true, wide: true },
     part === 1 && line(), col({ grow: 1, basis: 0, shrink: true }, nodeBox(one)), part === 0 && line())));
   return row({ key: "option map", role: "figure", label: "Computers", middle: true, wide: true, py: 12, px: 4 }, side(0),
     row({ middle: true, grow: 1, basis: 0, shrink: true }, around.length > 0 && line(), col({ grow: 1, basis: 0, shrink: true }, nodeBox(middle, "accent")), around.length > 1 && line()), side(1));
