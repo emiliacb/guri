@@ -45,6 +45,8 @@ const write = async (who, channel, text) => {
 };
 const said = () => heard.got.map(({ text }) => text);
 const offerOf = (id) => guri.find("m.id = ?", id)[0].content.offer;
+/** What a screen sends to accept the offer that it shows. */
+const showing = (id) => ({ accept: true, to: offerOf(id)?.to, goal: offerOf(id)?.goal });
 /** What each request of the plugin gives while it hears, or its error. */
 const trying = (...requests) => {
   const answers = [];
@@ -229,9 +231,9 @@ test("accepting it opens the chat with who is in charge, once, and the two see t
   await turn(ana, "@emilia");
   const id = await offered(ana, "@emilia", { to: "ana", goal: "the contract is sent", until: new Date("2030-01-31T18:00").toISOString().slice(0, 16) });
   await emilia.listen();
-  await expect(leo.ask(`PUT /messages/${id}/offer`, { accept: true })).rejects.toMatchObject({ status: 403 });
+  await expect(leo.ask(`PUT /messages/${id}/offer`, showing(id))).rejects.toMatchObject({ status: 403 });
   await expect(emilia.ask(`PUT /messages/${id}/offer`, { accept: "no" })).rejects.toMatchObject({ status: 400 });
-  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, { accept: true });
+  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, showing(id));
   expect(guri.chats.rowOf(join)).toMatchObject({ agent: "ana", by: "emilia", from: guri.enter("@ana", "emilia"), on: "ana", state: "todo", offered: undefined });
   expect(guri.channelRows().find((row) => row.id === join)).toMatchObject({ goal: "the contract is sent", deadline: "2030-01-31 18:00" });
   for (const accept of [true, false]) await expect(ana.ask(`PUT /messages/${id}/offer`, { accept })).rejects.toMatchObject({ status: 409 });
@@ -249,7 +251,7 @@ test("who accepts one for themselves does it for the other person", async () => 
   await turn(emilia, "@ana");
   await turn(ana, "@emilia");
   const id = await offered(ana, "@emilia", { to: "ana", goal: "the contract is sent" });
-  const { join } = await ana.ask(`PUT /messages/${id}/offer`, { accept: true });
+  const { join } = await ana.ask(`PUT /messages/${id}/offer`, showing(id));
   expect(guri.channelPath(join)).toBe("ana/emilia/the contract is sent");
   expect(guri.chats.rowOf(join)).toMatchObject({ agent: "ana", by: "ana", on: "ana" });
 });
@@ -263,7 +265,7 @@ test("dismissing it opens nothing, and it is not offered again", async () => {
   expect(await ana.ask(`PUT /messages/${id}/offer`, { accept: false })).toEqual({});
   expect(guri.channels()).toEqual(before);
   expect(offerOf(id).answer).toEqual({ by: "ana", accepted: false });
-  await expect(emilia.ask(`PUT /messages/${id}/offer`, { accept: true })).rejects.toMatchObject({ status: 409 });
+  await expect(emilia.ask(`PUT /messages/${id}/offer`, showing(id))).rejects.toMatchObject({ status: 409 });
 });
 
 test("one for an agent makes it work, with its deadline", async () => {
@@ -271,7 +273,7 @@ test("one for an agent makes it work, with its deadline", async () => {
   await turn(emilia, "@guri");
   const id = await offered(emilia, "@guri", { to: "guri", goal: "the trip is booked", until: new Date("2030-01-31T23:59").toISOString().slice(0, 16) });
   provider.requests = [];
-  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, { accept: true });
+  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, showing(id));
   await settle(guri);
   expect(guri.chats.rowOf(join)).toMatchObject({ agent: "guri", by: "emilia" });
   expect(JSON.stringify(provider.requests)).toContain("2030-01-31");
@@ -288,7 +290,7 @@ test("an agent offers a task where it answers, with its name in the chat, and no
   expect(offerOf(id)).toEqual({ to: "ana", goal: "the contract is sent", offered: "guri" });
   expect(JSON.stringify(provider.requests)).not.toContain("SECRET");
 
-  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, { accept: true });
+  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, showing(id));
   expect(guri.chats.rowOf(join)).toMatchObject({ agent: "ana", by: "emilia", offered: "guri" });
   const answerFor = async (who) => (await who.ask("GET /messages?channel=terminal")).find((one) => one.id === id).content.offer.answer;
   expect(await answerFor(ana)).toEqual({ by: "emilia", accepted: true, channel: join });
@@ -306,7 +308,7 @@ test("in an encrypted database an offer is not in clear, and all goes on the sam
   expect(offerOf(id)).toEqual({ to: "ana", goal: "the anchor is sold", plugin: "ears" });
   const files = ["chat.db", "chat.db-wal"].map((name) => join(guri.dir, name)).filter(existsSync);
   for (const file of files) expect(readFileSync(file).toString("latin1")).not.toMatch(/anchor|"?hears"?.{0,3}ears/);
-  const { join: channel } = await emilia.ask(`PUT /messages/${id}/offer`, { accept: true });
+  const { join: channel } = await emilia.ask(`PUT /messages/${id}/offer`, showing(id));
   expect(guri.chats.rowOf(channel)).toMatchObject({ agent: "ana", by: "emilia" });
 });
 
@@ -374,7 +376,7 @@ async function waiting() {
 test("changing a message takes away its offer, which says what the text said before, but not one that was answered", async () => {
   const { emilia, ana, id } = await waiting();
   const other = await offered(ana, "@emilia", { to: "ana", goal: "the contract is signed" });
-  await emilia.ask(`PUT /messages/${other}/offer`, { accept: true });
+  await emilia.ask(`PUT /messages/${other}/offer`, showing(other));
   for (const one of [id, other]) await ana.ask(`PATCH /messages/${one}`, { text: "I will send the invoice", from: 1 });
   expect(offerOf(id)).toBeUndefined();
   expect(offerOf(other).answer.accepted).toBe(true);
@@ -396,7 +398,7 @@ test("nobody accepts an offer with who is not there anymore", async () => {
   const channel = guri.enter("@ana", "emilia");
   const ids = ["ana", "emilia"].map((to) => guri.dispatch({ channel, author: "ana", content: { text: "I will send it", offer: { to, goal: "it is sent" } } }).id);
   guri.sessions.remove("ana", "emilia");
-  for (const id of ids) await expect(emilia.ask(`PUT /messages/${id}/offer`, { accept: true })).rejects.toMatchObject({ status: 409, message: expect.stringContaining("ana is not in this conversation anymore") });
+  for (const id of ids) await expect(emilia.ask(`PUT /messages/${id}/offer`, showing(id))).rejects.toMatchObject({ status: 409, message: expect.stringContaining("ana is not in this conversation anymore") });
 });
 
 test.each([
@@ -438,9 +440,9 @@ test("an agent offers to ask somebody outside of its conversation, and only lear
   await settle(guri);
   expect(provider.requests.length).toBe(turns);
   expect(guri.channels().filter((path) => path.startsWith("ana/"))).toEqual([]);
-  await expect(ana.ask(`PUT /messages/${id}/offer`, { accept: true })).rejects.toMatchObject({ status: 403 });
+  await expect(ana.ask(`PUT /messages/${id}/offer`, showing(id))).rejects.toMatchObject({ status: 403 });
 
-  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, { accept: true });
+  const { join } = await emilia.ask(`PUT /messages/${id}/offer`, showing(id));
   expect(guri.chats.rowOf(join)).toMatchObject({ agent: "ana", by: "emilia", on: "ana", offered: undefined });
   await settle(guri);
   expect(provider.requests.length).toBe(turns); // not even accepting it
@@ -479,7 +481,7 @@ test("nobody accepts the offer of an agent to ask who lost their access since", 
   const { emilia } = await enter();
   const id = await offers(emilia, {});
   guri.sessions.remove("ana", "emilia");
-  await expect(emilia.ask(`PUT /messages/${id}/offer`, { accept: true })).rejects.toMatchObject({ status: 409 });
+  await expect(emilia.ask(`PUT /messages/${id}/offer`, showing(id))).rejects.toMatchObject({ status: 409 });
   expect(offerOf(id).answer).toBeUndefined();
 });
 
@@ -521,4 +523,19 @@ test("a message that changed while it was heard gets no offer", async () => {
   const id = await write(ana, "@emilia", "I will send the contract");
   await until(() => answer);
   expect([answer, offerOf(id)]).toEqual([409, undefined]);
+});
+
+test("a message that an agent changed gets no other offer, and what is accepted is what was seen", async () => {
+  const { emilia } = await enter();
+  const id = await offers(emilia, {});
+  const before = showing(id);
+  for (const other of [{ to: "leo" }, { goal: "the money is sent" }, { to: undefined, goal: undefined }]) await expect(emilia.ask(`PUT /messages/${id}/offer`, { ...before, ...other })).rejects.toMatchObject({ status: 409 });
+
+  const change = ["call", { path: "PATCH /messages/:id", input: JSON.stringify({ id, text: "ask leo", from: 1 }) }];
+  provider.at["guri/emilia"] = [[change], [["call", { path: "message/offer", input: JSON.stringify({ message: id, to: "leo", goal: "the money is sent" }) }]], "ok"];
+  await write(emilia, "@guri", "go on");
+  expect(guri.find("m.id = ?", id)[0].content.text).toBe("ask leo");
+  expect(offerOf(id)).toBeUndefined();
+  expect(JSON.stringify(provider.requests)).toContain("it gets no offer");
+  await expect(emilia.ask(`PUT /messages/${id}/offer`, before)).rejects.toMatchObject({ status: 404 });
 });

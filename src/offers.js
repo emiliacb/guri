@@ -112,25 +112,25 @@ export function createOffers(guri) {
       }
       const [message] = guri.find("m.id = ? AND c.id = ? AND m.content ->> '$.text' <> '' AND m.content ->> '$.child' IS NULL", Number(id ?? askedIn(work.rows).id), channel);
       if (!message) throw new Fatal("there is no message with that id in this conversation", 404);
-      if (!tool && message.edited) throw new Fatal("that message was changed after it was heard", 409);
+      if (message.edited) throw new Fatal("that message was changed, so it gets no offer", 409);
       if (message.content.offer) throw new Fatal("that message has an offer already", 409);
       const name = String(to).replace(/^@/, "");
       if (![...peopleIn(message.path), ...guri.botsIn(message.path)].includes(name) && !(tool && canAsk(bot, who.starter, message.path, name))) throw new Fatal(`${name} is not in this conversation`, 400);
       const wanted = String(goal).replace(/\s+/g, " ").trim();
       if (!wanted) throw new Fatal("the goal is missing", 400);
       if (wanted.length > LONGEST) throw new Fatal(`the goal has more than ${LONGEST} characters`, 400);
-      const waiting = () => guri.find("c.id = ? AND m.content ->> '$.offer' IS NOT NULL", channel).filter(({ content: { offer } }) => offer?.offered && !offer.answer);
-      if (tool && waiting().length >= WAITING) throw new Fatal(`${WAITING} offers of agents wait for an answer here. Wait for one before you offer another`, 429);
+      if (tool && guri.find("c.id = ? AND m.content ->> '$.offer' IS NOT NULL", channel).filter(({ content: { offer } }) => offer?.offered && !offer.answer).length >= WAITING) throw new Fatal(`${WAITING} offers of agents wait for an answer here. Wait for one before you offer another`, 429);
       guri.alter(message.id, { offer: { to: name, goal: wanted, until: until ? whenOf(until) : undefined, ...(tool ? { offered: bot } : { plugin }) } });
       guri.onChange(message);
       return {};
     },
 
-    answer(message, { accept }, who) {
+    answer(message, { accept, to, goal }, who) {
       const { offer } = message.content;
       if (!offer) throw new Fatal("that message has no offer", 404);
       if (offer.answer) throw new Fatal(`${offer.answer.by} answered it already`, 409);
       if (typeof accept !== "boolean") throw new Fatal("accept is true or false", 400);
+      if (accept && (to !== offer.to || goal !== offer.goal)) throw new Fatal(`it offers something else now: for ${offer.to}, ${offer.goal}`, 409);
       // Together, so closing in the middle does not leave a chat whose offer can be accepted again.
       const channel = guri.db.transaction(() => {
         const made = accept ? open(message, who) : undefined;
@@ -185,8 +185,8 @@ export const offersPaths = (guri, messageOf) => ({
     run: (input, who) => guri.offers.offer(input, who),
   },
   "PUT /messages/:id/offer": {
-    by: "person", params: ["id", "accept"], help: "accept the task that a message offers, with accept true, which opens its chat, or dismiss it with false. Only once, for everybody there",
-    run: ({ id, accept }, who) => guri.offers.answer(messageOf(id, who), { accept }, who),
+    by: "person", params: ["id", "accept", "to?", "goal?"], help: "accept the task that a message offers, with accept true and the to and the goal that the person saw, which opens its chat, or dismiss it with false. Only once, for everybody there",
+    run: ({ id, ...answer }, who) => guri.offers.answer(messageOf(id, who), answer, who),
   },
   "PUT /channels/:channel/hearers/:plugin": {
     by: "person", params: ["channel", "plugin", "on"], help: "let a plugin hear what is written in a channel, or not, with on true or false. It is off until everybody who is there turns it on",
