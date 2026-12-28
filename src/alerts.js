@@ -39,7 +39,7 @@ export const hearerOptions = (hearers, me, choose) => hearers.map(({ plugin, tit
   const mine = on.includes(me);
   const said = [[others.filter((name) => on.includes(name)), "on"], [missing, "off"]].filter(([names]) => names.length).map(([names, is]) => `${names.join(", ")} ${names.length > 1 ? "have" : "has"} it ${is}.`);
   return {
-    title, is: "hears", key: !mine ? "Off" : missing.length ? "Waiting" : "On", about: [`${help}.`, ...said].join(" "),
+    title, is: "hears", key: !mine ? "Off" : missing.length ? "Waiting" : "On", about: [`${help}.`, ...said].join("\n"),
     inside: [true, false].map((is) => ({ title: is ? "On" : "Off", checked: is === mine, run: () => choose(plugin, is) })),
   };
 });
