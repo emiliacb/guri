@@ -17,14 +17,14 @@ const TEXT = 56; // of a page beside them. With less, they are behind a row that
 const SPACE = "\xa0"; // it keeps the name of a link in one row
 
 /** @typedef {{ rows: import("./hits.js").Row[], index?: any }} Line the rows of one thing, and the id of what they choose */
-/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, me?: string, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string }, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
+/** @typedef {{ chosen?: any, run: (id: any, key?: string) => void, choose: (id: any) => void, small: any, colorOf: (name: string) => string | undefined, me?: string, place: any, titleOf: (address: string) => string | undefined, extra: import("./hits.js").Row[], reading: (passed: number, count: number, isEnd: boolean, isScrolled: boolean) => number, went?: string, asked?: { hint: string, row?: any }, dragged?: any, redraw?: () => void, writing?: { text: string, at: number, save: () => void, cancel: () => void }, retitle?: () => void, retitled?: string }} Ways `writing` is the page while it is written, with where the cursor is, `titleOf` what an address of a page is called, `extra` is what goes below a page, over its lists, `place` where it is scrolled to */
 
 const sizeOf = (row) => Bun.stringWidth(typeof row === "string" ? row : row.text);
 const filled = (row, width) => rowOf(row, " ".repeat(Math.max(0, width - sizeOf(row))));
 const said = ({ note, failed }, width) => note ? [{ rows: [...wrap(clean(note), width - 1).map((row) => paint(failed ? 31 : 90, ` ${row}`)), ""] }] : [];
 
 /** One thing in two rows: its name, and what it says with what else can be done with it. */
-function itemLines({ id, title, text, actions, header, news, depth, unfolded }, width, { chosen, run }) {
+function itemLines({ id, title, text, actions, header, news, depth, unfolded }, width, { chosen, run, asked, small }) {
   if (header) return { rows: ["", paint(36, fit(` ${clean(header)}`, width))] };
   const indent = " ".repeat(1 + 2 * (depth ?? 0));
   const others = actions.slice(1).map((action) => ({ text: paint(4, short(clean(action.title), 20)), run: () => run(id, action.key) }));
@@ -33,6 +33,7 @@ function itemLines({ id, title, text, actions, header, news, depth, unfolded }, 
   return { index: id, rows: [
     rowOf({ text: paint(id === chosen ? 7 : 1, fit(`${indent}${unfolded === undefined ? "" : `${arrowOf(unfolded)} `}${clean(title)}`, width - 3)) + (news ? " ●" : ""), ...does }),
     rowOf({ text: paint(90, fit(`${indent}${clean(text)}`, Math.max(1, room))), ...does }, ...others.flatMap((one) => ["  ", one])),
+    ...(asked?.row === id ? [paint(36, `${indent}${asked.hint}`), `${indent}${lineRow(small, width - indent.length - 1, "")}`] : []),
   ] };
 }
 

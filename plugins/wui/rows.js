@@ -67,8 +67,8 @@ function updateChannel(node, row, app) {
   node.classList.toggle("nested", depth > 0);
   node.classList.toggle("unseen", row.fresh);
   hide(dot, !row.fresh);
-  if (isNew(node, "acts", [actions, view, more, row.empty, phone.matches])) acts.replaceChildren(
-    ...(phone.matches ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
+  if (isNew(node, "acts", [actions, view, more, depth > 0, row.empty, phone.matches])) acts.replaceChildren(
+    ...(phone.matches || depth || more ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra", action.key), { action: at + 1 }), action.title, action.key)),
     ...(row.empty ? [] : [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")]),
     ...(more ? [named(button("unfold", "act turn", arrow(15)), "What is inside")] : []),
   );

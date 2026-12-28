@@ -109,11 +109,11 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   }
 
   /** The fields of an action, one after the other in the small field. */
-  function askEach([field, ...rest], save, given = {}) {
+  function askEach([field, ...rest], save, row, given = {}) {
     const long = field.kind === "long";
-    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, time: field.time !== undefined, save: async (text) => {
+    naming = { start: long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, row, time: field.time !== undefined, save: async (text) => {
       given[field.name] = text;
-      if (rest.length) return void askEach(rest, save, given);
+      if (rest.length) return void askEach(rest, save, row, given);
       const wrong = await save(given);
       if (wrong) state.notice = wrong;
       return true;
@@ -121,11 +121,11 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   }
 
   /** Does an action of a view, after asking for its fields. */
-  function perform(path, action, stays = true) {
+  function perform(path, action, stays = true, row = undefined) {
     if (!action.fields) return act(path, action, stays);
     const save = (values) => app.call(action.path, givenBy(action, values)).then(() => app.refresh(path), ({ message }) => message);
     if (form) return void form({ title: action.title, fields: action.fields, save });
-    askEach(action.fields, save);
+    askEach(action.fields, save, row);
   }
 
   /** The changes of something, of kind `log`. */
@@ -345,7 +345,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     id: row.id, column, does: row.actions.map((action, i) => ({ title: action.title, key: action.key, run() {
       if (action.folds) state.unfolded[`${path} ${row.id}`] = { open: !isUnfolded(path, row.id), channel: state.channel };
       else if (!i && row.beside) openBeside(path, row);
-      else perform(path, action, i > 0);
+      else perform(path, action, i > 0, row.id);
     } })),
   }));
 
