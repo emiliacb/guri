@@ -269,7 +269,16 @@ function openScreen(app, attach, { saved, save, image, saveDownload }) {
     redraw();
   }
 
+  /** The page that is written has what somebody else saves in it, and the cursor stays where it was. */
+  function followPage() {
+    const { page } = center.shown();
+    const [before, after] = [editor.line.slice(0, editor.cursor), editor.line.slice(editor.cursor)];
+    if (page) editing.follow(page.text);
+    if (editor.line !== before + after) editor.cursor = editor.line.startsWith(before) ? before.length : Math.max(0, editor.line.length - after.length);
+  }
+
   function draw() {
+    if (writesPage()) followPage();
     app.look(isFocused() && !center.covers());
     if (selection.isDragged()) return show();
     followSmall();
