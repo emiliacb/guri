@@ -314,14 +314,19 @@ export function createApp(where, { state, quit }) {
   }
 
   async function submit(text, channel, before, quoted, host) {
+    const to = quoted || moves === before ? channel : state.channel;
+    const what = JSON.stringify([to, text, quoted?.id, quoted?.thread]);
+    const { once } = state.unsure?.what === what ? state.unsure : { once: Math.floor(Math.random() * Number.MAX_SAFE_INTEGER) };
+    state.unsure = undefined;
     try {
       const place = readPlace(text);
-      const to = quoted || moves === before ? channel : state.channel;
-      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: to, text, quote: quoted?.id, thread: quoted?.thread, host: to === channel ? host : state.hosts[to] }))); // what was typed after "@guri" is for guri
+      await follow(await (place ? visit(place) : gateway.call("POST /messages", { channel: to, text, quote: quoted?.id, thread: quoted?.thread, host: to === channel ? host : state.hosts[to], once }))); // what was typed after "@guri" is for guri
     } catch (error) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
-      else if (error.away) return false;
-      else tell(error.message);
+      else if (error.away) {
+        state.unsure = { what, once }; // it can have arrived, and the same text later is another message
+        return false;
+      } else tell(error.message);
     }
   }
 
