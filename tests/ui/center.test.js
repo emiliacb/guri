@@ -156,7 +156,7 @@ test("a page that is emptied says that there is nothing", async () => {
     await guri.call("PATCH /wiki/pages", { channel: page.channel, text, from: page.body.from }, { person: "emilia" });
     return page.body.text;
   };
-  await click("   Wiki");
+  await click(WIKI);
   await sees("the plan is in Lisbon trip");
   const before = await save("");
   await sees("Nothing here yet");
