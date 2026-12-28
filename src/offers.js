@@ -104,6 +104,7 @@ export function createOffers(guri) {
       }
       const [message] = guri.find("m.id = ? AND c.id = ? AND m.content ->> '$.text' <> '' AND m.content ->> '$.child' IS NULL", Number(id ?? askedIn(work.rows).id), channel);
       if (!message) throw new Fatal("there is no message with that id in this conversation", 404);
+      if (!tool && message.edited) throw new Fatal("that message was changed after it was heard", 409);
       if (message.content.offer) throw new Fatal("that message has an offer already", 409);
       const name = String(to).replace(/^@/, "");
       if (![...peopleIn(message.path), ...guri.botsIn(message.path)].includes(name)) throw new Fatal(`${name} is not in this conversation`, 400);
@@ -150,10 +151,13 @@ export function createOffers(guri) {
       guri.onChange();
     },
 
-    /** A person is not in some channels anymore, or in none: what they let plugins hear there is offered to nobody. */
+    /** A person is not in some channels anymore, or in none: what they let plugins hear there is offered to nobody, and in the channels that they left they have to turn it on again if they come back. */
     leave(person, channels) {
       const theirs = guri.find("m.content ->> '$.hears' IS NOT NULL").filter(({ author, channel }) => author === person && (!channels || channels.includes(channel)));
       for (const channel of new Set(theirs.map((one) => one.channel))) withdraw(channel);
+      if (!channels) return; // yesesIn() does not count what they said before they lost their access
+      const last = new Map(theirs.map((one) => [`${one.channel} ${one.content.hears}`, one]));
+      for (const { channel, content } of last.values()) if (content.on) guri.save({ channel, author: person, content: { ...content, on: false } });
     },
   };
 }
