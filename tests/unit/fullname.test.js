@@ -4,7 +4,7 @@ import { wordsFor } from "../../src/words.js";
 import { close, createGuri } from "../setup.js";
 
 const PROFILE = "PATCH /agents/:name";
-const appOf = (...agents) => ({ agents: () => agents, views: () => [], places: () => agents.map(({ name }) => ({ name: `@${name}` })) });
+const appOf = (...agents) => ({ state: { person: "emilia" }, agents: () => agents, views: () => [], places: () => agents.map(({ name }) => ({ name: `@${name}` })) });
 
 test("the full name is shown, or the user name with no @, and two that look the same say whose each one is", () => {
   const app = appOf({ name: "ana", fullname: "Ana Ruiz" }, { name: "bea", fullname: "ana  ruíz" }, { name: "leo" }, { name: "zoe", fullname: "Leo" }, { name: "guri", fullname: "Luna", model: "one" });

@@ -279,9 +279,9 @@ test("in the two screens a channel inside the conversation with an agent asks fo
   await terminal.press("@guri/trip\r");
   await terminal.sees("The goal of guri/trip");
   await terminal.press("the hotel is booked");
-  await terminal.sees("Create @guri/trip");
+  await terminal.sees("Create @Guri/trip");
   await terminal.press("\r");
-  await until(() => terminal.shown().split("\n").at(-1).includes("@guri/trip"), terminal.shown);
+  await until(() => terminal.shown().split("\n").at(-1).includes("@Guri/trip"), terminal.shown);
   expect(progressOf("guri/emilia/trip")).toMatchObject({ by: "emilia", agent: "guri" });
 });
 

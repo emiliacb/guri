@@ -16,7 +16,7 @@ import { createTelling } from "./telling.js";
 import { channelText } from "./thread.js";
 import { byId } from "./view.js";
 import { createLinkWords, markChosen } from "./links.js";
-import { isAgent, shownName, shownPlace } from "./who.js";
+import { isAgent, shownName, shownPlace, userName } from "./who.js";
 import { linksFor, wordsFor } from "./words.js";
 
 const TYPED = new Set(["?", "alt+shift+left", "alt+shift+right"]); // for the text when they are not a shortcut
@@ -116,7 +116,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   app.onGoal = (given, stays) => {
     const place = given.startsWith("@") ? given.toLowerCase() : given;
     const who = place.startsWith("@") ? place.slice(1).split("/")[0] : undefined;
-    const ways = who && who !== app.me().name && !isAgent(app, who) ? [[`Ask ${shownName(app, who)}`], ["I do it", true]] : [[`Create ${place}`]];
+    const ways = who && who !== app.me().name && !isAgent(app, who) ? [[`Ask ${shownName(app, who)}`], ["I do it", true]] : [[`Create ${place.startsWith("@") ? userName(place) : place}`]];
     seeker.openList((text) => text.trim() ? ways.map(([title, mine]) => ({ id: title, title, help: text.trim(), run: () => app.visit(place, { goal: text.trim(), stays, mine }).catch(warn) })) : [], { heading: `The goal of ${shownPlace(app, place)}`, hint: "what has to be true to end it" });
     redraw();
   };
