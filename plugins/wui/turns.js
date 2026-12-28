@@ -64,7 +64,7 @@ export function createTurns(scroll, messages) {
     const small = body.offsetTop + text.offsetTop - quote + head + line + BELOW;
     const cut = Math.max(0, full - small);
     const px = Object.entries({ small, cut, over: Math.max(0, small - full), lift: head - quote, line: text.offsetTop + line, row: line, end: preview ? 0 : endOfLine(first, text, body) }).map(([name, value]) => [`stay-${name}`, `${value}px`]);
-    const values = [...px, ["stay-scale", picture ? line / first.offsetHeight : 1], ["stay-back", first?.matches(".code") ? "var(--raised)" : "var(--back)"]];
+    const values = [...px, ["stay-scale", picture ? line / first.offsetHeight : 1], ["stay-back", first?.matches(".code") ? "var(--s3)" : "var(--fill)"]];
     return { node, cut, values, full, words: preview?.dataset.words, more: full + head - small + BELOW > 2 };
   }
 

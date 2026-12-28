@@ -39,12 +39,12 @@ test("a sidebar slides with its button, turns around halfway and leaves what is 
   await slowly(0.05);
   await clickNow(button("left"));
   await until(async () => await at("#left") < -20, "it leaves");
-  expect(await at("#conversation")).toBe(0);
+  expect(await at("#conversation")).toBe(8); // the frame
   await value('(() => { const [moving] = document.querySelector("#left").getAnimations(); moving.pause(); return moving.ready.then(() => 1); })()');
   const halfway = await at("#left");
   await clickNow(button("left"));
   await until(() => value('!document.querySelector("#left").inert'), "it comes back");
-  expect(await value('new DOMMatrix(document.querySelector("#left").getAnimations()[0].effect.getKeyframes()[0].transform).e')).toBeCloseTo(halfway, 0);
+  expect(await value('new DOMMatrix(document.querySelector("#left").getAnimations()[0].effect.getKeyframes()[0].transform).e')).toBeCloseTo(halfway - 8, 0);
   await clickNow(button("left"));
   await until(() => value('document.querySelector("#left").inert'), "it leaves again");
   expect(await value('document.querySelector("#left").contains(document.elementFromPoint(5, 300))')).toBe(false);
@@ -52,7 +52,7 @@ test("a sidebar slides with its button, turns around halfway and leaves what is 
   await gone("#left");
   await click(button("left"));
   await still();
-  expect(await at("#left")).toBe(0);
+  expect(await at("#left")).toBe(8);
 });
 
 test("what is between the sidebars goes along with them, without being laid out again while it moves", async () => {
@@ -191,7 +191,7 @@ test("with less motion a new channel only fades, and with the keys it is there a
 const search = (part) => value(`(() => {
   const box = document.querySelector(".search");
   const moves = box.getAnimations().find((one) => one.transitionProperty === "--open");
-  if (${part} !== undefined) { moves.pause(); moves.currentTime = moves.effect.getTiming().duration * ${part}; }
+  if (${part} !== undefined) for (const one of box.getAnimations()) { one.pause(); one.currentTime = one.effect.getTiming().duration * ${part}; }
   const { width, height, right } = box.getBoundingClientRect();
   return { size: [width, height], right: Math.round(right), lasts: moves?.effect.getTiming().duration };
 })()`);
@@ -213,6 +213,7 @@ for (const how of ["mouse", "keys"]) test(`the field of Search grows from its pl
   expect(await value('[document.activeElement === window.field, window.field.value, window.field.ariaExpanded]')).toEqual([true, "sal", "true"]);
   expect([panel.right, panel.size[0]]).toEqual([field.right, 520]);
 
+  await slowly(0.1); // so a slow computer sees it too
   await escape();
   await until(async () => (await search()).lasts === 160, "it closes");
   const closing = await search(0.5);
@@ -222,6 +223,7 @@ for (const how of ["mouse", "keys"]) test(`the field of Search grows from its pl
   await until(async () => (await search()).lasts > 160, "it opens again");
   const again = await search(0);
   expect(again.size.map(Math.round)).toEqual(closing.size.map(Math.round)); // from where it was
+  await slowly(1);
   await goesOn();
   await until(async () => !(await search()).lasts, "it is open again");
   await clickNow("#thread");
@@ -232,9 +234,11 @@ for (const how of ["mouse", "keys"]) test(`the field of Search grows from its pl
 
 test("at half of the time to open, Search is between its field and its panel", async () => {
   const field = await search();
+  await slowly(0.1);
   await openSearch.keys();
   await until(async () => (await search()).lasts === 240, "it opens");
   const opening = await search(0.5);
+  await slowly(1);
   await goesOn();
   await still();
   expect([isBetween(opening, field, await search(), 0.15), opening.right]).toEqual([true, field.right]);

@@ -80,13 +80,14 @@ export function createShift({ navigation, stage, places, on }) {
   /** The list that is under the mouse where the row can be left, with its rows. Any other place of a sidebar takes a favorite out, and has no rows. */
   function listAt(x, y) {
     const isIn = ({ left, right, top, bottom }) => x >= left && x <= right && y >= top && y <= bottom;
-    const isOver = (part) => stage.sides[part.side].isSeen && isIn(part.node.getBoundingClientRect());
+    const isOver = (part, node = part.node) => stage.sides[part.side].isSeen && isIn(node.getBoundingClientRect());
     const favorites = stage.partOf("favorites");
-    if (favorites && isOver(favorites)) {
+    const own = stage.parts.find(({ content }) => content.contains(carried.list));
+    const isTab = favorites === own && carried.row.apart !== "favorite" && !moving.isOver(); // the rows are of the other tab, which puts them in order
+    if (favorites && isOver(favorites, isTab ? [...favorites.head.querySelectorAll(".part-tab")].find((tab) => tab.of === "favorites") : undefined)) {
       if (moving.over()) on.draw();
       return { isFavorites: true, all: favoriteRows(stage), node: favorites.content };
     }
-    const own = stage.parts.find(({ content }) => content.contains(carried.list));
     if (own && isOver(own)) return { all: canStay(carried.list, carried.row) };
     if (["left", "right"].some((side) => stage.sides[side].isSeen && isIn(document.getElementById(side).getBoundingClientRect()))) return { all: [] };
     if (!places.checkVisibility() || !isIn(places.parentElement.getBoundingClientRect())) return undefined;

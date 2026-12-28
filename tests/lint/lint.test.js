@@ -42,7 +42,7 @@ test("the arrow of what opens or closes is the one of src/arrows.js", () => {
 });
 
 test("there are no dependencies, but the library of a plugin, which stays in its folder", () => {
-  expect(wrong(scripts.filter(({ path }) => !Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk/entry.js`)), ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/ui\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
+  expect(wrong(scripts.filter(({ path }) => !Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk/entry.js`)), ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/(ui|palette)\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
 });
 
 test.each(Object.entries(LIBRARIES))("the library of %s has only its packages, and the one that was made is of those versions", (plugin, packages) => {
@@ -72,13 +72,13 @@ test("the core does not know any provider, or its models", () => {
 
 test("only the plugin of a service of machines names it, and no host knows who answers for the bots", () => {
   expect(wrong(files.filter(({ path }) => /^(src|plugins\/(?!boat\/))/.test(path)), ({ code }) => /\bboat\b/i.test(code))).toEqual([]);
-  expect(wrong(files.filter(({ path }) => /^plugins\/(boat|containers)\//.test(path)), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
+  expect(wrong(files.filter(({ path }) => /^plugins\/(boat|machine)\//.test(path)), ({ code }) => /claude|anthropic/i.test(code))).toEqual([]);
 });
 
 test("a plugin that is not a UI does not know any", () => {
   const manifests = files.filter(({ path }) => /^plugins\/[^/]+\/plugin\.json$/.test(path)).map(({ path, code }) => ({ folder: path.replace("plugin.json", ""), opened: code.match(/"([a-z0-9_-]+)\/ui\/open"/)?.[1] }));
   const uis = manifests.filter(({ opened }) => opened);
-  expect(uis.map(({ opened }) => opened)).toEqual(["join", "desktop", "tui", "wui"]);
+  expect(uis.map(({ opened }) => opened)).toEqual(["desktop", "join", "tui", "wui"]);
   const others = files.filter(({ path }) => path.startsWith("plugins/") && !uis.some(({ folder }) => path.startsWith(folder)));
   expect(wrong(others, ({ code }) => uis.some(({ opened }) => code.includes(`${opened}/`)))).toEqual([]);
 });
@@ -106,6 +106,8 @@ const ON_PURPOSE = {
 };
 /** What is missing today. A line goes when its screen has it. */
 const MISSING = {
+  "card needs: desktop,tui": "only the page gives a card that waits for the person the color of what waits",
+  "type palette: desktop,tui": "only the page has the colors of the person, so src/panel.js takes that section out for the others",
   "offers resize: desktop": "only the terminal has the keys + and - for more or fewer rows of a part of a sidebar",
 };
 

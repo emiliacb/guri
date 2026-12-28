@@ -29,7 +29,7 @@ function groupNode(app, shift, group, list, side, width, over) {
   openedBefore.set(front, opened);
   const nodes = heads.map((head) => ({
     t: "head", key: head.id, id: head.of, label: head.title, icon: head.icon, list: titled, joins: shift.joins(head.of), favors: shift.favors(head.of), news: head.news, count: head.count || undefined, role: "button", expanded: head.folded === undefined ? undefined : !head.folded,
-    here: !bare && list.rows.indexOf(head) === list.current, ring: !bare && list.rows.indexOf(head) === list.chosen, do: ["part", head.of], alt: ["options", head.id, undefined, side],
+    here: !bare && list.rows.indexOf(head) === list.current, ring: !bare && list.rows.indexOf(head) === list.chosen, do: ["part", head.of], alt: ["options", head.id, undefined, side], ...shift.title(head.of, ids),
   }));
   const main = heads.find(({ front: isFront }) => isFront);
   const tail = row({ hovered: true }, act("more", `More of ${main.title}`, ["options", main.id, `more ${front}`, side], { key: `more ${front}`, size: 16 }));
@@ -47,14 +47,15 @@ export function sideTree(app, side, list, { width, moves, over, show, shift, isM
   const isLeft = side === "left";
   const made = groups.map((group) => groupNode(app, shift, group, list, side, width, over));
   const hasFaces = groups[0]?.bare && groups[0].front === "agents";
+  const isLined = groups[0] && (!groups[0].bare || groups[0].front === "agents"); // its first title, or the avatars without one, is on the line of the header
   const hides = over && iconButton("panel-right", "Hide the right sidebar", ["side", "right"]);
   for (const { body, node: { front, open } } of made) if (open) show(bodyName(front), col({ moves, gap: SPACE, wide: true }, body));
   return col({ key: side, w: width, tall: true, fill: "side", sides: isLeft ? [0, 1, 0, 0] : [0, 0, 0, 1], ...(isLeft ? { pr: 1 } : { pl: 1 }), ...(over && { shadow: FLOATING }), role: isLeft ? "navigation" : "complementary", label: NAMES[side] },
-    row({ h: isLeft ? 52 : hasFaces ? 5 : over ? 52 : 10, // without a title the avatars are on the line of the header
-      pl: isLeft ? LIGHTS - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: CORNER.medium, hover: "hover", role: "button", label: "guri", do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 })), !hasFaces && hides && [col({ grow: 1 }), hides]),
+    row({ h: isLeft || (over && !isLined) ? 52 : hasFaces ? 5 : 10,
+      pl: isLeft ? LIGHTS - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: CORNER.medium, hover: "hover", role: "button", label: "guri", do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 })), !isLined && hides && [col({ grow: 1 }), hides]),
     { t: "places", side, in: made.map(({ node }) => node) },
     isLeft && row({ px: 10, py: 8, gap: 4, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: CORNER.medium, grow: 1, basis: 0, shrink: true, hover: "glance", role: "button", label: shownName(app, app.state.person), do: ["me"], ...(rows[chosen]?.apart === "me" && { ring: true }) },
       avatar(app, app.state.person, 26), text(shownName(app, app.state.person), { grow: 1, basis: 0, shrink: true, weight: 500, cut: true }), hasNews && dot("accent", { key: "news of others", label: "Something new in another workspace", role: "status" }), arrow(isMenu, { size: 15 })), iconButton("sliders", "Settings", ["settings"], { key: "settings", ...(rows[chosen]?.apart === "settings" && { ring: true }) })),
-    hasFaces && hides && row({ key: "hides", pin: [12, 10, null, null] }, hides),
+    isLined && hides && row({ key: "hides", pin: [12, 10, null, null] }, hides),
     !over && edge(side));
 }

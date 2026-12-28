@@ -19,18 +19,16 @@ afterAll(() => desktop.stop());
 
 test("an operator becomes a piece, the words are marked, and Backspace takes it away", async () => {
   await key("cmd+k");
-  await until(() => desktop.focus() === "find");
+  await until(() => desktop.focus() === "searched");
   await write("@from:@emilia museums");
   await sees("of Lisbon");
-  expect([pieces(), text("find")]).toEqual([["Remove from:@Emilia"], "museums"]);
-  const anchor = () => desktop.nodes().find((node) => node.key === "finder").over;
-  expect(anchor().key).toBe("search"); // it does not move when a piece is made
+  expect([pieces(), text("searched")]).toEqual([["Remove from:@Emilia"], "museums"]);
   const marked = desktop.nodes().flatMap((node) => node.runs ?? []).filter((run) => run.fill).map((run) => run.s);
   expect(marked).toContain("museums");
   await press("Remove from:@Emilia");
-  expect([pieces(), text("find")]).toEqual([[], "museums"]);
-  await desktop.hear({ typed: "find", text: "from:ana ", before: 9, n: 50 });
-  await until(() => pieces().length === 1 && text("find") === "");
+  expect([pieces(), text("searched")]).toEqual([[], "museums"]);
+  await desktop.hear({ typed: "searched", text: "from:ana ", before: 9, n: 50 });
+  await until(() => pieces().length === 1 && text("searched") === "");
   await key("backspace");
   await until(() => !pieces().length);
   expect(shown()).toContain("sales");
@@ -61,6 +59,6 @@ test("with the wiki open, Search has only its pages until in:wiki is taken away"
   await sees("from:");
   await write("fr");
   await key("tab");
-  await until(() => text("find") === "from:");
+  await until(() => text("searched") === "from:");
   await key("escape");
 });

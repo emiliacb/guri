@@ -3,7 +3,7 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
-import { runProgram } from "../../src/gateway.js";
+import { runProgram } from "../programs.js";
 import { Fatal } from "../../src/guri.js";
 
 const { askApi, askCode, readAccount, readCode, resetsAt } = await import("../../plugins/claude/claude.js"); // it imports "guri", which gateway.js has to register first

@@ -185,7 +185,7 @@ test("a link in live preview goes to its page or opens its address, and never on
 
 test("a page is verified with the mouse and with v, by who did not edit it", async () => {
   const verify = async (by) => {
-    const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/lisbon trip") }, { person: "emilia" });
+    const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/Lisbon trip") }, { person: "emilia" });
     await guri.call("POST /wiki/pages/verify", { channel: page.channel, from: page.body.from }, by);
   };
   const agent = { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") };
@@ -319,7 +319,7 @@ test("the program is told once what completes the links, and gets the pages for 
 
 test("what somebody else saves shows at once, also with the cursor in the page", async () => {
   await writes();
-  const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/lisbon trip") }, { person: "emilia" });
+  const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/Lisbon trip") }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel: page.channel, text: "theirs", from: page.body.from }, { person: "emilia" });
   await until(() => desktop.text("note") === "theirs");
   await sees("Verify");
@@ -329,7 +329,7 @@ test("what somebody else saves shows at once, also with the cursor in the page",
 test("v does not verify what is half written", async () => {
   await writes();
   const text = desktop.text("note");
-  const verifiedAt = () => guri.call("GET /wiki", { channel: guri.channelId("wiki/lisbon trip") }, { person: "emilia" }).then(({ page }) => page.verified?.at);
+  const verifiedAt = () => guri.call("GET /wiki", { channel: guri.channelId("wiki/Lisbon trip") }, { person: "emilia" }).then(({ page }) => page.verified?.at);
   const before = await verifiedAt();
   await write(" half");
   await desktop.hear({ act: ["note", "press", "escape"] });

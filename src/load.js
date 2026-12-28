@@ -5,7 +5,7 @@ import { cpus, freemem, homedir, totalmem } from "node:os";
 /** The limit of each measure, so a computer that hangs leaves the others theirs: src/overview.js gives all of a host 4 s. */
 export const LOAD_MS = 3_000;
 
-/** A bash script. In a container the files of cgroup are its own ones, and /proc has the ones of the whole computer. Its disk is only said if it is its own. */
+/** A bash script. In a container, as some services give, the files of cgroup are its own ones, and /proc has the ones of the whole computer. Its disk is only said if it is its own. */
 export const LOAD = `
 group=/sys/fs/cgroup
 busy() { if [ -r $group/memory.current ]; then awk '/^usage_usec/{print $2}' $group/cpu.stat; else awk -v hz="$(getconf CLK_TCK)" '/^cpu /{printf "%.0f", ($2+$3+$4+$7+$8+$9)*1000000/hz}' /proc/stat; fi; }
@@ -67,7 +67,7 @@ async function readLoad() {
   return { cpu: allThen > all ? (busyThen - busy) / (allThen - all) : undefined, memory: [usedMemory(), totalmem()], disk };
 }
 
-/** How loaded this computer is now, as loadOf() says it of a container. @returns {Promise<object>} */
+/** How loaded this computer is now, as loadOf() says it of a machine. @returns {Promise<object>} */
 export function loadHere() {
   if (Date.now() - measured.at >= LOAD_EVERY_MS) measured = { at: Date.now(), load: readLoad() };
   return measured.load;
