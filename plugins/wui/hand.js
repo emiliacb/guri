@@ -174,13 +174,15 @@ export function createHand({ stage, parts, sides, on }) {
   }
 
   function take(fly, x, y) {
+    const { ids, tabs } = stage.partOf(fly.id);
+    const indent = ids.length > 1 ? tabs[fly.id] ?? 0 : 0; // a tab is to the right already
     on.taken();
     parts.take(fly.id);
     const from = parts.carried().to;
     fly.isCarried = true;
     fly.lands = false;
     fly.past = [{ x, y, at: performance.now() }];
-    stage.hand = { fly, from, to: from, x, y, off: { x: x - fly.x.x, y: y - fly.y.x }, over: from.side, slowFor: 0 };
+    stage.hand = { fly, from, to: from, x, y, off: { x: x - fly.x.x, y: y - fly.y.x }, over: from.side, slowFor: 0, indent };
     fly.scale.go(CARRIED, { response: 0.3, now: isCalm() });
     fly.up.go(1, { response: 0.3, now: isCalm() });
     fly.tab.go(from.join ? 1 : 0);
@@ -262,7 +264,7 @@ export function createHand({ stage, parts, sides, on }) {
    * and a hand that goes straight up or down never makes one. Of Favorites all but the half of its title is with it, for a wiki, which is a favorite there. Both are where they are seen, which has the place that was made for what is carried.
    */
   function spotIn(side, middle) {
-    const { hand: { fly, from, to }, row } = stage;
+    const { hand: { fly, from, to, indent }, row } = stage;
     const { id } = fly;
     const { top: over, at } = stage.sides[side];
     const y = middle - over + at;
@@ -285,7 +287,7 @@ export function createHand({ stage, parts, sides, on }) {
         if (y < half) return over;
       } else {
         const isWith = to.join && !to.favors && to.side === side && to.i === i;
-        const isAside = (isWith && same(to, from)) || fly.x.x - leftOf(side) >= (isWith ? ASIDE.stays : ASIDE.joins);
+        const isAside = (isWith && same(to, from)) || fly.x.x - indent - leftOf(side) >= (isWith ? ASIDE.stays : ASIDE.joins);
         const [start, end] = isWith ? [top, top + (to.up ?? 0) + row] : [seen + row * 0.15, seen + row * 0.85];
         if (isAside && y >= start && y < end) return { ...over, join: true, up: isWith ? Math.min(to.up ?? 0, Math.max(0, y - top - row / 2)) : seen - top }; // how much its title goes up, away from the hand, when the place of what is carried closes, until the hand goes up to it
         const isBelow = seen > top; // the place of what is carried is over it. If not, a hand beside its rows would push away the title that it goes to

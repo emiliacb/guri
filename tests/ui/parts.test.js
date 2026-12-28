@@ -256,6 +256,25 @@ for (const side of ["left", "right"]) test(`a list goes between a closed one and
   expect(await lists()).toBe("Favorites,Channels,Direct messages");
 });
 
+test("a second tab that goes straight over the title of another list is not its tab", async () => {
+  await closed("left");
+  await guri.call("PATCH /sidebars", { part: "channels", with: "direct" }, { person: "emilia" });
+  await until(async () => await lists() === "Favorites,Direct messages+Channels", lists);
+  await still();
+  const from = await value(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(document.querySelector("#left .part-tab[aria-label='Channels']").getBoundingClientRect())`);
+  const { y } = await headOf("Favorites");
+  await mouse("mouseMoved", from, "none");
+  await mouse("mousePressed", from);
+  const seen = new Set();
+  for (let at = from.y; at > y - 10; at -= 2) {
+    await mouse("mouseMoved", { ...from, y: at });
+    await frames(2);
+    seen.add(await lists());
+  }
+  await mouse("mouseReleased", { ...from, y: y - 10 });
+  expect([...seen]).toEqual(["Favorites,Direct messages+Channels", "Favorites,Channels,Direct messages", "Channels,Favorites,Direct messages"]);
+});
+
 test("it is a tab to the right of a title, and the same hand takes it from there to the place below", async () => {
   await closed("left");
   const from = await take("Channels");

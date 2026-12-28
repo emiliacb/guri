@@ -255,6 +255,25 @@ if (findProgram()) {
     expect(lists()).toBe("Favorites,Channels,Direct messages");
   });
 
+  test("a second tab that goes straight over the title of another list is not its tab", async () => {
+    for (const input of [{ part: "favorites", side: "left", before: null, folded: true }, { part: "direct", side: "left", before: null }, { part: "channels", with: "direct" }]) await guri.call("PATCH /sidebars", input, { person: "emilia" });
+    const lists = () => on("left").slice(4).join();
+    await until(() => lists() === "Favorites,Direct messages+Channels", lists);
+    await settle();
+    const [[, y]] = await drawn("Favorites");
+    const [[x, from]] = await drawn("Channels");
+    await mouse("move", [x, from]);
+    await mouse("down", [x, from]);
+    const seen = new Set();
+    for (let at = from; at > y - 10; at -= 2) {
+      await mouse("move", [x, at], 2);
+      seen.add(lists());
+    }
+    await mouse("up", [x, y - 10]);
+    await settle();
+    expect([...seen]).toEqual(["Favorites,Direct messages+Channels", "Favorites,Channels,Direct messages", "Channels,Favorites,Direct messages"]);
+  });
+
   test("Escape takes it back to where it was", async () => {
     const before = sides();
     const from = await take("Favorites");
