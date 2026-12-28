@@ -48,7 +48,7 @@ function messageOf(raw, whole, { from, id, place, refuse }) {
     id, from, name: from, place, refuse,
     text: parts.filter(Boolean).join("\n\n"),
     images: alone ? [] : images,
-    to: { address: from, place, subject, references: [...(thread.length ? thread : [answered].filter(Boolean)), id].slice(-MAX_REFERENCES) },
+    to: { address: from, subject, references: [...(thread.length ? thread : [answered].filter(Boolean)), id].slice(-MAX_REFERENCES) },
   };
 }
 
@@ -100,7 +100,7 @@ export async function open(_, { key, settings, dir, call, signal }) {
 }
 
 /** bridge/email/send. The same answer has always the same id, so a mailbox can tell that it is not a new one. */
-export async function send({ to: { address: to, place, subject, references }, text, id = crypto.randomUUID() }, { key, settings }) {
+export async function send({ to: { address: to, subject, references }, place, text, id = crypto.randomUUID() }, { key, settings }) {
   const wanted = settingsOf(settings, key);
   if (!isAddress(to)) throw new Fatal("email: that is not an address");
   const own = new Bun.CryptoHasher("sha256").update(`${references.at(-1)} ${id}`).digest("hex").slice(0, 32);
@@ -116,6 +116,6 @@ export async function send({ to: { address: to, place, subject, references }, te
 export function addresses(_, { settings }) {
   return { options: settings.address ? [{
     name: "addresses", title: "Write to a channel", type: "text", value: addressFor(settings.address.toLowerCase(), "terminal"),
-    help: "This one writes in #terminal. After the + goes the name of a channel or an agent, with a dot for each space, and another + before what is inside",
+    help: "After the + goes the name of a channel or an agent",
   }] : [] };
 }

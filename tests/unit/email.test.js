@@ -353,3 +353,33 @@ test("the address of an agent that needs an account says it once, and the next e
   expect(written()).toEqual([["guri/emilia", "after"]]);
   expect(logs.join("\n")).not.toContain("email failed");
 });
+
+test("a notice arrives after an email or a code to the address of a channel, and answering it writes where the link does", async () => {
+  start();
+  await attended();
+  guri.create("sales", "emilia");
+  await write("terminal", await codeFor(guri, "email", "sales"));
+  await until(() => mail.sent.length === 1);
+  expect([answers()[0], replyTos()[0]]).toEqual([expect.stringContaining("you write in #sales"), undefined]);
+  guri.attention.away.open();
+  guri.call("PUT /agents/:name/away", { bridge: "email" }, { person: "emilia" });
+  const notice = async () => {
+    const { length } = mail.sent;
+    guri.send("@emilia look", { channel: "terminal", author: "ana" });
+    setSystemTime(new Date(Date.now() + 11_000));
+    guri.attention.away.attend();
+    setSystemTime();
+    await until(() => mail.sent.length === length + 1);
+    expect([mail.sent[length].to, answers()[length], replyTos()[length]]).toEqual([["<ana@people.org>"], "ana named you in #terminal", undefined]);
+  };
+  await notice();
+
+  await write("terminal", "@guri hello", { id: "<8@people.org>" });
+  await until(() => mail.sent.length === 3);
+  expect(replyTos()[2]).toBe(CHANNEL("terminal"));
+  await notice();
+  const { headers } = split(mail.sent[3].raw);
+  expect(headerOf(headers, "in-reply-to")).toBe("<8@people.org>");
+  await arrive({ to: headerOf(headers, "from"), subject: "Re: x", text: "@guri I saw it", headers: [`In-Reply-To: ${headerOf(headers, "message-id")}`] });
+  expect(written().at(-1)).toEqual(["sales", "@guri I saw it"]);
+});

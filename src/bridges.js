@@ -37,7 +37,7 @@ export const STEADY_MS = 60_000; // one that lasted this long was working
  * @property {string} [text] only what they wrote: not what they quote or forward, because others can have written that
  * @property {string[]} [images] the id of each one, that its path bridge/<name>/image turns into base64. It is only asked for somebody who is linked
  * @property {{ name?: string, id: string }} [sticker] instead of the text and the images: what it is called, and its id, as the one of an image
- * @property {string} [place] where this one goes, if it is not the channel of the link, which stays as it is: the path of a channel like terminal/trip, or the name of an agent for the private conversation with it, also with what is inside. The agent goes first if both have the same name
+ * @property {string} [place] where this one goes, if it is not the channel of the link, which stays as it is: the path of a channel like terminal/trip, or the name of an agent for the private conversation with it, also with what is inside. The agent goes first if both have the same name. `send` gets it again with what answers this one, and not with a notice, which is of no place
  * @property {any} [to] where the answer goes, as `send` takes it, if it is not `from`. Only that person can be there
  * @property {string} [refuse] instead of the rest, why it cannot be read. Only somebody who is linked is told
  */
@@ -119,8 +119,8 @@ export class Bridges {
     const { guri } = this;
     const from = String(sender);
     const said = text.trim();
-    const tell = (text) => guri.call(`bridge/${bridge}/send`, { to, text }, { signal: this.signal }).catch((error) => guri.onNotice(undefined, `${bridge}: ${error.message}`));
     const [code] = (!refuse && said.match(CODE)) || [];
+    const tell = (text) => guri.call(`bridge/${bridge}/send`, { to, place: code ? undefined : place, text }, { signal: this.signal }).catch((error) => guri.onNotice(undefined, `${bridge}: ${error.message}`));
 
     if (code) return this.useCode(code.toLowerCase(), { bridge, from, name, to }, tell);
     const link = this.linkOf(bridge, from);
@@ -140,7 +140,7 @@ export class Bridges {
         return tell(`Nobody got this message: ${withoutScreen(error)}`);
       }
     }
-    if (sticker) return this.receiveSticker(bridge, { id, from, to, channel }, sticker, tell, signal);
+    if (sticker) return this.receiveSticker(bridge, { id, from, to, place, channel }, sticker, tell, signal);
 
     const marks = [];
     for (const image of images) {
@@ -154,7 +154,7 @@ export class Bridges {
     }
     signal?.throwIfAborted(); // the program that gave it is over, and the next one gives it again, with all its images
     const whole = [said, ...marks].filter(Boolean).join("\n");
-    if (whole) this.write(whole, bridge, { id, from, to, channel }, tell);
+    if (whole) this.write(whole, bridge, { id, from, to, place, channel }, tell);
   }
 
   picture = (bridge, id) => this.guri.call(`bridge/${bridge}/image`, { id });
@@ -170,13 +170,13 @@ export class Bridges {
   }
 
   /** Writes what arrived in the `channel` where it goes, or in the one of the link. */
-  write(text, bridge, { id, from, to, channel }, tell, sticker) {
+  write(text, bridge, { id, from, to, place, channel }, tell, sticker) {
     const { guri } = this;
     const { person, channel: usual } = this.linkOf(bridge, from) ?? {}; // again, because it may have changed while the images arrived
     if (!person || this.isSaved(bridge, id)) return;
     this.relink({ bridge, from }, { to, at: Date.now() });
     try {
-      this.showTyping(guri.send(text, { channel: channel ?? usual, author: person, sticker, via: { bridge, from, to, id: id && String(id) } }));
+      this.showTyping(guri.send(text, { channel: channel ?? usual, author: person, sticker, via: { bridge, from, to, place, id: id && String(id) } }));
     } catch (error) {
       if (!(error instanceof Fatal)) throw error;
       return tell(withoutScreen(error));
@@ -308,9 +308,9 @@ export class Bridges {
       while (!guri.stopped && guri.paths.has(path)) {
         const { answer, asked } = this.next(bridge) ?? {};
         if (!answer) return;
-        const { from, to } = asked.content.via;
+        const { from, to, place } = asked.content.via;
         try {
-          if (this.linkOf(bridge, from)?.person === asked.author) await guri.call(path, { to, text: answer.content.text, id: String(answer.id), sticker: answer.content.sticker && (await Bun.file(join(guri.images, answer.content.sticker)).bytes()).toBase64() }, { signal: this.signal });
+          if (this.linkOf(bridge, from)?.person === asked.author) await guri.call(path, { to, place, text: answer.content.text, id: String(answer.id), sticker: answer.content.sticker && (await Bun.file(join(guri.images, answer.content.sticker)).bytes()).toBase64() }, { signal: this.signal });
         } catch (error) {
           const wait = waitOf(tries++, error);
           if (guri.stopped) return;

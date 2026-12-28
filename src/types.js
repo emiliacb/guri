@@ -27,7 +27,7 @@
  *   - `offer`: comes with a `text`. A task that a plugin or an agent offers there, and what a person answered: offers.js explains it.
  *   - `hears`: comes without a `text`. The name of a plugin that the person turned `on`, or not, to hear that channel.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
- *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes and the id of the message.
+ *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes, the place that it was written to if it says one, and the id of the message.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
  *   - `added`: comes with a `text` that is never saved. What guri says to the bot after it.
  *   - `began`: comes with the first `blocks` of a turn. When it began: the whole turn has the texts of then, or its provider would find other ones before what it said.
@@ -52,7 +52,7 @@
  * @property {import("./offers.js").Offer} [offer]
  * @property {string} [hears]
  * @property {boolean} [on]
- * @property {{ bridge: string, from: string, to: any, id?: string }} [via]
+ * @property {{ bridge: string, from: string, to: any, place?: string, id?: string }} [via]
  * @property {Block[]} [blocks]
  * @property {string} [added]
  * @property {number} [began]
