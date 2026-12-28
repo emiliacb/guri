@@ -77,7 +77,7 @@ export function readingPaths(guri) {
   }
   const attachmentOf = (message, who) => {
     const { id, channel, path, at, content: { attached } } = message;
-    return { id, channel, place: placeName(guri, path, personOf(who)), at, data: attached.data };
+    return { id, channel, place: placeName(guri, path, personOf(who)), at, asked: attached.asked, data: attached.data };
   };
   function oneAttached(id, who) {
     const [message] = Number.isSafeInteger(Number(id)) ? attachedTo(who, Number(id)) : [];

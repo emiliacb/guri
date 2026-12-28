@@ -5,6 +5,7 @@ import { Database } from "bun:sqlite";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { Locks } from "./locks.js";
+import { namesOf, textOfNow, withNamesOfNow } from "./former.js";
 import { sameIn } from "./places.js";
 import { CLOSED, WORDS, closed, hide, hideWords, placeOf, show, showWords } from "./sealed.js";
 import SCHEMA from "./schema.sql" with { type: "text" };
@@ -149,7 +150,8 @@ export class Db {
     const list = Object.freeze(this.sql("SELECT name, fullname, model, password, profile, color, picture, creator, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
       .map((row) => Object.freeze({ ...row, status: row.status ?? undefined, subscriptions: JSON.parse(row.subscriptions, (_, value) => Object.freeze(value)) })));
     const [first] = this.sql("SELECT name FROM agents WHERE password IS NOT NULL ORDER BY id LIMIT 1");
-    const all = { list, byName: new Map(list.map((agent) => [agent.name, agent])), owner: first?.name };
+    const people = this.sql(`SELECT id, name, (SELECT json_group_array(json_object('at', value ->> '$.at', 'was', value ->> '$.was.name')) FROM json_each(log) WHERE json_type(value, '$.was.name') IS NOT NULL) AS names FROM agents WHERE model IS NULL`);
+    const all = { list, byName: new Map(list.map((agent) => [agent.name, agent])), owner: first?.name, ...namesOf(people.map((one) => ({ ...one, names: JSON.parse(one.names) }))) };
     if (!this.db.inTransaction) this.kept = all; // or what a transaction that fails wrote would stay
     return all;
   }
@@ -159,6 +161,14 @@ export class Db {
   agent = (name) => this.everybody().byName.get(name);
   /** Whoever created this guri. */
   owner = () => this.everybody().owner;
+  /** What names a person outside the database, which another user name does not change, and nobody who gets their old one has. */
+  holderOf = (name) => this.everybody().holders.get(name) ?? name;
+  /** The user name of now of who that is. */
+  heldBy = (holder) => this.everybody().held.get(holder) ?? holder;
+  /** When somebody changed their user name last, or 0. */
+  renamedAt = () => Math.max(0, ...[...this.everybody().former.values()].flat().map(({ until }) => until));
+  /** The user name of now of who had one at some time. */
+  calledNow = (name, at) => this.everybody().former.get(name)?.find(({ until }) => until >= at)?.name ?? name;
 
   /**
    * @param {string} where a condition on messages, as m
@@ -170,8 +180,16 @@ export class Db {
   /** The same, one at a time, so they do not have to be all in memory. Nothing else can ask for the same ones until it ends. */
   *each(where, ...values) { for (const row of this.db.query(`${MESSAGES} WHERE ${where} ORDER BY m.id`).iterate(...values)) yield this.messageOf(row); }
 
-  /** A row as a message. In a sealed database, one whose key is not open, or that is not where it was sealed, has only what is in clear, and says that it is `closed`. */
-  messageOf({ id, channel, path, author, writer, person, content, log, read, at }) {
+  /** A row as a message, with the user names of now. In a sealed database, one whose key is not open, or that is not where it was sealed, has only what is in clear, and says that it is `closed`. */
+  messageOf(row) {
+    const message = this.savedOf(row);
+    if (!this.everybody().former.size) return message;
+    const { at, content, edited, said } = message;
+    return { ...message, content: withNamesOfNow(content, this.calledNow, at, edited?.at), ...(said && { said: textOfNow(said, this.calledNow, at) }) };
+  }
+
+  /** The same with what is saved, which is what a change of it starts from. */
+  savedOf({ id, channel, path, author, writer, person, content, log, read, at }) {
     const key = this.sealed && this.locks.open.get(this.locks.rootOf(path));
     const open = (stored, when) => {
       if (!this.sealed) return stored;
@@ -236,7 +254,8 @@ export class Db {
   writerOf = (author) => this.sql("SELECT id FROM agents WHERE name = ?", author)[0].id;
 
   /** Changes fields of the content of a message. */
-  amend({ id, channel, path, author, at, content }, by, fields) {
+  amend({ id }, by, fields) {
+    const { channel, path, author, at, content } = this.savedOf(this.sql(`${MESSAGES} WHERE m.id = ?`, id)[0]);
     if (!this.sealed) return this.change("messages", id, by, content, fields, () => this.sql("UPDATE messages SET content = jsonb_patch(content, jsonb(?)) WHERE id = ?", JSON.stringify(fields), id));
     if (content.closed) throw new Fatal("that message is closed", 423);
     const key = this.locks.keyOf(path);
@@ -247,7 +266,7 @@ export class Db {
 
   /** Changes fields of the content of a message, and nothing says what they were. The ones that are null go away. */
   alter(id, fields) {
-    const [message] = this.find("m.id = ?", id);
+    const message = this.savedOf(this.sql(`${MESSAGES} WHERE m.id = ?`, id)[0]);
     if (message.content.closed) throw new Fatal("that message is closed", 423); // what is sealed in it would be lost
     this.save({ ...message, content: patched(message.content, fields) });
   }
@@ -278,7 +297,7 @@ export class Db {
   /** @returns {{ author: string, at: number, text: string }[]} the texts that a message had, oldest first, and the one of now */
   versions({ id, author, at, content }) {
     const changes = this.logOf("messages", id).filter(({ was }) => "text" in was);
-    return [{ author, at }, ...changes.map((one) => ({ author: one.by, at: one.at }))].map((one, i) => ({ ...one, text: changes[i]?.was.text ?? content.text }));
+    return [{ author, at }, ...changes.map((one) => ({ author: one.by, at: one.at }))].map((one, i) => ({ ...one, text: changes[i] ? textOfNow(changes[i].was.text, this.calledNow, one.at) : content.text }));
   }
 
   /**

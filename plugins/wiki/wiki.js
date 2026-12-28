@@ -116,18 +116,18 @@ export async function search({ q, from = [], has = [], since, until }, who) {
   }).sort((a, b) => words.length && hasAll(words, b.title) - hasAll(words, a.title));
 }
 
-/** What is kept of each person: the pages that they opened, the last one first, and the mode in which they open them: {"emilia": {"opened": [51, 40], "mode": "source"}}. */
-function keptOf({ dir, person }, change) {
+/** What is kept of each person, by their holder: the pages that they opened, the last one first, and the mode in which they open them: {"emilia": {"opened": [51, 40], "mode": "source"}}. */
+function keptOf({ dir, holder }, change) {
   const path = join(dir, "wiki.json");
   const all = readJson(path);
-  const { opened = [], mode } = all[person] ?? {};
-  if (change) writeFileSync(path, JSON.stringify({ ...all, [person]: { opened, mode, ...change } }));
+  const { opened = [], mode } = all[holder] ?? {};
+  if (change) writeFileSync(path, JSON.stringify({ ...all, [holder]: { opened, mode, ...change } }));
   return { opened, mode: mode ?? FIRST_MODE };
 }
 
 /** wiki/reset: the person who stays keeps the mode in which they open the pages. */
 export function reset({ owner }, { dir }) {
-  const { mode } = keptOf({ dir, person: owner });
+  const { mode } = keptOf({ dir, holder: owner });
   writeFileSync(join(dir, "wiki.json"), JSON.stringify({ [owner]: { mode } }));
 }
 

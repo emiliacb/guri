@@ -146,7 +146,7 @@ test("a text is written in its place, and what is wrong is said there", async ()
 
 test("a password has to be written twice, and what the gateway says does not close the dialog", async () => {
   await go("Profile");
-  await click("#page .setting button", "Change");
+  await click("#page section + section .setting button", "Change");
   const fill = async (...texts) => {
     for (const [i, text] of texts.entries()) {
       await value(`document.querySelectorAll(".dialog input")[${i}].select()`);
@@ -171,7 +171,7 @@ test("what is written while a form waits is not lost", async () => {
   guri.sessions.verify = () => new Promise((_, fail) => { answer = () => fail(new Error("that is not it")); });
   try {
     await go("Profile");
-    await click("#page .setting button", "Change");
+    await click("#page section + section .setting button", "Change");
     for (const [i, text] of ["not mine", "a new password", "a new password"].entries()) {
       await value(`document.querySelectorAll(".dialog input")[${i}].focus()`);
       await type(text);

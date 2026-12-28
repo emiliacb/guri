@@ -94,7 +94,7 @@ function profile(guri, { person }) {
   const choices = withNow(colorChoices, value).map((one) => ({ ...one, color: one.value }));
   return [
     { options: [
-      text("profile.name", "User name", "What others write to mention you. It cannot be changed yet", { value: userName(person) }),
+      action("profile.name", "User name", `You are ${userName(person)}, which is what others write to mention you`, { label: "Change", fields: [{ name: "name", title: "Your new user name", help: "Lowercase letters, numbers, - and _", type: "write" }], confirm: "What you wrote, your mentions and your settings go with you. Who takes the name that you leave gets nothing of yours. guri opens again to do it, which takes a moment", change: change("PUT /username") }),
       write("profile.fullname", "Full name", "What others see as your name. Without one they see your user name", { kind: "line", value: fullname ?? "", change: mine("fullname") }),
       color("profile.color", "Color", colorHelp(Boolean(picture)), { value, choices, who: person, change: mine("color") }),
       write("profile.about", "About you", "People see it in your profile, and agents read it to know who they talk to and what you can be asked for", { kind: "long", value: about ?? "", change: mine("profile") }),

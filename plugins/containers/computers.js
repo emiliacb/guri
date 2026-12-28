@@ -20,6 +20,7 @@ const AWAY_MS = 180_000; // that an agent waits for a computer that is away
 const STOP_MS = 10_000; // for a job to end when it is told to
 const PROGRAM = ["command", "env", "input", "seconds", "maxChars", "home", "under"];
 
+/** `person` is the holder of who added it, which another user name does not change. */
 /** @typedef {{ id: string, name: string, person: string, hash: string, joined: number, at: number, machines?: any[], nono?: string[], made?: Record<string, number> }} Computer `at` is when it was last here, `machines` the containers that it had then, and `nono` the ones where nono worked */
 /** @typedef {{ id: string, isTurn: boolean, sent?: string, order: any, n: number, patience: number, heard?: (line: string) => void, end: (ran: any) => void, fail: (error: Error) => void, late?: any }} Job `sent` is to which opening of the computer it was sent, and `n` the last thing that it said */
 
@@ -45,7 +46,7 @@ function linkOf(id) {
 /** Changes what is saved of a computer. */
 const update = (dir, id, changes) => save(dir, { computers: memoryOf(dir).computers.map((one) => one.id === id ? { ...one, ...changes } : one) });
 
-const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["at", "removed"].every((field) => ["undefined", "number"].includes(typeof one[field])) && ["undefined", "string"].includes(typeof one.text);
+const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["at", "removed"].every((field) => ["undefined", "number"].includes(typeof one[field])) && ["undefined", "string"].includes(typeof one.text) && [undefined, one.person].includes(one.holder);
 
 /** How loaded a computer says it is, with only what is a load. */
 function loadSaid({ cpu, memory, disk } = {}) {
@@ -95,7 +96,7 @@ async function changed({ call }) {
 const joinWith = (url) => `guri join ${url ?? "<the address of this gateway>"}`;
 
 /** POST /computers/codes */
-export function addCode(_, { dir, person, url }) {
+export function addCode(_, { dir, holder: person, url }) {
   for (const [code, one] of codes) if ((one.dir === dir && one.person === person) || one.until < Date.now()) codes.delete(code);
   const letters = [...crypto.getRandomValues(new Uint8Array(10))].map((byte) => LETTERS[byte % LETTERS.length]).join("");
   const code = `${letters.slice(0, 5)}-${letters.slice(5)}`;
@@ -105,8 +106,8 @@ export function addCode(_, { dir, person, url }) {
 }
 
 /** Whether a person can have a computer: they have access, no agent runs for a guest, and it was not given again after `time`: what an older one let them have is over. */
-async function hasSince({ call }, name, time) {
-  const { access, role, since } = await call("person/access", { name });
+async function hasSince({ call }, holder, time) {
+  const { access, role, since } = await call("person/access", { holder });
   return access && role !== "guest" && since <= time;
 }
 
@@ -139,7 +140,7 @@ function disconnect(dir, gone) {
 
 /** DELETE /computers/:computer. The owner can take away the one of anybody. */
 export async function remove({ computer: id }, who) {
-  const found = memoryOf(who.dir).computers.find((one) => one.id === id && (one.person === who.person || who.person === who.owner));
+  const found = memoryOf(who.dir).computers.find((one) => one.id === id && (one.person === who.holder || who.person === who.owner));
   if (!found) throw new Fatal("you do not have that computer", 404);
   disconnect(who.dir, [found]);
   await changed(who);
@@ -147,10 +148,10 @@ export async function remove({ computer: id }, who) {
 }
 
 /** person/removed */
-export async function personRemoved({ name }, who) {
-  await who.call("person/removed", { name });
-  for (const [code, one] of codes) if (one.dir === who.dir && one.person === name) codes.delete(code);
-  const gone = memoryOf(who.dir).computers.filter((one) => one.person === name);
+export async function personRemoved({ holder }, who) {
+  await who.call("person/removed", { holder });
+  for (const [code, one] of codes) if (one.dir === who.dir && one.person === holder) codes.delete(code);
+  const gone = memoryOf(who.dir).computers.filter((one) => one.person === holder);
   if (!gone.length) return;
   disconnect(who.dir, gone);
   await changed(who);
@@ -295,9 +296,9 @@ export async function results({ token, events, machines, load }, who) {
 // ─── The host ────────────────────────────────────────────────────────────────────────────────────
 
 /** The computer that has the files of an agent, or for a new one the first that is connected. */
-function choose({ dir, starter, person }, key) {
+function choose({ dir, holder }, key) {
   const { computers, places } = memoryOf(dir);
-  const mine = computers.filter((one) => one.person === (starter ?? person));
+  const mine = computers.filter((one) => one.person === holder);
   return mine.find(({ id }) => id === places[key]) ?? mine.find(({ id }) => links.get(id)?.send) ?? mine[0];
 }
 
@@ -330,8 +331,8 @@ async function giveTo(who, isTurn, program, { patience, heard }) {
   const link = await reach(who);
   const { promise, resolve, reject } = Promise.withResolvers();
   const id = crypto.randomUUID();
-  const { bot, channel, starter, person, removed } = who;
-  const order = { job: id, isTurn, program, bot, channel, person: starter ?? person, removed };
+  const { bot, channel, holder, removed } = who;
+  const order = { job: id, isTurn, program, bot, channel, person: holder, removed };
   const job = { id, isTurn, order, n: 0, patience, heard, end: resolve, fail: reject };
   const stop = () => {
     link.stops.add(id);

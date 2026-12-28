@@ -57,7 +57,7 @@ export const writeConfig = (path, config, before) => writeWhole(path, `${JSON.st
  * @param {import("./guri.js").Guri} guri
  * @param {(config: Record<string, any>) => void} change gets what the file says, without what guri adds to it, and changes it
  */
-function changeConfig(guri, change) {
+export function changeConfig(guri, change) {
   const path = join(guri.dir, "config.json");
   const text = readFileSync(path, "utf8");
   let config;

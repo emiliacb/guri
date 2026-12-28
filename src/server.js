@@ -98,7 +98,7 @@ export function createScreens(guri) {
     const body = new ReadableStream({
       start(controller) {
         stream.controller = controller;
-        send(stream, "hello", { person, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), now: Date.now(), other: other || undefined, name: guri.config.server?.name });
+        send(stream, "hello", { person, holder: guri.holderOf(person), names: guri.renamedAt() || undefined, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), now: Date.now(), other: other || undefined, name: guri.config.server?.name });
         flush([stream], missed);
         send(stream, "ready", {});
         streams.add(stream);
