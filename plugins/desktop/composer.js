@@ -58,7 +58,7 @@ export function composerTree(app, { computer, written, words, waiting, far, hint
   const input = { t: "field", key: "draft", away, long: true, wide: true, minh: tall ? 46 : 22.5, maxh: 304 /* as HIGHEST in ui.rs */, size: 15, color: "text", label: "Message", submit: ["send"], hint: hint ?? `Message ${name}` };
   const send = row({ key: "send", w: 32, h: 32, radius: INSIDE, center: true, sinks: !off, role: "button", label, ...(stops && waiting.length > 0 && { help: "Send now", helpkeys: ["Esc"] }), fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },
     icon(stops ? "stop" : "arrow-up", { size: 17, color: off ? "quiet" : stops ? "back" : "on" }));
-  return col({ wide: true, middle: true, px: 20, pb: 12, drop: ["attach"] },
+  return col({ key: "below", wide: true, middle: true, px: 20, pb: 12, drop: ["attach"] },
     far && row({ pin: [-42, null, null, null], wide: true, center: true }, button("Latest messages", ["end"], "", { radius: 16, round: true })),
     // With a key each one stays the same when something comes before it, or the field would lose the keys.
     col({ key: "composer", maxw: wide, wide: true },

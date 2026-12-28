@@ -371,6 +371,12 @@ impl Places {
         }
         self.groups = groups;
         self.lay(now, None);
+        if now {
+            let carries = self.hand.is_some() || self.held.is_some();
+            for side in &mut self.sides {
+                side.shade.put(f32::from(u8::from(carries)));
+            }
+        }
         if let Some(id) = self.reveals.take_if(|_| self.hand.is_none()) {
             self.reveal(&id, now);
         }

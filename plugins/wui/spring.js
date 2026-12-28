@@ -4,6 +4,19 @@ export const THROWN = { response: 0.4, damping: 0.86 };
 /** How long what folds takes to close and to open, in milliseconds. */
 export const FOLD = { close: 120, open: 160 };
 
+/** --ease-out of the page, cubic-bezier(0.23, 1, 0.32, 1): how much is gone at a part of its time, and how fast it goes then. */
+function easeOut(time) {
+  let [low, high] = [0, 1];
+  for (let i = 0; i < 24; i++) {
+    const at = (low + high) / 2;
+    const rest = 1 - at;
+    if (3 * rest * at * (0.23 * rest + 0.32 * at) + at ** 3 < time) low = at;
+    else high = at;
+  }
+  const left = 1 - low;
+  return { gone: 1 - left ** 3, speed: 3 * left * left / (3 * (0.23 * left * left + 0.18 * left * low + 0.68 * low * low)) };
+}
+
 export class Spring {
   /** @param {number} [least] what is too little to be seen */
   constructor(x = 0, least = 0.1) { Object.assign(this, { x, to: x, speed: 0, least, ...MOVE }); }
@@ -34,11 +47,12 @@ export class Spring {
     }
     if (this.eased) {
       const { from, seconds: all } = this.eased;
-      const left = 1 - Math.min(1, (this.eased.at += seconds) / all);
-      this.x = this.to + (from - this.to) * left ** 4; // as --ease-out of the page
-      this.speed = (this.to - from) * 4 * left ** 3 / all;
-      if (!left) this.rest();
-      return true;
+      const time = Math.min(1, (this.eased.at += seconds) / all);
+      const { gone, speed } = easeOut(time);
+      this.x = from + (this.to - from) * gone;
+      this.speed = (this.to - from) * speed / all;
+      if (time === 1) this.rest();
+      return time < 1;
     }
     const pace = 2 * Math.PI / this.response;
     const { speed, damping } = this;

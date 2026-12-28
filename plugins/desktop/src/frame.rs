@@ -100,6 +100,7 @@ impl Places {
     /// One frame. Says whether the window has to be drawn again, because what there is in it changed and not only where it is.
     pub fn frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
         if self.last == Some(clock) {
+            tx.wake_after(std::time::Duration::ZERO);
             return false;
         }
         let dt = self.last.map_or(0.0, |last| (clock - last).min(0.05)) as f32;

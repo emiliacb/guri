@@ -36,9 +36,9 @@ const MOVES = {
   "what is inside a channel opens": [[go("#ideas"), mouse(LEFT, "terminal", "move")], 150, click("#left .turn")],
   "an agent asks": [[go("#ideas")], 200, click("#right .job", "prices page")],
   "the sidebar beside the conversation goes": [[go("#ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
-  "the sidebar beside the conversation comes": [[go("#ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
+  "the sidebar beside the conversation comes": [[go("#ideas"), click('#header button[aria-label$="right sidebar"]')], 200, click('#header button[aria-label$="right sidebar"]')],
   "the filters open": [[view("Board")], 200, click(".filter-button")],
-  "the filters close": [[view("Board")], 200, click(".filter-button")],
+  "the filters close": [[view("Board"), click(".filter-button")], 200, click(".filter-button")],
   "a button goes down": [[section("Profile")], 160, mouse("#page .page button", "Change", "move", "down")],
   "a button comes up": [[section("Profile"), mouse("#page .page button", "Change", "move", "down")], 200, mouse("#page .page button", "Change", "up")],
 };
