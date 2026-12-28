@@ -97,14 +97,25 @@ async function rowsFor(who, goesOut) {
 /** GET /files/tree, for the sidebars. */
 export const tree = async (_, who) => ({ rows: await rowsFor(who, await hasLinks(who)) });
 
+/** The page has no room for a tree, so each folder is a group with its whole path. */
+const groupsOf = (rows, above = []) => {
+  const [folders, files] = [rows.filter(({ inside }) => inside), rows.filter(({ inside }) => !inside)];
+  const status = above.join(" / ") || undefined;
+  const isEmpty = status && !rows.length;
+  return [
+    ...(isEmpty ? [{ id: `empty ${status}`, title: "Nothing here yet", status }] : files.map((one) => ({ ...one, status }))),
+    ...folders.flatMap(({ title, inside }) => groupsOf(inside, [...above, title])),
+  ];
+};
+
 /** GET /files, the view. */
 export async function list(_, who) {
   const goesOut = await hasLinks(who);
-  const rows = await rowsFor(who, goesOut);
+  const rows = groupsOf(await rowsFor(who, goesOut));
   return { rows: [
-    ...(rows.length ? rows : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer: \"share the report with me\"" }]),
-    { id: "new", title: "New folder", actions: [{ title: "make a folder", path: "POST /files/folders", fields: [{ name: "name", title: "Folder" }] }] },
-    { id: "who", title: goesOut ? "Only you see them here. A link lasts 1 hour, and opens for anyone who has it" : "Only you can open them" },
+    ...(rows.length ? [] : [{ id: "none", title: "Nothing is shared yet", text: "Ask an agent to share a file of its computer: \"share the report with me\"" }]),
+    { id: "new", title: "New folder", text: goesOut ? "Only you see what is here. A link lasts 1 hour, and opens for anyone who has it" : "Only you can open what is here", actions: [{ title: "make a folder", path: "POST /files/folders", fields: [{ name: "name", title: "Folder" }] }] },
+    ...rows,
   ] };
 }
 
