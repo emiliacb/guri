@@ -10,13 +10,18 @@ function wordsNode(app, { items, chosen }) {
 
 const MARKS = { failed: "bad", starting: "accent", waking: "accent" };
 
+/** One of what is chosen over the field, which says what it has now. */
+const chooser = ({ value, mark, color = "text", weight = 500, opens = true, ...props }) => row({ h: 24, gap: 4, px: 8, radius: CORNER.small, hover: "hover", sinks: true, role: "button", ...props },
+  mark, text(value, { size: 13, weight, color, cut: true, shrink: true }), opens && arrow(false, { size: 13 }));
+
 /** The button of the computer, apart from the rest because its words count the seconds while one starts. */
 export function machineTree(app) {
   const computer = app.computer();
   if (!computer) return undefined;
-  const said = [computer.where, ...computer.lines].filter(Boolean);
-  const button = iconButton("computer", said.join(". "), ["host"], { key: "host", help: said.join("\n"), w: 24, h: 24, ...(computer.host?.missing && { color: "bad" }) });
-  return computer.mark ? { ...button, in: [...button.in, dot(MARKS[computer.mark] ?? "quiet", { pin: [3, 3, null, null], w: 6, h: 6, radius: 3 })] } : button;
+  const { host, value, says, mark } = computer;
+  const color = host?.missing && "bad";
+  return chooser({ key: "host", label: says.join(". "), help: says.join("\n"), do: ["host"], value, opens: Boolean(host), ...(color && { color }),
+    mark: [icon("computer", { size: 14, ...(color && { color }) }), mark && dot(MARKS[mark] ?? "quiet", { pin: [4, null, null, 18], w: 6, h: 6, radius: 3 })] });
 }
 
 /**
@@ -39,9 +44,10 @@ export function composerTree(app, { written, words, waiting, far, hint, quoted, 
     far && row({ pin: [-42, null, null, null], wide: true, center: true }, button("Latest messages", ["end"], "", { radius: 16, round: true })),
     col({ maxw: wide, wide: true },
       over && col({ wide: true, pb: 6 }, over),
-      col({ h: 24, wide: true },
+      // What is chosen for the next message has a box of its own that goes behind the field, so the field keeps its corners.
+      col({ h: 32, wide: true }, col({ pin: [0, 0, -14, 0], radius: [CORNER.large, CORNER.large, 0, 0], border: "line", fill: "side" }),
         // The name and the + begin to be seen in the same line, 16 from the border of the field.
-        row({ pin: [0, 8, null, 8], h: 24, gap: 4 }, row({ key: "place", h: 24, gap: 4, radius: CORNER.small, px: 8, hover: "hover", role: "button", label: "Go to another place, or create one", do: ["seek", undefined, "place"] }, text(name || "#", { size: 13, ...(name ? { weight: 500 } : { color: "quiet" }) }), arrow(false, { size: 13 })),
+        row({ pin: [1, 8, null, 8], h: 31, gap: 2 }, chooser({ key: "place", label: "Go to another place, or create one", do: ["seek", undefined, "place"], shrink: true, value: name || "#", ...(!name && { color: "quiet", weight: 400 }) }),
           app.computer() && part("machines"),
           col({ grow: 1, basis: 0 }),
           waits && text("Waits until the work ends", { size: 12, color: "quiet" }),
