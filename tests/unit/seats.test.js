@@ -3,7 +3,7 @@ import { startWork } from "../../src/gateway.js";
 import { queueText } from "../../src/machines.js";
 import { seenBy } from "../../src/rows.js";
 import { when } from "../../src/thread.js";
-import { addPlugin, close, createData, createGuri, provider, settle, until } from "../setup.js";
+import { addPlugin, close, createData, createGuri, provider, rest, settle, until } from "../setup.js";
 
 /** Opens a chat for each one, whose answers only come when the test says. */
 function crowd(guri, count, host) {
@@ -108,7 +108,7 @@ test("with few starts of machines left, what would wake a machine and no person 
   const set = async (room) => {
     Object.assign(globalThis, { roomForTests: room, machinesForTests: machines });
     await guri.call("agent/machines/refresh");
-    await Bun.sleep(20);
+    await rest(guri);
   };
   const later = Date.now() + 60_000;
   await set({ starts: 0, again: later, next: later });
@@ -151,7 +151,7 @@ test("a chat that is done while it waits in the middle of a tool has the result 
 });
 
 test("the first turns wait until the hosts say their room, and one that fails or does not answer stops nobody", async () => {
-  for (const [room, held] of [[async () => ({ starts: 0, again: Date.now() + 60_000 }), 0], [() => { throw new Error("no room"); }, 1], [() => new Promise(() => {}), 1]]) {
+  for (const [room, asks, most] of [[async () => ({ starts: 0, again: Date.now() + 60_000 }), 0], [() => { throw new Error("no room"); }, 1], [() => new Promise(() => {}), 1, 100]]) {
     const dir = createData();
     Object.assign(globalThis, { roomForTests: room, machinesForTests: [] });
     addPlugin(dir, "small", "export const run = () => ({ output: '' }); export const place = () => ({ text: 'far' }); export const room = () => globalThis.roomForTests(); export const list = () => globalThis.machinesForTests;", {
@@ -162,9 +162,9 @@ test("the first turns wait until the hosts say their room, and one that fails or
     const channel = guri.channelId("one");
     globalThis.machinesForTests.push({ bot: "guri", channel, person: "emilia", state: "asleep" });
     guri.dispatch({ channel, author: "emilia", content: { text: "@guri every day", asked, host: "small" } });
-    await startWork(guri, 100);
-    await Bun.sleep(20);
-    expect(provider.requests).toHaveLength(held);
+    await startWork(guri, most);
+    await rest(guri);
+    expect(provider.requests).toHaveLength(asks);
     await guri.stop();
     close(guri);
   }
