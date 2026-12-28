@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
-import { ESCAPE, createTerminal } from "../terminal.js";
+import { ESCAPE, createTerminal, inkOf } from "../terminal.js";
 
 const LONG = "a-name-that-is-as-long-as-the-longest-one-that-somebody-writes-x";
 const guri = createGateway();
@@ -142,7 +142,7 @@ test("in the terminal too", async () => {
   await terminal.sees("Choose a place ▾");
   await terminal.press("from the terminal\r");
   await terminal.sees("A channel is missing");
-  expect([...terminal.rows.values()].some((row) => row.includes("\x1b[4;31m"))).toBe(true);
+  expect([...terminal.rows.values()].some((row) => row.includes(`\x1b[4;${inkOf("bad")}m`))).toBe(true);
   await terminal.press(ESCAPE);
   await until(() => !terminal.shown().includes("A channel is missing"));
   await terminal.press("\r", "sales", "\r");

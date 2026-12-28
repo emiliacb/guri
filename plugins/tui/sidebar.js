@@ -1,5 +1,6 @@
 /** How the sidebars are drawn. What there is in them, and what the keys and the mouse do, is in createSidebars(). */
 import { arrowOf, lasted } from "guri/ui";
+import { codeOf } from "./colors.js";
 import { rowOf, textOf, under } from "./hits.js";
 import { lineRow } from "./line.js";
 import { paint, wrap } from "./markdown.js";
@@ -20,7 +21,8 @@ function painted(style, text, color) {
 /** The agent of a chat: its letter over its color. */
 export function face(name, color) {
   const text = ` ${name.slice(0, 1).toUpperCase()} `;
-  return color ? `${Bun.color(color, "ansi-16m").replace("[38;", "[48;")}\x1b[97m${text}\x1b[0m` : paint(7, text);
+  const back = codeOf(color, true);
+  return back ? paint(`${back};97`, text) : paint(7, text);
 }
 
 /** One row of the list, with its marks at the end, which do something of their own. */
@@ -49,16 +51,16 @@ function itemRow(row, { chosen, current, held, dragged, over, onSettings }, widt
 }
 
 /** A chat: its name, which is not the one of its agent, and below what it needs or does. One that works has its clock and what stops it. */
-function jobRows({ title, text, fresh, live, agent, progress, color }, { chosen, current, now }, width, on) {
+function jobRows({ title, text, fresh, news, live, agent, progress, color }, { chosen, current, now }, width, on) {
   const style = chosen ? 7 : current ? 1 : fresh ? 39 : 90;
-  const marks = [...(live ? [{ text: lasted(now - progress.since) }, { text: STOP, run: on.stop }] : []), ...(fresh ? [{ text: NEWS }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
+  const marks = [...(live ? [{ text: lasted(now - progress.since) }, { text: STOP, run: on.stop }] : []), ...(fresh ? [{ text: NEWS, look: news && !chosen ? 35 : style }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
   const does = { run: on.open, menu: on.menu, drag: on.drag };
   const words = clean(text).replace(/\n/g, " ");
   const [first = "", ...rest] = fresh ? wrap(words, width - 6) : [words];
   const said = [first, ...(rest.length ? [rest.join(" ")] : [])]; // what it asks has two lines
   return [
-    rowOf({ text: face(agent ?? "#", color), ...does }, { text: paint(style, fit(` ${clean(title)}`, Math.max(1, width - 5 - size))), ...does }, ...marks.map(({ text: mark, run }) => ({ text: paint(style, ` ${mark}`), ...does, ...(run && { run }) })), { text: paint(style, " "), ...does }),
+    rowOf({ text: face(agent ?? "#", color), ...does }, { text: paint(style, fit(` ${clean(title)}`, Math.max(1, width - 5 - size))), ...does }, ...marks.map(({ text: mark, run, look = style }) => ({ text: paint(look, ` ${mark}`), ...does, ...(run && { run }) })), { text: paint(style, " "), ...does }),
     ...said.map((line) => rowOf({ text: paint(chosen ? 7 : 90, fit(`    ${line}`, width - 1)), ...does })),
   ];
 }

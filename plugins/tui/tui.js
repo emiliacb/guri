@@ -2,11 +2,12 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, createNavigation, createRetitle, linkText, stepped, widthsOf, withoutSpaces } from "guri/ui";
+import { MODES, colorsIn, createNavigation, createRetitle, linkText, stepped, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { dataRows, moveField, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, followPage, panelRows, roomOf, toggleTitles } from "./center.js";
 import { copy } from "./clipboard.js";
+import { wear } from "./colors.js";
 import { COLUMN, columnRows, hasRoom } from "./column.js";
 import { createDrag } from "./drag.js";
 import { accountRows, drawerRows, inputRows, pieceRows, questionRows, tellingRows } from "./drawer.js";
@@ -262,6 +263,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   }
 
   function draw() {
+    if (app.me().name) wear(colorsIn(app));
     if (writesPage()) followPage(center.shown(), editor, editing);
     app.look(isFocused() && !center.covers());
     if (selection.isDragged()) return show();

@@ -3,24 +3,28 @@
  * that is chosen. It draws each option by its type and never knows what it is for. What is being written lives only here, and not in `state`,
  * because it can be a password.
  */
-import { colorOf, createPanel, placeIn, when } from "guri/ui";
+import { DEPTHS, colorOf, createPanel, isPalette, paletteOf, placeIn, tryColors, when } from "guri/ui";
+import { codeOf } from "./colors.js";
 import { rowOf, textOf, under } from "./hits.js";
 import { areaRows, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { paint, wrap } from "./markdown.js";
-import { cellOf, pressShade, shadeRows } from "./shades.js";
+import { cellOf, colorAt, pressShade, shadeRows } from "./shades.js";
+import { tint } from "./text.js";
 
 const NARROW = 64; // columns below which there is one thing at a time
 const SECTIONS = 20; // columns
 const MAX_WIDTH = 84; // of the options, so a value is not far from its title
 const AREA = 12; // rows of a long text
 const BAR = 10; // columns
+const CHOICE = 28; // of the name of some colors, before their picture
 
 const clean = (text) => Bun.stripANSI(String(text ?? "")).replace(/\t/g, "  ").replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, "");
 const oneLine = (text) => clean(text).replace(/\s*\n\s*/g, " ");
-const tint = (color, text) => {
-  const code = color && Bun.color(color, "ansi-16m");
-  return code ? `${code}${text}\x1b[39m` : text;
-};
+/** The depths of three colors, from behind to in front, with their accent. Nobody knows what a terminal has behind, so they are the ones of the night, where they are told apart. */
+function lookOf(colors) {
+  const { dark } = paletteOf(colors);
+  return Array.from({ length: DEPTHS }, (_, i) => paint(codeOf(dark[`s${i + 1}`], true) ?? 0, " ")).join("") + tint(dark.wait, "●");
+}
 
 /**
  * @param {object} options
@@ -94,7 +98,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     redraw();
   });
 
-  /** Sends a change. With an error, what was asked for is `back` to write it again. */
+  /** Sends a change, and says whether it was done. With an error, what was asked for is `back` to write it again. */
   async function send(option, change, given, back) {
     const leaving = new AbortController();
     const waiting = { type: "answer", waiting: true, text: "…", leaving };
@@ -116,6 +120,8 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
       dialog = undefined;
       if (shown) copy(shown);
       if (text && (shown || ["action", "secret", "keys"].includes(option.type))) ask({ type: "answer", text, shown });
+      redraw();
+      return true;
     } catch ({ message, account }) {
       if (dialog === mine && account?.locked) unlock(message, () => send(option, change, given, back));
       else if (dialog === mine) ask(back ? { ...back, problem: message } : { type: "answer", text: message, failed: true });
@@ -149,6 +155,29 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     step(0, []);
   }
 
+  /** One of the ones to choose, or one of the three colors by itself. All of the screen has the ones that the arrows go to, until they are saved or left. */
+  function chooseColors(option) {
+    const { title, value, choices, own } = option;
+    const leaves = () => tryColors(app);
+    async function save(given) {
+      tryColors(app, given);
+      if (!await send(option, option.change, given)) leaves();
+    }
+    function shade(name, title, cell) {
+      function move(next) {
+        tryColors(app, { [name]: colorAt(next) });
+        shade(name, title, next);
+      }
+      ask({ type: "shade", title, cell, move, leaves, done: (color) => save({ [name]: color }) });
+    }
+    const all = [
+      ...choices.map((one) => ({ ...one, end: lookOf(one.value), run: () => save(one.value) })),
+      ...own.parts.map(({ name, title: said }) => ({ title: `${own.title}: ${said}`, end: tint(value[name], "●"), run: () => shade(name, said, cellOf(value[name])) })),
+    ];
+    const at = choices.findIndex((one) => isPalette(one.value, value));
+    ask({ type: "choose", title, now: choices[at]?.value, at: at < 0 ? choices.length : at, choices: all, leaves, sees: (one) => tryColors(app, one.value) });
+  }
+
   /** What Enter does with an option. */
   function use(option) {
     const { type, title, help, value, change, choices, remove } = option;
@@ -159,7 +188,8 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
       const long = option.kind === "long";
       const edit = (line) => ({ type: "form", title, help, long, hint: option.kind === "number" ? `From ${option.min} to ${option.max}` : "", line, done: (text) => save(text, edit({ text, at: text.length })) });
       ask(edit({ ...lineOf(clean(value)), ...(long && { selected: false }) }));
-    } else if (type === "choice" || type === "color") {
+    } else if (type === "palette") chooseColors(option);
+    else if (type === "choice" || type === "color") {
       const shade = (cell) => ask({ type: "shade", title, who: option.who, cell, move: shade, done: (color) => save(color) });
       const other = type === "color" ? [{ title: "Another one", run: () => shade(cellOf(value ?? colorOf(app, option.who))) }] : [];
       ask({ type: "choose", title, text: help, now: value, at: Math.max(0, choices.findIndex((one) => one.value === value)), choices: [...choices.map((one) => ({ ...one, run: () => save(one.value) })), ...other] });
@@ -194,6 +224,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
   function leave() {
     if (dialog) {
       dialog.leaving?.abort();
+      dialog.leaves?.();
       dialog = undefined;
     } else if (state.settings.inside.length) choose(state.settings.inside.pop(), 0);
     else if (state.settings.focus === "options" && look().above) {
@@ -215,7 +246,10 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     if (type === "answer") {
       if (key === "enter") leave();
     } else if (type === "choose") {
-      if (step) dialog.at = (at + step + choices.length) % choices.length;
+      if (step) {
+        dialog.at = (at + step + choices.length) % choices.length;
+        dialog.sees?.(choices[dialog.at]);
+      }
       else if (key === "enter") choices[at].run();
       else if (key === "left") leave();
     } else if (key === "enter") dialog.done(line.text);
@@ -263,6 +297,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     press("enter");
   }
   function clickSection(name, fromMenu = false) {
+    dialog?.leaves?.();
     dialog = undefined;
     state.notice = "";
     Object.assign(state.settings, { section: name, fromMenu, focus: "options", inside: [], key: undefined, index: 0 });
@@ -271,7 +306,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
   // How it looks
 
   /** What an option has, in a few words. */
-  function valueOf({ type, value, now, kind, choices, label, danger, to, pair, who }) {
+  function valueOf({ type, value, now, kind, choices, own, label, danger, to, pair, who }) {
     if (type === "switch") return `${now !== undefined ? paint(33, value ? "◐ not on yet" : "◐ not off yet") : value ? paint(32, "● on") : paint(90, "○ off")}${to ? " ›" : ""}`;
     if (type === "secret") return value ? paint(32, "● set") : paint(90, "○ not set");
     if (type === "picture") return value ? "its own" : "the little animal";
@@ -281,6 +316,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
       const found = choices.find((one) => one.value === value);
       return found ? `${who ? `${tint(value, `@${who}  ●`)} ` : ""}${oneLine(found.title)}` : paint(90, "none");
     }
+    if (type === "palette") return own.isChosen ? own.title : choices.find((one) => isPalette(one.value, value)).title;
     if (type === "text" && to) return `${oneLine(value)} ${paint(36, `[${label ?? "Change"}]`)}`.trim();
     return oneLine(value) || (kind === "long" ? paint(90, "nothing yet") : "");
   }
@@ -339,8 +375,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
       const size = Math.max(1, height - above.length - wrong.length);
       const first = Math.max(0, Math.min(at - Math.floor(size / 2), choices.length - size));
       const list = choices.slice(first, first + size).map((one, i) => {
-        const row = fit(`${now !== undefined && one.value === now ? "✓" : " "} ${oneLine(one.title)}`, room);
-        return rowOf({ text: first + i === at ? paint(7, ` ${row} `) : ` ${one.danger ? paint(31, row) : tint(one.color, row)}`, run: one.run });
+        const row = fit(`${now !== undefined && one.value === now ? "✓" : " "} ${oneLine(one.title)}`, one.end ? CHOICE : room);
+        const end = one.end ? ` ${one.end}` : "";
+        return rowOf({ text: first + i === at ? paint(7, ` ${row} `) + end : ` ${one.danger ? paint(31, row) : tint(one.color, row)} ${end}`, run: one.run });
       });
       return [...above, ...list, ...wrong];
     }
@@ -365,7 +402,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     if (type === "picture" && !row.option.change) return "↑ ↓ move · Escape goes back";
     if (to && type !== "switch") return "Enter goes to its setting · ↑ ↓ move · Escape goes back";
     if (row.option?.opens) return "Enter opens its options · ↑ ↓ move · Escape goes back";
-    const does = { text: "reads it whole", write: "changes it", choice: "chooses", color: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", picture: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
+    const does = { text: "reads it whole", write: "changes it", choice: "chooses", color: "chooses", palette: "chooses", switch: value ? "turns it off" : "turns it on", secret: "changes it", picture: "changes it", keys: "waits for a new one", action: "does it" }[type] ?? "opens";
     return `Enter ${does}${row.option?.copy ? " · Tab copies the command" : ""}${to ? " · Right opens its options" : ""} · ↑ ↓ move · Escape goes back`;
   }
 
@@ -445,7 +482,10 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     isOpen: () => Boolean(state.settings),
     /** @returns {boolean} false while something is being written there, unless it closes `anyway` */
     close(anyway) {
-      if (anyway) dialog = undefined;
+      if (anyway) {
+        dialog?.leaves?.();
+        dialog = undefined;
+      }
       if (!dialog) state.settings = undefined;
       return !dialog;
     },
