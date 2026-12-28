@@ -118,6 +118,24 @@ export function questionRows({ text, why, many, failed, step, choices, chosen },
 }
 
 /**
+ * How a chat between two people is, and what they can say of it, in as many rows as it needs.
+ * @param {any} telling what createTelling() has in shown()
+ * @param {number} width
+ * @param {(index: number) => void} pick
+ */
+export function tellingRows({ says, choices }, width, pick) {
+  const rows = [[paint(90, short(clean(says), width))]];
+  let used = Bun.stringWidth(textOf(rows[0][0]));
+  choices.forEach(({ title, primary }, i) => {
+    const size = Bun.stringWidth(title) + 2;
+    if (used + size > width) [used] = [0, rows.push([])];
+    rows.at(-1).push(...(used ? ["  "] : []), { text: paint(primary ? "4;39" : "4;90", title), run: () => pick(i) });
+    used += size;
+  });
+  return rows.map((parts) => rowOf(...parts));
+}
+
+/**
  * The rows of the input, and where the cursor goes.
  * @param {string} label
  * @param {string} line

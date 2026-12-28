@@ -56,7 +56,7 @@ const spanText = (day) => day ? startOf(day).toLocaleDateString("en-GB", { day: 
  */
 export const FILTERS = [
   {
-    name: "agents", title: "Agent", many: true,
+    name: "agents", title: "Who", many: true,
     takes: (value) => Array.isArray(value) && value.every((one) => typeof one === "string"),
     isOn: (value) => value.length > 0,
     fits: ({ agent }, value) => value.includes(agent),

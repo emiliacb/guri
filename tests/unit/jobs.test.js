@@ -29,6 +29,20 @@ test("there is a tab for each agent, which leaves only its chats, with a mark if
   expect(seen({ only: "gone" })).toEqual(seen());
 });
 
+test("a person has their tab and their part as an agent does, and only what waits for who looks needs attention", () => {
+  const all = [...places,
+    place(10, "@ana/contract", { state: "todo", agent: "ana", on: "ana", step: "Waiting for ana" }),
+    place(11, "@ana/menu", { state: "todo", agent: "emilia", on: "emilia", step: "ana asked you for this" }),
+    place(12, "@ana/photos", { state: "needs", agent: "emilia", on: "ana", step: "Waiting for ana", needs: { text: "Which ones?" } }),
+    place(13, "@ana/invoice", { state: "needs", agent: "ana", on: "emilia", step: "", needs: { text: "Which account?" } }),
+    place(14, "@ana/keys", { state: "working", agent: "ana", step: "Started" }),
+  ];
+  const { tabs, rows } = workOf(all, agents.toSpliced(1, 0, { name: "ana", model: null }), { me: "emilia", isFolded: () => false });
+  expect(tabs.map(({ title, news = false }) => [title, news])).toEqual([["All", false], ["emilia", true], ["ana", true], ["guri", true], ["claude", true], ["scout", false]]);
+  const people = rows.filter(({ agent }) => ["ana", "emilia"].includes(agent)).map(({ title, part, text, live }) => [title, part, text, live]);
+  expect(people).toEqual([["menu", "needs", "ana asked you for this", false], ["invoice", "needs", "Which account?", false], ["keys", "working", "Started", false], ["contract", "todo", "Waiting for ana", false], ["photos", "waiting", "Waiting for ana", false]]);
+});
+
 test("a conversation says its goal, and a chat where it was asked", () => {
   const all = [...places, { id: 10, name: "@guri/page", goal: "it\nis  out\n", progress: { state: "archived", result: "yes", from: 1 } }, { id: 11, name: "@guri/page/one", goal: "one", progress: { state: "archived", from: 99 } }];
   expect(headOf(all, 10)).toEqual({ parts: [{ title: "@guri" }, { title: "page", id: 10 }], goal: "Goal met, archived: it is out", asked: { id: 1, title: "Asked in #sales" } });
