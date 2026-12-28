@@ -25,15 +25,15 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
   await write("#sales");
   await shows("left", "sales,terminal");
   await open("terminal");
-  expect(await items()).toBe("Open,Add to favorites,Notify me of,People and agents,Search inside,New channel inside,Rename ⌃R");
+  expect(await items()).toBe("Open,Add to favorites,Notify me of,People and agents,Search inside,New channel inside,Rename ⌃R,Leave the channel");
   expect(await value('document.querySelector(".menu .label")')).toBeNull();
   guri.send("hello", { channel: guri.enter("sales", "emilia"), author: "emilia" });
   await Bun.sleep(150);
-  expect(await items()).toBe("Open,Add to favorites,Notify me of,People and agents,Search inside,New channel inside,Rename ⌃R");
+  expect(await items()).toBe("Open,Add to favorites,Notify me of,People and agents,Search inside,New channel inside,Rename ⌃R,Leave the channel");
   for (let i = 0; i < 3; i++) await press("ArrowDown");
   await chosen("Notify me of");
   await press("ArrowRight");
-  await until(async () => (await items()).includes("As usual: only when named,All messages,"), "the levels");
+  await until(async () => (await items()).includes("As usual: only what is for me,All messages,"), "the levels");
   await press("ArrowDown");
   await press("Enter", "\r");
   await closed();
@@ -42,6 +42,7 @@ test("the menu of a row does what the keys and the commands do, and gives the ke
 
   await open("terminal");
   await press("End");
+  await press("ArrowUp");
   await press("Enter", "\r");
   await until(() => value('!document.querySelector("ui-menu") && document.activeElement.matches("#left .naming .small") && document.activeElement.value === "terminal"'), "the field with its name");
   expect(await place()).toContain("#sales");

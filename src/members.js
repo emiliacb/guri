@@ -5,6 +5,7 @@ const above = (path) => path.slice(0, path.lastIndexOf("/"));
 
 /** @param {import("./guri.js").Guri} guri */
 export function createMembers(guri) {
+  const isGone = (name) => guri.sessions.accessOf(name).since === Infinity;
   /** The one above that puts a person in a channel, if one does. A private channel has only its own people. */
   const isInAbove = (name, path) => path.includes("/") && !guri.fenced(path) && guri.isIn(name, above(path));
   const adderOf = (name, channel) => guri.sql("SELECT m.content ->> '$.by' AS by FROM seen s JOIN messages m ON m.id = s.joined WHERE s.joined > 1 AND s.agent = ? AND s.channel = ?", name, channel)[0]?.by;
@@ -16,7 +17,7 @@ export function createMembers(guri) {
     /** What says for a path and who looks whether each person is in it, by their name, as isIn(), and which of them they can take out, who looks among them. Of a private one it only has the ones who are, because nobody can add another. */
     rows(me) {
       const joined = Map.groupBy(guri.sql("SELECT s.agent, c.path, m.content ->> '$.by' AS by FROM seen s JOIN channels c ON c.id = s.channel LEFT JOIN messages m ON m.id = s.joined AND s.joined > 1 WHERE s.joined"), ({ path }) => path);
-      const people = guri.agents().filter(({ model }) => !model).map(({ name }) => name);
+      const people = guri.agents().filter(({ name, model }) => !model && !isGone(name)).map(({ name }) => name);
       const isOwner = me === guri.owner();
       const rowIn = (name, path) => joined.get(path)?.find(({ agent }) => agent === name);
       const isBelow = (path) => path.includes("/") && !guri.fenced(path);
@@ -32,11 +33,10 @@ export function createMembers(guri) {
     add(channel, name, { person, by }) {
       const path = guri.channelPath(channel);
       const agent = guri.agent(name);
-      if (!agent) throw new Fatal(`there is nobody called ${name}`, 404);
+      if (!agent || (!agent.model && isGone(name))) throw new Fatal(`there is nobody called ${name}`, 404);
       if (agent.model) throw new Fatal(`${name} is an agent: choose what it gets there`, 400);
-      if (guri.isPrivate(path)) throw new Fatal(`#${path} is private. Only the owner of guri can open it to others, in config.json`, 403);
       if (guri.isIn(name, path)) return `${name} is in ${path} already.`;
-      guri.addMember(path, name);
+      guri.join(path, name);
       const { id } = say(channel, by, person, `${by} added ${name}.`, { added: name });
       guri.sql("UPDATE seen SET joined = ? WHERE agent = ? AND channel = ?", id, name, channel);
       guri.onChange();

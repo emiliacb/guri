@@ -99,7 +99,7 @@ export function createAttention(guri) {
    */
   function reasonFor(person, message) {
     const { author, path, content: { text = "", system, failed, sent, child, first, asked, by, end, added } } = message;
-    if (!guri.isIn(person, path) || author === person || by === person) return undefined;
+    if (!guri.isIn(person, path) || (author === person && !(end?.came && guri.pair(path)?.every(({ name }) => name === person))) || by === person) return undefined; // the time of a chat with oneself comes in one's own name
     if (!text.trim() || (text.trim() === ACK && !end) || child || first || (message.person && asked)) return undefined;
     const level = levelOf(person, path);
     if (added === person && level !== "nothing") return "added";

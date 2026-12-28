@@ -234,7 +234,7 @@ test("a profile has what somebody is doing now, a person as an agent, with what 
   center.run("chat 4");
   expect(did.at(-1)).toBe("go 4");
   app.places = () => [];
-  expect(doing("ana")).toEqual([[], "Nothing that you can see"]);
+  expect(doing("ana")).toEqual([[], "No open chats that you can see"]);
 });
 
 test("a link goes to its heading when its page is there, also from a message", async () => {

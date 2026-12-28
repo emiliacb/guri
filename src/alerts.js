@@ -3,7 +3,7 @@ import { withoutLinks } from "./links.js";
 import { parseMarkdown } from "./markdown.js";
 
 /** What a person or an agent can get of each channel, and how it is called. An agent is subscribed to a channel unless it gets nothing there. */
-export const LEVELS = { all: "All messages", mentions: "Only when named", nothing: "Nothing" };
+export const LEVELS = { all: "All messages", mentions: "Only what is for me", nothing: "Nothing" };
 
 /**
  * The options for a row of a channel, the first one to have what the channel above has.
