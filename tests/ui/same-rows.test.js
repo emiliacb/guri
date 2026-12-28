@@ -13,6 +13,9 @@ beforeAll(async () => {
   for (const path of ["sales", "sales/north", "website"]) guri.create(path, "emilia");
   guri.channelId("guri/emilia/plan");
   for (const [name, inside] of [["Trips"], ["Lisbon", "wiki/Trips"], ["Rubric"]]) await guri.call("POST /wiki/pages", { name, inside }, person);
+  for (const name of ["Notes", "Papers"]) await guri.call("POST /files/folders", { name }, person);
+  const { rows } = await guri.call("GET /files/tree", {}, person);
+  await guri.call("POST /files/folders", { name: "Bills", inside: rows.find(({ title }) => title === "Papers").id.replace("folder ", "") }, person);
   await open();
   await login();
 }, 30_000);
@@ -26,6 +29,7 @@ for (const [list, where, name, inside, other, setUp] of [
     await click("#left .part-top", "Channels");
   }],
   ["the Wiki in the second navigation", COLUMN, "Trips", "Lisbon", "Rubric", () => click("#left .view-link", "Wiki")],
+  ["the folders of Files in the second navigation", COLUMN, "Papers", "Bills", "Notes", () => click("#left .view-link", "Files")],
   ["the Wiki as a list at the left", LEFT, "Trips", "Lisbon", "Rubric", () => put("GET /wiki", "left")],
   ["the Wiki as a list at the right", RIGHT, "Trips", "Lisbon", "Rubric", () => put("GET /wiki", "right")],
 ]) test(`in ${list}, a click opens a row and what it has inside, and one more folds it, as its arrow and the keys do`, async () => {

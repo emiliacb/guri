@@ -109,7 +109,7 @@ export function createCenter({ app, column, askPage, changes, act, form, edit, g
   /** The fields of an action, one after the other in the small field. */
   function askEach([field, ...rest], save, row, given = {}) {
     const [long, { choices }] = [field.kind === "long", field];
-    naming = { start: choices ? choices.find(({ value }) => value === field.value)?.title ?? "" : long ? String(field.value ?? "") : line(field.value), long, hint: field.title, fields: true, row, time: field.time !== undefined, choices, chosen: choices?.findIndex(({ value }) => value === field.value), turn: 0, save: async (text) => {
+    naming = { start: choices ? choices.find(({ value }) => value === field.value)?.title ?? "" : long ? String(field.value ?? "") : line(field.value), long, hint: field.title, row, time: field.time !== undefined, choices, chosen: choices?.findIndex(({ value }) => value === field.value), turn: 0, save: async (text) => {
       if (choices && !choices[naming.chosen]) return void (state.notice = "Choose one of the list");
       given[field.name] = choices ? choices[naming.chosen].value : text;
       if (rest.length) return void askEach(rest, save, row, given);
@@ -162,7 +162,7 @@ export function createCenter({ app, column, askPage, changes, act, form, edit, g
 
   /** Asks for the path of a file, where nothing else can choose one. */
   function askPicture(name) {
-    naming = { start: "", hint: "Path of an image", fields: true, save: async (path) => {
+    naming = { start: "", hint: "Path of an image", save: async (path) => {
       try { return await setPicture(name, readPicture(path)); } catch ({ message }) { state.notice = message; }
     } };
   }
