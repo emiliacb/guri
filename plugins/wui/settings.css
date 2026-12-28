@@ -89,3 +89,22 @@ button.setting > .icon { color: var(--quiet); }
   .writes textarea { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .switch::after, button.setting > .icon { transition: none; } }
+
+.setting.mapped > :not(.control) { display: none; }
+.setting.mapped > .control { flex: 1; max-width: none; }
+.map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: center; width: 100%; text-align: left; }
+.map .side { display: grid; gap: 12px; }
+.map .node { position: relative; display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; }
+.map .node.off { border-style: dashed; }
+.map .middle .node { border-color: var(--accent); }
+.map .side .node::after { content: ""; position: absolute; top: 50%; width: 32px; border-top: 1px solid var(--line); }
+.map .side:first-child .node::after { left: 100%; }
+.map .side:last-child .node::after { right: 100%; }
+.map .agent { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13px; }
+@media (max-width: 700px) {
+  .map { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .map .middle { order: -1; }
+  .map .side { padding-left: 20px; border-left: 1px solid var(--line); margin-left: 12px; }
+  .map .side:empty { display: none; }
+  .map .side:first-child .node::after, .map .side:last-child .node::after { left: auto; right: 100%; width: 20px; }
+}
