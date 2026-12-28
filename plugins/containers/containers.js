@@ -8,7 +8,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, LOAD, LOAD_MS, WORKSPACE, cut, loadOf, quote, ranOf, runProgram, scriptOf } from "guri";
+import { Fatal, LOAD, LOAD_MS, WORKSPACE, computerKey, computerOf, cut, loadOf, quote, ranOf, runProgram, scriptOf } from "guri";
 import { MAX_ERRORS, lacks, memoryOf, programOf, ready, save, settingsOf } from "./programs.js";
 
 const START_SECONDS = 600;
@@ -26,12 +26,6 @@ const DELETED = "the one before was deleted, with its files";
  * @type {Map<string, { last: Promise<any>, running: number, idle?: any, stopsAt?: number, gone?: string, now?: { state: string, at: number, text?: string } }>}
  */
 const containers = new Map();
-
-/** The place of a container in containers.json: the channel by its id, because its name can change. */
-function keyOf({ bot, channel, starter, person }) {
-  if (!bot || !channel || !(starter ?? person)) throw new Fatal("it is not known who an environment is for"); // without all of them, two people could get the same one
-  return `${bot}/${channel}/${starter ?? person}`;
-}
 
 function containerOf(dir, key) {
   const name = `${dir} ${key}`;
@@ -71,7 +65,7 @@ async function readyFor(who, container, state) {
 
 /** Starts the container of a bot, which does nothing if it is on, or makes it. @returns {Promise<string>} its name */
 function up(who) {
-  const key = keyOf(who);
+  const key = computerKey(who);
   const container = containerOf(who.dir, key);
   const next = async () => {
     who.signal?.throwIfAborted();
@@ -79,17 +73,15 @@ function up(who) {
     const saved = memoryOf(who.dir).containers[key];
     try {
       if (saved?.state !== "on") await tell(who, container, saved ? "waking" : "starting");
-      const program = await programOf(who);
-      if (!program || memoryOf(who.dir).program !== program) await readyFor(who, container, saved ? "waking" : "starting");
-      let started = await ask(who, ["start", name]);
+      let started = memoryOf(who.dir).program ? await ask(who, ["start", name]) : { errors: "" };
       if (started.code !== 0 && !who.signal?.aborted) {
-        await readyFor(who, container, saved ? "waking" : "starting"); // its service can be off
-        started = await ask(who, ["start", name]);
+        await readyFor(who, container, saved ? "waking" : "starting"); // also before one is made, which would download the image without asking
+        if (!MISSING.test(started.errors)) started = await ask(who, ["start", name]);
       }
       who.signal?.throwIfAborted();
       if (started.code !== 0) {
         const { image } = settingsOf(who);
-        const [bot, channel, person] = key.split("/");
+        const { bot, channel, person } = computerOf(key);
         const labels = Object.entries({ guri: memoryOf(who.dir).guri, agent: bot, channel, person }).flatMap(([label, value]) => ["--label", `${label}=${value}`]);
         // The first process takes the ones that nobody waits for, or a turn that ended would look alive. /tmp has the turns that run, so it cannot stay when it stops.
         const made = await ask(who, ["run", "-d", "--init", "--name", name, ...labels, "--tmpfs", "/tmp", image, "sleep", "infinity"]);
@@ -138,7 +130,7 @@ async function runThere(who, { script, stop }, { env = {}, input, seconds, maxCh
   const names = Object.keys(env);
   const wrong = names.find((name) => !NAME.test(name)); // they go in the script
   if (wrong !== undefined) throw new Fatal(`${JSON.stringify(wrong)} cannot be the name of a variable`);
-  const key = keyOf(who);
+  const key = computerKey(who);
   const container = containerOf(who.dir, key);
   container.running++;
   clearTimeout(container.idle);
@@ -186,7 +178,7 @@ export async function turn({ command, listener, heard }, who) {
 
 /** host/containers/wake. It starts none: one that is on stays for longer, because its agent is asked something. */
 export async function wake(_, who) {
-  const key = keyOf(who);
+  const key = computerKey(who);
   if (memoryOf(who.dir).containers[key]?.state !== "on") return;
   rest(who, key);
   await refresh(who);
@@ -221,10 +213,9 @@ export function list(_, who) {
   return [...new Set([...Object.keys(saved), ...inMemory])].map((key) => {
     const container = containerOf(who.dir, key);
     if (saved[key]?.state === "on" && !container.idle && !container.running) rest(who, key);
-    const [bot, channel, person] = key.split("/");
     const doing = container.now ?? saved[key];
     const until = doing.state === "on" && !container.running ? Math.max(container.stopsAt ?? 0, Date.now()) + 1_000 : undefined; // after it stopped, which takes a moment
-    return { bot, channel: Number(channel), person, ...doing, until };
+    return { ...computerOf(key), ...doing, until };
   });
 }
 
@@ -235,11 +226,11 @@ export const missingHere = (_, who) => lacks(who);
 export async function status({ load }, who) {
   const { image, idle_seconds: idle } = settingsOf(who);
   const [program, missing] = [await programOf(who), await lacks(who)];
-  const places = [{ here: true, missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins" }];
+  const places = [{ here: true, missing, facts: [`${program}, image ${image}`, `each one stops after ${Math.round(idle / 60)} min idle`], to: "plugins/containers" }];
   if (!load || missing) return { places };
-  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async ({ bot, channel, person }) => {
-    const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, `${bot}/${channel}/${person}`), "/bin/bash", "-c", LOAD], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));
-    return { bot, channel, person, ...loadOf(ran.output) };
+  const loads = await Promise.all(list(undefined, who).filter(({ state }) => state === "on").map(async (one) => {
+    const ran = await ask({ ...who, signal: undefined }, ["exec", nameOf(who.dir, computerKey(one)), "/bin/bash", "-c", LOAD], { seconds: LOAD_MS / 1_000 }).catch(() => ({}));
+    return { ...one, ...loadOf(ran.output) };
   }));
   return { places, loads };
 }
@@ -253,11 +244,11 @@ export async function settings(_, who) {
   const field = (name, title, value, help) => ({ name, type: "write", kind: "line", title, value, help, change: { path: "PATCH /containers/settings", field: name } });
   return { options: [
     field("program", "Program", program, `docker, podman or container. Without one it is the one that is installed${found ? `, now ${found}` : ""}`),
-    field("image", "Image", image, "The image that the next environment of an agent is made from"),
+    field("image", "Image", image, "For the next environments"),
     {
-      name: "idle_seconds", type: "choice", title: "Waiting time of the environments", value: String(idle),
+      name: "idle_seconds", type: "choice", title: "Stop after", value: String(idle),
       choices: [...new Set([...WAITS, idle])].sort((a, b) => a - b).map((seconds) => ({ value: String(seconds), title: `${seconds / 60} minutes` })),
-      help: "How long the environment of an agent stays on when nobody writes to it, before it stops",
+      help: "When nobody writes to its agent",
       change: { path: "PATCH /containers/settings", field: "idle_seconds" },
     },
   ] };

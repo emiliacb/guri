@@ -9,7 +9,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, readJson, writeWhole } from "guri";
+import { Fatal, computerKey, readJson, writeWhole } from "guri";
 import { MAX_ERRORS, describe } from "./containers.js";
 
 const CODE_MS = 10 * 60_000;
@@ -29,7 +29,6 @@ const codes = new Map();
 const links = new Map();
 
 const hashOf = (token) => new Bun.CryptoHasher("sha256").update(String(token)).digest("hex");
-const keyOf = ({ bot, channel, starter, person }) => `${bot}/${channel}/${starter ?? person}`;
 
 /** @returns {{ computers: Computer[], places: Record<string, string> }} */
 const memoryOf = (dir) => readJson(join(dir, "computers.json"), { computers: [], places: {} });
@@ -43,7 +42,7 @@ function linkOf(id) {
 /** Changes what is saved of a computer. */
 const update = (dir, id, changes) => save(dir, { computers: memoryOf(dir).computers.map((one) => one.id === id ? { ...one, ...changes } : one) });
 
-const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["undefined", "number"].includes(typeof one.at) && ["undefined", "string"].includes(typeof one.text);
+const isMachine = (one) => ["bot", "person", "state"].every((field) => typeof one?.[field] === "string") && Number.isInteger(one.channel) && ["at", "removed"].every((field) => ["undefined", "number"].includes(typeof one[field])) && ["undefined", "string"].includes(typeof one.text);
 
 /** How loaded a computer says it is, with only what is a load. */
 function loadSaid({ cpu, memory, disk } = {}) {
@@ -295,8 +294,7 @@ function choose({ dir, starter, person }, key) {
 
 /** Waits for the computer of an agent, for a while. */
 async function reach(who) {
-  if (!who.bot || !who.channel || !(who.starter ?? who.person)) throw new Fatal("it is not known who a computer is for");
-  const key = keyOf(who);
+  const key = computerKey(who);
   const stopped = Promise.withResolvers();
   const stop = () => stopped.reject(who.signal.reason);
   who.signal?.addEventListener("abort", stop);
@@ -323,8 +321,8 @@ async function giveTo(who, isTurn, program, { patience, heard }) {
   const link = await reach(who);
   const { promise, resolve, reject } = Promise.withResolvers();
   const id = crypto.randomUUID();
-  const { bot, channel, starter, person } = who;
-  const order = { job: id, isTurn, program, bot, channel, person: starter ?? person };
+  const { bot, channel, starter, person, removed } = who;
+  const order = { job: id, isTurn, program, bot, channel, person: starter ?? person, removed };
   const job = { id, isTurn, order, n: 0, patience, heard, end: resolve, fail: reject };
   const stop = () => {
     link.stops.add(id);
@@ -361,6 +359,6 @@ export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ id, pe
 
 /** host/computer/place */
 export function placeFar(_, who) {
-  const { name = "a computer" } = choose(who, keyOf(who)) ?? {};
+  const { name = "a computer" } = choose(who, computerKey(who)) ?? {};
   return { text: describe(`in ${name}, a computer of the person`), commands: `in an environment of ${who.bot}, in ${name}` };
 }

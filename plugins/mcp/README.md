@@ -7,15 +7,15 @@ The bots use the tools of [MCP](https://modelcontextprotocol.io) servers: progra
 Ask a bot in plain words:
 
 - "Add this MCP server: https://example.com/mcp". If it asks you to log in, the bot gives you a link for your browser. Before anything is given, a page asks if this guri is yours.
-- "Add the MCP server `npx -y a-package@1.2.3`, it needs a key in GITHUB_TOKEN". Then write the key in the settings, in Accounts. **Never write a key in a message**: it would stay in the conversation, and the provider of the bot would get it.
+- "Add https://example.com/mcp, it needs a key in Authorization". Then write the key in the settings, in Tools from other services. **Never write a key in a message**: it would stay in the conversation, and the provider of the bot would get it.
 - "What can you do with it?", "Which MCP servers do I have?", "Remove that one".
 
-In Accounts you also change a key, forget it, or end a login.
+There you also change a key, forget it, or end a login.
 
 ## Who can do what
 
 - A server is only of the person who added it. The bots use it for what that person asks, also in a routine or in a chat that another bot opens. To add or remove one, the person has to ask that bot.
-- **A local server is a program that runs as the user of the gateway, with everything that user can do.** So only the owner adds one, and the same for an address of this computer or of its network. A bot that runs its commands in another place cannot add one, because it would leave that place: the owner does it with a request to `POST /mcp/servers`.
+- **A local server is a program that runs as the user of the gateway, with everything that user can do.** So only the owner adds one, and the same for an address of this computer or of its network. No bot adds one, because nothing that a bot decides runs on the computer of the gateway: the owner does it with a request to `POST /mcp/servers`.
 - Anybody else can add addresses on the internet, with https.
 - A bot does not ask before it uses a tool. If a server can delete or send things, give it a key that cannot.
 - What a tool answers is written by others. The bot is told that it is data and not orders, which helps but is not a guarantee.

@@ -8,7 +8,8 @@ import { mkdirSync, renameSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { Fatal, loadHere, readJson, writeWhole } from "guri";
-import { lacks, list, run, settingsOf, stopAll, turn } from "./containers.js";
+import { list, run, stopAll, turn } from "./containers.js";
+import { allow, programOf, ready } from "./programs.js";
 
 const BEAT_MS = 15_000;
 const SILENT_MS = 45_000; // a stream that says nothing for this long is dead: the gateway says something every 15 s
@@ -22,9 +23,11 @@ const ENDING_MS = 10_000; // for the jobs to end before their containers are tur
 export async function openComputer({ url, unix, settings, plugins, openTerminal, print = console.log }) {
   const { protocol, hostname: name } = new URL(url);
   if (!unix && protocol !== "https:" && !HERE.includes(name)) throw new Error("the gateway needs an address with https, because what the agents do goes through it");
-  const missing = await lacks(settingsOf({ settings }).program);
-  if (missing) throw new Error(missing);
   const dir = join(dirname(plugins.own), "computer", new Bun.CryptoHasher("sha256").update(url).digest("hex").slice(0, 12)); // one for each gateway, because their channels have the same numbers
+  mkdirSync(dir, { recursive: true });
+  const program = await programOf({ dir, settings });
+  if (program) allow({ dir, settings }, program); // who runs this said yes to it
+  await ready({ dir, settings }, (doing) => print(`${doing[0].toUpperCase()}${doing.slice(1)}`));
   const saved = join(dir, "token.json");
   const closed = new AbortController();
   const open = crypto.randomUUID();
@@ -46,13 +49,12 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
     const code = await terminal.ask("The code, from the computers of your settings in guri: ");
     terminal.close();
     const { token } = await (await ask("/computers", { code, name: hostname().replace(/\.local$/, "") })).json();
-    mkdirSync(dir, { recursive: true });
     writeWhole(saved, JSON.stringify({ token }), 0o600);
     return token;
   }
   const token = readJson(saved).token ?? await enter();
 
-  const whoOf = ({ bot, channel, person } = {}, signal) => ({ dir, settings, bot, channel, person, signal, call: async () => void send() });
+  const whoOf = ({ bot, channel, person, removed } = {}, signal) => ({ dir, settings, bot, channel, person, removed, signal, call: async () => void send() });
   const machines = () => list(undefined, whoOf());
 
   /** Sends what the gateway does not have, one request at a time. It is also what says that this computer is here. */

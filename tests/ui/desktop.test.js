@@ -193,14 +193,14 @@ test("an image that the gateway does not give is drawn as one that cannot be rea
   const real = spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 404 }));
   const before = said("image");
   try {
-    guri.send(keep(guri.images, desktop.image), { channel: desktop.state.app.state.channel, author: "emilia" });
+    guri.send(keep(guri.images, desktop.image), { channel: desktop.app.state.channel, author: "emilia" });
     await until(() => said("image") !== before);
     expect(said("data")).toBe("");
   } finally { real.mockRestore(); }
 });
 
 test("what waits for its image is not sent to another channel", async () => {
-  const { app } = desktop.state;
+  const { app } = desktop;
   const { call } = app;
   let upload;
   app.call = (path, input) => path === "POST /images" ? new Promise((done) => { upload = () => done({ text: "[image a.jpg]" }); }) : call(path, input);
@@ -220,7 +220,7 @@ test("what waits for its image is not sent to another channel", async () => {
 });
 
 test("what waits for an image that fails is not sent without it, and the error is said", async () => {
-  const { app } = desktop.state;
+  const { app } = desktop;
   const { call } = app;
   let fail;
   app.call = (path, input) => path === "POST /images" ? new Promise((_, no) => { fail = () => no(new Error("the image is too large")); }) : call(path, input);
@@ -251,14 +251,14 @@ test("the account that an agent needs is asked for in a dialog, and never writte
 
 test("a notification that is clicked opens its channel", async () => {
   const channel = guri.channelId("sales");
-  desktop.state.app.onNotify({ channel, title: "ana wrote in #sales", text: "hello" });
-  expect(said("notify")).toEqual({ id: String(channel), title: "ana wrote in #sales", text: "hello" });
-  await desktop.hear({ act: ["told", channel] });
-  expect([said("front"), desktop.state.state.channel]).toEqual([true, channel]);
+  desktop.app.onNotify({ channel, title: "ana wrote in #sales", text: "hello" });
+  expect(said("notify")).toMatchObject({ title: "ana wrote in #sales", text: "hello" });
+  await desktop.hear({ act: ["told", Number(said("notify").id)] });
+  expect([said("front"), desktop.app.state.channel]).toEqual([true, channel]);
 });
 
 test("what waits for its image is never taken as the secret that is asked for meanwhile", async () => {
-  const { app } = desktop.state;
+  const { app } = desktop;
   const { call } = app;
   let upload;
   app.call = (path, input) => path === "POST /images" ? new Promise((done) => { upload = () => done({ text: "[image c.jpg]" }); }) : call(path, input);
@@ -288,7 +288,7 @@ test("a notification does not take the keys from a dialog that asks for a secret
   await sees("get a token");
   await desktop.hear({ act: ["told", guri.channelId("@guri")] });
   await write("token-3");
-  expect([desktop.state.state.channel, desktop.focus(), desktop.text("draft")]).toEqual([guri.channelId("sales"), "form 0", ""]);
+  expect([desktop.app.state.channel, desktop.focus(), desktop.text("draft")]).toEqual([guri.channelId("sales"), "form 0", ""]);
   await key("escape");
 });
 
@@ -302,7 +302,7 @@ test("a session that is closed leaves nothing of what was being written", async 
   await other.key("enter");
   await other.sees("get a token");
   await other.write("token-2");
-  other.state.app.quit();
+  other.app.quit();
   await other.sees("Log in to guri");
   expect(other.text("form 0")).toBe("");
   expect(other.state.window.field("form 0").text).toBe("");

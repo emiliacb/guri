@@ -46,6 +46,7 @@ test.each([["in clear"], ["encrypted"]])("what goes and what stays, %s", async (
   await emilia.ask("POST /invites", { name: "bob" });
   guri.saveAgent({ name: "helper", model: "sonnet", password: null });
   const terminal = guri.channelId("terminal");
+  for (const name of ["guri", "helper"]) await emilia.ask(`PATCH /agents/${name}/config`, { effort: "high" });
   await emilia.ask("POST /messages", { channel: terminal, text: "something private" });
   await emilia.ask("PUT /keys", { name: "main", keys: "ctrl" });
   mkdirSync(join(guri.dir, "workspace"), { recursive: true });
@@ -75,7 +76,7 @@ test.each([["in clear"], ["encrypted"]])("what goes and what stays, %s", async (
 
   // A turn that is running.
   provider.at.terminal = [new Promise(() => {})];
-  await emilia.ask("POST /messages", { channel: terminal, text: "@guri go", host: "here" });
+  await emilia.ask("POST /messages", { channel: terminal, text: "@guri go", host: "near" });
   await until(() => guri.turns.size);
 
   const { text } = await emilia.ask("POST /reset", { name: "emilia" });
@@ -96,6 +97,7 @@ test.each([["in clear"], ["encrypted"]])("what goes and what stays, %s", async (
   expect(guri.sql("SELECT DISTINCT agent FROM sessions")).toEqual([{ agent: "emilia" }]);
   expect(guri.agent("emilia")).toMatchObject({ password: owner.password, salt: owner.salt, subscriptions: owner.subscriptions });
   expect(guri.config.shortcuts.people.emilia).toEqual({ main: "ctrl" });
+  expect(guri.config.agents).toEqual({ guri: { effort: "high" } });
   const bots = guri.setting("bots", "/");
   expect(bots).toEqual([...new Set(bots)]);
   expect(bots).not.toContain("helper");
@@ -119,7 +121,7 @@ test.each([["in clear"], ["encrypted"]])("what goes and what stays, %s", async (
   const again = client(guri, emilia.token);
   const chat = guri.channelId("guri/emilia");
   provider.answers = ["hi again"];
-  await again.ask("POST /messages", { channel: chat, text: "hello again", host: "here" });
+  await again.ask("POST /messages", { channel: chat, text: "hello again", host: "near" });
   await until(() => guri.find("m.content ->> '$.text' IS NOT NULL").length === 3);
   expect((await again.ask(`GET /messages?channel=${chat}`)).map((message) => message.content.text).slice(1)).toEqual(["hello again", "hi again"]);
   guri.close();

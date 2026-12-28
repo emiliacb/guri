@@ -53,7 +53,7 @@ export async function readMachines(guri) {
 /** The machines that the bots of a channel have there for that person. Nobody gets the ones of another person. */
 function machinesOf(guri, person, { id, path }) {
   const bots = guri.botsIn(path);
-  const mine = guri.machines.filter((one) => one.channel === id && one.person === person && bots.includes(one.bot));
+  const mine = guri.machines.filter((one) => one.channel === id && one.person === person && guri.hosts.isTheirs(one) && bots.includes(one.bot));
   return mine.length ? { machines: mine.map(({ bot, state, at, text, again, host }) => ({ bot, state, at, text, again, host })) } : {};
 }
 
@@ -98,7 +98,7 @@ export function seenBy(guri, person) {
   const membersOf = guri.members.rows(person);
   const busy = new Set(work.filter((row) => row.busy).map(({ id }) => id));
   const channel = guri.channelsOf(person).filter(({ path }) => guri.isIn(person, path))
-    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, unseen: 0, failed: 0, ...counts.get(row.id), ...guri.attention.levels(person, row.path), agents: agentsIn(row.path), ...membersOf(row.path), ...machinesOf(guri, person, row), source: guri.quotes.sourceOf(row.id), byBot: guri.chats.isByBot(row.id) || undefined, order }));
+    .map((row, order) => ({ ...row, ...(busy.has(row.id) && { status: WORKING }), name: placeName(guri, row.path, person), count: 0, unseen: 0, failed: 0, named: 0, ...counts.get(row.id), ...guri.attention.levels(person, row.path), agents: agentsIn(row.path), ...membersOf(row.path), ...machinesOf(guri, person, row), source: guri.quotes.sourceOf(row.id), byBot: guri.chats.isByBot(row.id) || undefined, order }));
   const mine = new Set(channel.map(({ id }) => id));
   for (const row of channel) {
     const progress = guri.chats.rowOf(row.id);

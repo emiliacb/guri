@@ -6,15 +6,17 @@ One Linux container for each agent in each channel, in the computer where the ga
 - It stops when nobody used it for `idle_seconds`, and starts again with its files, except the ones in `/tmp`. If the gateway closes it stays on, and the next gateway stops it.
 - If one does not start nothing runs in the computer instead: the agent gets the error, and the screens say it.
 
-## Turning it on
+## What it needs
 
-Install docker, podman or [the container of Apple](https://github.com/apple/container), open it, and add this to `config.json`:
+Install docker, podman or [the container of Apple](https://github.com/apple/container). Nothing else: guri finds which one there is, and turns it on the first time that an agent runs something. If the image is not there, or the kernel that the one of Apple needs, Computers, in the settings, says how large they are and has the button that downloads them, once.
+
+To choose it yourself, in the settings of the plugin or in `config.json`:
 
 ```json
 "plugins": { "containers": { "program": "docker", "image": "node:24", "idle_seconds": 1800 } }
 ```
 
-All three are optional, so `"plugins": { "containers": {} }` is enough. `program` is `docker`, `podman`, `container`, or the path of one. The first time it downloads the `image`, which can be any one with bash, the `timeout` of coreutils and node. The commands run as the user of the image. An agent that is a program, like a coding CLI, needs an image that has it.
+All three are optional. `program` is `docker`, `podman`, `container`, or the path of one. The `image` can be any one with bash, the `timeout` of coreutils and node. The commands run as the user of the image. An agent that is a program, like a coding CLI, needs an image that has it. With `"enabled": false` there are none.
 
 The one of Apple gives 1 GB of memory to each container, unless its own settings say another thing.
 
@@ -38,7 +40,7 @@ guri join https://guri.example.com
 - The computer opens the connections, so nothing has to be open in it. The address needs `https`, except in the same computer.
 - If it goes away an agent waits for it for 3 minutes, and then says so. What was running goes on, and the gateway gets what it said when it is back.
 - The gateway says which program to run and for whom, and nothing else. The image and the rest are said by the computer, in `"plugins": { "join": { "image": "node:24" } }` of its own `~/.guri/config.json`, with the same names as `containers`.
-- Disconnect it in the same place, where the owner also sees the ones of everybody. Its containers stay in it with their files, and `guri join` turns them off when it hears of it. A person who loses their access loses their computers, and a new password disconnects them too.
+- Disconnect it in the same place, where the owner also sees the ones of everybody. Its containers stay in it with their files, and `guri join` turns them off when it hears of it. A person who loses their access loses their computers, and a new password disconnects them too. Who gets the name of a removed person after is somebody else: also in the same computer, they get other containers.
 - Only the turns that you started run in your computer. Whoever has it can read all of those turns, with what the agent is told and what it remembers of that channel, and can answer in its place. With that it asks guri only for what a turn of that agent for you can ask: never the turn or the things of another person.
 
 What your agents do there, and so whoever has the gateway, reaches the network of that computer, as the next part says. Do not add a computer where that matters.

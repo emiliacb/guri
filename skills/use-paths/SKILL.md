@@ -73,7 +73,8 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | PUT /agents/:name/away | member, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
 | GET /config | admin, bot | The settings, which names of config.json nobody reads, the channels, the agents and where everything is. The tool config |
 | GET /settings | guest | section. /settings on a screen. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
-| PATCH /config | admin | Any of host, in_machine, effort, max_steps, max_tokens, history_chars, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
+| PATCH /config | admin | Any of host, in_machine, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
+| PATCH /agents/:name/config | admin | name, and any of effort, max_steps, max_tokens, history_chars: how that agent works |
 | PUT /keys | guest | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |
 | PUT /plugins/:name | admin | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | plugin | values. What `plugins` of config.json has under the name of the plugin. An empty value is taken away |
@@ -127,7 +128,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | plugin | What the plugin of a way to log in uses, only for its own way |
 | program/run | plugin | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses. It runs in the host of its turn |
-| host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/turn, host/<name>/list | code | A place where the bots can run programs: `here` is the computer of the gateway. program/run and the four below use the one of the turn |
+| host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/turn, host/<name>/list | code | A place where the bots can run programs, which a plugin adds: nothing of a bot runs on the computer of the gateway itself. program/run and the four below use the one of the turn |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |
 | agent/machines | code | What the machine of each bot does |
 | agent/machines/refresh | plugin | That it changed |

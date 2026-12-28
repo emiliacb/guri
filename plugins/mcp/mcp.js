@@ -13,7 +13,7 @@ import { check, find, forget, keep, keepOnly, personOf, serversOf } from "./serv
 const MAX_CHARS = 25_000; // of an answer
 const WHOLE_CHARS = 6_000; // up to here the tools come with everything, so the bot does not have to ask again
 const LINE_CHARS = 200;
-const HELP = `To add one, POST /mcp/servers with a name and its url, if it is on the network, or its command, a list like ["npx", "-y", "a-package@1.2.3"], and in env what it needs in its environment and is not a secret. If it needs a key, key is only the name of where it goes, a header like Authorization or a variable like GITHUB_TOKEN: the person writes the key itself on their screen, and you never see it or ask for it. If it asks its person to log in, give them the link as it is. seconds is how long it can take to open, up to 60, and to answer each time, 120 if you do not say it. A command runs on the computer of the gateway, as who opened it, so only add one that the person asked for, and tell them exactly what is going to run.`;
+const HELP = `To add one, POST /mcp/servers with a name and its url. If it needs a key, key is only the name of the header where it goes, like Authorization: the person writes the key itself on their screen, and you never see it or ask for it. If it asks its person to log in, give them the link as it is. seconds is how long it can take to open, up to 60, and to answer each time, 120 if you do not say it. You cannot add one that is a program, or that is in the network of the gateway: only the owner does, from a script, with the same path and a command.`;
 
 export { callback, login } from "./login.js";
 

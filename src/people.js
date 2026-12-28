@@ -7,6 +7,7 @@
 import { setRole } from "./config.js";
 import { Fatal } from "./db.js";
 import { ROLES, allows, isOver } from "./roles.js";
+import { readMachines } from "./rows.js";
 import { askedIn } from "./turns.js";
 
 /** @param {import("./guri.js").Guri} guri */
@@ -108,7 +109,7 @@ export function peoplePaths(guri) {
         if (role && name && !agent) await give(name, role, who);
         const link = guri.url && `${guri.url}/#invite=${code}`;
         const given = name ? guri.people.givenTo(name) : role ?? "member";
-        const says = given === "guest" ? "They will only see the channels where you add them, in People of the settings" : "They will be able to make the bots run commands";
+        const says = given === "guest" ? "They will only see the channels where you add them, in Team of the settings" : "They will be able to make the bots run commands";
         return { code, expires, link, copy: link ?? code, text: `For ${name ?? "somebody new"}, as ${given}, once and for a day: ${link ?? `the code ${code}, in guri tui with no password`}. ${says}` };
       },
     },
@@ -128,6 +129,7 @@ export function peoplePaths(guri) {
         if (name !== guri.owner()) guri.people.check(who.person, name);
         guri.sessions.remove(name, who.person);
         await guri.call("person/removed", { name }, who);
+        await readMachines(guri);
         return `${name} cannot log in anymore.`;
       },
     },

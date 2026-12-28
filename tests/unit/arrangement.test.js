@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { arranged, changeTo, changed, frontOf, isFolded, moved, saysOf, sidePartsOf, spotOf, spotsFor } from "../../src/arrangement.js";
+import { arranged, changeTo, changed, frontOf, moved, saysOf, sidePartsOf, spotOf, spotsFor } from "../../src/arrangement.js";
 import { sidebarsOf } from "../../src/config.js";
 import { ask, client, close, createData, createGateway, createGuri, until } from "../setup.js";
 
@@ -11,10 +11,10 @@ const first = arranged(undefined, parts);
 const titleOf = (id) => parts.find((one) => one.id === id).title;
 
 test("at first the views go over the parts of guri, and what somebody wrote by hand never loses or repeats a part", () => {
-  expect(first).toEqual({ left: [["GET /a"], ["favorites"], ["channels"], ["direct"]], right: [["GET /b"], ["agents"]], hidden: [], on: [], folded: {}, rows: {} });
-  for (const wrong of [null, "x", [], { left: "x", right: [3, ["gone"], null], on: {}, folded: [], rows: "x" }]) expect(arranged(wrong, parts)).toEqual(first);
-  expect(arranged({ left: [["direct", "direct"], ["gone", "GET /a"]], right: [["direct"]], hidden: [["channels"]], folded: { direct: 1, gone: true }, rows: { direct: 1, channels: 4 } }, parts))
-    .toEqual({ left: [["direct"], ["GET /a"], ["favorites"]], right: [["GET /b"], ["agents"]], hidden: [["channels"]], on: [], folded: {}, rows: { channels: 4 } });
+  expect(first).toEqual({ left: [["GET /a"], ["favorites"], ["channels"], ["direct"]], right: [["GET /b"], ["agents"]], hidden: [], links: ["GET /a"], on: [], folded: {}, rows: {} });
+  for (const wrong of [null, "x", [], { left: "x", right: [3, ["gone"], null], on: {}, folded: [], rows: "x" }, { left: [["direct"], ["GET /a"]] }]) expect(arranged(wrong, parts)).toEqual(first);
+  expect(arranged({ left: [["direct", "direct"], ["gone", "GET /a"]], right: [["direct"]], hidden: [["channels"]], links: ["gone", "direct"], folded: { direct: 1, gone: true }, rows: { direct: 1, channels: 4 } }, parts))
+    .toEqual({ left: [["direct"], ["GET /a"], ["favorites"]], right: [["GET /b"], ["agents"]], hidden: [["channels"]], links: ["direct"], on: [], folded: {}, rows: { channels: 4 } });
 });
 
 test("a part can go to every spot of both sides, and what the gateway does with a change is what the screen showed", () => {
@@ -38,9 +38,7 @@ test("a place always has a tab in front, also when it goes", () => {
   expect([frontOf(gone.left[1], gone), gone.right]).toEqual(["channels", [["GET /b"], ["favorites"], ["agents"]]]);
 });
 
-test("a list starts unfolded and a view folded, and a spot is said in words", () => {
-  const [view] = parts, list = parts.find(({ id }) => id === "direct");
-  expect([isFolded(view, first), isFolded(list, first), isFolded(list, changed(first, { part: "direct", folded: true }))]).toEqual([true, false, true]);
+test("the height of a part goes away with null, and a spot is said in words", () => {
   expect(changed(changed(first, { part: "direct", rows: 3 }), { part: "direct", rows: null })).toEqual(first);
   const together = moved(first, "channels", { side: "left", i: 1, join: true });
   expect([{ side: "left", i: 0 }, { side: "left", i: 1 }, { side: "left", i: 1, join: true }, { side: "left", i: 2 }, { side: "hidden", i: 0 }].map((spot) => saysOf(together, "direct", spot, titleOf)))
@@ -71,11 +69,13 @@ test("two screens of a person show the same, nobody else sees it, and two change
 
 test("the part of a plugin that is off keeps its place", async () => {
   const guri = createGuri();
-  const saved = { left: [["GET /gone", "channels"], ["direct"]], right: [["GET /away"]], on: ["GET /gone"] };
+  const saved = { left: [["GET /gone", "channels"], ["direct"]], right: [["GET /away"]], links: ["GET /gone"] };
   await ask(guri, "PUT /sidebars", { places: saved });
   await ask(guri, "PATCH /sidebars", { part: "direct", folded: true });
   const { places } = guri.config.sidebars.emilia;
-  expect([places.left.find((ids) => ids.includes("channels")), places.on, places.right[0], places.folded]).toEqual([["GET /gone", "channels"], ["GET /gone"], ["GET /away"], { direct: true }]);
+  expect([places.left[0], places.left.find((ids) => ids.includes("channels")), places.right[0], places.folded]).toEqual([["GET /gone"], ["channels"], ["GET /away"], { direct: true }]); // and a view is never a tab
+  await ask(guri, "PATCH /sidebars", { part: "GET /gone", with: "channels" });
+  expect(guri.config.sidebars.emilia.places).toEqual(places); // and it is refused
   await close(guri);
 });
 
@@ -107,10 +107,10 @@ test("a change starts from what somebody wrote by hand in the file since it was 
   const path = join(guri.dir, "config.json");
   const ids = ["one", "two"].map((name) => guri.create(name, "emilia"));
   const write = (mine) => writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), sidebars: { emilia: mine } }));
-  write({ favorites: [ids[0]], places: { hidden: [["direct"]] } });
+  write({ favorites: [ids[0]], places: { hidden: [["direct"]], links: [] } });
   await ask(guri, "PATCH /channels/:channel", { channel: String(ids[1]), favorite: true });
   expect(guri.config.sidebars.emilia.favorites).toEqual(ids);
-  write({ places: { hidden: [["direct"]] } });
+  write({ places: { hidden: [["direct"]], links: [] } });
   await ask(guri, "PATCH /sidebars", { part: "channels", folded: true });
   expect(guri.config.sidebars.emilia.places).toMatchObject({ hidden: [["direct"]], folded: { channels: true } });
   await close(guri);
@@ -122,4 +122,40 @@ test("favorites that are not a list do not stop guri from opening", async () => 
   const guri = createGuri(dir);
   expect(sidebarsOf(guri.config, "ana").favorites).toEqual([]);
   await close(guri);
+});
+
+/** The left from the top, with a * after each link. */
+const formsOf = ({ left, links }) => left.map((ids) => `${ids.join("+")}${links.includes(ids[0]) ? "*" : ""}`).join(" ");
+const five = sidePartsOf([..."abc"].map((path) => ({ path, title: path })));
+const start = arranged(undefined, five);
+
+test("a view under Favorites is a list, and Favorites is still one", () => {
+  expect(formsOf(start)).toBe("a* b* c* favorites channels direct");
+  expect(formsOf(moved(start, "a", { side: "left", i: 3 }))).toBe("b* c* favorites a channels direct");
+});
+
+test("three views between two lists are lists, and what is over them is still a list", () => {
+  expect(formsOf([..."abc"].reduce((places, part) => changed(places, { part, side: "left", before: "direct" }), start))).toBe("favorites channels a b c direct");
+});
+
+test("a list over a link is a link, and the link is still one", () => {
+  expect(formsOf(changed(start, { part: "channels", side: "left", before: "c" }))).toBe("a* b* channels* c* favorites direct");
+});
+
+test("with no list at the left a view can be a list or the last link, as in every place where the links end", () => {
+  const alone = ["favorites", "channels", "direct"].reduce((places, part) => changed(places, { part, side: "right", before: null }), start);
+  expect([undefined, true].map((link) => formsOf(changed(alone, { part: "a", side: "left", before: null, link })))).toEqual(["b* c* a", "b* c* a*"]);
+  expect([undefined, true].map((link) => formsOf(changed(start, { part: "direct", side: "left", before: "favorites", link })))).toEqual(["a* b* c* direct favorites channels", "a* b* c* direct* favorites channels"]);
+  expect([{ side: "left", i: 3, link: true }, { side: "left", i: 3 }].map((spot) => saysOf(start, "direct", spot, String))).toEqual(["the last link of the left sidebar", "above favorites in the left sidebar"]);
+});
+
+test("nothing else changes its form when a part goes to any spot", () => {
+  const mixed = changed(start, { part: "channels", side: "left", before: "b" });
+  for (const places of [start, mixed]) for (const { id } of five) {
+    const rest = formsOf(moved(places, id, { side: "hidden", i: 0 }));
+    for (const spot of spotsFor(places, id).filter(({ join }) => !join)) {
+      const next = moved(places, id, spot);
+      expect([next.links.includes(id), formsOf(moved(next, id, { side: "hidden", i: 0 })), spotOf(next, id)]).toEqual([Boolean(spot.link), rest, spot]);
+    }
+  }
 });

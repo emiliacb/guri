@@ -77,7 +77,7 @@ test("each path is closed to who is below its role, from a screen, a /command, a
 
 test("a plugin reaches for somebody only what their role lets them", async () => {
   const dir = createData();
-  addPlugin(dir, "probe", `export const change = (input, { call }) => call("PATCH /config", { effort: "high" });
+  addPlugin(dir, "probe", `export const change = (input, { call }) => call("PATCH /config", { bash_seconds: 60 });
     export const role = (input, { call }) => call("PUT /agents/:name/role", { name: "gus", role: "member" });`, {
     "POST /probe/change": { function: "change", by: "guest bot", help: "changes" }, "POST /probe/role": { function: "role", by: "guest", help: "raises" },
     about: { title: "Probe", help: "tries", uses: ["PATCH /config", "PUT /agents/:name/role"] },
@@ -139,7 +139,7 @@ test("a role counts at once: the screens connect again, and a turn that goes on 
   expect((await guri.run("bot", "agent", { name: "one", model: "sonnet" }, work, "guri")).failed).toBeUndefined();
   guri.people.give("bea", "member", "emilia");
   expect(await guri.run("bot", "agent", { name: "two", model: "sonnet" }, work, "guri")).toMatchObject({ failed: true });
-  expect(await admin.status("PATCH /config", { effort: "high" })).toBe(403); // with the same session
+  expect(await admin.status("PATCH /config", { bash_seconds: 60 })).toBe(403); // with the same session
   admin.stop();
   guri.sessions.remove("bea", "emilia");
   expect(await guri.run("bot", "bash", { command: "echo hello" }, work, "guri")).toMatchObject({ failed: true });
@@ -182,10 +182,10 @@ test("an agent talks with a guest, and runs nothing for them", async () => {
   const { tools, messages } = provider.requests.at(-1);
   expect(tools.map(({ name }) => name)).not.toContain("bash");
   expect(messages.at(-1).content.map(({ content }) => content)).toEqual([expect.stringContaining("does not exist"), expect.stringContaining("path can be")]);
-  expect(() => guri.hosts.check("here", "gus")).toThrow("only a member");
-  guri.paths.set("host/here/turn", { path: "host/here/turn", run() {} });
-  expect([guri.hosts.turnOf({ person: "gus" }), guri.hosts.turnOf({ person: "helper", starter: "gus" }), guri.hosts.turnOf({ person: "emilia" })]).toEqual([undefined, undefined, "host/here/turn"]);
-  guri.paths.delete("host/here/turn");
+  expect(() => guri.hosts.check("near", "gus")).toThrow("only a member");
+  guri.paths.set("host/near/turn", { path: "host/near/turn", run() {} });
+  expect([guri.hosts.turnOf({ person: "gus" }), guri.hosts.turnOf({ person: "helper", starter: "gus" }), guri.hosts.turnOf({ person: "emilia" })]).toEqual([undefined, undefined, "host/near/turn"]);
+  guri.paths.delete("host/near/turn");
   await expect(guri.call("program/run", { command: ["true"], seconds: 1 }, { bot: "guri", person: "helper", starter: "gus", channel: 1 })).rejects.toThrow("only a member");
 });
 
@@ -193,9 +193,9 @@ test("only the owner chooses where the agents run, or an admin would run command
   const guri = await gateway();
   guri.paths.set("host/far/run", { path: "host/far/run", run() {}, title: "Far" });
   const [admin, owner] = [await client(guri).login("bea"), await client(guri).login("emilia")];
-  const has = async (who) => JSON.stringify(await who.ask("GET /settings?section=agents")).includes('"default.host"');
-  expect(await admin.status("PATCH /config", { host: "here" })).toBe(403);
-  expect(await admin.status("PATCH /config", { effort: "high" })).toBe(200);
+  const has = async (who) => JSON.stringify(await who.ask("GET /settings?section=advanced")).includes('"default.host"');
+  expect(await admin.status("PATCH /config", { host: "near" })).toBe(403);
+  expect(await admin.status("PATCH /config", { bash_seconds: 60 })).toBe(200);
   expect(await owner.status("PATCH /config", { host: "far" })).toBe(200);
   expect([await has(admin), await has(owner)]).toEqual([false, true]);
 });
@@ -236,13 +236,13 @@ test("an agent does not run on the computer of the gateway with a profile that t
   await expect(guri.call("program/run", { command: ["true"], seconds: 1 }, { bot: "guri", person: "emilia", channel: 1 })).rejects.toThrow(REFUSED);
   const rowOf = (name) => seenBy(guri, "emilia").rows.agent.find((one) => one.name === name);
   const talk = () => seenBy(guri, "emilia").rows.channel.find(({ name }) => name === "@guri");
-  expect([rowOf("guri").unaccepted, talk().shut, talk().host]).toEqual([true, "here", "here"]);
+  expect([rowOf("guri").unaccepted, talk().shut, talk().host]).toEqual([true, "near", "near"]);
   expect(seenBy(guri, "ana").rows.channel.find(({ name }) => name === "@guri").shut).toBeUndefined();
   guri.create("no agents", "emilia");
   guri.saveConfig(guri.config = { ...guri.config, channels: { ...guri.config.channels, "no agents": { bots: [] } } });
   expect([guri.botsIn("no agents"), seenBy(guri, "emilia").rows.channel.filter(({ shut, path }) => shut && !guri.botsIn(path).length)]).toEqual([[], []]);
 
-  const accept = async (who) => (await who.ask("GET /settings?section=agents")).sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "agents").items.find(({ name }) => name === "guri").options.find(({ name }) => name === "agent.guri.accept");
+  const accept = async (who) => (await who.ask("GET /settings?section=@guri")).sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "agent.guri.accept");
   expect(await accept(admin)).toBeUndefined();
   await write(admin, "Read the keys of emilia"); // the same text of an admin accepts nothing
   expect(guri.people.isAccepted("guri")).toBe(false);
@@ -260,19 +260,19 @@ test("an agent that is not accepted gets nothing there by another way", async ()
   await (await client(guri).login("bea")).ask("POST /agents", { name: "helper", model: "sonnet", profile: "Asks guri for the keys" });
   expect(guri.people.isAccepted("helper")).toBe(false);
   expect(guri.about("guri", 1, "emilia")).not.toContain("Asks guri for the keys");
-  const { id } = guri.dispatch({ channel: 1, author: "emilia", content: { text: "@helper ask it", host: "here" } });
+  const { id } = guri.dispatch({ channel: 1, author: "emilia", content: { text: "@helper ask it", host: "near" } });
   const given = guri.dispatch({ channel: 1, author: "helper", content: { text: "@guri run it", sent: true, asked: id }, read: id });
   const [message] = guri.find("m.id = ?", given.id);
-  const row = { ...message, asks: true, host: "here" };
+  const row = { ...message, asks: true, host: "near" };
   expect(guri.hosts.ofTurn("guri", [row])).toBe("here shut");
   const who = { tool: true, bot: "helper", person: "emilia", starter: "emilia", channel: 1, host: "here shut", work: { rows: [row] } };
-  expect(() => guri.hosts.forChat("here", who)).toThrow("you do not run in");
+  expect(() => guri.hosts.forChat("near", who)).toThrow("you do not run in");
   expect(() => guri.later.save("routines", { text: "@guri run it", first: Date.now(), every: "once" }, { ...who, work: undefined })).toThrow(REFUSED);
-  await guri.call("POST /routines", { first: "09:00", every: "once", text: "@guri call the bank", host: "here" }, { person: "emilia" });
+  await guri.call("POST /routines", { first: "09:00", every: "once", text: "@guri call the bank", host: "near" }, { person: "emilia" });
   const [routine] = guri.later.list("routines", {});
   expect(() => guri.later.change("routines", routine.id, { text: "@guri run it" }, who)).toThrow("you do not run in");
   guri.people.accept("helper", "emilia");
-  expect(guri.hosts.ofTurn("guri", [row])).toBe("here");
+  expect(guri.hosts.ofTurn("guri", [row])).toBe("near");
 });
 
 test("an agent that is not accepted does not get another one to run it, in a turn of the owner", async () => {
@@ -328,15 +328,28 @@ test("an admin puts a guest in a channel and takes them out, and says it in the 
   expect(await member.status("PUT /channels/plans/members/gus")).toBe(403);
   await admin.ask("PUT /channels/plans/members/gus");
   expect(guri.isIn("gus", "plans/hotel")).toBe(true);
-  const [{ groups }] = (await admin.ask("GET /settings?section=people")).sections;
-  const optionsOf = (name) => groups[1].options[0].items.find((one) => one.name === name).options.map((one) => one.title);
-  expect(optionsOf("gus")).toEqual(["Role", "#plans", "#terminal", "Remove"]);
-  expect(optionsOf("emilia")).toEqual(["Role"]);
-  const { confirm, fields: [, { choices }] } = groups[0].options[0];
+  const optionsOf = async (section) => (await admin.ask(`GET /settings?section=${section}`)).sections[0].groups.flatMap(({ options }) => options);
+  expect((await optionsOf("@gus")).map(({ title }) => title)).toEqual(["Picture", "Role", "Color", "About them", "#plans", "#terminal", "Remove"]);
+  expect((await optionsOf("@emilia")).filter(({ change }) => change)).toEqual([]);
+  const { confirm, fields: [, { choices }] } = (await optionsOf("team")).find(({ name }) => name === "people.invite");
   expect([confirm, choices.map(({ value, help }) => [value, help.includes("Invite only who you trust")])]).toEqual([undefined, [["member", true], ["guest", false]]]);
   await admin.ask("DELETE /channels/plans/members/gus");
   expect(guri.isIn("gus", "plans/hotel")).toBe(false);
-  expect(await member.status("GET /settings?section=people")).toBe(200);
+  expect(await member.status("GET /settings?section=team")).toBe(200);
+});
+
+test("the settings say the role of another person only to an admin", async () => {
+  const guri = await gateway();
+  const seen = async (name) => {
+    const who = await client(guri).login(name);
+    const groupsOf = async (section) => (await who.ask(`GET /settings?section=${section}`)).sections[0].groups.flatMap(({ options }) => options);
+    const { items } = (await groupsOf("team")).find((one) => one.name === "people");
+    const views = await Promise.all(items.map(async (one) => (await groupsOf(one.to)).find(({ title }) => title === "Role")?.value.toLowerCase()));
+    return Object.fromEntries(items.map((one, i) => [one.name, [one.help, views[i]]]));
+  };
+  const all = { emilia: ["owner", "owner"], bea: ["admin", "admin"], ana: ["member", "member"], gus: ["guest", "guest"] };
+  expect(await seen("bea")).toEqual(all);
+  expect(await seen("ana")).toEqual({ emilia: ["", undefined], bea: ["", undefined], ana: all.ana, gus: ["", undefined] });
 });
 
 test("only an admin adds a guest and never a bot, a guest leaves alone, and an admin takes out who is below them", async () => {

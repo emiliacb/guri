@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "./folders.js";
-import { Guri } from "../src/guri.js";
+import { Guri, runProgram } from "../src/guri.js";
 import { servePlugins } from "../src/programs.js";
 import { SOCKET, serve } from "../src/server.js";
 
@@ -124,10 +124,20 @@ export const addRoutine = (guri, input) => guri.call("POST /routines", { first: 
 
 const hash = await Bun.password.hash(PASSWORD, { algorithm: "bcrypt", cost: 4 });
 
+/** A place where the commands really run, in the folder of the data, for the tests that need no other one. */
+const nearIn = (dir) => ({
+  "host/near/run": { title: "Near computer", owner: true, help: "for the tests", run: (program, { signal }) => runProgram(program, { signal, folder: join(dir, "workspace"), secrets: ["SECRET_FOR_TESTS"] }) },
+  "host/near/place": { help: "for the tests", run: () => ({ text: "Your commands run near.", commands: "near" }) },
+});
+const which = Bun.which;
+Bun.which = (name, options) => ["container", "docker", "podman"].includes(name) ? null : which(name, options); // the real ones of who runs this are never used
+
 /** Its plugins are asked by HTTP, but in this process, so they reach answerForTests. */
 export function openGuri(dir, key) {
   const guri = new Guri(dir, key);
   guris.set(dir, guri);
+  Object.assign(guri.core, nearIn(dir));
+  guri.readPaths();
   let program;
   guri.programs.open = async () => program ??= servePlugins(guri.plugins, join(dir, `${newPort()}.sock`));
   // A program of its own would read the files again.
@@ -263,6 +273,8 @@ export async function codeFor(guri, bridge, channel = "guri/emilia", person = "e
 }
 
 /** What the provider got in its last request. */
+/** Puts a view below the lists of the left sidebar, where what it has is seen. */
+export const listView = (guri, path = "GET /wiki") => guri.call("PATCH /sidebars", { part: path, side: "left", before: null }, { person: "emilia" });
 export const lastRead = () => JSON.stringify(provider.requests.at(-1).messages);
 
 /** @returns {Promise<any>} what check returns, when it is not false anymore */

@@ -2,7 +2,7 @@
 import { element } from "./element.js";
 import { isCalm } from "./motion.js";
 import { BESIDE, favoriteRows, keptIn, markIn, nextTo, unmark } from "./shift.js";
-import { MOVE, Spring, THROWN, moveOf, project, speedOf, within } from "./spring.js";
+import { MOVE, Spring, THROWN, moveOf, speedOf, within } from "./spring.js";
 
 const START = 5; // pixels, before it is not a click
 const HOLD = { ms: 280, still: 9 }; // of a finger, which moves the list until then
@@ -16,9 +16,10 @@ const SLOW = { speed: 260, seconds: 0.11 }; // of who wants to leave it with ano
 const THROW = 500; // pixels a second
 const STAYS = 5; // pixels that do not change the place, so it does not go to and fro
 const GAP = 2;
+const AIR = 14;
 const RIM = 4; // of the surface, around the part
 
-const same = (a, b) => a?.before === b?.before && a?.side === b?.side && a?.i === b?.i && Boolean(a?.join) === Boolean(b?.join);
+const same = (a, b) => a?.before === b?.before && a?.side === b?.side && a?.i === b?.i && Boolean(a?.join) === Boolean(b?.join) && Boolean(a?.link) === Boolean(b?.link);
 
 /**
  * @param {object} options
@@ -44,18 +45,12 @@ export function createHand({ stage, parts, sides, on }) {
     node.showPopover();
   }
 
-  function newFly(id, { x, y, grab, isTab, scale = 1, wide }) {
+  /** Draws the part in its surface, as it is where it would go: a link with its icon, or a list with its title. */
+  function dress(id, { card, back, shade }) {
     const { inside, body, content, turn, total, group } = on.copy(id);
-    const [shade, back, face] = ["fly-shade", "fly-back", "fly-face"].map((name) => element("i", name));
-    const card = element("div", "fly-card", inside);
-    const pill = element("div", "fly-pill", face, element("span", "", parts.titleOf(id)));
-    const node = Object.assign(element("div", "fly", shade, back, card, pill), { ariaHidden: "true", popover: "manual" });
-    for (const one of node.querySelectorAll("button")) one.tabIndex = -1;
-    card.style.width = `${wide}px`;
-    back.style.width = shade.style.width = `${wide + 2 * RIM}px`;
-    document.body.append(node);
-    raise(node);
-
+    for (const one of inside.querySelectorAll("button")) one.tabIndex = -1;
+    card.replaceChildren(inside);
+    card.style.transform = ""; // to measure it whole
     const isOpen = !group.folded && content.offsetHeight > 0;
     const most = group.most ? group.most * (stage.row + GAP) - GAP : Infinity;
     const seen = isOpen ? Math.min(content.offsetHeight, most) : 0;
@@ -71,10 +66,22 @@ export function createHand({ stage, parts, sides, on }) {
     const last = rows[Math.min(FEW, rows.length) - 1];
     const tall = stage.row + (last ? GAP + Math.min(seen, last.top + last.tall) : 0);
     back.style.height = shade.style.height = `${tall + 2 * RIM}px`;
+    return { rows, tall, titled: group.titled, isFull: group.rows.length > 0 };
+  }
+
+  function newFly(id, { x, y, grab, isTab, scale = 1, wide }) {
+    const [shade, back, face] = ["fly-shade", "fly-back", "fly-face"].map((name) => element("i", name));
+    const card = element("div", "fly-card");
+    const pill = element("div", "fly-pill", face, element("span", "", parts.titleOf(id)));
+    const node = Object.assign(element("div", "fly", shade, back, card, pill), { ariaHidden: "true", popover: "manual" });
+    card.style.width = `${wide}px`;
+    back.style.width = shade.style.width = `${wide + 2 * RIM}px`;
+    document.body.append(node);
+    raise(node);
 
     const fly = {
-      id, node, card, pill, shade, back, face, rows, tall, wide, grab, pillWide: pill.offsetWidth, lands: false, past: [],
-      x: new Spring(x), y: new Spring(y), scale: new Spring(scale, 0.001), tab: new Spring(isTab ? 1 : 0, 0.004), up: new Spring(0, 0.004),
+      id, node, card, pill, shade, back, face, wide, grab, pillWide: pill.offsetWidth, lands: false, past: [],
+      x: new Spring(x), y: new Spring(y), scale: new Spring(scale, 0.001), tab: new Spring(isTab ? 1 : 0, 0.004), up: new Spring(0, 0.004), ...dress(id, { card, back, shade }),
     };
     node.addEventListener("pointerdown", (event) => {
       if (!fly.lands || event.button || !event.isPrimary || stage.hand) return;
@@ -211,6 +218,8 @@ export function createHand({ stage, parts, sides, on }) {
       parts.aim(to);
       on.draw();
     }
+    const { titled, rows = [] } = stage.partOf(fly.id)?.group ?? {};
+    if (!hand.to.join && (titled !== fly.titled || rows.length > 0 !== fly.isFull)) Object.assign(fly, dress(fly.id, fly)); // also when its rows come after it was taken
     unmark();
     if (hand.over && hand.to.favors) {
       const all = favoriteRows(stage);
@@ -242,30 +251,45 @@ export function createHand({ stage, parts, sides, on }) {
     const spot = spotIn(side, middle);
     if (same(spot, to)) return spot;
     if (to.side === side && [-STAYS, STAYS].some((by) => same(spotIn(side, middle + by), to))) return undefined;
-    if (spot.join && !spot.favors && !isSlow) return to.side === side ? undefined : { side, i: spot.i };
+    if (spot.join && !spot.favors && !isSlow) return to.side === side ? undefined : { ...spot, join: false };
     return spot;
   }
 
-  /** The edge of a part is over it, its title is together with it and the rest is below it. Of Favorites all is with it, for a wiki, which is a favorite there. The sums are of the list without what is carried, so what moves away does not change the answer. */
-  function spotIn(side, middle, isAlone) {
+  /**
+   * It goes to the nearest place of the ones that there are without it, and where the links end it is one of them until it is nearer to where a list would be. Only what has a list takes others as its tabs, when its title is seen under the hand, and of Favorites all but
+   * the half of its title is with it, for a wiki, which is a favorite there: both where they are seen, which has the place that was made for what is carried.
+   */
+  function spotIn(side, middle) {
     const { id } = stage.hand?.fly ?? press;
+    const { to } = stage.hand ?? {};
     const { row } = stage;
     const { top: over, at } = stage.sides[side];
     const y = middle - over + at;
     const rest = stage.inSide(side).filter(({ ids }) => ids.some((one) => one !== id));
+    const links = side === "left" ? rest.filter(({ group }) => !group.titled).length : -1;
+    const isLast = (i, bottom) => i === links && y < bottom + (i ? (GAP + AIR + row) / 2 : row / 4);
     let top = 0;
     for (const [i, part] of rest.entries()) {
       const before = rest[i - 1];
-      top += before ? part.group.titled || before.group.titled ? 14 : GAP : 0;
+      if (isLast(i, top)) return { side, i, link: true };
+      const over = { side, i, link: i < links };
+      top += before ? part.group.titled || before.group.titled ? AIR : GAP : 0;
       const size = stage.sizeOf(part);
-      if (!isAlone && part.ids.includes("favorites") && parts.favors(id)) {
-        if (y < top + row * 0.3) return { side, i };
-        if (y < top + size + row * 0.9) return { side, i, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
-      } else if (y < top + (isAlone ? size / 2 + row / 2 : row * 0.72)) return { side, i };
-      else if (!isAlone && y < top + Math.min(row * 1.8, size + row * 0.28)) return { side, i, join: true };
+      const seen = part.y.to;
+      if (part.ids.includes("favorites") && parts.favors(id)) {
+        if (y < seen + row / 2) return over;
+        if (y < seen + size + (size > row ? 0 : row / 4)) return { ...over, join: true, favors: true, before: nextTo(favoriteRows(stage), middle)?.row.channel ?? null };
+      } else if (over.link || !parts.joins(id, part.ids)) {
+        if (y < top + (size + row) / 2) return over;
+      } else {
+        const isWith = to?.join && !to.favors && to.side === side && to.i === i;
+        const [start, end] = isWith ? [top, top + Math.max(2.4 * row, (to.up ?? 0) + 1.3 * row)] : [seen + row * 0.2, seen + row * 1.3];
+        if (y < start) return over;
+        if (y < end) return { ...over, join: true, up: seen - top }; // how much its title goes up, away from the hand, when the place of what is carried closes
+      }
       top += size;
     }
-    return { side, i: rest.length };
+    return { side, i: rest.length, link: isLast(rest.length, top) };
   }
 
   // ─── Leaving it ───────────────────────────────────────────────────────────────────────────────
@@ -275,13 +299,7 @@ export function createHand({ stage, parts, sides, on }) {
     const { fly, from } = hand;
     const speed = speedOf(fly.past);
     const isThrown = isLeft && Math.hypot(speed.x, speed.y) > THROW;
-    let to = isLeft ? hand.to : from;
-    if (isThrown && !to.join) {
-      const x = hand.x + project(speed.x);
-      const near = (side) => sides.isDrawer(side) ? 120 : sides.wideOf(side) + 60;
-      const side = x < near("left") ? "left" : innerWidth - x < near("right") ? "right" : hand.over;
-      if (side) to = spotIn(side, fly.y.x + stage.row / 2 + project(speed.y), true);
-    }
+    const to = isLeft ? hand.to : from;
     stage.hand = undefined;
     root.classList.remove("carries");
     unmark();
@@ -292,7 +310,7 @@ export function createHand({ stage, parts, sides, on }) {
     fly.scale.go(1);
     fly.up.go(0);
     fly.tab.go(to.join ? 1 : 0, { response: TOGETHER });
-    if (isCalm() || to.favors) { // a wiki stays where it was too, and what the hand had does not go back to it
+    if (isCalm() || to.favors) { // a wiki is a row there, and not a part where what the hand had can land
       flies.delete(fly);
       fade(fly.node, 1, 0, { gone: true });
     }
@@ -356,11 +374,14 @@ export function createHand({ stage, parts, sides, on }) {
       if (far > HOLD.still) letGo();
     } else if (far >= START) {
       press.isOn = true;
-      lift(press.id, x, y);
+      lift(press.id, press.x, press.y); // from where it was pressed, or it would stay behind the hand
+      if (stage.hand) Object.assign(stage.hand, { x, y });
     }
   });
   addEventListener("pointerup", ({ isPrimary }) => {
-    if (!press || !isPrimary) return;
+    if (!isPrimary) return;
+    setTimeout(() => { isDropped = false; }); // no click comes when what was pressed is not there now, and it would take the next one
+    if (!press) return;
     if (stage.hand) {
       isDropped = true;
       drop(true);
@@ -375,7 +396,7 @@ export function createHand({ stage, parts, sides, on }) {
     letGo();
   }
   addEventListener("pointercancel", ({ isPrimary }) => { if (press && isPrimary) cancel(); });
-  addEventListener("blur", () => { if (stage.hand) cancel(); }); // it can be let go out of the window
+  addEventListener("blur", cancel); // it can be let go out of the window
   addEventListener("click", (event) => {
     if (!isDropped) return;
     isDropped = false;
