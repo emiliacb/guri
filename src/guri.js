@@ -26,8 +26,7 @@
  * and bridges.js is what lets a person write from another service.
  *
  * Security:
- *   - Whoever can write to a bot can make it run commands as the user who opened the gateway, so with their files, their
- *     keychain and all the messages, unless the programs of the bots run somewhere else. Only the owner can choose the computer of the gateway, and a bot that is not in it cannot.
+ *   - Nothing that a bot decides runs a program on the computer of the gateway: its commands run in an isolated place, which hosts.js finds, or nowhere.
  *   - With a bridge on, whoever controls the linked account of a person in that service can write as them. Whoever is not linked gets no answer.
  *   - Whoever can write in the folder plugins decides which code runs as you, in the gateway and in the page of the browser.
  *   - What each person can do is their role, which people.js checks, also for what a bot does for them, and a guest makes no bot run a command. What each one
@@ -366,7 +365,6 @@ export class Guri extends Db {
     super(dir, key);
     this.plugins = new Plugins(dir);
     this.programs = createPrograms(this);
-    this.skills = this.plugins.skills(); // once, because the prompt cannot change during a turn
     this.dir = dir;
     this.images = join(dir, "images");
     if (!existsSync(join(dir, "config.json"))) this.saveConfig({ defaults: SETTINGS, channels: {} });
@@ -676,7 +674,7 @@ export class Guri extends Db {
     const row = this.channelsOf(person).find(({ id }) => id === channel);
     const fields = Object.fromEntries(FIELDS.filter((field) => row[field] && !alone).map((field) => [field, row[field]]));
     const others = [person, ...(alone ? [] : this.botsIn(row.path))].filter((name) => name !== bot);
-    const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name) && this.people.isAccepted(name)).map(({ name, profile }) => [name, profile]));
+    const profiles = Object.fromEntries(this.agents().filter(({ name, profile }) => profile && others.includes(name)).map(({ name, profile }) => [name, profile]));
     const abouts = Object.fromEntries((alone ? [] : this.agents()).filter(({ name, password }) => password && name !== person && this.isIn(name, row.path)).map(({ name, profile }) => [name, cut(profile ?? "", ABOUT_CHARS)]));
     const opening = this.chats.openingOf(channel);
     const asked = this.agent(opening?.author)?.model ? `${opening.author} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${opening.author} needs: nothing else that you say gets there.` : "";

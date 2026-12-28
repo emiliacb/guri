@@ -52,7 +52,7 @@ export async function overview(guri, who, wanted) {
   const isAdmin = guri.can(who, "admin");
   const names = new Map(seenBy(guri, person).rows.channel.map(({ id, name }) => [id, name]));
   const machines = guri.machines.filter((one) => isAdmin || one.person === person);
-  const hosts = (isAdmin ? guri.hosts.all() : guri.hosts.of(person)).filter(({ name }) => name === HERE || guri.paths.has(`host/${name}/list`));
+  const hosts = (isAdmin ? guri.hosts.all() : guri.hosts.of(person)).filter(({ name }) => guri.paths.has(`host/${name}/list`));
   const statuses = await Promise.all(hosts.map(({ name }) => statusOf(guri, name, Boolean(wanted))));
   const channelOf = ({ channel }) => names.get(channel) ?? "a channel that you are not in";
   const isOther = (one) => Boolean(one.person) && one.person !== person;
@@ -85,13 +85,12 @@ export async function overview(guri, who, wanted) {
           ? { title: called(one), asleep: true, load: [], help: [isOther(one) && `for @${one.person}`, `asleep${one.at ? ` since ${when(one.at)}` : ""}, woken to run something`].filter(Boolean).join(" · ") }
           : { title: called(one), load: isTheirs ? [] : metersOf(load.get(keyOf(one))), help: helpOf(one) })),
         options: [...own, ...(isAdmin && place.to ? [{ name: `machines.to.${id}`, type: "text", title: "Its settings", value: "", to: place.to }] : [])] };
-      if (host.name === HERE) map.middle = drawn;
-      else (place.here ? inside : map.around).push(drawn);
+      (place.here ? inside : map.around).push(drawn);
     }
   });
 
   // The computer of the gateway is only of the owner, and the others still hang from it.
-  const middle = map.middle ?? { name: HERE, title: guri.hosts.titleOf(HERE), state: "", off: false, sleeping: 0, load: [], about: [], agents: [], options: [] };
+  const middle = { name: HERE, title: "Gateway computer", state: "", off: false, sleeping: 0, load: [], about: [], agents: [], options: [] };
   for (const one of inside) {
     middle.sleeping += one.sleeping;
     middle.agents.push(...one.agents);
@@ -109,8 +108,8 @@ export async function overview(guri, who, wanted) {
     return [turns && `${title} takes ${turns} at once`, starts !== undefined && `${Math.max(0, starts)} starts left today in ${title} for agents on their own`].filter(Boolean);
   }) : [];
 
-  const alone = hosts.every(({ name }, i) => name === HERE || statuses[i].places?.length === 0); // a computer is still to be added
-  const empty = alone ? { help: "The agents run in the gateway computer. A plugin can give each one a computer of its own", to: isAdmin ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
+  const alone = statuses.every(({ places }) => places?.length === 0); // a computer is still to be added
+  const empty = alone ? { help: "An agent only runs commands in a computer of its own, which a plugin gives it", to: isAdmin ? "plugins" : undefined } : { help: "An agent gets one with its first command" };
   return [
     machines.length
       ? { help: [`${on} ${on === 1 ? "environment" : "environments"} on`, ...limits].join(" · "), options: [] } // said under the title

@@ -9,7 +9,7 @@ import { Fatal } from "./db.js";
 import { BOT } from "./guri.js";
 import { RESET } from "./programs.js";
 
-const FOLDERS = ["images", "workspace"];
+const FOLDERS = ["images"];
 const ANSWER_MS = 500; // for the answer to leave before the gateway closes
 
 /** The folder of the next copy. None is written over. */
