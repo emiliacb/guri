@@ -1,7 +1,7 @@
 /** Changing between two gateways in the window. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop } from "../desktop.js";
-import { PASSWORD, client, createData, createGateway, say, until } from "../setup.js";
+import { PASSWORD, client, createData, createGateway, until } from "../setup.js";
 import { createWorkspaces } from "../../src/workspaces.js";
 
 const [one, two] = [createGateway(createData()), createGateway(createData())];
@@ -27,13 +27,11 @@ afterAll(() => {
 
 test("with one there is no column, and with two each square opens its own", async () => {
   expect(squares()).toEqual([]);
-  await workspaces.add(await workspaces.find(two.url), { person: "ana", password: PASSWORD, device: "a test" });
-  desktop.stop();
-  await desktop.open();
-  await sees("kitchen");
-  expect(squares()).toEqual(["This computer in front", "Office"]);
   await write("half written");
-  await press("Office");
+  await desktop.hear({ act: ["newWorkspace"] });
+  await sees("Add a workspace");
+  for (const [i, text] of [two.url, "ana", PASSWORD].entries()) await desktop.hear({ typed: `form ${i}`, text, before: text.length, n: 1 });
+  await desktop.hear({ act: ["form", "save"] });
   await sees("garden");
   expect(shown()).not.toContain("kitchen");
   expect(desktop.text("draft")).toBe("");
@@ -52,4 +50,12 @@ test("coming back finds what was half written, and it opens again where it was",
   await desktop.open();
   await sees("garden");
   expect(shown()).not.toContain("kitchen");
+});
+
+test("one that is not in front has a dot when there is something new", async () => {
+  const hasDot = () => nodes().find(({ key }) => key === `workspace ${workspaces.list()[0].address}`).in.length > 1;
+  await until(() => desktop.state.open.size === 2, "both listen");
+  expect(hasDot()).toBe(false);
+  one.send("@emilia look", { channel: one.enter("terminal", "ana"), author: "ana" });
+  await until(hasDot, "the dot");
 });

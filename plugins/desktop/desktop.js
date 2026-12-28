@@ -45,7 +45,10 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
 
   /** The column of the workspaces, and what the screens show beside it. */
   const beside = besideRail(window, () => workspaces.list().length > 1, () => workspaces.list().map(({ address }) => address));
-  const drawRail = () => window.show("workspaces", railTree(workspaces.list(), kept.address));
+  const drawRail = () => window.show("workspaces", railTree(workspaces.list(), kept.address, ({ address }) => {
+    const { app } = kept.open.get(address) ?? {};
+    return Boolean(app?.places().some(({ id }) => app.unseen(id) > 0));
+  }));
 
   function showDoor(how = {}) {
     door = how;
@@ -96,18 +99,43 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
       workspaces.put({ name, address });
       drawRail();
     }, () => {});
-    chat = createChat({ app, window: beside, image, saveDownload, address: whereOf(address), saved, save });
+    chat = createChat({ app, window: beside, image, saveDownload, address: whereOf(address), saved, save, addWorkspace });
     drawRail();
     if (draft?.text) window.write("draft", draft.text, draft.before);
     delete here().draft;
+  }
+
+  /** @returns {Promise<string | void>} what is wrong */
+  async function addWorkspace({ text, person, password }) {
+    try {
+      const found = await workspaces.find(text);
+      await workspaces.add(found, { person: person.trim(), password, device: `the app of ${hostname()}` });
+      kept.open.delete(found.address);
+      setTimeout(go, 0, found.address); // after the form that asked for it closes
+    } catch ({ message }) { return message; }
+  }
+
+  /** The ones that are not in front listen too, for their dots. One that does not answer, or where the session ended, waits until it is opened. */
+  async function listenTo(address) {
+    if (address === kept.address || kept.open.has(address)) return;
+    const token = await workspaces.session(address).read();
+    if (!token || address === kept.address || kept.open.has(address)) return;
+    await newApp(address);
+    const { app } = kept.open.get(address);
+    app.onChange = drawRail;
+    await app.login({ token }).then(drawRail, () => {});
   }
 
   /** Puts another workspace in front. What was half written stays with the one that it was for. */
   async function go(address) {
     if (!address || address === kept.address) return;
     trying.abort();
-    if (chat) here().draft = window.field("draft");
+    if (chat) {
+      here().draft = window.field("draft");
+      here().app.look(false); // or what arrives there would be taken as seen
+    }
     leaveChat();
+    here().app.onChange = drawRail;
     window.forget("name", "password", "draft", "find", "naming", "note");
     code = undefined;
     kept.address = address;
@@ -204,6 +232,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   };
   window.send({ theme: COLORS, icons: ICONS });
   await comeBack();
+  for (const { address } of workspaces.list()) listenTo(address);
 
   return () => {
     trying.abort();

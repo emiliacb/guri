@@ -1,5 +1,5 @@
 /** The column of the workspaces, at the far left: a square for each one. With only one there is no column. */
-import { CORNER, col, part, row, text } from "./elements.js";
+import { CORNER, badge, col, iconButton, part, row, text } from "./elements.js";
 
 export const RAIL = 56;
 const TOP = 52; // the buttons of the window are over it
@@ -8,10 +8,11 @@ const SHORTCUTS = 9;
 /** The first letter of its first two words. */
 const lettersOf = (name) => name.split(/[\s.-]+/).filter(Boolean).slice(0, 2).map((word) => [...word][0].toUpperCase()).join("");
 
-const squareOf = ({ name, address }, i, isFront) => row({ key: `workspace ${address}`, w: 36, h: 36, center: true, radius: CORNER.medium, sinks: true, role: "button", label: name, help: name, ...(i < SHORTCUTS && { helpkeys: `⌘${i + 1}` }), checked: isFront, do: ["workspace", address],
-  ...(isFront ? { fill: "accent" } : { fill: "raised", border: "line", hover: "hover" }) }, text(lettersOf(name), { size: 13, weight: 600, color: isFront ? "onaccent" : "text" }));
+const squareOf = ({ name, address }, i, isFront, isNew) => row({ key: `workspace ${address}`, w: 36, h: 36, center: true, radius: CORNER.medium, sinks: true, role: "button", label: name, help: name, ...(i < SHORTCUTS && { helpkeys: `⌘${i + 1}` }), checked: isFront, do: ["workspace", address],
+  ...(isFront ? { fill: "accent" } : { fill: "raised", border: "line", hover: "hover" }) }, text(lettersOf(name), { size: 13, weight: 600, color: isFront ? "onaccent" : "text" }), isNew && badge(-2, -2));
 
-export const railTree = (list, front) => list.length < 2 ? col({}) : col({ key: "workspaces", w: RAIL, tall: true, pt: TOP, gap: 8, middle: true, fill: "back", sides: { right: "line" }, role: "navigation", label: "Workspaces" }, list.map((one, i) => squareOf(one, i, one.address === front)));
+/** @param {(workspace: any) => boolean} hasNews */
+export const railTree = (list, front, hasNews) => list.length < 2 ? col({}) : col({ key: "workspaces", w: RAIL, tall: true, pt: TOP, gap: 8, middle: true, fill: "back", sides: { right: "line" }, role: "navigation", label: "Workspaces" }, list.map((one, i) => squareOf(one, i, one.address === front, one.address !== front && hasNews(one))), iconButton("plus", "Add a workspace", ["newWorkspace"], { w: 36, h: 36, radius: CORNER.medium }));
 
 /** The window as the screens of a workspace see it: what they show goes beside the column, and it has its shortcuts. */
 export function besideRail(window, isSeen, addresses) {
