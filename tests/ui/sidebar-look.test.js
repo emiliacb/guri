@@ -2,14 +2,14 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { join } from "node:path";
-import { ROOT, addChats, createGateway, until } from "../setup.js";
+import { ROOT, addChats, createGateway, putFavorite, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, has, login, mouse, open, press, settled, still, value, write } = createBrowser(guri);
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
-  guri.editChannel(guri.create("sales", "emilia"), { favorite: true }, "emilia");
+  putFavorite(guri, guri.create("sales", "emilia"));
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   addChats(guri, { "helper/emilia/report": { state: "working", agent: "helper", by: "emilia", on: null, since: Date.now() } });
   guri.channelId("helper/emilia/report");

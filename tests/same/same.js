@@ -19,8 +19,8 @@ export const CLOSING = { why: "what closes keeps the look that the mouse gave it
  * @type {{ why: string, at: string, by?: number, limit?: number, around?: number }[]}
  */
 export const KNOWN = [
-  { why: "the buttons of the window are before the name of the left sidebar", at: "#left .top", by: 62 },
-  { why: "the buttons of the window are before the title of the settings", at: ".sections .top", by: 70 },
+  { why: "the buttons of the window are before the name of the left sidebar", at: "#left .top", by: 54 },
+  { why: "the buttons of the window are before the title of the settings", at: ".sections .top", by: 62 },
   { why: "what is chosen of a password is as tall as its dots in the page, and as its line in the window", at: "input[type=password]", limit: 1161 },
   { why: "the window takes away the space before the dots of a text that is cut", at: ".entry b, .goal-card b, .option small", limit: 93 },
   { why: "what is picked of a line goes to the end of its last space in the page, and only to half of it in the window", at: ".body p", limit: 368 },
@@ -85,7 +85,7 @@ export function elements(known) {
   for (const node of document.querySelectorAll(".icon, ui-menu-item-indicator, .avatar, .pulse, .news, img")) add("icon", node.closest("[aria-label]")?.ariaLabel ?? node.parentElement.innerText?.slice(0, 30), node, node.getBoundingClientRect());
   const shifted = known.filter(({ by }) => by).flatMap(({ at, by }) => [...document.querySelectorAll(at)].filter((one) => one.checkVisibility()).map((one) => {
     const { x, y, width, height } = one.getBoundingClientRect();
-    return [x, y, width, height, by];
+    return [x, y + 12, width, height - 12, by]; // without the round corners of what it is in
   }));
   return { found, shifted };
 }

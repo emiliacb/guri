@@ -7,9 +7,9 @@ import { askToNotify, notifyState } from "./notify.js";
 
 /** @param {{ app: any, mine: () => any[], openMenu: Function, settings: () => void, close: () => void }} options `mine` gives the groups of the menu that are between its first and Log out */
 export function createFoot({ app, mine, openMenu, settings, close }) {
-  const { person } = app.state;
   const name = element("span", "name");
-  const me = Object.assign(button("me", "me", avatar(app, person, "medium"), name, arrow(15)), { ariaHasPopup: "menu" });
+  let face = avatar(app, app.state.person, "medium");
+  const me = Object.assign(button("me", "me", face, name, arrow(15)), { ariaHasPopup: "menu" });
   me.addEventListener("click", () => openMenu("", [
     ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
     ...mine(),
@@ -19,6 +19,13 @@ export function createFoot({ app, mine, openMenu, settings, close }) {
   go.addEventListener("click", settings);
   return {
     node: element("div", "foot", me, named(go, "Settings")),
-    update() { name.textContent = me.ariaLabel = shownName(app, person); },
+    update() {
+      const { person } = app.state;
+      name.textContent = me.ariaLabel = shownName(app, person);
+      if (!person || face.who === person) return;
+      const now = avatar(app, person, "medium"); // they have another user name
+      face.replaceWith(now);
+      face = now;
+    },
   };
 }

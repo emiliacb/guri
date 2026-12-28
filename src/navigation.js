@@ -102,7 +102,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     return channel === id && body.text ? () => copy(body.text, copier) : undefined;
   }
   const quoting = createQuoting({ app });
-  const center = createCenter({ app, column: () => sides.column(), askPage: () => sides.askPage(), changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, takeOut: (id) => takeBack(id).then(quoting.leave), find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture, openSettings });
+  const center = createCenter({ app, column: () => sides.column(), favorite: (one) => sides.parts.favorite(one), askPage: () => sides.askPage(), changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, takeOut: (id) => takeBack(id).then(quoting.leave), find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture, openSettings });
   const question = createQuestion({ app, field, edit });
   const telling = createTelling({ app, field, edit, go, warn, write: release, isAsked: () => Boolean(question.shown()) });
   const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });

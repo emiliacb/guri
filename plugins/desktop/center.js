@@ -26,8 +26,8 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
   }
 
   const movesOf = (id) => ({
-    ...(center.canTake(id) && { carries: { to: "center", id }, tells: ["center", "carry", id] }),
-    ...(carried !== undefined && center.takes(carried, id) && { takes: ["center", "into", id] }),
+    ...((center.canTake(id) || center.rowOf(id)) && { carries: { to: "land", id }, tells: ["center", "carry", id] }),
+    ...(carried !== undefined && center.takes(carried, id) && { takes: ["land into", id] }),
   });
 
   async function run(action) {
@@ -81,10 +81,11 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     },
     /** Leaves a card in the column `to`, before the one that is `below` there, or after all of them. */
     move: (to, { id }, below) => center.move(id, to, center.takesPlace(id, to) ? placeBefore(center.shown().columns[to].cards, id, below) : undefined),
-    /** Leaves a row in the one with the id `to`. */
-    into: (to, { id }) => void center.moveInto(id, to),
     /** @param {"start" | "end"} step What was left somewhere was said before its end. */
-    carry(id, step) { carried = step === "start" ? id : undefined; },
+    carry(id, step) {
+      carried = step === "start" ? id : undefined;
+      shift.carry(center.rowOf(id) ?? {}, step);
+    },
     day(day) {
       center.forget();
       center.shown().filters.calendar?.pick(day);
@@ -149,6 +150,8 @@ export function createCenter({ app, window, navigation, column, shift, menu, for
     },
     /** The rest have a field where the person writes. */
     isAlone: center.covers,
+    /** Whether something in the middle waits for the person, with the chats that are there: then what waits in a sidebar is not the nearest one. */
+    asks: (chats) => Boolean((!center.covers() && navigation.question.shown()) || (center.shown() ? center.shown().columns?.some(({ cards }) => cards.some(({ needs }) => needs)) : chats.some(({ asks }) => asks))),
     /** The arrows choose, and then the letters do more with what they chose, but not on a page. */
     keys() {
       const chosen = center.stops().find(({ id }) => id === center.chosen());

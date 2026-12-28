@@ -1,8 +1,12 @@
 /** The parts of the sidebars in the hand of the person, in the program that draws them. The clock goes one frame after each thing. */
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { findProgram } from "../../plugins/desktop/window.js";
+import { pixelsOf } from "../corners.js";
 import { createDesktop } from "../desktop.js";
-import { createGateway, until } from "../setup.js";
+import { createGateway, putFavorite, until } from "../setup.js";
 
 setDefaultTimeout(20_000);
 const RIGHT = [1100, 300];
@@ -39,7 +43,7 @@ async function carry([x, y], [toX, toY], frames) {
 if (findProgram()) {
   beforeAll(async () => {
     for (const path of ["alpha", "beta", "sales", "wiki"]) guri.create(path, "emilia");
-    guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
+    putFavorite(guri, guri.channelId("beta"));
     await desktop.open();
     await desktop.login();
     await sees("Favorites");
@@ -54,6 +58,20 @@ if (findProgram()) {
     guri.onChange();
     await until(() => JSON.stringify(sides()) === FIRST, () => JSON.stringify(sides()));
     await settle();
+  });
+
+  test("the sidebars and the center have the same four round corners", async () => {
+    const file = join(tmpdir(), `guri-corners-${process.pid}.png`);
+    const shown = all((await ask({ picture: file, tree: true })).tree);
+    const [left, right] = ["The left sidebar", "The right sidebar"].map((name) => shown.find((node) => node.name === name).bounds);
+    const { at } = pixelsOf(readFileSync(file));
+    const [, top, , tall] = left;
+    for (const [from, to] of [[left[0], left[0] + left[2]], [left[0] + left[2] + 8, right[0] - 8], [right[0], right[0] + right[2]]]) {
+      for (const [x, toX] of [[from, 1], [to, -1]]) for (const [y, toY] of [[top, 1], [top + tall, -1]]) {
+        const seen = (far) => at(Math.round((x + far * toX) * 2), Math.round((y + far * toY) * 2)).toString("hex");
+        expect([x, y, seen(2) === seen(8), seen(5) === seen(8)]).toEqual([x, y, false, true]);
+      }
+    }
   });
 
   test("a part goes with the hand to the other sidebar, Undo takes it back, and then nothing moves", async () => {
@@ -122,7 +140,7 @@ if (findProgram()) {
   });
 
   test("one that is let go out of the sidebars stays where it was, also while Favorites is empty", async () => {
-    guri.editChannel(guri.channelId("beta"), { favorite: false }, "emilia");
+    putFavorite(guri, guri.channelId("beta"), false);
     await guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: "direct" }, { person: "emilia" });
     await until(() => on("left").join() === "Board,Routines,Files,Channels,Wiki,Direct messages");
     await settle();
@@ -136,7 +154,7 @@ if (findProgram()) {
     await settle();
     expect(sides()).toEqual(before);
     expect(JSON.stringify(guri.config.sidebars.emilia.places)).toBe(places);
-    guri.editChannel(guri.channelId("beta"), { favorite: true }, "emilia");
+    putFavorite(guri, guri.channelId("beta"));
   });
 
   test("one that is still when it is left over the conversation goes back", async () => {
@@ -231,7 +249,7 @@ if (findProgram()) {
     const [[link]] = (await drawn("Channels")).toSorted(([one], [other]) => one - other);
     expect((await drawn("#alpha"))[0][0]).toBeGreaterThan(link + 150);
     await press("#alpha");
-    await until(() => nodes().some(({ label, fill }) => label === "#alpha" && fill === "selected"));
+    await until(() => nodes().some(({ label, fill }) => label === "#alpha" && fill === "raised"));
     await press("listing");
     await until(() => !nodes().some(({ label }) => label === "#alpha"));
     await press("listing");

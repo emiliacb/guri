@@ -24,7 +24,7 @@ function allowed(who) {
   const app = appOf(dir, bot);
   if (!app) throw new Fatal(`${bot} is not connected to GitHub. ${owner} can connect it in the settings, in Team`);
   const asker = askerOf(who);
-  if (asker !== owner && !app.people?.includes(personKey(asker, who.removed))) throw new Fatal(`${owner} does not let ${asker} make ${bot} use GitHub. They can change it in the settings, in Team`);
+  if (asker !== owner && !app.people?.includes(personKey(who.holder, who.removed))) throw new Fatal(`${owner} does not let ${asker} make ${bot} use GitHub. They can change it in the settings, in Team`);
   return app;
 }
 

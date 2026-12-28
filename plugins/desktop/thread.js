@@ -37,7 +37,7 @@ function staying(app, { id, author, called, at, waiting, drawn: said, content: {
   const face = col({ wide: true, h: small, pt, fill: "back", sides: [0, 0, 1, 0], role: "button", label: `${called}: ${said}`, key: `small ${id}` },
     row({ wide: true, gap: 12, middle: false, ...(waiting && { opacity: 0.55 }) }, col({ w: 34 }, avatar(app, author, 34)), col({ grow: 1, basis: 0, shrink: true },
       row({ gap: 8, baseline: true, middle: false }, nameNode(called), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet" })),
-      row({ gap: 2, middle: false }, text(first, { size: 15, line: 22.5, cut: true, shrink: true }), rest.length > 0 && text("…", { size: 15, line: 22.5, color: "quiet" })))));
+      row({ gap: 2, middle: false }, text(first, { size: 15, line: 22.5, color: "read", cut: true, shrink: true }), rest.length > 0 && text("…", { size: 15, line: 22.5, color: "quiet" })))));
   // What has something before its first line cannot hold where it is and end as the small one.
   return { small, top, face, do: ["center message", id], swaps: Boolean(again || quote || images?.length || sticker || /^\s*(```|\||#|>|[-*] |\d+\. )/.test(said)) };
 }

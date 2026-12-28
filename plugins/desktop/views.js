@@ -13,19 +13,19 @@ export const WIDTH = 640; // as .page in the browser
 const PAGE = { scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 };
 
 /** The first action is a click, and the others have a button. All of them are in one box. */
-function rowNode({ id, title, text: about, actions, news, depth }, first, last, isChosen) {
+function rowNode({ id, title, text: about, actions, news, depth }, first, last, isChosen, moves) {
   const radius = [first, first, last, last].map((is) => is ? CORNER.large - 1 : 0);
-  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { hover: "hover", role: "button", label: title, do: ["center", "run", id, 0] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
+  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { ...moves, hover: "hover", role: "button", label: title, do: ["center", "run", id, 0], alt: ["options", id, undefined, "center"] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
     col({ gap: 2, grow: 1, basis: 0, shrink: true, ...(depth && { pl: 18 * depth }) }, text(title, { weight: 500, cut: true }), about && text(about, { size: 13, tabular: true, color: "quiet", wrap: true })),
     row({ gap: 6, pl: 14, pr: news ? 10 : 0 }, actions.slice(1).map((action, i) => button(titled(action.title), ["center", "run", id, i + 1], "", { small: true, key: `${action.title} ${id}` }))),
-    news && dot("accent", { label: "Something new", role: "status" }));
+    news && dot("quiet", { label: "Something new", role: "status" }));
 }
 
-/** A row that is a single line, with its columns at the right and its menu, which a press with the other button opens too. The mouse `moves` it into another one. */
+/** A row that is a single line, with its columns at the right and its menu, which a press with the other button opens too. The mouse `moves` it into another one, or to the favorites. */
 function lineNode({ id, title, icon: kind, facts, at, depth, held, aimed }, isChosen, moves) {
   const column = (words, w) => row({ w, minw: w, end: true }, words && text(words, { size: 13, tabular: true, color: "quiet", cut: true, shrink: true }));
   const more = `more ${id}`;
-  return row({ key: `row ${id}`, radius: CORNER.medium, h: 34, gap: 8, pl: 8 + 22 * depth, pr: 4, wide: true, group: true, hover: "glance", ring: isChosen, ...(aimed && { fill: "hover" }), ...(held && { opacity: 0.4 }), ...moves, role: "button", label: title, do: ["center", "run", id, 0], alt: ["options", id, undefined, "center"] },
+  return row({ key: `row ${id}`, radius: CORNER.medium, h: 34, gap: 8, pl: 8 + 22 * depth, pr: 4, wide: true, group: true, hover: "hover", ring: isChosen, ...(aimed && { fill: "hover" }), ...(held && { opacity: 0.4 }), ...moves, role: "button", label: title, do: ["center", "run", id, 0], alt: ["options", id, undefined, "center"] },
     icon(kind, { size: 16 }),
     row({ grow: 1, basis: 0, shrink: true }, text(title, { weight: 500, cut: true, shrink: true })),
     facts.map((fact) => column(fact, 84)), column(at, 104),
@@ -41,12 +41,12 @@ export function listTree({ title, rows, about, adds, ...view }, chosen, movesOf)
   return col({ key: "list", ...PAGE }, col({ maxw: WIDTH, wide: true },
     row({ gap: 12, wide: true }, row({ grow: 1, basis: 0, shrink: true }, text(title, { size: 20, line: 27, weight: 600, track: -0.02, role: "heading" })), adds.map(({ title: name, key }) => button(titled(name), ["center", "follow", ADDS, key], "", { small: true, icon: "plus", key: `${ADDS} ${key}`, ring: chosen === ADDS }))),
     about && text(about, { size: 13, color: "quiet", wrap: true, pt: 4 }), col({ h: about ? 14 : 20 }), said(view),
-    groups.map((group, i) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: i || view.note ? 22 : 2, pb: 6 }), group.rows[0]?.icon ? group.rows.map((one) => lineNode(one, one.id === chosen, movesOf(one.id))) : col({ key: `group ${group.name}`, wide: true, border: "line", radius: CORNER.large, fill: "raised", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen)))])));
+    groups.map((group, i) => [group.name && text(titled(group.name), { size: 13, weight: 600, color: "quiet", pt: i || view.note ? 22 : 2, pb: 6 }), group.rows[0]?.icon ? group.rows.map((one) => lineNode(one, one.id === chosen, movesOf(one.id))) : col({ key: `group ${group.name}`, wide: true, border: "line", radius: CORNER.large, fill: "lying", pad: 1 }, group.rows.map((one, i) => rowNode(one, !i, i === group.rows.length - 1, one.id === chosen, movesOf(one.id))))])));
 }
 
-function cardNode(app, { id, title, text: about, note, agent, mark, since, live, held, image, link, actions }, isChosen, isDone, carries) {
-  return col({ key: `card ${id}`, wide: true, px: 13, pt: 11, pb: 12, gap: 6, radius: CORNER.large, fill: "raised", border: "line", edge: "strong", ring: isChosen, shadow: held ? FLOATING : LOW, ...(carries && { carries }), role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
-    row({ gap: 8, wide: true }, agent && avatar(app, agent, 20, isDone && { opacity: 0.55 }), text(title, { line: 19.6, weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(isDone && { color: "quiet" }) }), live && since ? text(lasted(app.now() - since), { size: 12, line: 16.8, tabular: true, color: "quiet" }) : mark && dot("accent", { label: "It needs you", role: "status" })),
+function cardNode(app, { id, title, text: about, note, agent, mark, since, live, needs, held, image, link, actions }, isChosen, isDone, carries) {
+  return col({ key: `card ${id}`, wide: true, px: 12, pt: 10, pb: 11, gap: 6, radius: CORNER.large, fill: needs ? "waits" : "lying", hover: "hover", ring: isChosen, shadow: held ? FLOATING : LOW, ...(carries && { carries }), role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
+    row({ gap: 8, wide: true }, agent && avatar(app, agent, 20, isDone && { opacity: 0.55 }), text(title, { line: 19.6, weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(isDone && { color: "quiet" }) }), live && since ? text(lasted(app.now() - since), { size: 12, line: 16.8, tabular: true, color: "quiet" }) : mark && dot("quiet", { label: "It needs you", role: "status" })),
     about && text(about, { size: 13, line: 18.2, color: "quiet", wrap: true, anywhere: true, pretty: true }),
     note && text(plainText(note), { size: 13, line: 18.2, wrap: true, anywhere: true, pretty: true, lines: 3 }),
     image && imageNode(app, image.name, image.size, `image ${id}`, PICTURE), link && text(link, { size: 13, line: 18.2, color: "quiet", cut: true }));
@@ -65,13 +65,13 @@ export function boardTree(app, { columns, filters, ...view }, chosen, room, move
   const inside = room - 40;
   const whole = inside < 378 ? 1 : inside < 532 ? 2 : 3; // and a half of the next one, so it is known that there are more
   const wide = Math.max(COLUMN, (inside - 14 * whole) / (whole + 0.5));
-  return row({ key: "board", moves, middle: false, gap: 14, px: 20, pt: 18, pb: 14, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, columns.map(({ title, cards, drop }, i) => {
+  return col({ key: "board", moves, px: 20, pt: 18, pb: 14, grow: 1, basis: 0, wide: true, scroll: fits ? "y" : "xy", drags: !fits }, row({ middle: false, gap: 14, ...(fits && { wide: true }) }, columns.map(({ title, cards, drop }, i) => {
     const place = (at, props, inside) => filters ? placeNode({ i, title, isByHand: filters.sort === "hand" }, at, props, inside) : col({ wide: true, ...props }, inside);
-    return col({ key: `column ${title}`, whole: true, radius: CORNER.large, ...((drop || filters) && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: wide, minw: wide }) },
+    return col({ key: `column ${title}`, pad: 8, radius: CORNER.large, fill: "sunk", shadow: "sunk", ...((drop || filters) && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: wide, minw: wide }) },
       place(0, { pb: 4, side: "under" }, row({ gap: 6, px: 4, baseline: true, middle: false }, text(title, { size: 13, weight: 600, color: "quiet", role: "heading" }), cards.length > 0 && text(cards.length, { size: 10.8333, tabular: true, color: "quiet" }))),
       col({ key: `cards ${title}`, wide: true }, cards.length ? cards.map((card, at) => place(at, { key: `place ${card.id}`, enter: "card", py: 4 }, cardNode(app, card, card.id === chosen, i === columns.length - 1, (drop || filters) && { to: "center", id: card.id, column: i, at }))) : text("Nothing", { size: 13, color: "quiet", px: 4, py: 4 })),
       cards.length > 0 && place(cards.length, { grow: 1, side: "over" }));
-  }));
+  })));
 }
 
 export function profileTree(app, { name, called, role, about, does, doing, idle }, chosen) {

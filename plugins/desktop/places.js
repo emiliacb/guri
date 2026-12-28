@@ -5,7 +5,7 @@ const SAID_MS = 6000;
 const LANDS_MS = 600; // what a part that was left takes to be in its place
 const IMAGES = { create: "plus", up: "up", down: "down", together: "link", alone: "arrow-right", left: "panel-left", right: "panel-right", hide: "hide", fit: "chevrons-up-down", reset: "reply" };
 
-/** @param {{ parts: () => any, menu: any, redraw: () => void, seen: (side: string) => void, favoriteAt: (side: string, slot: number) => number | null }} options `parts` is what the navigation has of them, and `seen` shows a sidebar that was hidden */
+/** @param {{ parts: () => any, menu: any, redraw: () => void, seen: (side: string) => void, favoriteAt: (side: string, slot: number) => number | string | null }} options `parts` is what the navigation has of them, and `seen` shows a sidebar that was hidden */
 export function createPlaces({ parts, menu, redraw, seen, favoriteAt }) {
   let said; // what was done, with its `undo`
   let timer;
@@ -75,7 +75,7 @@ export function createPlaces({ parts, menu, redraw, seen, favoriteAt }) {
     now: () => ({ n: count, ...(went && { went }), ...(hand && { carried: hand, from }), ...(!hand && parts().carried() && { held: parts().carried().id }) }),
     /** The options of a part, with their icons. */
     imaged: (groups) => groups.map((group) => group.map((option) => ({ ...option, image: option.part ? parts().all().find(({ id }) => id === option.part).icon : IMAGES[option.is] ?? option.image }))),
-    toast: () => said && row({ key: "did", pin: [null, 0, 132, 0], center: true, enter: "question" }, row({ key: "said so", h: 38, pl: 14, pr: said.undo ? 6 : 14, gap: 12, maxw: 560, radius: CORNER.large, fill: "raised", border: "line", shadow: FLOATING, role: "status", label: said.text },
+    toast: () => said && row({ key: "did", pin: [null, 0, 132, 0], center: true, enter: "question" }, row({ key: "said so", h: 38, pl: 14, pr: said.undo ? 6 : 14, gap: 12, maxw: 560, radius: CORNER.large, fill: "floating", border: "line", shadow: FLOATING, role: "status", label: said.text },
       text(said.text, { cut: true, shrink: true }), said.undo && row({ key: "undo", h: 26, px: 8, radius: CORNER.small, hover: "hover", role: "button", label: "Undo", do: ["undo"] }, text("Undo", { weight: 500 })))),
   };
 }

@@ -96,7 +96,7 @@ function profile(guri, { person }) {
   const choices = withNow(colorChoices, value).map((one) => ({ ...one, color: one.value }));
   return [
     { options: [
-      text("profile.name", "User name", "What others write to mention you. It cannot be changed yet", { value: userName(person) }),
+      action("profile.name", "User name", `You are ${userName(person)}, which is what others write to mention you`, { label: "Change", fields: [{ name: "name", title: "Your new user name", help: "Lowercase letters, numbers, - and _", type: "write" }], confirm: "What you wrote, your mentions and your settings go with you. Who takes the name that you leave gets nothing of yours. guri opens again to do it, which takes a moment", change: change("PUT /username") }),
       write("profile.fullname", "Full name", "What others see as your name. Without one they see your user name", { kind: "line", value: fullname ?? "", change: mine("fullname") }),
       color("profile.color", "Color", colorHelp(Boolean(picture)), { value, choices, who: person, change: mine("color") }),
       write("profile.about", "About you", "People see it in your profile, and agents read it to know who they talk to and what you can be asked for", { kind: "long", value: about ?? "", change: mine("profile") }),
@@ -325,7 +325,7 @@ const SECTIONS = [
   { name: "accounts", title: "Accounts", help: "What you connect to guri. Nobody else sees it", part: "You", by: "member", groups: accounts },
   { name: "notifications", title: "Notifications", help: "What each channel notifies you of is in the options of that channel", part: "You", by: "member", groups: notifications },
   { name: "shortcuts", title: "Shortcuts", help: "The same in all your screens. Choose one to change its keys", part: "You", groups: shortcuts },
-  { name: "colors", title: "Colors", help: "The colors of the page, the same in all your browsers, by day and by night", part: "You", by: "guest", groups: colors },
+  { name: "colors", title: "Colors", help: "The same in the page and in the window, by day and by night", part: "You", by: "guest", groups: colors },
   { name: "sidebars", title: "Sidebars", help: "Where each part is, the same in all your screens", part: "You", by: "guest", groups: sidebars },
   { name: "machines", title: "Computers", help: "Where the agents run, and how loaded their computers are", part: "This guri", by: "member", live: 5_000, groups: overview },
   { name: "team", title: "Team", help: "The agents and the people who are here", part: "This guri", by: "member", groups: team },
@@ -390,9 +390,9 @@ function openOf(guri, who) {
   return guri.unlocked.get(who.person).key;
 }
 
-/** The paths of the settings, which createPaths() adds to the others. None of them is for a bot. */
-export const settingsPaths = (guri) => ({
-  ...arrangingPaths(guri),
+/** The paths of the settings, which createPaths() adds to the others. Of them a bot only has the one of the favorites. `ways` is what paths.js knows of who asks. */
+export const settingsPaths = (guri, ways) => ({
+  ...arrangingPaths(guri, ways),
   ...pluginSettingsPaths(guri),
   "GET /settings": {
     by: "guest", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, colors, machines, team, plugins, advanced and encryption, with plugins/ the ones of a plugin, and with @ the ones of an agent or a person",
