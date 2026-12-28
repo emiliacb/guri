@@ -222,7 +222,7 @@ export function createPaths(guri) {
     },
     ...peoplePaths(guri),
     "GET /events": {
-      by: "guest", params: ["after?"], help: "what changes for you, as a stream of server-sent events. After a cut, after or Last-Event-ID is the id of the last message that you got",
+      by: "guest", params: ["after?"], help: "what changes for you, as a stream of server-sent events. After a cut, after or Last-Event-ID is the id of the last message that you got, or that, a colon and its at, and then other in hello says if the data is not the one that you knew",
       run: (input, who) => guri.events(who, input),
     },
     "PUT /screens/:screen": {
@@ -260,18 +260,21 @@ export function createPaths(guri) {
     "GET /preview": { by: "guest", params: ["of"], help: "what an address on the internet shows, which a plugin reads: { card }, with null if it shows nothing", run: async ({ of }, who) => await [...guri.paths.values()].find(({ previews }) => previews)?.run({ of: String(of) }, who) ?? { card: null } },
     "GET /search": { by: "guest", params: ["q", "zone?"], help: "what you can read that has some words, by kind: what each plugin finds, and the last messages. Each one says its channel. q can have operators, like from:@guri, in:#place, before:2026-03-09, has:link or is:open", run: ({ q, zone }, who) => search(guri, q, who, zone) },
     "POST /messages": {
-      by: "guest bot", params: ["channel", "text", "quote?", "thread?", "host?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers. With thread true it goes to a channel inside that one, where that message is answered, and the screen goes there. host is where what it asks for runs, of the ones in their row of GET /agents",
+      by: "guest bot", params: ["channel", "text", "quote?", "thread?", "host?", "once?"], help: "write in a channel. From a person, what starts with / is a command, and quote is the id of the message there that it answers. With thread true it goes to a channel inside that one, where that message is answered, and the screen goes there. host is where what it asks for runs, of the ones in their row of GET /agents. once is a number that you make for this message: sent again with the same one, because no answer came, it is not written again",
       call: "{channel, text}: writes in another channel, also in the one where the chat that you are in was asked, or in a chat that you opened: the agent there gets it, and answers you only with another message. In a private conversation, and in the chats inside it, the bot there does what it says and answers there, even if it is you; in the others, only if you name it with @. To see the answer use read.",
-      run({ channel, text, quote, thread, host }, who) {
+      run({ channel, text, quote, thread, host, once }, who) {
+        if (once !== undefined && !Number.isSafeInteger(once)) throw new Fatal("once has to be a whole number", 400);
+        const [said] = who.tool || once === undefined ? [] : guri.find("m.author = ? AND m.content ->> '$.once' = ?", who.person, once);
+        if (said) return { id: said.id, join: thread ? said.channel : undefined };
         if (!who.tool && thread) {
           const above = guri.enter(channel, who.person);
           guri.sessions.needOpen(who, guri.wakes(` ${text}`, guri.channelPath(above), who.person, quote));
-          const join = guri.quotes.thread(String(text), { channel: above, author: who.person, quote, host });
+          const join = guri.quotes.thread(String(text), { channel: above, author: who.person, quote, host, once });
           return { join, id: guri.lastId() };
         }
         if (!who.tool) {
           guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person, quote));
-          return { id: guri.send(String(text), { channel, author: who.person, quote, host }).id };
+          return { id: guri.send(String(text), { channel, author: who.person, quote, host, once }).id };
         }
         const isNear = guri.chats.isNear(guri.pathOf(channel, personOf(who)), who);
         const id = isNear ? guri.enter(channel, personOf(who)) : channelOf(channel, who);
