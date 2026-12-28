@@ -44,18 +44,12 @@ export function createHand({ stage, parts, sides, on }) {
     node.showPopover();
   }
 
-  function newFly(id, { x, y, grab, isTab, scale = 1, wide }) {
+  /** Draws the part in its surface, as it is where it would go: a link with its icon, or a list with its title. */
+  function dress(id, { card, back, shade }) {
     const { inside, body, content, turn, total, group } = on.copy(id);
-    const [shade, back, face] = ["fly-shade", "fly-back", "fly-face"].map((name) => element("i", name));
-    const card = element("div", "fly-card", inside);
-    const pill = element("div", "fly-pill", face, element("span", "", parts.titleOf(id)));
-    const node = Object.assign(element("div", "fly", shade, back, card, pill), { ariaHidden: "true", popover: "manual" });
-    for (const one of node.querySelectorAll("button")) one.tabIndex = -1;
-    card.style.width = `${wide}px`;
-    back.style.width = shade.style.width = `${wide + 2 * RIM}px`;
-    document.body.append(node);
-    raise(node);
-
+    for (const one of inside.querySelectorAll("button")) one.tabIndex = -1;
+    card.replaceChildren(inside);
+    card.style.transform = ""; // to measure it whole
     const isOpen = !group.folded && content.offsetHeight > 0;
     const most = group.most ? group.most * (stage.row + GAP) - GAP : Infinity;
     const seen = isOpen ? Math.min(content.offsetHeight, most) : 0;
@@ -71,10 +65,22 @@ export function createHand({ stage, parts, sides, on }) {
     const last = rows[Math.min(FEW, rows.length) - 1];
     const tall = stage.row + (last ? GAP + Math.min(seen, last.top + last.tall) : 0);
     back.style.height = shade.style.height = `${tall + 2 * RIM}px`;
+    return { rows, tall, titled: group.titled };
+  }
+
+  function newFly(id, { x, y, grab, isTab, scale = 1, wide }) {
+    const [shade, back, face] = ["fly-shade", "fly-back", "fly-face"].map((name) => element("i", name));
+    const card = element("div", "fly-card");
+    const pill = element("div", "fly-pill", face, element("span", "", parts.titleOf(id)));
+    const node = Object.assign(element("div", "fly", shade, back, card, pill), { ariaHidden: "true", popover: "manual" });
+    card.style.width = `${wide}px`;
+    back.style.width = shade.style.width = `${wide + 2 * RIM}px`;
+    document.body.append(node);
+    raise(node);
 
     const fly = {
-      id, node, card, pill, shade, back, face, rows, tall, wide, grab, pillWide: pill.offsetWidth, lands: false, past: [],
-      x: new Spring(x), y: new Spring(y), scale: new Spring(scale, 0.001), tab: new Spring(isTab ? 1 : 0, 0.004), up: new Spring(0, 0.004),
+      id, node, card, pill, shade, back, face, wide, grab, pillWide: pill.offsetWidth, lands: false, past: [],
+      x: new Spring(x), y: new Spring(y), scale: new Spring(scale, 0.001), tab: new Spring(isTab ? 1 : 0, 0.004), up: new Spring(0, 0.004), ...dress(id, { card, back, shade }),
     };
     node.addEventListener("pointerdown", (event) => {
       if (!fly.lands || event.button || !event.isPrimary || stage.hand) return;
@@ -210,6 +216,7 @@ export function createHand({ stage, parts, sides, on }) {
       if (hand.over) shape(fly, Boolean(to.favors));
       parts.aim(to);
       on.draw();
+      if (!to.join && stage.partOf(fly.id)?.group.titled !== fly.titled) Object.assign(fly, dress(fly.id, fly));
     }
     unmark();
     if (hand.over && hand.to.favors) {
