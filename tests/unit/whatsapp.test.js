@@ -151,7 +151,7 @@ test("without the secret of the app, or the id of the number, there is no server
   guri.saveConfig(guri.config = { ...guri.config, plugins: { whatsapp: {} } });
   guri.readPaths();
   guri.keys["whatsapp-app-secret"] = SECRET;
-  await expect(guri.call("bridge/whatsapp/open", {}, { signal: new AbortController().signal })).rejects.toThrow("the id of the number");
+  await expect(guri.call("bridge/whatsapp/open", {}, { signal: new AbortController().signal })).rejects.toThrow("the phone number ID");
 });
 
 test("a person links their WhatsApp and talks with a bot", async () => {
