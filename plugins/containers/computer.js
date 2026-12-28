@@ -50,7 +50,7 @@ export async function openComputer({ url, unix, settings, plugins, openTerminal,
   }
   const token = readJson(saved).token ?? await enter();
 
-  const whoOf = ({ bot, channel, person } = {}, signal) => ({ dir, settings, bot, channel, person, signal, call: async () => void send() });
+  const whoOf = ({ bot, channel, person, removed } = {}, signal) => ({ dir, settings, bot, channel, person, removed, signal, call: async () => void send() });
   const machines = () => list(undefined, whoOf());
 
   /** Sends what the gateway does not have, one request at a time. It is also what says that this computer is here. */

@@ -6,6 +6,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { computerKey } from "guri";
 
 const PART = 16 * 2 ** 20;
 const LIMIT = 5 * 2 ** 30;
@@ -68,7 +69,7 @@ export async function inMachine(run, what, values) {
 export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, wait = REQUEST_MS, skel = "/etc/skel" }) {
   const { pause = true } = settings;
   const { s3, soon, master } = bucketOf({ settings, key, dir, wait });
-  const folderOf = ({ bot, channel, starter, person }) => createHmac("sha256", master).update(`${bot}/${channel}/${starter ?? person}`).digest("hex").slice(0, 32);
+  const folderOf = (who) => createHmac("sha256", master).update(computerKey(who)).digest("hex").slice(0, 32);
 
   const cipher = () => crypto.subtle.importKey("raw", master, "AES-GCM", false, ["encrypt", "decrypt"]);
   async function write(name, value) {
@@ -167,8 +168,8 @@ export function filesOf({ settings, key, dir, run, part = PART, limit = LIMIT, w
 
 const idAt = (time) => new Date(time).toISOString().replace(/[:.]/g, "-");
 
-function computerOf({ dir, bot, channel, starter, person }) {
-  const name = `${dir} ${bot}/${channel}/${starter ?? person}`;
+function computerOf(who) {
+  const name = `${who.dir} ${computerKey(who)}`;
   if (!computers.has(name)) computers.set(name, { last: Promise.resolve(), waits: false });
   return computers.get(name);
 }

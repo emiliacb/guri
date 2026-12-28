@@ -3,6 +3,7 @@
  * `host/<name>/status`: `places`, each with `facts` in words, `to`, the section where it is changed, and `missing`, why it cannot be used,
  * and `loads`, only when it is asked for them, with what loadOf() gives of each one. A load is only asked for while somebody looks at the section.
  */
+import { computerKey } from "./hosts.js";
 import { stateWord } from "./machines.js";
 import { seenBy } from "./rows.js";
 import { when } from "./thread.js";
@@ -22,8 +23,7 @@ async function statusOf(guri, name, load) {
   }
 }
 
-const keyOf = ({ bot, channel, person }) => `${bot}/${channel}/${person}`;
-const idOf = (machine) => `${machine.host}/${keyOf(machine)}`; // an agent can have one in two places
+const idOf = (machine) => `${machine.host}/${computerKey(machine)}`; // an agent can have one in two places
 const size = (bytes) => bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${Number((bytes / 1e9).toFixed(1))} GB`;
 
 function metersOf({ cpu, memory, disk } = {}) {
@@ -56,7 +56,7 @@ export async function overview(guri, who, wanted) {
 
   const groups = hosts.map((host, i) => {
     const { places = [{}], loads = [] } = statuses[i];
-    const load = new Map(loads.map((one) => [keyOf(one), one]));
+    const load = new Map(loads.map((one) => [computerKey(one), one]));
     const all = machines.filter((one) => one.host === host.name);
     const whole = guri.paths.has(`host/${host.name}/turn`);
     const runs = host.name === HERE ? "commands run as who opened guri, only for its owner" : whole && guri.setting("in_machine", "/") === "agent" ? "all of an agent runs in its computer" : "only the commands of an agent run in its computer";
@@ -67,9 +67,9 @@ export async function overview(guri, who, wanted) {
       return { title: host.title, options: [
         { name: `machines.place.${host.name}`, type: "text", title: missing ?? "Ready", help: place.error ?? (missing ? undefined : facts[0].toUpperCase() + facts.slice(1)), value: "", to: isAdmin ? place.to : undefined },
         ...all.filter(({ state }) => state !== "asleep").map((one) => ({
-          name: `machines.${host.name}.${keyOf(one)}`, type: "meters", title: `@${one.bot} in ${channelOf(one)}`,
+          name: `machines.${host.name}.${computerKey(one)}`, type: "meters", title: `@${one.bot} in ${channelOf(one)}`,
           help: [one.person !== person && `for @${one.person}`, stateWord(one), doing(guri, one) ?? (one.state === "on" && stops(one.until))].filter(Boolean).join(" · "),
-          meters: metersOf(load.get(keyOf(one))),
+          meters: metersOf(load.get(computerKey(one))),
         })),
       ] };
     });
