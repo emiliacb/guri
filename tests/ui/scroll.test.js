@@ -28,9 +28,9 @@ beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: 30 }, (_, i) => `place-${i}`)]) guri.create(name, "emilia");
   for (let i = 0; i < 12; i++) guri.saveAgent({ name: `agent-${i}`, model: "sonnet", password: null });
   for (let i = 0; i < 40; i++) guri.send(`${"word ".repeat(30)}\n\n\`\`\`js\n${"long(); ".repeat(60)}\n\`\`\``, { channel: guri.channelId("sales"), author: "emilia" });
-  addPlugin(guri.dir, "board", `export const read = () => ({ kind: "board", title: "Board", columns: [{ title: "Needs attention", cards: [{ id: 1, title: "prices", text: "a page", agent: "guri", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "sales" } }] }] }, { title: "Working now" }, { title: "Waiting" }, { title: "Archived" }] });`, { "GET /board": { function: "read", by: "person", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
+  addPlugin(guri.dir, "board", `export const read = () => ({ kind: "board", title: "Board", columns: [{ title: "Needs attention", cards: [{ id: 1, title: "prices", text: "a page", agent: "guri", actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "sales" } }] }] }, { title: "Working now" }, { title: "Waiting" }, { title: "Archived" }] });`, { "GET /board": { function: "read", by: "member", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
   addViews(guri);
-  addPlugin(guri.dir, "more", "export const read = () => ({ title: \"More notes\", rows: [] });", { "GET /more": { function: "read", by: "person", help: "for the tests", view: "More notes" } });
+  addPlugin(guri.dir, "more", "export const read = () => ({ title: \"More notes\", rows: [] });", { "GET /more": { function: "read", by: "member", help: "for the tests", view: "More notes" } });
   addChats(guri, { "guri/emilia/header": { agent: "guri", by: "emilia", state: "working", step: "", since: Date.now(), result: "" } });
   guri.channelId("guri/emilia/header");
   await open();

@@ -1,9 +1,9 @@
 {
   "about": { "title": "Sentry", "help": "The errors of your programs, which an agent can solve when you ask it", "uses": ["secret/read", "secret/save", "view/refresh", "GET /agents", "GET /channels/:channel", "POST /channels"] },
-  "GET /sentry": { "function": "view", "when": "sentry", "by": "person", "help": "the open errors of Sentry, or the one that you opened", "view": "Errors", "icon": "bell", "place": "center", "order": 3 },
-  "PUT /sentry/shown": { "function": "show", "when": "sentry", "by": "person", "params": ["issue?", "cursor?", "people?"], "help": "choose what your screen shows of Sentry: an error by its id, with people to assign it, or a page of the list. With nothing, the first page" },
-  "PATCH /sentry/issues/:issue": { "function": "change", "when": "sentry", "by": "person", "params": ["issue", "status?", "assignedTo?"], "help": "change an error in Sentry: its status, resolved or unresolved, or who it is assigned to, like user:12" },
-  "POST /sentry/issues/:issue/chats": { "function": "askAgent", "when": "sentry", "by": "person", "params": ["issue", "agent"], "help": "ask an agent to solve an error, in a channel of its own" },
+  "GET /sentry": { "function": "view", "when": "sentry", "by": "member", "help": "the open errors of Sentry, or the one that you opened", "view": "Errors", "icon": "bell", "place": "center", "order": 3 },
+  "PUT /sentry/shown": { "function": "show", "when": "sentry", "by": "member", "params": ["issue?", "cursor?", "people?"], "help": "choose what your screen shows of Sentry: an error by its id, with people to assign it, or a page of the list. With nothing, the first page" },
+  "PATCH /sentry/issues/:issue": { "function": "change", "when": "sentry", "by": "member", "params": ["issue", "status?", "assignedTo?"], "help": "change an error in Sentry: its status, resolved or unresolved, or who it is assigned to, like user:12" },
+  "POST /sentry/issues/:issue/chats": { "function": "askAgent", "when": "sentry", "by": "member", "params": ["issue", "agent"], "help": "ask an agent to solve an error, in a channel of its own" },
   "GET /sentry/issues": {
     "function": "search", "when": "sentry", "by": "bot", "params": ["query?", "cursor?"], "help": "look for errors of Sentry",
     "call": "{query?, cursor?}: the errors of the person who asks in Sentry, the open ones without a query, which is in the search of Sentry, like is:unresolved project:web."
@@ -12,8 +12,8 @@
     "function": "read", "when": "sentry", "by": "bot", "params": ["issue"], "help": "read an error of Sentry, with where it failed the last time",
     "call": "{issue}: an error of Sentry by its id, like WEB-12, with where it failed the last time. Read it before you work on it. You cannot change Sentry: when it is solved, say it, and the person resolves it in Errors."
   },
-  "GET /sentry/account": { "function": "account", "when": "sentry", "by": "person", "settings": "accounts", "help": "your key of Sentry" },
-  "PUT /sentry/account": { "function": "connect", "when": "sentry", "by": "person", "params": ["key", "organization?"], "help": "connect your Sentry with a key" },
-  "DELETE /sentry/account": { "function": "disconnect", "when": "sentry", "by": "person", "help": "forget your key of Sentry" },
+  "GET /sentry/account": { "function": "account", "when": "sentry", "by": "member", "settings": "accounts", "help": "your key of Sentry" },
+  "PUT /sentry/account": { "function": "connect", "when": "sentry", "by": "member", "params": ["key", "organization?"], "help": "connect your Sentry with a key" },
+  "DELETE /sentry/account": { "function": "disconnect", "when": "sentry", "by": "member", "help": "forget your key of Sentry" },
   "service/sentry/open": { "function": "attend", "when": "sentry", "help": "asks the screens that show the errors to read them again, each minute" }
 }

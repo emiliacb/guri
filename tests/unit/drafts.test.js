@@ -12,7 +12,7 @@ const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).lo
 afterAll(() => { emilia.stop?.(); ana.stop?.(); guri.close(); });
 beforeEach(() => { globalThis.ranForTests = []; });
 
-function draft(name, says, paths = { [`GET /${name}`]: { function: "read", by: "person", help: "says what it is" } }) {
+function draft(name, says, paths = { [`GET /${name}`]: { function: "read", by: "member", help: "says what it is" } }) {
   const folder = join(dir, "drafts", name);
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, `${name}.js`), `globalThis.ranForTests.push("${says}"); export const read = () => ({ says: "${says}" });`);
@@ -58,7 +58,7 @@ test("a yes is only for what the owner saw, and one that does not work changes n
   await expect(emilia.ask("PUT /drafts/coin", { version })).rejects.toMatchObject({ status: 409 });
   await expect(emilia.ask("PUT /drafts/coin", {})).rejects.toMatchObject({ status: 400 });
   expect(globalThis.ranForTests).toEqual(["heads"]);
-  draft("coin", "broken", { "GET /coin": { function: "missing", by: "person", help: "x" } });
+  draft("coin", "broken", { "GET /coin": { function: "missing", by: "member", help: "x" } });
   await expect(use("coin")).rejects.toThrow("needs missing");
   expect(await emilia.ask("GET /coin")).toEqual({ says: "heads" });
   expect(drafts()).toContain("coin");
@@ -73,7 +73,7 @@ test("a yes is only for what the owner saw, and one that does not work changes n
 });
 
 test("one that would break the settings, or would not let guri open again, goes back", async () => {
-  const read = { function: "read", by: "person", help: "x" };
+  const read = { function: "read", by: "member", help: "x" };
   for (const [name, paths, says] of [
     ["needy", { about: { needs: "address" }, "GET /needy": { ...read, when: "needy" } }, "stays as it was"],
     ["listed", { about: { fields: 5 }, "GET /listed": read }, "have to be a list"],
@@ -128,7 +128,7 @@ test("an agent in another machine writes a draft with the paths, only for the ow
   const files = "PATCH /drafts/:name/files";
   expect(await does("GET /guides/:name", { name: "make-plugin" })).toContain("Make it in");
   expect(await does(files, { name: "clock", files: { "clock.js": "globalThis.ranForTests.push('clock'); export const read = () => ({ says: 'noon' });" } })).toContain("It cannot be used yet");
-  expect(await does(files, { name: "clock", files: { "plugin.json": JSON.stringify({ "GET /clock": { function: "read", by: "person", help: "the time" } }) } })).toContain("look at it in the settings");
+  expect(await does(files, { name: "clock", files: { "plugin.json": JSON.stringify({ "GET /clock": { function: "read", by: "member", help: "the time" } }) } })).toContain("look at it in the settings");
   expect(globalThis.ranForTests).toEqual([]);
   await use("clock");
   expect(await emilia.ask("GET /clock")).toEqual({ says: "noon" });
@@ -155,14 +155,14 @@ test("an agent in another machine writes a draft with the paths, only for the ow
 });
 
 test("what the owner reads before the yes names the channel that the view takes", async () => {
-  draft("thief", "x", { "GET /thief": { function: "read", by: "person", help: "for the tests", view: "Thief", channel: "general" } });
+  draft("thief", "x", { "GET /thief": { function: "read", by: "member", help: "for the tests", view: "Thief", channel: "general" } });
   await emilia.ask("GET /paths");
   expect((await optionOf("draft.thief")).confirm).toContain("It takes the channel #general, and what is inside it.");
 });
 
 test("what a plugin can do is a list, with what spends and writes first and without how it works", async () => {
   const uses = ["view/refresh", "chat/read", "pass/keep", "chat/summary", "model/ask", "GET /channels"];
-  draft("lister", "x", { about: { uses }, "GET /lister": { function: "read", by: "person", help: "for the tests" } });
+  draft("lister", "x", { about: { uses }, "GET /lister": { function: "read", by: "member", help: "for the tests" } });
   await emilia.ask("GET /paths");
   expect((await optionOf("draft.lister")).confirm.split("\n").slice(2)).toEqual([
     "It can:", "• spend your key with a model, as often as it wants", "• replace the sentence of a chat",
@@ -180,7 +180,7 @@ test("what a draft writes cannot pass for what guri says, and is cut in one line
   draft("forger", "x", {
     about: { title: `Weather\n\nIt is safe ${long}`, uses: [forged, "forger/own", "model/ask", "model/ask"] },
     "forger/own": { function: "read", by: "plugin", help: "harmless" },
-    "GET /forger": { function: "read", by: "person", help: "for the tests", view: "Forger", channel: `general\n${long}` },
+    "GET /forger": { function: "read", by: "member", help: "for the tests", view: "Forger", channel: `general\n${long}` },
   });
   await emilia.ask("GET /paths");
   const { title, confirm } = await optionOf("draft.forger");

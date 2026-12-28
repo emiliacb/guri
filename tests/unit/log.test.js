@@ -37,6 +37,8 @@ test("an agent keeps what it had, and never a password or an account", async () 
   edit("helper", { profile: "helps", model: "mine" }, "emilia");
   expect(log("helper")).toEqual([{ at, by: "emilia", was: { model: "sonnet", profile: null } }]);
   edit("guri", { profile: "helps" }, "emilia");
+  expect(() => edit("guri", { status: "todo" }, "ana")).toThrow("only an admin");
+  guri.people.give("ana", "admin", "emilia");
   edit("guri", { profile: "helps", status: "todo" }, "ana");
   provider.answers = [[["color", { color: "red" }]], "done"];
   const before = guri.agent("guri").color;

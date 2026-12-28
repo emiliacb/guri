@@ -51,6 +51,7 @@ function updateMessage(node, message, { again: follows, asks, opened, picked, ta
   }
   hide(acts, Boolean(child || (message.waiting && !takes)));
   hide(body.querySelector(":scope > .unseen-text"), !message.waiting); // the gray says it only to who sees
+  hide(acts.querySelector(".message-acts > :nth-child(2)"), !thread && !app.can("member"));
   drawQuoted(quoted, quote);
   hide(answers, !thread);
   if (thread && isNew(node, "thread", thread.count)) answers.replaceChildren(icon("message", { size: 13 }), answersOf(thread));
