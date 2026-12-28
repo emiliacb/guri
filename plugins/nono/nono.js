@@ -15,7 +15,7 @@ const GETTING = "getting what keeps each agent apart, only this once";
 /** How long a turn goes on with no gateway. */
 export const ALONE = { ms: 60_000 };
 
-/** By the folder of each agent: how many of its programs run, `ending` while what they left is ended, and `doing` what is said of it. @type {Map<string, { key: string, running: number, ending?: Promise<void>, doing?: { state: string, at: number, text?: string } }>} */
+/** By the folder of each agent: how many of its programs run, `ending` while what they left is ended, `stopping` from when one was stopped until then, and `doing` what is said of it. @type {Map<string, { key: string, running: number, ending?: Promise<void>, stopping?: PromiseWithResolvers<void>, doing?: { state: string, at: number, text?: string } }>} */
 const homes = new Map();
 const watched = new Map(); // by the folder of the data, the program that ends what is left if this one is killed
 
@@ -112,9 +112,13 @@ async function runHere(who, words, { env = {}, stop, ...more }) {
   if (why) throw new Fatal(`nothing ran in ${nameHere()}: ${why}`);
   const home = folderOf(who);
   const one = homes.get(home);
-  while (one.ending) await one.ending;
+  // One that is being stopped has no mark anymore, and what began now would end with it.
+  while (one.ending || one.stopping) await (one.ending ?? one.stopping.promise);
   watch(who.dir);
-  const over = () => endMark(home);
+  const over = () => {
+    one.stopping ??= Promise.withResolvers();
+    endMark(home);
+  };
   if (!one.running++) writeFileSync(markOf(home), computerKey(who));
   const { PATH, LANG, USER } = process.env;
   try {
@@ -130,7 +134,10 @@ async function runHere(who, words, { env = {}, stop, ...more }) {
     stop?.removeEventListener("abort", over);
     if (!--one.running) {
       if (one.doing?.state === "on") one.doing = undefined;
-      await endHere(home, who.dir, true);
+      try { await endHere(home, who.dir, true); } finally {
+        one.stopping?.resolve();
+        one.stopping = undefined;
+      }
       await refresh(who);
     }
   }

@@ -88,6 +88,7 @@ on("it cannot reach another program of the computer, nor give work to one that i
   const local = Bun.serve({ unix, fetch: () => new Response(MARK) });
   expect(await tries(`curl -s -m 5 http://127.0.0.1:${server.port}`)).toBe("closed");
   expect(await tries(`curl -s -m 5 --unix-socket '${unix}' http://x`)).toBe("closed");
+  expect(await tries(`ln -s '${unix}' "$HOME/s" && curl -s -m 5 --unix-socket "$HOME/s" http://x`)).toBe("closed");
   await run("launchctl submit -l guri.made.up -- /usr/bin/true");
   const there = Bun.spawnSync(["launchctl", "list", "guri.made.up"]).exitCode === 0;
   if (there) Bun.spawnSync(["launchctl", "remove", "guri.made.up"]);
@@ -271,6 +272,24 @@ on.each([["on", 500, 1_500], ["ending", 60_000, 0]])("a command that comes while
     plugin.ALONE.ms = before;
     close(other);
   }
+}, 60_000);
+
+on("a turn that comes while the one before is being stopped goes whole", async () => {
+  const { turn } = await guri.plugins.load("nono");
+  const signals = [new AbortController(), new AbortController()];
+  const begin = (script, { signal }) => {
+    const lines = [];
+    const over = turn({ command: ["/bin/bash", "-c", script], listener: "x" }, { ...whoOf("guri"), dir: guri.dir, signal, call: async (path, input) => { if (path === "agent/heard") lines.push(input.line); } });
+    return { lines, over };
+  };
+  // As in-machine.js: it looks for its file, and takes some time to end without it.
+  const program = 'echo began; for i in $(seq 1 30); do [ -e "$GURI_WHILE" ] || { sleep 1; echo stopped; exit 143; }; sleep 0.1; done; echo whole';
+  const first = begin(program, signals[0]);
+  await until(() => first.lines.includes("began"), "the first one runs", 20_000);
+  signals[0].abort();
+  const second = begin(program, signals[1]);
+  await Promise.all([first.over, second.over]);
+  expect([first.lines, second.lines]).toEqual([["began", "stopped"], ["began", "whole"]]);
 }, 60_000);
 
 on("a gateway cannot run anything outside of nono in a computer that joined", async () => {
