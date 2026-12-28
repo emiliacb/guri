@@ -297,7 +297,8 @@ const SETTINGS = { bots: [BOT], private: false, ...Object.fromEntries(Object.ent
  * that go on, and the ones that come later.
  * One with an `icon`, by its name, is a single line, as in a list of files: at the right it has its `facts`, which are columns, so an empty one
  * keeps its place, and when it was `at`. Its actions after the first are in a menu, and not in buttons.
- * @typedef {{ id: string | number, title: string, text?: string | any[], icon?: string, facts?: string[], at?: number, count?: number, status?: string, inside?: ViewRow[], folds?: boolean, actions?: ViewAction[], beside?: { channel: number, about: string, only: [number, number?][], groups: { title?: string, empty?: string, facts: [any, any][] }[], actions: ViewAction[] } }} ViewRow
+ * One with `drop` takes the ones of the list that do not fold, with the mouse or the keys, as a column of a board takes a card.
+ * @typedef {{ id: string | number, title: string, text?: string | any[], icon?: string, facts?: string[], at?: number, count?: number, status?: string, inside?: ViewRow[], folds?: boolean, drop?: { path: string, input?: Record<string, any>, as: string }, actions?: ViewAction[], beside?: { channel: number, about: string, only: [number, number?][], groups: { title?: string, empty?: string, facts: [any, any][] }[], actions: ViewAction[] } }} ViewRow
  */
 /**
  * Something to do with a row: the first one is what Enter or a click does. It runs `path` for the person who is looking, so it has to be
