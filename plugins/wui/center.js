@@ -4,7 +4,7 @@ import { button, capital, element } from "./element.js";
 import { drawBoard } from "./board.js";
 import { createCarry } from "./carry.js";
 import { drawChanges } from "./changes.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { imageData } from "./images.js";
 import { isNew, keep } from "./keep.js";
 import { newsDot } from "./news.js";
@@ -18,7 +18,10 @@ function itemNode({ header }) {
 function updateItem(node, row) {
   if (row.header) return;
   const [open, acts, dot] = node.children;
-  if (isNew(node, "words", [row.title, row.text])) open.replaceChildren(element("b", "", row.title), element("small", "", row.text));
+  if (isNew(node, "words", [row.title, row.text, row.unfolded === undefined])) open.replaceChildren(element("b", "", ...(row.unfolded === undefined ? [] : [arrow(13)]), row.title), element("small", "", row.text));
+  if (row.unfolded === undefined) open.removeAttribute("aria-expanded");
+  else open.setAttribute("aria-expanded", String(row.unfolded));
+  node.style.setProperty("--depth", row.depth);
   const others = row.actions.slice(1);
   if (isNew(node, "acts", others)) acts.replaceChildren(...others.map(({ title, key }) => Object.assign(button("run", "button small-button", capital(title)), { key })));
   dot.hidden = !row.news;

@@ -13,7 +13,7 @@ import { SEEN, fewer, inArchive, isWithin } from "./inside.js";
 import { createLists, headOf } from "./lists.js";
 import { createMoving } from "./moving.js";
 import { createParts } from "./parts.js";
-import { addressOf, byId, titleOf, viewOf } from "./view.js";
+import { actionsOf, addressOf, byId, titleOf, viewOf } from "./view.js";
 import { isAgent } from "./who.js";
 
 const isDirect = ({ name }) => name.startsWith("@");
@@ -64,9 +64,10 @@ const NAMING = Symbol("naming"); // the row where a name is written
  * @param {() => import("./options.js").Option[][]} [options.mine] what the person can do with their session
  * @param {(did: { text: string, undo?: () => void }) => void} [options.told] is told what was done with the parts that a person has in each side, as parts.js says
  * @param {(id: number) => boolean} [options.retitled] writes another name of a channel somewhere else than in its row, if it says so
+ * @param {(path: string, action: any) => void} options.asks does an action of a view whose fields do not fit in a row
  * @param {(part: string, step: 1 | -1) => void} [options.resize] shows a row more or fewer of a part, in a UI that has them for the keys
  */
-export function createSidebars({ app, go, edit, download, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], says = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens }) {
+export function createSidebars({ app, go, edit, download, seek = () => {}, redraw = () => {}, peek = () => ({}), shortcuts, view, askPage, changes, log, copies, pages, modesOf = () => [], says = () => [], mine = () => [], retitled = () => false, adds, told, resize, opens, asks }) {
   const { state } = app;
   let side; // the sidebar that has the keys: `where` is left or right, `id` the chosen row, `held` whether the arrows move it, `choosing` what there is to choose, one list over the other, `clicked` whether the mouse asked for it, so the keys go back to the text after, and `naming` the field that is open in it
 
@@ -173,6 +174,10 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       pages.add();
       redraw();
     } },
+    ...actionsOf(app.views().find(({ path }) => path === id)?.adds).map((action) => ({ title: action.title, is: "create", run() {
+      act(id, action, true, { where: ["left", "right"].find((one) => parts.places()[one].flat().includes(id)), part: id });
+      redraw();
+    } })),
   ] });
   const { groupsAt, openIn, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen) => tree(items, opensWith(isOpen)), work, isNew, isChat, calls, go, view, pages, renaming: () => side?.naming && side.part, isOver: () => moving.isOver() || parts.isFavoring(), isCarrying: () => moving.isCarrying() || Boolean(parts.carried()), centerOpen });
 
@@ -194,7 +199,9 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     if (focused && side.naming && groups.length) {
       const group = groups.find(({ rows }) => byId(rows, side.naming.id)) ?? groups.find(({ front }) => front === side.part) ?? groups.at(-1);
       const at = group.rows.findIndex(({ id }) => id === side.naming.id);
-      group.rows.splice(at < 0 ? group.rows.length : at, 1, { id: NAMING, name: "", title: "", depth: group.rows[at]?.depth, naming: side.naming });
+      const { isBelow } = side.naming;
+      const depth = group.rows[at] ? (group.rows[at].depth ?? 0) + (isBelow ? 1 : 0) : group.rows[0]?.depth;
+      group.rows.splice(at < 0 ? group.rows.length : isBelow ? at + 1 : at, isBelow ? 0 : 1, { id: NAMING, name: "", title: "", depth, naming: side.naming });
     }
     const rows = [...groups.flatMap((group) => [...(group.bare ? [] : group.heads), ...group.rows]), ...(where === "left" ? [person()] : [])];
     const current = rows.indexOf(openIn(groups, () => groupsAt(where === "left" ? "right" : "left", false)));
@@ -271,8 +278,9 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   }
 
   /** Does an action of a view, for the person. One with a `confirm` asks it before, and unless it `stays` the sidebar gives up the keys. */
-  function act(view, action, stays) {
-    const { title, confirm: key, path, input } = action;
+  function act(view, action, stays, at = side) {
+    const { title, confirm: key, path, input, fields } = action;
+    if (fields) return void (fields.length > 1 || fields[0].kind || fields[0].time !== undefined ? asks(view, action) : askField(view, action, at));
     if (key) {
       const items = [{ title, key, run: () => act(view, { ...action, confirm: "" }, true) }, { title: "Cancel", run() {} }];
       side = { ...(side ?? { clicked: true }), choosing: [...side?.choosing ?? [], { items, chosen: 0, asks: true }] };
@@ -288,6 +296,20 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       if (Number.isInteger(output?.join)) go(output.join);
       if (view) app.refresh(view);
     });
+  }
+
+  /** The field of an action, in the place of the row if it has something to change there, or below it. */
+  function askField(view, { path, input, fields: [{ name, title, value }] }, { where, id, part }) {
+    const back = side?.naming ? side.naming.back : side;
+    const start = value ?? "";
+    const save = async (text) => {
+      if (text === start) return true;
+      state.notice = "";
+      const output = await edit(path, { ...input, [name]: text });
+      app.refresh(view);
+      return output;
+    };
+    side = { where, id: NAMING, part, naming: { id, isBelow: value === undefined, start, hint: title, back, save } };
   }
 
   const opened = ({ unfolded, folded }) => unfolded || folded === false;
@@ -321,7 +343,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   /** What Enter, Space and a click do with a row. Only Space `stays` there. */
   function open(row, { stays, clicked, action = 0 } = {}) {
     const { id, does, view, header, more, apart, actions = [] } = row;
-    if (header || (view && clicked && more && !actions[action])) unfold(row, !opened(row));
+    if (header || actions[action]?.folds || (view && clicked && more && !actions[action])) unfold(row, !opened(row));
     else if (actions[action]) act(view, actions[action], stays || action > 0);
     else if (view) goInside(row);
     else {
@@ -394,7 +416,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
         !shown && !isPage && adds && { title: "Add", is: "add", inside: adds() },
       ],
     ];
-    const ofView = () => [row.actions.map((action, i) => ({ title: action.title, key: i ? action.key : "", run: () => click(where, id, { action: i }) })), [inside]];
+    const ofView = () => [row.actions.map((action, i) => !action.folds && { title: action.title, key: i ? action.key : "", run: () => click(where, id, { action: i }) }), [inside]];
     const all = header ? [[{ title: folded ? "Unfold" : "Fold", run: () => click(where, id) }]] : row.view ? ofView() : groups();
     return inGroups(all).map((group) => group.map(drawn));
   }
@@ -444,7 +466,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const { rows, chosen, held } = shown;
     const row = rows[chosen];
     const enters = key === "enter" || key === " ";
-    const action = row?.actions?.find((one) => one.key === key);
+    const action = row?.actions?.find((one) => one.key === key && !one.folds);
 
     side.id = row?.id; // it can change place now
     if (!key || key.startsWith("ctrl+")) { // an empty one is a shortcut that the person left
@@ -541,7 +563,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       const { where, choosing, naming } = side;
       if (parts.carried()) return { part: parts.titleOf(parts.carried().id), info: side.says, ways: hints({ "up down": "move it", "left right": "change the sidebar", enter: "leaves it", escape: "cancels" }) };
       if (choosing) return { part: choosing.at(-1).asks ? "Are you sure?" : "Options", ways: hints({ enter: "chooses", "up down": "move", escape: "goes back" }) };
-      if (naming) return { part: "Another name", ways: hints({ enter: "renames it", escape: "cancels" }) };
+      if (naming) return { part: naming.isBelow === undefined ? "Another name" : naming.hint, ways: hints({ enter: naming.isBelow === undefined ? "renames it" : "saves it", escape: "cancels" }) };
       const shown = sidebar(where); // not before: the options of the channel on the screen are of no side
       const { rows, chosen, held } = shown;
       const row = rows[chosen];

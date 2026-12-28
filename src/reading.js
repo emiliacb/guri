@@ -64,6 +64,13 @@ export function readingPaths(guri) {
     return message;
   }
 
+  /** Without what it had, but with its row: without one the next message could get its id, and no screen would get that one. */
+  function empty({ id, channel, author }) {
+    guri.save({ id, channel, author, content: {} });
+    guri.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
+    guri.onChange({ id, channel });
+  }
+
   const authorOf = (who) => who.tool ? who.bot : who.person;
   const verify = (message, who) => guri.amend(message, authorOf(who), { verified: Date.now() });
 
@@ -144,7 +151,7 @@ export function readingPaths(guri) {
         if (Number(to) === message.channel) return { id: message.id };
         const moved = guri.db.transaction(() => { // written again and not moved: the seal of a message is of its channel
           const saved = guri.save({ channel: Number(to), author: message.author, content: message.content });
-          guri.sql("DELETE FROM messages WHERE id = ?", message.id);
+          empty(message);
           return saved;
         })();
         guri.refreshViewOf(path);
@@ -155,7 +162,7 @@ export function readingPaths(guri) {
       by: "plugin", params: ["channel", "id"], help: "delete one of the messages with data",
       run({ channel, id }, who) {
         const message = withData(channel, id, who);
-        guri.sql("DELETE FROM messages WHERE id = ?", message.id);
+        empty(message);
         guri.refreshViewOf(guri.channelPath(message.channel));
         return {};
       },

@@ -1,5 +1,6 @@
 /** Who reaches the messages of the shared files: only their person. The bytes have their own tests in files-here.test.js. */
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { folderOf } from "../../plugins/files/folder.js";
 import { serve } from "../../src/server.js";
 import { at, openBoat, turnOn } from "../boat.js";
 import { PASSWORD, client, close, newPort } from "../setup.js";
@@ -38,7 +39,7 @@ test("nobody else reads, joins, moves or deletes a shared file, nor a bot or a g
   expect((await rows(ana)).map(({ title, inside }) => [title, inside[0].title, inside[0].inside[0].title])).toEqual([["trips", "lisbon", "secret-plan.txt"]]);
   expect((await rows(emilia)).map(({ title, inside }) => [title, inside])).toEqual([["trips", []]]);
 
-  expect((await ana.ask("GET /files")).rows.map(({ title, status }) => [title, status])).toEqual([["New folder", undefined], ["secret-plan.txt", "trips / lisbon"]]);
+  expect((await ana.ask("GET /files")).rows.map(({ title, text }) => [title, text])).toEqual([["New folder", "Only you can open what is here"], ["trips", "1 file"]]);
   const { channel: folder } = message();
   for (const id of [channel, folder]) {
     await expect(emilia.ask("GET /channels/:channel".replace(":channel", id))).rejects.toThrow();
@@ -79,4 +80,51 @@ test("in an encrypted guri the file has no name in the database, and is listed a
   expect((await rows(mine))[0].inside[0].title).toBe("secret-plan.txt");
   expect(JSON.stringify(guri.sql("SELECT json(content) AS content FROM messages WHERE channel = ?", message().channel))).not.toMatch(/secret-plan|"size"|"bot"/);
   expect(await rows(await client(guri).login("emilia"))).toEqual([]);
+});
+
+test("a folder is renamed, and deleted with its files only if the person knew how many", async () => {
+  const { emilia, ana, share } = await start();
+  await share("ana");
+  const [file] = await rows(ana);
+  await ana.ask(`POST /files/${file.id}/move`, { folder: "Trips/lisbon" });
+  const [trips] = await rows(ana);
+  const id = Number(trips.id.split(" ")[1]);
+  const change = (name) => ana.ask(`PATCH /files/folders/${id}`, { name });
+  await ana.ask("POST /files/folders", { name: "other" });
+  await expect(change("other")).rejects.toThrow("already a folder");
+  await expect(change("a/b")).rejects.toThrow("can only have");
+  await expect(emilia.ask(`PATCH /files/folders/${id}`, { name: "mine" })).rejects.toThrow("no folder");
+  await expect(emilia.ask(`DELETE /files/folders/${id}`, { files: 1 })).rejects.toThrow("no folder");
+  await change("Travel");
+  expect((await rows(ana)).map(({ title }) => title)).toEqual(["other", "travel"]);
+
+  const deletes = trips.actions.at(-1);
+  expect(deletes.confirm).toContain("1 file in it will be deleted too, and cannot be brought back");
+  await expect(ana.ask(`DELETE /files/folders/${id}`, { files: 0 })).rejects.toThrow("1 file now");
+  expect((await ana.raw(`GET /files/${file.id}/file`)).status).toBe(200);
+  await ana.ask(`DELETE /files/folders/${id}`, { files: 1 });
+  expect((await rows(ana)).map(({ title }) => title)).toEqual(["other"]);
+  expect((await ana.raw(`GET /files/${file.id}/file`)).status).toBe(404);
+  expect(message()).toBeUndefined();
+  await ana.ask("POST /files/folders", { name: "travel" });
+  expect((await rows(ana)).map(({ title, inside }) => [title, inside])).toEqual([["other", []], ["travel", []]]);
+});
+
+test("the message after one that was deleted has another id, or the screens would not get it", async () => {
+  const { ana, share } = await start();
+  await share("ana");
+  const last = guri.lastId();
+  await ana.ask(`DELETE /files/${(await rows(ana))[0].id}`);
+  expect(message()).toBeUndefined();
+  expect(guri.lastId()).toBe(last);
+});
+
+test("what was shared before there were messages is listed once, and does not come back", async () => {
+  const { emilia, ana } = await start();
+  const bytes = async function* () { yield Buffer.from("old"); };
+  const { id } = await folderOf({ dir: guri.dir, person: "ana" }).add({ name: "old.txt", bot: "guri" }, bytes());
+  expect(await rows(emilia)).toEqual([]);
+  expect((await rows(ana)).map((row) => [row.id, row.title])).toEqual([[id, "old.txt"]]);
+  await ana.ask(`DELETE /files/${id}`);
+  expect(await rows(ana)).toEqual([]);
 });

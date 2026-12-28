@@ -39,6 +39,11 @@ export function folderOf(who) {
   }
 
   return {
+    list: () => names().filter((name) => name.endsWith(FACTS)).flatMap((name) => {
+      const id = name.slice(0, -FACTS.length);
+      const facts = isId(id) && factsOf(id);
+      return facts ? { id, ...facts } : [];
+    }),
     /** @returns {{ name: string, path: string } | undefined} */
     find(id) {
       const facts = isId(id) && factsOf(id);
