@@ -52,6 +52,11 @@
 .listing .letter { display: none; }
 .of-places { padding: 10px max(10px, (100% - 640px) / 2) 20px; }
 .of-places > .note-center { padding-inline: 10px; }
+.of-places:has(.view-start) { padding-inline: max(20px, (100% - 640px) / 2); } /* where a page starts */
+.view-start { max-width: 600px; margin: 42px auto 24px; }
+.view-start h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; }
+.view-start .lists:not(:empty) { margin-top: 20px; padding-top: 0; border-top: 0; }
+.of-places:has(.view-start) > .note-center { max-width: 600px; margin-inline: auto; padding-inline: 0; }
 .listing-button.back { order: -1; }
 #header:has(.listing-button.back) > .side { order: -2; }
 
@@ -244,11 +249,12 @@
 .preview video, .rubric-card::part(video) { display: block; width: min(100%, 420px); aspect-ratio: 16 / 9; border-radius: var(--corner-large); corner-shape: squircle; background: #000; } /* its size does not change when it is played. The rule for all of the page does not get inside of a card */
 .writer > .rubric > div > div { scroll-margin-top: 16px; }
 .writer[data-empty]::before { content: "Write"; position: absolute; color: var(--faint); pointer-events: none; }
-.about, .late { grid-area: 3 / 1; }
-.about { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; min-height: 26px; padding-top: 7px; }
-.writing > .about { visibility: hidden; }
-.part .changed { margin: 0; font-size: 12.5px; white-space: normal; }
-.part .changed:disabled { cursor: default; text-decoration: none; }
+.late { grid-area: 3 / 1; }
+.wiki .about { display: flex; flex-wrap: wrap; align-items: end; gap: 0 12px; margin-top: 40px; padding-bottom: 16px; }
+.wiki .about[hidden] { display: none; }
+.wiki article:has(.writing) > .about { visibility: hidden; }
+.about .changed { margin: 0; font-size: 12.5px; white-space: normal; }
+.about .changed:disabled { cursor: default; text-decoration: none; }
 .late { display: flex; position: sticky; bottom: calc(8px - var(--under)); align-self: end; align-items: center; min-height: 26px; background: var(--back); box-shadow: 0 8px var(--back), 0 -8px var(--back); } /* what comes late has its room, and moves nothing */
 .late:not(:has(.problem:not(:empty))) { visibility: hidden; }
 .wiki article:not(:has(.writable, .writing)) .writer[data-empty] ~ .late:not(:has(.problem:not(:empty))) { display: none; } /* or its room is over what says that there is nothing */
@@ -289,11 +295,14 @@
 .wiki article > .note-center:not(.problem) { margin-top: 0; }
 @media (max-width: 759.98px) {
   .of-pages { --over: 60px; --under: 20px; padding-inline: 14px; }
+  .of-places:has(.view-start) { padding-inline: 10px; }
+  .view-start { margin: 14px 4px 16px; }
+  .of-places:has(.view-start) > .note-center { padding-inline: 4px; }
   .turns { top: 10px; right: 14px; }
   .linked { align-items: center; min-height: 44px; }
-  .about { min-height: 40px; padding-top: 0; }
-  .part .verify { margin-top: -10px; }
-  .part .changed:not(.verify) { position: relative; padding-block: 6px; } /* over the room of Verify, or a tap on the end of the line verifies */
+  .wiki .about { margin-top: 28px; }
+  .about .verify { margin-top: -10px; }
+  .about .changed:not(.verify) { position: relative; padding-block: 6px; } /* over the room of Verify, or a tap on the end of the line verifies */
 }
 
 /* ─── What was changed ─── */

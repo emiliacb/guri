@@ -83,9 +83,18 @@ export function profileTree(app, { name, called, role, about, does, doing, idle 
     text(about, { size: 15, line: 22.5, wrap: true, anywhere: true, pretty: true })));
 }
 
+/** Some lists of pages next to each other: each one with what is said of it. */
+export const listsNode = (lists, chosen) => row({ middle: false, flow: true, gap: 24, wide: true }, lists.map(({ title: name, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, text(name, { size: 12, weight: 600, color: "quiet" })),
+  rows.map(({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: CORNER.mark, wide: true, group: true, role: "button", label: title, ...(chosen === `row ${list} ${i}` && { ring: true }), do: ["center", "follow", `row ${list} ${i}`] },
+    text(title, { size: 13, cut: true, shrink: true, ...(about && { maxw: 150 }) }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }))))));
+
 /** What the column has, where there is no room for one, or what is said beside it. */
 export function placesTree(view, chosen, rows) {
   const makes = view.adds.map(({ title }) => row({}, button(titled(title), ["center", "follow", ADDS], "", { small: true, icon: "plus", key: ADDS, ring: chosen === ADDS })));
+  if (view.start) {
+    const all = [text(view.title, { size: 28, line: 33.6, weight: 600, track: -0.022, role: "heading" }), said(view), makes, listsNode(view.start, chosen)];
+    return col({ key: "list", ...PAGE, pt: 52 }, col({ maxw: 600, wide: true, gap: 20 }, all), !view.isBeside && col({ maxw: WIDTH, wide: true, pt: 24 }, rows()));
+  }
   return view.isBeside ? col({ grow: 1, wide: true, px: 20, py: 18, gap: 12 }, said(view), makes)
     : col({ key: "list", ...PAGE, pt: 10 }, col({ maxw: WIDTH, wide: true, gap: SPACE }, said(view, { px: 8, py: 8 }), makes, rows()));
 }

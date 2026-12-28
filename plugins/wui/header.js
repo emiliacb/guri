@@ -1,5 +1,5 @@
 /** What is above the conversation: where it is, what it is for and what can be done with it. */
-import { channelText, headOf, renameOf, renamesHere, shownPlace } from "/ui.js";
+import { channelText, headOf, renameOf, renamesHere, shownPlace, wayTo } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element, named } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
@@ -54,8 +54,8 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
       const slash = i ? [element("span", "slash", "/")] : [];
       const inside = [sign, element("span", "said", text)];
       if (i < parts.length - 1) {
-        const place = app.places().find((one) => one.name === path);
-        return [...slash, place ? Object.assign(button("up", "part up", ...inside), { title: said, channel: place.id }) : Object.assign(element("span", "part", ...inside), { title: said })];
+        const { channel, view } = wayTo(app, path);
+        return [...slash, channel || view ? Object.assign(button("up", "part up", ...inside), { title: said, channel, view }) : Object.assign(element("span", "part", ...inside), { title: said })];
       }
       if (renaming) return [...slash, element("span", "part last renaming", sign, retype(renaming))];
       return [...slash, Object.assign(renames ? button("rename", "part last", ...inside) : element("span", "part last", ...inside), { title: said })];
@@ -83,7 +83,7 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
     nodes.forEach((node, i) => {
       const old = title.children[i];
       if (!old) title.append(node);
-      else if (!old.isEqualNode(node) || old.channel !== node.channel || old.act !== node.act) old.replaceWith(node);
+      else if (!old.isEqualNode(node) || old.channel !== node.channel || old.view !== node.view || old.act !== node.act) old.replaceWith(node);
     });
     while (title.children.length > nodes.length) title.lastChild.remove();
   }
@@ -91,7 +91,10 @@ export function createHeader({ header, goal, app, navigation, presses, on }) {
   header.addEventListener("click", ({ target }) => {
     const pressed = target.closest("button");
     if (pressed?.act === "side") on.side(pressed.where, pressed);
-    else if (pressed?.act === "up") navigation.open(pressed.channel);
+    else if (pressed?.act === "up") {
+      if (pressed.view) navigation.openView(pressed.view);
+      else navigation.open(pressed.channel);
+    }
     else if (pressed?.act === "rename") rename(state.channel);
     else if (pressed?.act === "search") on.search(pressed);
     else if (pressed?.act === "menu") on.menu(state.channel, pressed);

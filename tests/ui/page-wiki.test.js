@@ -101,14 +101,14 @@ test("a page is read by its title everywhere, and is never called a channel", as
 
 test("a page is changed where it is, with its changes", async () => {
   await adds("Two places near the river");
-  await has(".part .changed", "Edited and verified by emilia, ");
+  await has(".about .changed", "Edited and verified by emilia, ");
   await writes();
   await type(", open on Mondays");
   await press("Enter", "\r"); // a line more
   await saves();
   await mode("Preview");
   await has(".part .text", "Two places near the river, open on Mondays");
-  await click(".part .changed", "Edited and verified by emilia");
+  await click(".about .changed", "Edited and verified by emilia");
   await click(".change .open", "emilia changed the text");
   await has(".change .rubric-changes", "Two places near the river");
   await click(".change .button", "Restore what it said before");
@@ -141,7 +141,7 @@ test("who saves over a page that somebody else changed is told, and nothing is l
   await saves();
   await mode("Preview");
   await has(".part .text", "and in winter");
-  await click(".part .changed", "Edited and verified by emilia");
+  await click(".about .changed", "Edited and verified by emilia");
   await until(() => value('document.querySelectorAll(".change .open").length === 5'), "all the changes");
   await press("Escape");
 });

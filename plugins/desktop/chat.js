@@ -357,6 +357,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       again(id);
       navigation.open(id);
     },
+    view: navigation.openView,
     home: navigation.home,
     adds: () => navigation.center.ask(),
     settings: () => settings.open(),

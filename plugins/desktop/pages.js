@@ -3,7 +3,7 @@ import { embedsOf, missingIn, shownName } from "guri/ui";
 import { CORNER, around, button, col, dot, iconButton, lateNode, noteField, quietLink, row, text } from "./elements.js";
 import { WIDEST, markdownNodes, middle } from "./markdown.js";
 import { linesOf } from "./chats.js";
-import { said } from "./views.js";
+import { listsNode, said } from "./views.js";
 import { OUT } from "./format.js";
 import { NOTE } from "./writer.js";
 
@@ -51,13 +51,14 @@ function bodyNodes(app, { text: message }, text, chosen) {
 
 /** What the page says, or the field where it is `written`. */
 function textNodes(app, page, { written, chosen }) {
-  const { body, about } = page;
-  const { isOpen, isHalf, canVerify, isPlain, text: words, fits } = written;
+  const { isOpen, isPlain, text: words, fits } = written;
   const isChosen = chosen === "text" && !written.hasKeys;
   return col({ pt: 16, wide: true }, middle(col({ key: "part text", wide: true, chosen: isChosen }, isChosen && around(4, CORNER.medium),
-    isOpen ? middle(noteField(NOTE, { label: page.title, fits, value: isPlain ? words : undefined, missing: Object.fromEntries(missingIn(app.pages(), words)) })) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)),
-    body.text && middle(isHalf && isOpen ? col({ h: 26 }) : row({ minh: 26, pt: 7, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), canVerify && !isHalf && quietLink("Verify", ["center", "follow", "text", "v"], 12.5))))));
+    isOpen ? middle(noteField(NOTE, { label: page.title, fits, value: isPlain ? words : undefined, missing: Object.fromEntries(missingIn(app.pages(), words)) })) : words && col({ wide: true, gap: 8 }, bodyNodes(app, page, words, chosen)))));
 }
+
+/** Who edited the page last, and who verified it. What is half written is not what they saw. */
+const aboutNode = ({ body, about }, { isOpen, isHalf, canVerify }) => middle(isHalf && isOpen ? col({ h: 19 }) : row({ minh: 19, flow: true, wide: true }, row({ pr: 12, shrink: true }, body.edited ? quietLink(about, ["center", "follow", "text", "h"], 12.5, { key: "page changes", shrink: true }) : text(about, { size: 12.5, color: "quiet", wrap: true, shrink: true })), canVerify && !isHalf && quietLink("Verify", ["center", "follow", "text", "v"], 12.5)));
 
 /**
  * @param {any} app
@@ -69,8 +70,6 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
   const here = page ?? pages.find(({ channel }) => channel === state.channel);
   const ring = (id) => id === chosen && { ring: true };
   const small = (title) => text(title, { size: 12, weight: 600, color: "quiet" });
-  const linked = (list) => ({ title, text: about }, i) => row({ key: `row ${list} ${i}`, gap: 10, py: 3, radius: CORNER.mark, wide: true, group: true, role: "button", label: title, ...ring(`row ${list} ${i}`), do: ["center", "follow", `row ${list} ${i}`] },
-    text(title, { size: 13, cut: true, shrink: true, ...(about && { maxw: 150 }) }), about && text(about, { size: 13, color: "quiet", cut: true, grow: 1, basis: 0, shrink: true }));
   const work = app.work(state.channel);
   const chats = page?.chats ?? [];
   const key = pageKey(here?.channel);
@@ -93,7 +92,8 @@ export function pagesTree(app, { pages, page, ...view }, { written, chosen, prev
     (!written?.isOpen || view.failed) && middle(said(view, page && !view.failed ? { size: 15, line: 24 } : { pt: 11.5 })),
     chats.length > 0 && middle(col({ pt: 4, wide: true }, linesOf(app, chats, chats.find(({ id }) => `chat ${id}` === chosen)?.id))),
     work && middle(row({ gap: 8, pt: 12, role: "status" }, dot("good", { pulse: true, w: 8, h: 8 }), text(`${shownName(app, work.bot)} is working on this page`, { color: "quiet" }))),
-    page?.lists.length > 0 && middle(col({ pt: 32, wide: true }, col({ h: 1, wide: true, fill: "line" }), row({ middle: false, flow: true, gap: 24, pt: 14, wide: true }, page.lists.map(({ title, rows }, list) => col({ grow: 1, basis: 260, shrink: true }, col({ pb: 6 }, small(title)), rows.map(linked(list))))))),
+    page?.lists.length > 0 && middle(col({ pt: 32, wide: true }, col({ h: 1, wide: true, fill: "line" }), col({ pt: 14, wide: true }, listsNode(page.lists, chosen)))),
+    page?.body.text && col({ pt: 40, pb: 16, wide: true }, aboutNode(page, written)),
   ];
   // Where it can be written its bar does not scroll. What it says first starts where the text does, as in the page.
   const center = written?.isOpen ? col({ grow: 1, basis: 0, shrink: true, tall: true, pt: HEAD }, bar && row({ pb: 8, wide: true, center: true }, col({ grow: 1, shrink: true, maxw: WIDEST + 2 * OUT }, bar(Math.min(WIDEST + 2 * OUT, room - 12)))), col({ key, spy, scroll: "y", grow: 1, basis: 0, wide: true, px: OUT, pb: 40 }, middle(top), restore && middle(restore), words, below), col({ px: 6, wide: true }, middle(lateNode(NOTE, written))))

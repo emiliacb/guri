@@ -60,6 +60,13 @@ export const byId = (list, id) => list.find((one) => one.id === id);
 /** The view that keeps a channel, by its name, and then it is not with the others. */
 export const viewOf = (views, name) => views.find(({ channel }) => channel && `${name}/`.startsWith(`#${channel}/`));
 
+/** What a part of the name of a channel opens: its `channel`, or the `view` that keeps all that is inside it, if that one is of pages or the person has no such channel. */
+export function wayTo(app, path) {
+  const view = app.views().find(({ channel }) => channel && path === `#${channel}`);
+  const place = app.places().find(({ name }) => name === path);
+  return view && (view.kind === "pages" || !place) ? { view: view.path } : { channel: place?.id };
+}
+
 /** How a person reads the name of a channel. A page is its title, and nobody has to know that it is a channel. */
 export function titleOf(views, name) {
   const view = viewOf(views, name);
@@ -130,13 +137,13 @@ const listsOf = (lists = []) => lists.map(({ rows, ...list }) => ({ ...list, row
 /**
  * It throws if something is wrong.
  * @param {any} [data] without a `kind` it is a list
- * @returns {{ kind: string, title: string, items: any[], columns?: any[], filters?: any, pages?: any[], lists?: any[], page?: any, about?: string }} only a list has `items`
+ * @returns {{ kind: string, title: string, items: any[], columns?: any[], filters?: any, pages?: any[], start?: any[], lists?: any[], page?: any, about?: string }} only a list has `items`
  */
-export function readView({ kind = "list", title, about, rows = [], columns = [], filters, pages = [], lists, page } = {}) {
+export function readView({ kind = "list", title, about, rows = [], columns = [], filters, pages = [], start, lists, page } = {}) {
   const read = {
     list: () => ({ items: rowsOf(rows), ...(about && { about: line(about) }) }),
     board: () => ({ items: [], columns: columnsOf(columns), filters }),
-    pages: () => ({ items: [], pages: pagesOf(pages, line(title)), lists: listsOf(lists), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], lists: listsOf(page.lists) } }),
+    pages: () => ({ items: [], pages: pagesOf(pages, line(title)), start: listsOf(start), lists: listsOf(lists), page: page && { ...page, title: line(page.title), body: { text: "", ...page.body }, chats: page.chats ?? [], lists: listsOf(page.lists) } }),
   };
   if (!Object.hasOwn(read, kind)) throw new Error(`no screen can show a view of the kind ${line(kind)}`);
   return { kind, title: line(title), ...read[kind]() };
