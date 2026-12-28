@@ -24,7 +24,11 @@ const oneLine = (text) => withoutLinks(plainText(withoutIds(text)));
  * A page whose channel is archived is, with all that is inside it, in `gone`: the id of the one that was archived.
  */
 async function pagesFor({ call }) {
-  const pages = (await call("own/read")).map((one) => ({ ...one, title: titleOf(one.path) }));
+  // The first page keeps its address, and another title of it is in the message of its text.
+  const pages = (await call("own/read")).map((one) => {
+    const kept = one.path === ROOT ? one.messages.find(({ content }) => content.title)?.content.title : undefined;
+    return { ...one, kept, title: titleOf(kept ?? one.path) };
+  });
   const named = Object.groupBy(pages.toSorted((a, b) => a.id - b.id), ({ path }) => nameOf(path));
   const names = new Map([[ROOT, [""]]]); // of each page, with all the ones that what is above it had
   return pages.map((page) => {
@@ -35,7 +39,7 @@ async function pagesFor({ call }) {
     const above = parent.slice(ROOT.length + 1);
     const mine = (names.get(parent) ?? [above]).flatMap((one) => [nameOf(path), ...was].map((name) => one ? `${one}/${name}` : name));
     if (path !== ROOT) names.set(path, mine);
-    return { ...page, link: path === ROOT || !second ? nameOf(path) : [above, nameOf(path)].filter(Boolean).join("/"), also: [...(second && first === page ? [nameOf(path)] : []), ...was, ...(above ? mine : [])] };
+    return { ...page, link: path === ROOT || !second ? nameOf(path) : [above, nameOf(path)].filter(Boolean).join("/"), also: [...(second && first === page ? [nameOf(path)] : []), ...(page.kept ? [page.kept] : []), ...was, ...(above ? mine : [])] };
   });
 }
 
@@ -63,7 +67,7 @@ function bodyOf({ messages, bots }) {
   const isPart = ({ id, person, author, content: { text, system, child, first, from } }, i) => id > (page?.content.upto ?? 0) && id !== page?.id && text.trim() && !system && !child && !first && !from
     && !(person ? text.startsWith("/") || mentionsOf(text).some((name) => bots.includes(name)) : messages[i - 1]?.content.child && messages[i - 1].author === author);
   const all = [...(page ? [page] : []), ...messages.filter(isPart)];
-  const text = all.map(({ content }) => content.text).join("\n\n");
+  const text = all.map(({ content }) => content.text).filter(Boolean).join("\n\n");
   const last = all.map(({ author, at, edited }) => ({ author, at, ...edited })).sort((a, b) => b.at - a.at)[0];
   return {
     message: all[0], parts: all, text, images: Object.assign({}, ...all.map(({ images }) => images)),
@@ -112,8 +116,8 @@ export async function search({ q, from = [], has = [], since, until }, who) {
     const { id: channel, path, title } = page;
     const body = bodyOf(page);
     const text = oneLine(body.text);
-    if (!hasAll(words, `${path}\n${text}`) || !fits(body)) return [];
-    return [{ channel, path, title, where: path === ROOT ? "" : titleOf(path.slice(0, path.lastIndexOf("/"))), text: excerptOf(words, text) }];
+    if (!hasAll(words, `${path}\n${title}\n${text}`) || !fits(body)) return [];
+    return [{ channel, path, title, where: path === ROOT ? "" : pages.find((one) => one.path === path.slice(0, path.lastIndexOf("/")))?.title ?? "", text: excerptOf(words, text) }];
   }).sort((a, b) => words.length && hasAll(words, b.title) - hasAll(words, a.title));
 }
 
@@ -149,7 +153,7 @@ function lately(who, pages) {
 
 function rowsOf(pages) {
   const home = pages.find(({ path }) => path === ROOT);
-  return [{ name: "Home", title: "Wiki", channel: home?.id ?? null, link: ROOT, version: home && versionOf(home), inside: [] }, ...treeOf(pages, ROOT)];
+  return [{ name: "Home", title: home?.title ?? "Wiki", isHome: true, channel: home?.id ?? null, link: ROOT, also: home?.also, version: home && versionOf(home), inside: [] }, ...treeOf(pages, ROOT)];
 }
 
 /** What a link needs, also from a conversation. */
@@ -240,7 +244,7 @@ export async function save({ channel, text, from = "0.0" }, who) {
   const [versions, upto = 0] = String(from).split(".").map(Number);
   if (!channel) await who.call("own/open");
   const page = await pageFor(channel ?? ROOT, who);
-  if (page.gone && who.tool) throw refused(page);
+  if (page.gone) throw refused(page);
   const { message, parts } = bodyOf(page);
   if (!String(text).trim()) throw new Fatal("text is missing", 400);
   const seen = message ? parts.filter(({ id }) => id === message.id || id <= upto) : [];

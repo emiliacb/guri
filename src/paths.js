@@ -13,6 +13,7 @@ import { botReaches } from "./agent-api.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { commandOf } from "./bash.js";
+import { retitle } from "./titles.js";
 import { unknownIn } from "./config.js";
 import { FIELDS } from "./db.js";
 import { keep } from "./gateway.js";
@@ -496,7 +497,7 @@ export function createPaths(guri) {
         const id = channelOf(channel, who);
         const given = Object.fromEntries(Object.entries(changes).filter(([one]) => FIELDS.includes(one)));
 
-        if (name) guri.rename(id, String(name), actorOf(who));
+        if (name && !retitle(guri, id, String(name), actorOf(who))) guri.rename(id, String(name), actorOf(who));
         guri.editChannel(id, { ...given, favorite, before: who.tool ? undefined : before && guri.enter(before, who.person) }, personOf(who), actorOf(who));
         return show(id, personOf(who));
       },

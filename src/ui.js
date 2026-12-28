@@ -30,7 +30,7 @@ export { PICTURE, PREVIEWS, addressIn, createPreviews, leadsToPicture, partsOf, 
 export { answeredIn, previewOf, quotedText } from "./quoting.js";
 export { invitationOf, waysOf, withoutSpaces } from "./secrets.js";
 export { createPanel, isLink, saidApart } from "./panel.js";
-export { canEdit, canKeep, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
+export { canEdit, canKeep, cursorIn, halfOf, inField, keepHalf, saveText, tellUnsaved } from "./editing.js";
 export { FIRST, WEEK, checkedOf, monthOf, placeBefore, seenOf } from "./filters.js";
 export { PARTS, emptyText, headOf, isFor, partOf, inTurn, isOver, lasted, lineOf } from "./jobs.js";
 export { answersOf, blocksOf, channelText, dayName, editedBy, loadingText, threadOf, when, writtenBy } from "./thread.js";

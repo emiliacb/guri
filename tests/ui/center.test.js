@@ -122,7 +122,7 @@ test("a page is written where it is read, and its links go to other pages, or ma
   expect(listed()).not.toContain("#wiki");
 });
 
-test("what is half written in a page waits out of the screen, so v verifies what is saved", async () => {
+test("what is half written in a page stays on the screen, which says that it is not saved", async () => {
   await click("   Wiki");
   await sees("the plan is in Lisbon trip");
   await click("Edit");
@@ -132,16 +132,17 @@ test("what is half written in a page waits out of the screen, so v verifies what
   await click("   Lisbon trip"); // the row of the left
   await reads("Lisbon trip");
   await click("   Wiki");
-  await sees("the plan is in Lisbon trip");
-  expect(seen()).not.toContain("half");
+  await sees("Not saved");
+  expect(seen()).toContain("half");
+  await click("Edit");
+  await sees("Writing Wiki");
+  await click("Cancel");
+  await until(() => !seen().includes("half"));
   const { page } = await guri.call("GET /wiki", {}, { person: "emilia" });
   await guri.call("POST /wiki/pages/verify", { from: page.body.from }, { bot: "guri", tool: true, starter: "emilia", channel: guri.enter("guri/emilia", "emilia") });
   await sees("· Verified by guri, ");
   await press("v");
   await sees("· Verified by emilia, ");
-  await click("Edit");
-  await sees("half");
-  await press(ESCAPE);
   await click("Lisbon trip", { after: "the plan is in" });
   await reads("Lisbon trip");
 });
@@ -211,7 +212,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await reads("Wiki");
   await press("\x0f");
   await sees("New page inside");
-  expect(seen()).not.toContain("Rename"); // the plugin needs the name of the first one
+  expect(seen()).toContain("Rename");
   await press(ESCAPE);
   await click("Museums", { after: "Board" });
   await reads("Museums");

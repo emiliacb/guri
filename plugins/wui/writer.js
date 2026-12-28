@@ -1,5 +1,5 @@
 /** The field where a page is written, which is Rubric: a text goes in, and a text comes out. What it does not do is asked for in its repository, and never done here. */
-import { EMBEDS, LINKS, PREVIEWS, copiedCode, parseMarkdown } from "/ui.js";
+import { EMBEDS, LINKS, PREVIEWS, copiedCode, cursorIn, inField, parseMarkdown } from "/ui.js";
 import { element } from "./element.js";
 import { copyNode } from "./markdown.js";
 import { combinationOf } from "./shortcuts.js";
@@ -119,6 +119,11 @@ export function createWriter(on) {
         if (now.editor) this.format(event.detail);
       });
       const mine = { root, marks, copies: element("div", "copies") };
+      root.addEventListener("compositionstart", () => { mine.composing = true; });
+      root.addEventListener("compositionend", () => {
+        mine.composing = false;
+        on.redraw();
+      });
       mine.copies.addEventListener("mousedown", (event) => event.preventDefault()); // the keys stay where the person writes
       root.addEventListener("focus", () => { mine.hadKeys = true; });
       for (const event of ["focus", "blur"]) root.addEventListener(event, on.redraw);
@@ -145,10 +150,15 @@ export function createWriter(on) {
       root.focus({ preventScroll: true });
       if (!hadKeys && editor) placeWhereRead(root, editor);
     }),
-    replace(from, to, text) {
-      const written = now.editor.note.text.replace(/\r\n?/g, "\n");
-      const byte = (at) => new TextEncoder().encode(written.slice(0, at)).length;
-      now.editor.replace(byte(from), byte(to), text);
+    isComposing: () => now.composing,
+    /** Another text, of which nothing can be undone, with the cursor in the same words. */
+    reopen(text) {
+      const { editor, root } = now;
+      const next = inField(text);
+      const lines = next.slice(0, cursorIn(inField(editor.note.text), next, this.before().length)).split("\n");
+      editor.open(text);
+      const byte = editor.note.byteOf({ line: lines.length - 1, at: lines.at(-1).length });
+      (document.activeElement === root ? editor : editor.note).select(byte, byte); // selecting in the field gives it the keys
     },
     /** Gives the keys back, with what was selected. */
     focus() {

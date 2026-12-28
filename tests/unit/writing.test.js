@@ -1,13 +1,14 @@
 /** Writing a page in its place, without a screen. */
 import { expect, test } from "bun:test";
 import { createCenter } from "../../src/center.js";
+import { cursorIn } from "../../src/editing.js";
 import { createWriting } from "../../src/writing.js";
 
 /** A page in a field, and a gateway that answers what `answer` says and keeps what `kept` makes of a text. */
 function open(text, answer = () => {}, kept = (written) => written) {
   const pages = ["Lisbon trip", "Prices"].map((title) => ({ title, link: title.toLowerCase(), where: "Wiki", also: [] }));
   const page = { mode: "preview" };
-  const field = { is: false, keys: false, value: "", marks: undefined, open(given, marks) { Object.assign(field, { is: true, value: given, marks }); }, close() { field.is = field.keys = false; }, show(marks) { field.marks = marks; }, start() { field.keys = true; }, isReady: () => field.is, hasKeys: () => field.keys, text: () => field.value, before: () => field.value, replace(from, to, text) { field.value = field.value.slice(0, from) + text + field.value.slice(to); }, complete(typed, word) { field.value = field.value.slice(0, -typed.length) + word; } };
+  const field = { is: false, keys: false, value: "", marks: undefined, open(given, marks) { Object.assign(field, { is: true, value: given, marks }); }, close() { field.is = field.keys = false; }, show(marks) { field.marks = marks; }, start() { field.keys = true; }, isReady: () => field.is, hasKeys: () => field.keys, text: () => field.value, before: () => field.value, reopen(given) { if (!field.refuses) field.value = given; }, isComposing: () => field.composing, complete(typed, word) { field.value = field.value.slice(0, -typed.length) + word; } };
   const state = { channel: 1, notice: "" };
   const sent = [];
   let now = { text, versions: 1 };
@@ -130,4 +131,45 @@ test("a link of the field goes to a page, or to an address that a message could 
   const opened = [];
   for (const link of ["Prices", "javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "data:text/html,<script>", "file:///etc/hosts", "//b.example", "food", "https://b.example", "mailto:ana@b.example"]) writing.follow(link, (address) => opened.push(address));
   expect([gone, opened]).toEqual([["Prices"], ["https://b.example", "mailto:ana@b.example"]]);
+});
+
+test("a text that the field does not take is not the one that Done saves over", async () => {
+  const { change, draw, field, mode, save, sent, write } = open("ten");
+  mode("live");
+  field.refuses = true;
+  change("eleven");
+  draw();
+  write("ten!");
+  await save();
+  expect([sent, draw().problem]).toEqual([[["ten!", 1]], expect.stringContaining("ana changed it")]);
+});
+
+test("while a letter is half written the field is not opened again", () => {
+  const { change, draw, field, mode } = open("ten");
+  mode("live");
+  field.composing = true;
+  change("eleven");
+  draw();
+  expect(field.value).toBe("ten");
+  field.composing = false;
+  draw();
+  expect(field.value).toBe("eleven");
+});
+
+test("saving does not open the field again, so what was written can still be undone", async () => {
+  const { draw, field, mode, save, write } = open("ten");
+  mode("live");
+  write("twelve");
+  let opened = 0;
+  field.reopen = () => { opened++; };
+  await save();
+  draw();
+  expect(opened).toBe(0);
+});
+
+test("the cursor stays in the same words when the text changes around it, never inside an emoji", () => {
+  const old = "one two three";
+  for (const [next, at, to] of [["zero one two three", 8, 13], ["one two three four", 8, 8], ["one 👨‍👩‍👧 three", 5, 4], ["one 🙂 two three", 8, 11], ["one two 🙂three", 13, 15]]) expect([next, cursorIn(old, next, at)]).toEqual([next, to]);
+  expect(cursorIn("a\none two\nz", "b\nc\none two\ny", 6)).toBe(8); // also with changes before and after its line
+  expect(cursorIn("a 🙂 b", "a 🙃 b", 3)).toBe(2);
 });

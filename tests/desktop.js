@@ -72,6 +72,10 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
       fields.note = { n: n + 1, text: text.slice(0, line.put.from) + line.put.text + text.slice(line.put.to) };
       hear({ typed: "note", ...fields.note, before: line.put.from + line.put.text.length });
     }
+    if (line.reopen) {
+      fields.note = { n: fields.note.n + 1, text: line.reopen.text };
+      hear({ typed: "note", ...fields.note, before: 0 });
+    }
     if (line.set) fields[line.set.field] = { n: 0, ...fields[line.set.field], text: line.set.text };
   }
 

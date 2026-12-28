@@ -117,3 +117,24 @@ export function createEditing({ app, field, redraw }) {
     },
   };
 }
+
+/**
+ * Where the cursor goes when what was written is another text, so it stays in the same words: in its line, if that one is still there.
+ * If not, it keeps its place in what is the same at the start and at the end, which are cut at a space, and in what changed it goes to its
+ * start. So it is never inside an emoji.
+ */
+export function cursorIn(old, next, at) {
+  const [row, column] = ((before) => [before.length - 1, before.at(-1).length])(old.slice(0, at).split("\n"));
+  const [line, lines] = [old.split("\n")[row], next.split("\n")];
+  const [same] = lines.flatMap((one, i) => one === line && line.trim() ? [i] : []).sort((a, b) => Math.abs(a - row) - Math.abs(b - row));
+  if (same !== undefined) return lines.slice(0, same).reduce((sum, one) => sum + one.length + 1, column);
+  let [from, kept] = [0, 0];
+  while (from < old.length && old[from] === next[from]) from++;
+  while (kept < Math.min(old.length, next.length) - from && old.at(-1 - kept) === next.at(-1 - kept)) kept++;
+  if (from < old.length || from < next.length) {
+    while (from && !/\s/.test(old[from - 1])) from--;
+    while (kept && !/\s/.test(old[old.length - kept])) kept--;
+  }
+  if (at <= from) return at;
+  return at >= old.length - kept ? at + next.length - old.length : from;
+}

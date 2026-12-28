@@ -11,6 +11,7 @@ const LONG = Array.from({ length: 60 }, (_, i) => `line ${i}`).join("\n\n");
 beforeAll(async () => {
   await guri.call("POST /wiki/pages", { name: "beta", text: "x" }, person);
   await guri.call("POST /wiki/pages", { name: "long", text: LONG }, person);
+  await guri.call("POST /wiki/pages", { name: "shared", text: "mine" }, person);
   await open();
   await login();
   await write("#wiki/long");
@@ -33,6 +34,27 @@ test("after a reload what is not saved is said to be so", async () => {
   expect(await value('document.querySelector(".turns .unsaved").checkVisibility()')).toBe(true);
   expect(await value('document.querySelector(".verify").checkVisibility()')).toBe(false);
   await click(".turns button", "Cancel");
+});
+
+test("what somebody else saves leaves a letter that is half written, and then it is not saved over theirs", async () => {
+  await value('location.hash = "#/channels/wiki/shared"');
+  await has(".wiki h1", "Shared");
+  await click(".turns .mode");
+  await has(".part.writable .rubric");
+  await value('document.querySelector(".writer > .rubric").focus()');
+  const theirs = async (text) => {
+    const { page } = await guri.call("GET /wiki", { channel: guri.channelId("wiki/shared") }, person);
+    await guri.call("PATCH /wiki/pages", { channel: page.channel, text, from: page.body.from }, person);
+  };
+  const written = () => value('document.querySelector(".writer > .rubric").innerText');
+  await cdp("Input.imeSetComposition", { text: "´", selectionStart: 1, selectionEnd: 1 });
+  await theirs("theirs, while composing");
+  await Bun.sleep(300);
+  expect(await written()).not.toContain("theirs");
+  await cdp("Input.insertText", { text: "á" });
+  await click(".turns .mode");
+  await has(".wiki", "changed it while you were writing");
+  expect(errors).toEqual([]);
 });
 
 test("in a narrow window no format is cut", async () => {

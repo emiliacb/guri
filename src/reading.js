@@ -23,7 +23,7 @@ export function channelOf(guri, plugin) {
 /** @param {import("./guri.js").Guri} guri */
 export function readingPaths(guri) {
   const personOf = ({ tool, starter, person }) => tool ? starter ?? person : person;
-  const textsOf = (...channels) => guri.find("c.id IN (SELECT value FROM json_each(?)) AND m.content ->> '$.text' <> ''", JSON.stringify(channels));
+  const textsOf = (...channels) => guri.find("c.id IN (SELECT value FROM json_each(?)) AND (m.content ->> '$.text' <> '' OR m.content ->> '$.title' IS NOT NULL)", JSON.stringify(channels));
 
   /** The paths that who asks can read: for a bot, only what everybody who reads its answer could read too. */
   function readable(who) {
@@ -42,8 +42,8 @@ export function readingPaths(guri) {
     const { by, at } = guri.logOf("messages", id).findLast(({ was }) => "verified" in was);
     return { by, at };
   }
-  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, verified } }) =>
-    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
+  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, verified, title } }) =>
+    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, title }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
 
   function pathOwn(channel, who) {
     const path = seen(who).find((one) => guri.channelId(one) === Number(channel));
@@ -100,9 +100,9 @@ export function readingPaths(guri) {
         const isNewer = !parts.length && all.some(({ content }) => content.upto !== undefined); // another one saved the first text meanwhile
         if (isNewer || read.length !== parts.length) throw new Fatal("somebody changed it since you read it", 409);
         if (!message) return { id: guri.dispatch({ channel: Number(channel), author: by, content: { text: String(text), upto: 0, quiet: true, ...(who.tool && { sent: true }) } }).id };
-        const [had, marks] = [read.map(({ content }) => content.text).join("\n\n"), read.flatMap(({ content }) => content.marks ?? [])];
+        const [had, marks] = [read.map(({ content }) => content.text).filter(Boolean).join("\n\n"), read.flatMap(({ content }) => content.marks ?? [])];
         const now = withIds(String(text), had, marks);
-        const whole = guri.edit(message, { text: had, from: versions, by: read.at(-1).author }); // so what was in more than one message is in its versions too
+        const whole = had ? guri.edit(message, { text: had, from: versions, by: read.at(-1).author }) : message; // a first page that only has a title // so what was in more than one message is in its versions too
         if (guri.edit(whole, { text: now, from: whole.edited?.versions ?? 1, by }) === whole) verify(whole, who); // the same text has no version of its own
         const [saved] = guri.find("m.id = ?", message.id);
         guri.save({ ...saved, content: { ...saved.content, upto: Math.max(message.id, message.content.upto ?? 0, upto), marks: marks.filter((id) => !blockOf(String(text), id) && blockOf(now, id)), quiet: true } });

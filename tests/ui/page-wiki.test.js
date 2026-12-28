@@ -470,6 +470,7 @@ test("what somebody else saves shows at once, also with the cursor in the page, 
   const channel = guri.channelId("wiki/many lines");
   await writes();
   expect(await isSeen()).toBe(true);
+  await value('document.querySelector(".writer > .rubric").focus()');
   const { page } = await guri.call("GET /wiki", { channel }, { person: "emilia" });
   await guri.call("PATCH /wiki/pages", { channel, text: "theirs", from: page.body.from }, { person: "emilia" });
   await until(async () => await written() === "theirs", "theirs is seen");
