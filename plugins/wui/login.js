@@ -53,7 +53,7 @@ export async function login(door, app, { back, person = "", nameOf }) {
   const hint = code ? `You can also log in with your account of ${ways.map(({ title }) => title).join(" or ")}. If you link it now, you choose it after your password, which works as always.`
     : "The first time, log in with your password. Then link your account in Accounts of the settings.";
   const problem = Object.assign(element("p", "problem"), { role: "alert" });
-  const form = element("form", "", element("h1", "", code ? "Welcome to guri" : "Log in to guri"),
+  const form = element("form", "", element("h1", "", `${code ? "Welcome" : "Log in"} to ${app.name ?? "guri"}`),
     element("p", "", code ? first ? "You are the first one here. Choose a username and a password." : "Somebody invited you. Write the username that they gave you and choose a password." : "Your channels and your agents, on this gateway."),
     labeled("Username", name), labeled(code ? "New password" : "Password", password), problem, ...buttons,
     ...(ways.length ? [element("p", "hint", hint)] : []));
