@@ -84,6 +84,7 @@ test.skipIf(!findProgram())("the date of its form is chosen in a calendar, with 
   await until(() => !shown().includes("March 2099"));
   await key("down");
   await sees("March 2099");
+  if (process.env.PICTURES) await ask({ picture: join(process.env.PICTURES, `window-calendar-keys-${DARK ? "dark" : "light"}.png`) });
   await key("left");
   await key("escape");
   expect(date()).toBe("2099-03-28 09:30"); // as it was

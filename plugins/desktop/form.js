@@ -12,7 +12,7 @@ function inputNode({ title, help, type, kind, value, choices, again, time }, i, 
   const input = type === "choice"
     ? row({ key: `choice ${i}`, h: 38, px: 12, radius: CORNER.medium, wide: true, border: "strong", hover: "hover", role: "button", label, do: ["form", "choices", i] }, text(choices.find((one) => one.value === chosen)?.title ?? "Choose one", { grow: 1 }), arrow(isOpen, { size: 14 }))
     : field(keyOf(i), { label, value: String(value ?? ""), secret: type === "secret", ...(kind === "long" ? { long: true, minh: 120, maxh: 260 } : { submit: last ? ["form", "save"] : ["focus", keyOf(i + 1)] }), ...(timed && { hint: "2027-01-31 09:00" }), keys: { escape: ["form", "cancel"], "cmd+enter": ["form", "save"], ...(timed && { down: ["form", "pick", i] }) } });
-  return col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), timed ? col({ key: `date ${i}`, wide: true }, input, iconButton("calendar", "Open the calendar", ["form", "pick", i], { key: `pick ${i}`, size: 16, pin: [5, 6, null, null], expanded: isOpen })) : input, help && !timed && again !== "again" && text(help, { size: 12.5, color: "quiet", wrap: true }));
+  return col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), timed ? col({ key: `date ${i}`, wide: true }, input, iconButton("calendar", "Open the calendar", ["form", "pick", i], { key: `pick ${i}`, help: "Open the calendar", helpkeys: ["↓"], size: 16, pin: [5, 6, null, null], expanded: isOpen })) : input, help && !timed && again !== "again" && text(help, { size: 12.5, color: "quiet", wrap: true }));
 }
 
 /**
