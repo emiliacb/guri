@@ -305,8 +305,8 @@ function titledRows(view, width, height, followed, on) {
     total += rows.length;
   }
   let read = 0;
-  const titleRow = ({ title, depth }, i, size) => ({
-    text: paint(`heading ${i}` === on.chosen ? 7 : i === read ? 1 : 90, fit(`${i === read ? "▎" : " "}${"  ".repeat(depth)}${clean(title)}`, size)),
+  const titleRow = ({ title }, i, size) => ({
+    text: paint(`heading ${i}` === on.chosen ? 7 : i === read ? 1 : 90, fit(`${i === read ? "▎" : " "}${clean(title)}`, size)),
     run() {
       place.titles = undefined;
       on.run(`heading ${i}`);

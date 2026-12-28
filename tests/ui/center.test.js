@@ -296,7 +296,7 @@ test("the titles of a page are at its right, or behind a row over its text, and 
   await save("# Alone\n\nmuseums 0.");
   await sees("Alone");
   expect(seen()).not.toContain("On this page");
-  await save(`# Old\n\n${lines("old")}\n\n# New\n\n${lines("new")}`);
+  await save(`# Old\n\n${lines("old")}\n\n## New\n\n${lines("new")}`);
   await sees("On this page");
   /** Back to the title of the page, where the button of the titles is beside Edit. */
   const top = async () => {
