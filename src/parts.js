@@ -43,12 +43,17 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
   const whole = () => arranged(kept(), withOff(kept(), all()));
   /** Whether a part can still be the tab of another one, or there is none that it goes with. */
   const isSeen = (id) => !id || (byId(all(), id) !== undefined && spotOf(places(), id).side !== "hidden");
+  /** Whether Favorites has nothing and is where it is at first, where it is not seen. */
+  const isUnused = (at) => at.left[at.links.length]?.join() === "favorites" && !(saved()?.favorites ?? []).some((id) => byId(app.places(), id));
+  const withoutUnused = (at) => isUnused(at) ? without(at, "favorites") : at;
+  /** What there is for a part that is carried. One that can be a favorite sees Favorites also while it is empty. */
+  const seenBy = (id, at) => id === "favorites" || favors(id) ? at : withoutUnused(at);
   const spotsOf = (seen, id) => spotsFor(seen, id, Boolean(favors(id)));
   /** What is carried, and what there is without what changed since then. Its plugin can be off now, or the part that it was going with. */
   function carrying() {
     if (carried && !byId(all(), carried.id)) carried = undefined;
     if (!carried) return undefined;
-    const seen = arranged(carried.was, all());
+    const seen = seenBy(carried.id, arranged(carried.was, all()));
     if (!spotsOf(seen, carried.id).some((one) => isSame(one, carried.to)) || !isSeen(changeTo(seen, carried.id, carried.to).with)) carried.to = spotOf(seen, carried.id);
     return { ...carried, seen };
   }
@@ -78,6 +83,8 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
 
   /** Takes a part to a spot, and says it. */
   function put(id, spot, seen = places()) {
+    const { left, links } = without(seen, id);
+    if (isUnused({ left, links }) && spot.side === "left" && spot.i === links.length && !spot.link && !spot.join) spot = { side: "left", i: spot.i + 1 }; // over it, it would not be where it is not seen
     if (isSame(spot, spotOf(seen, id))) return;
     const was = kept() && whole();
     const back = changeTo(places(), id, spotOf(places(), id));
@@ -105,11 +112,11 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
 
   /** What can be done with a part. */
   function options(id) {
-    const now = places();
+    const now = id === "favorites" ? places() : withoutUnused(places());
     const { side, i, join } = spotOf(now, id);
     if (side === "hidden") return [shows("left")];
     const rest = without(now, id)[side];
-    const to = (title, is, spot) => ({ title, is, run: () => put(id, spot) });
+    const to = (title, is, spot) => ({ title, is, run: () => put(id, spot, now) });
     const near = join ? undefined : [i - 1, i].find((at) => rest[at] && !now.links.includes(rest[at][0]) && joins(id, rest[at]));
     const own = spotsFor(now, id).filter((one) => one.side === side && !one.join);
     const at = own.findIndex((one) => isSame(one, { side, i, link: now.links.includes(id) }));
@@ -149,7 +156,7 @@ export function createParts({ app, edit, redraw, told = () => {}, favors = () =>
     /** The keys take a part, to choose its spot with the arrows. */
     take(id) {
       const was = places();
-      carried = { id, to: spotOf(was, id), was };
+      carried = { id, to: spotOf(seenBy(id, was), id), was };
       return `${titleOf(id)} is taken. Up and Down move it, Left and Right change the sidebar, Enter leaves it, Escape cancels.`;
     },
     /** The mouse says the spot itself. */

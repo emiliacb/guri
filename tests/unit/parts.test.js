@@ -347,6 +347,29 @@ test("a new page is asked for from both forms, and a link shows only its field",
   expect(add("right")).toBe(1);
 });
 
+test("Favorites does not count for the menu or the keys while it is empty and not seen", async () => {
+  me = { name: "emilia", sidebars: { favorites: [] } };
+  const all = "Board Wiki Notes Channels Direct messages";
+  const titled = () => sides.sidebar("left").groups.filter((group) => group.titled).map(({ front }) => front);
+  expect(sides.parts.options("channels").flat().map(({ title }) => title)).not.toContain("Together with Favorites");
+  for (const [part, title, lists] of [["channels", "Move up", ["direct"]], ["channels", "Move down", ["channels", "direct"]], ["GET /notes", "Move down", ["GET /notes", "channels", "direct"]]]) {
+    run("left", `part ${part}`, title);
+    await Bun.sleep(0);
+    expect([title, heads("left"), titled()]).toEqual([title, all, lists]);
+  }
+  sides.parts.take("channels");
+  expect(heads("left")).toBe(all);
+  expect(sides.parts.step("up")).toBe("above Notes in the left sidebar");
+  sides.parts.leave(true);
+  me = { name: "emilia", sidebars: { favorites: [] } };
+  sides.parts.take("GET /wiki"); // it can be a favorite
+  expect(heads("left")).toContain("Favorites");
+  while (sides.parts.step("down") !== "above Favorites in the left sidebar");
+  sides.parts.leave();
+  await Bun.sleep(0);
+  expect([heads("left"), titled()]).toEqual(["Board Notes Wiki Channels Direct messages", ["GET /wiki", "channels", "direct"]]);
+});
+
 test("Favorites says that it is empty only where the person took it", () => {
   me = { name: "emilia", sidebars: { favorites: [], places: { left: [["GET /board"], ["channels"], ["favorites"], ["direct"]], right: [["agents"]], links: ["GET /board"] } } };
   expect(sides.sidebar("left").groups.find(({ front }) => front === "favorites").note).toBe("Drag here what you use the most");
