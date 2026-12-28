@@ -24,7 +24,7 @@ export async function options({ agent }, { dir, url, call, person: owner }) {
   }] };
   const people = (await call("GET /agents")).filter(({ name, model }) => !model && name !== owner).map(({ name }) => name);
   return { options: [
-    { name: "app", type: "text", title: "GitHub", help: `Its app, in the account of ${app.owner.login}`, value: nameOf(app) },
+    { name: "app", type: "text", title: "Its app", help: `In the account of ${app.owner.login}`, value: nameOf(app) },
     { name: "repositories", type: "text", title: "Its repositories in GitHub", help: "Open this address to choose them", value: installLink(dir, app) },
     ...people.map((name) => {
       const on = Boolean(app.people?.includes(name));

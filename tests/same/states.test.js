@@ -66,7 +66,7 @@ const STATES = {
     await Promise.all([type(page, "WRONG!").then(() => page.press("Enter", "\r")), window.write("WRONG!").then(() => window.key("enter"))]);
   },
   "what a routine asked": [(page) => page.click(LEFT, "terminal"), (window) => window.press("#terminal")],
-  ...Object.fromEntries(["Profile", "Notifications", "Shortcuts", "Agents", "People", "Plugins", "Advanced"].map((name) => [`the settings, ${name}`, section(name)])),
+  ...Object.fromEntries(["Profile", "Notifications", "Shortcuts", "Team", "Plugins", "Advanced"].map((name) => [`the settings, ${name}`, section(name)])),
   "a text of the settings that is written": inside("Profile", ["Edit"], ["Edit: About you"]),
   "a question before an action": inside("People", ["@ana", "Remove"], ["@ana", "Remove: Remove"]),
   "what a form asks": inside("Profile", ["Change"], ["Change: Password"]),

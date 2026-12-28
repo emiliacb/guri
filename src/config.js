@@ -7,23 +7,27 @@ import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { KEYS, changed, warningOf } from "./keys.js";
 
-/** What the channels have in `defaults` and can be changed from the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
+/** What the channels have in `defaults`. The ones with a `title` are in the settings. `first` is what they have until config.json says another thing, and a number has the least and the most that it can be. */
 export const DEFAULTS = {
-  host: { title: "Where it runs", help: "The place where the agents run their commands when nobody chooses another one", choices: (guri) => guri.hosts.of(guri.owner()).map(({ name }) => name) },
-  in_machine: { first: "agent", title: "Where an agent runs", help: "If the place has a machine for each agent. All of it there, which starts it with the message, or only its commands. The rest is where the gateway is", choices: ["agent", "commands"], titles: { agent: "All of it in its machine", commands: "Only its commands" }, when: (guri) => guri.hosts.haveTurn() },
-  effort: { first: "medium", title: "Effort", help: "How much the agents think before they answer", choices: ["low", "medium", "high", "xhigh", "max"] },
-  max_steps: { first: 100, title: "Steps", help: "The most that an agent does for one answer. Then it stops and says what is left", min: 1, max: 1_000 },
-  max_tokens: { first: 16_000, title: "Tokens of a step", help: "The most that an agent can write in one step, with what it thinks", min: 1_000, max: 128_000 },
-  history_chars: { first: 80_000, title: "Memory", help: "How many characters of a private conversation an agent reads again each time", min: 1_000, max: 5_000_000 },
-  api_seconds: { first: 600, title: "Seconds of a step", help: "How long to wait for the model", min: 10, max: 3_600 },
-  bash_seconds: { first: 110, title: "Seconds of a command", help: "After them a command of an agent is stopped", min: 1, max: 3_600 },
-  bash_chars: { first: 25_000, title: "Output of a command", help: "How many characters of it an agent reads", min: 1_000, max: 1_000_000 },
+  host: { title: "Where agents run their commands", help: "The computer that they use when nobody chooses another one", choices: (guri) => guri.hosts.of(guri.owner()).map(({ name }) => name) },
+  in_machine: { first: "agent", title: "What the computer of an agent does", help: "With all its work it starts at each message. With only its commands it starts when there is one to run, and the agent thinks where guri is", choices: ["agent", "commands"], titles: { agent: "All its work", commands: "Only its commands" }, when: (guri) => guri.hosts.haveTurn() },
+  bash_seconds: { first: 110, title: "Longest command", help: "In seconds. A command of an agent that takes longer is stopped: give it more for slow builds or tests", min: 1, max: 3_600 },
+  api_seconds: { first: 600, min: 10, max: 3_600 },
+  bash_chars: { first: 25_000, min: 1_000, max: 1_000_000 },
+};
+
+/** The same, of what each agent has in `agents`, or in `defaults` until somebody chooses for it. */
+export const OF_AGENTS = {
+  effort: { first: "medium", title: "Effort", help: "How much it thinks before it answers. With more it takes longer and spends more", choices: ["low", "medium", "high", "xhigh", "max"] },
+  max_steps: { first: 100, title: "Steps", help: "The most that it does for one answer. Then it stops and says what is left", min: 1, max: 1_000 },
+  max_tokens: { first: 16_000, title: "Tokens of a step", help: "The most that it writes in one step, with what it thinks", min: 1_000, max: 128_000 },
+  history_chars: { first: 80_000, title: "Memory", help: "How many characters of a private conversation it reads again each time", min: 1_000, max: 5_000_000 },
 };
 
 /** What config.json can say, besides the shortcuts, the sidebars and the private conversations of each person and what is of each plugin. skills/edit-config says what each one is. */
 export const FIELDS = {
   server: ["name", "listen", "url", "proxies", "web"],
-  defaults: ["bots", "private", ...Object.keys(DEFAULTS)],
+  defaults: ["bots", "private", ...Object.keys(DEFAULTS), ...Object.keys(OF_AGENTS)],
   shortcuts: ["move_key", "people"],
 };
 
@@ -63,24 +67,30 @@ function changeConfig(guri, change) {
   guri.onSettings();
 }
 
-function checked(guri, name, value) {
-  const { choices: given, min, max } = Object.hasOwn(DEFAULTS, name) ? DEFAULTS[name] : {};
+function checked(guri, known, name, value) {
+  const { choices: given, min, max } = Object.hasOwn(known, name) ? known[name] : {};
   const choices = typeof given === "function" ? given(guri) : given;
   if (choices?.includes(value)) return value;
   if (choices) throw new Fatal(`${name} can be ${choices.join(", ")}`, 400);
-  if (min === undefined) throw new Fatal(`${name} cannot be changed here. It can be ${Object.keys(DEFAULTS).join(", ")}`, 400);
+  if (min === undefined) throw new Fatal(`${name} cannot be changed here. It can be ${Object.keys(known).join(", ")}`, 400);
   const number = /^\d{1,9}$/.test(String(value)) ? Number(value) : NaN;
   if (!(number >= min && number <= max)) throw new Fatal(`${name} is a whole number from ${min} to ${max}`, 400);
   return number;
 }
 
-/** Changes what every channel has if it does not say another thing. All of the values, or none if one is wrong. */
-export function setDefaults(guri, values) {
-  const given = Object.entries(values).filter(([, value]) => value !== undefined).map(([name, value]) => [name, checked(guri, name, value)]);
+/** Checks some of the `known` values and gives them to `put`. All of them, or none if one is wrong. */
+function setValues(guri, known, values, put) {
+  const given = Object.entries(values).filter(([, value]) => value !== undefined).map(([name, value]) => [name, checked(guri, known, name, value)]);
   if (!given.length) throw new Fatal("say what to change", 400);
-  changeConfig(guri, (config) => Object.assign(config.defaults ??= {}, Object.fromEntries(given)));
+  changeConfig(guri, (config) => put(config, Object.fromEntries(given)));
   return given.map(([name, value]) => `${name}: ${value}`).join("\n");
 }
+
+/** Changes what every channel has if it does not say another thing. */
+export const setDefaults = (guri, values) => setValues(guri, DEFAULTS, values, (config, given) => { config.defaults = { ...config.defaults, ...given }; });
+
+/** Changes how an agent works. */
+export const setAgent = (guri, name, values) => setValues(guri, OF_AGENTS, values, (config, given) => { config.agents = { ...config.agents, [name]: { ...config.agents?.[name], ...given } }; });
 
 const NAME_CHARS = 60;
 
@@ -248,10 +258,11 @@ export function unknownIn(config, guri) {
   /** The ones of an object that are not known, or itself if it is not one. */
   const others = (place, value, known) => value === undefined ? [] : isObject(value) ? Object.keys(value).filter((name) => !known.includes(name)).map((name) => `${place}${name}`) : [place.slice(0, -1)];
   return [
-    ...others("", config, [...Object.keys(FIELDS), "channels", "plugins", "talks", "sidebars", "roles"]),
+    ...others("", config, [...Object.keys(FIELDS), "channels", "agents", "plugins", "talks", "sidebars", "roles"]),
     ...Object.entries(FIELDS).flatMap(([name, known]) => others(`${name}.`, config[name], known)),
     ...Object.entries(config.shortcuts?.people ?? {}).flatMap(([person, keys]) => others(`shortcuts.people.${person}.`, keys, ["main", ...Object.values(KEYS).flat().map(({ name }) => name)])),
     ...Object.entries(config.channels).flatMap(([path, own]) => guri.exists(path) ? others(`channels.${path}.`, own, FIELDS.defaults) : [`channels.${path}`]),
+    ...Object.entries(config.agents ?? {}).flatMap(([name, own]) => guri.agent(name)?.model ? others(`agents.${name}.`, own, Object.keys(OF_AGENTS)) : [`agents.${name}`]),
     ...Object.entries(config.plugins ?? {}).flatMap(([name, own]) => {
       if (!names.has(name)) return [`plugins.${name}`];
       const { fields, needs } = plugins.has(name) ? plugins.about(name) : {};

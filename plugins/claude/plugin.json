@@ -1,5 +1,5 @@
 {
-  "about": { "title": "Claude", "help": "The models of Claude, and the agent @claude, which answers each person with their own account", "uses": ["program/run"] },
+  "about": { "title": "Claude", "help": "The models of Claude, and the agent @claude", "uses": ["program/run"] },
   "provider/claude/ask": {
     "function": "askApi",
     "params": ["key", "model", "system", "messages", "tools", "effort", "maxTokens", "seconds"],

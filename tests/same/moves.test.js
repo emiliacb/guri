@@ -28,7 +28,7 @@ const MOVES = {
   "a notice comes": [[go("ideas")], 200, notice],
   "a notice goes": [[go("ideas"), notice], 125, click(".toast button"), CLOSING],
   "a switch turns on": [[section("Plugins")], 180, click("[role=switch]")],
-  "one of a list opens": [[section("People")], 150, click("button.setting", "@ana")],
+  "one of a list opens": [[section("Shortcuts")], 150, click("button.setting", "More shortcuts")],
   "what is inside a channel opens": [[go("ideas"), mouse(LEFT, "terminal", "move")], 150, click("#left .turn")],
   "an agent asks": [[go("ideas")], 200, click("#right .job", "prices page")],
   "the sidebar beside the conversation goes": [[go("ideas")], 200, click('#header button[aria-label$="right sidebar"]')],
