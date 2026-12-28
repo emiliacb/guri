@@ -302,16 +302,14 @@ test("the titles of a page are at its right, or behind a row over its text, and 
   expect(seen()).not.toContain("On this page");
   await save(`# Old\n\n${lines("old")}\n\n## New\n\n${lines("new")}`);
   await sees("On this page");
-  /** Back to the title of the page, where the button of the titles is beside Edit. */
-  const top = async () => {
-    for (let i = 0; i < 40 && !seen().includes("≡"); i++) await terminal.wheel(/(old|new) \d+\./.exec(seen())[0], { down: false });
-  };
-  await top();
   const buttons = () => seen().split("\n").find((row) => /Edit +≡/.test(row))?.indexOf("≡");
   const open = buttons();
+  await press("\x1b[6~", "\x1b[6~");
+  await until(() => !/old 0\./.test(seen()), "the text scrolls");
+  expect([buttons(), seen().includes("│ Museums")]).toEqual([open, true]);
   await click("≡"); // closes the list at its side
   await until(() => !seen().includes("On this page"));
-  expect(buttons()).toBeGreaterThan(open); // the text has the columns of the list
+  expect(buttons()).toBe(open);
   await click("≡");
   await sees("On this page");
   await click("Edit"); // while it is written, its title gets another name in its place
@@ -333,7 +331,6 @@ test("the titles of a page are at its right, or behind a row over its text, and 
   await sees("▎Old");
   terminal.screen.terminal.resize(70, 24);
   await until(() => !seen().includes("▎Old"));
-  await top();
   await click("≡");
   await sees("▎Old");
   await press(DOWN);
