@@ -128,7 +128,7 @@ export function markLinks(source) {
 /** The rows of a text of markLinks(), where each link can be pressed. The one of a page that is not there is gray. */
 export const linkRows = (rows, links, { chosen, run, pages }) => rows.map((row) => rowOf(...row.split(/(\[\[[^[\]]+\]\])/).filter(Boolean).map((part) => {
   const link = links.get(part.slice(2, -2));
-  return link && part.startsWith("[[") ? { text: paint(`link ${link.to}` === chosen ? 7 : isMissing(pages, link) ? "4;90" : "4;36", link.words), link: link.to, run: () => run(`link ${link.to}`) } : part;
+  return link && part.startsWith("[[") ? { text: paint(`link ${link.to}` === chosen ? 7 : isMissing(pages, link) ? 90 : 1, link.words), link: link.to, run: () => run(`link ${link.to}`) } : part;
 })));
 
 /** How wide the text of a page is. */
@@ -136,7 +136,7 @@ export const roomOf = (width) => width - 2;
 
 /** The text of a page while it is written, in the place where it is read. */
 function writtenLines(writing, width) {
-  const rows = writing.text ? areaRows(writing, width + 1, Infinity) : [lineRow(writing, width, "Write…")];
+  const rows = writing.text ? areaRows(writing, width + 1, Infinity) : [lineRow(writing, width, "Write")];
   while (rows.length < LEAST) rows.push("");
   const heading = headingCounter();
   return rows.map((row) => ({ index: row.includes("\x1b[7m") ? "cursor" : undefined, heading: heading(Bun.stripANSI(row)), rows: [` ${row}`] }));

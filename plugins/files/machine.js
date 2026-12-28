@@ -239,8 +239,8 @@ async function back({ record, skel }) {
 const SECRET = /(^|\/)(\.|id_(rsa|ed25519|ecdsa|dsa)|credentials|secrets?\.|auth\.json$|service[-_]?account)|\.env\.|\.(env|pem|key|p12|pfx|jks|keystore|ppk)$/i;
 const TYPES = { html: "text/html", txt: "text/plain", md: "text/plain", csv: "text/csv", json: "application/json", pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", mp4: "video/mp4" };
 
-/** Sends one file of the home as it is, to be read with a link. The name that was asked for and the one that it leads to are both looked at. */
-async function share({ path, put, limit }) {
+/** A file of the home that can be shared. The name that was asked for and the one that it leads to are both looked at. */
+function wanted(path, limit) {
   const full = resolve(path.replace(/^~(?=\/|$)/, HOME));
   let real;
   try { real = fs.realpathSync(full); } catch { throw new Error("there is no file with that name"); }
@@ -250,6 +250,22 @@ async function share({ path, put, limit }) {
   const stat = fs.statSync(real);
   if (!stat.isFile()) throw new Error("that is not a file");
   if (stat.size > limit) throw new Error(`a file of more than ${limit / 2 ** 20} MB is not shared`);
+  return { real, size: stat.size };
+}
+
+/** One part of it, for the gateway to keep. */
+async function read({ path, at, length, limit }) {
+  const { real, size } = wanted(path, limit);
+  const bytes = Buffer.alloc(Math.max(0, Math.min(length, size - at)));
+  const from = fs.openSync(real, "r");
+  let got = 0;
+  try { for (let n; got < bytes.length && (n = fs.readSync(from, bytes, got, bytes.length - got, at + got)) > 0;) got += n; } finally { fs.closeSync(from); }
+  return { size, data: bytes.subarray(0, got).toString("base64") };
+}
+
+/** Sends it as it is, to be read with a link. */
+async function share({ path, put, limit }) {
+  const { real } = wanted(path, limit);
   const type = TYPES[real.split(".").pop().toLowerCase()] ?? "application/octet-stream";
   await ask(put, { method: "PUT", body: fs.readFileSync(real), headers: { "content-type": type.startsWith("text/") ? `${type}; charset=utf-8` : type } });
   return {};
@@ -259,6 +275,6 @@ async function share({ path, put, limit }) {
   let said = "";
   for await (const chunk of process.stdin) said += chunk;
   const input = JSON.parse(said);
-  const answer = await { copy, back, share }[input.what](input).catch((error) => ({ error: error.message }));
+  const answer = await { copy, back, read, share }[input.what](input).catch((error) => ({ error: error.message }));
   process.stdout.write(JSON.stringify(answer));
 })();

@@ -5,7 +5,7 @@ import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, mouse, ofPart, open, press, still, value } = createBrowser(guri);
-const FIRST = "Board,Wiki,Routines,Favorites,Channels,Direct messages | Agents";
+const FIRST = "Board,Wiki,Routines,Files,Favorites,Channels,Direct messages | Agents";
 const size = (width, height, mobile = false) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
 
 /** The parts of the left and of the right, with a + between the ones that are together. */
@@ -57,8 +57,8 @@ test("a part goes where the mouse leaves it, a click still folds it, and Undo pu
   await go(from, to);
   await Bun.sleep(150);
   await mouse("mouseReleased", to);
-  await shows("Board,Wiki,Routines,Channels,Favorites,Direct messages | Agents");
-  await until(() => kept()?.left.flat().join() === "GET /board,GET /wiki,GET /routines,channels,favorites,direct", () => JSON.stringify(kept()));
+  await shows("Board,Wiki,Routines,Files,Channels,Favorites,Direct messages | Agents");
+  await until(() => kept()?.left.flat().join() === "GET /board,GET /wiki,GET /routines,GET /files,channels,favorites,direct", () => JSON.stringify(kept()));
   await still();
   expect(await value('document.querySelectorAll(".fly").length + document.documentElement.className')).toBe("0");
   await click(".did button", "Undo");
@@ -87,7 +87,7 @@ test("one that is thrown gets to the other sidebar", async () => {
   const from = await take("Direct messages");
   await go(from, { x: 820, y: 300 }, { steps: 10 });
   await mouse("mouseReleased", { x: 820, y: 300 });
-  await shows("Board,Wiki,Routines,Favorites,Channels | Agents,Direct messages");
+  await shows("Board,Wiki,Routines,Files,Favorites,Channels | Agents,Direct messages");
   await still();
   await gone(".fly");
 });
@@ -99,7 +99,7 @@ test("over the title of another one it goes together with it, as a tab", async (
   await go(from, to, { steps: 24 });
   await go(to, { ...to, x: to.x + 2 }, { steps: 20 }); // it stays there for a moment
   await mouse("mouseReleased", to);
-  await shows("Board,Wiki,Routines,Favorites,Channels+Direct messages | Agents");
+  await shows("Board,Wiki,Routines,Files,Favorites,Channels+Direct messages | Agents");
   await still();
   await click(".part-tab[aria-label='Direct messages']");
   await has("#left .channel", "guri");
@@ -119,7 +119,7 @@ test("a sidebar without parts leaves its room, and comes out again when one is c
   await Bun.sleep(400);
   expect(await value('document.querySelector("#right").getBoundingClientRect().left')).toBeLessThan(1100);
   await mouse("mouseReleased", { x: 1180, y: 300 });
-  await shows("Board,Wiki,Routines,Favorites,Direct messages | Channels");
+  await shows("Board,Wiki,Routines,Files,Favorites,Direct messages | Channels");
   await still();
   expect(await value('document.querySelector("#conversation").getBoundingClientRect().right')).toBeLessThan(1100);
 });
@@ -158,7 +158,7 @@ test("the keys take a part with Space, and it goes with the arrows", async () =>
   await press(" ", " ");
   await until(() => value('[...document.querySelectorAll("[role=status]")].some((one) => one.textContent.startsWith("Favorites is taken"))'), "what it says");
   await press("ArrowDown");
-  await shows("Board,Wiki,Routines,Channels+Favorites,Direct messages | Agents");
+  await shows("Board,Wiki,Routines,Files,Channels+Favorites,Direct messages | Agents");
   await press("ArrowRight");
   await press("Enter", "\r");
   await until(() => kept()?.right.flat().includes("favorites"), () => JSON.stringify(kept()));

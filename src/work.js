@@ -123,6 +123,13 @@ export function createWork(guri) {
     const next = () => guri.chats.next(guri.states.get(key));
 
     for (let work = next(); work && !guri.stopped; work = askedIn(guri.states.get(key).turn) ? next() : undefined) {
+      const { starter } = askedIn(work.rows);
+      const { since } = guri.sessions.accessOf(starter);
+      const old = work.rows.findLast((row) => !row.own && row.at < since);
+      if (old) {
+        cutShort(bot, { ...work, read: old.id }, guri.owner()); // who has that name now did not ask for it, and what they wrote after is answered
+        continue;
+      }
       const stop = new AbortController();
       const { signal } = stop;
       const cut = new Promise((done) => signal.addEventListener("abort", done));
@@ -252,7 +259,8 @@ export function createWork(guri) {
         const [one] = openIn(work);
         if (!one) return;
         const { call } = one;
-        if (one.row && !(known && isCommand(call))) {
+        // What a whole turn used, its program ran: the gateway runs none of it, whatever the machine says.
+        if (whole || (one.row && !(known && isCommand(call)))) {
           finish(work, one, INTERRUPTED);
           continue;
         }
@@ -300,6 +308,8 @@ export function createWork(guri) {
         if (!isMine(look())) return {}; // it ended before
         if (!agent) await open(look()); // the gateway opened again in the middle
         const { said = agent.said, blocks, results = [], end } = await guri.call("model/read", { model: agent.model, line, said: agent.said }, agent.who);
+        // Who has the machine writes the lines. A call with no id of its own would be saved over another message.
+        if (blocks?.some(({ type, id }) => type === "tool_use" && !(typeof id === "string" && id))) throw new Fatal("its program named a tool with no id");
         agent.said = said;
         if (!isMine(look())) return {};
         const isNew = blocks && !look().rows.some(({ content }) => content.blocks?.some((block) => block.type === "tool_use" && blocks.some((one) => one.id === block.id)));

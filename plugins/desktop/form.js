@@ -105,7 +105,7 @@ export function createForm({ window, redraw, focus, menu }) {
         text(title, { size: 16, weight: 600, track: -0.01, role: "heading", wrap: true }),
         col({ gap: 14, wide: true, pt: fields.length ? 8 : 6, shrink: true }, folder ? col({ key: "what it asks", gap: 14, wide: true, scroll: "y", shrink: true }, lines(), text(folder, { size: 12.5, color: "quiet", wrap: true })) : says(help),
           command && fields.length > 0 && says("Run this in a terminal of yours, and paste here what it gives you:"),
-          command && row({ gap: 8, pl: 13, pr: 7, py: 7, radius: CORNER.large, fill: "back", border: "line", wide: true }, (isLink(command) ? linkText : text)(command, { mono: true, size: 13, line: 15, select: true, grow: 1, basis: 0, shrink: true, ...(isLink(command) && { color: "accent", under: "accent" }), ...(fields.length ? { cut: true } : { anywhere: true }) }), button(copied ? "Copied" : "Copy", ["copy", command], "", { minw: 82, small: true, icon: copied ? "check" : "copy", sign: 14, key: "copy the command" })),
+          command && row({ gap: 8, pl: 13, pr: 7, py: 7, radius: CORNER.large, fill: "back", border: "line", wide: true }, (isLink(command) ? linkText : text)(command, { mono: true, size: 13, line: 15, select: true, grow: 1, basis: 0, shrink: true, ...(fields.length ? { cut: true } : { anywhere: true }) }), button(copied ? "Copied" : "Copy", ["copy", command], "", { minw: 82, small: true, icon: copied ? "check" : "copy", sign: 14, key: "copy the command" })),
           fields.map((one, i) => inputNode(one, i, i === fields.length - 1, chosen[i])),
           says(confirm),
           problem && text(problem, { size: 13, color: "bad", wrap: true, role: "status" }),

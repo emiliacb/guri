@@ -68,7 +68,7 @@ export const addressOf = (text) => /^https?:\/\/[^\s\p{C}]+$/u.test(text) ? text
 /** Every action gets a key: its own, or its number. */
 const actionsOf = (actions = []) => actions.map((action, i) => ({
   ...action, title: line(action.title), confirm: line(action.confirm), key: [...line(action.key)].length === 1 ? line(action.key) : String(i + 1),
-  open: action.open === true || addressOf(action.open),
+  open: action.open === true || addressOf(action.open), save: action.save === true,
   ...(action.fields && { fields: action.fields.map((field) => field.time === undefined ? field : { ...field, value: new Date(field.time).toLocaleString("sv").slice(0, 16) }) }),
 }));
 

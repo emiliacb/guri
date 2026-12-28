@@ -1,6 +1,14 @@
 # Files
 
-A copy of the home of each computer of an agent, one for each agent, channel and person, in a bucket of Cloudflare R2 or of anything with the API of S3.
+The files that agents share with you, and with a bucket also a copy of the computer of each agent.
+
+## Without a bucket
+
+It works with nothing to set up. Ask an agent to share a file of its computer, like "share the report with me", and it is in the Files tab, from where you download it or stop sharing it. It is kept in the folder `files` of the data of the gateway, and only you can download it, with your session. Each person can have 2 GB there.
+
+## With a bucket
+
+A bucket of Cloudflare R2, or of anything with the API of S3, adds a copy of the home of each computer of an agent, one for each agent, channel and person, which goes back to a new computer. New shared files go there too, and are opened with links that last 1 hour. The ones from before stay in the gateway, in the same tab.
 
 ```json
 "plugins": { "files": { "endpoint": "https://<account>.r2.cloudflarestorage.com", "bucket": "guri", "access_key_id": "…" } }
@@ -14,7 +22,9 @@ The last 3 copies of each computer, the last one of each of the last 7 days that
 
 ## Sharing a file
 
-An agent shares a file of its computer with its `file_share` tool, or `file/share`. The person finds it in the Files tab, with a link and a way to stop sharing it. A shared file is kept as it is, without encryption of ours, so keep the bucket private: anyone who has a link can read the file, and a link lasts 1 hour. Hidden files, `.env` files, keys and logins are not shared, nor a file of more than 100 MB, nor one of the computer of the gateway.
+An agent shares a file of its computer with its `file_share` tool, or `file/share`. The person finds it in the Files tab. A shared file is kept as it is, without encryption of ours, in the gateway or in the bucket, so keep the bucket private: anyone who has a link can read the file, and a link lasts 1 hour. Hidden files, `.env` files, keys and logins are not shared, nor a file of more than 100 MB, nor one of the computer of the gateway.
+
+A person who loses their access, or a guri that starts from zero, leaves what was shared where nobody reaches it from guri, also somebody new with the same name. It is not deleted: in the gateway it stays in `files`, or in the copy that starting from zero makes, and in the bucket under `shared/`.
 
 ## The key of the copies
 

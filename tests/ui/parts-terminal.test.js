@@ -187,7 +187,7 @@ test("a channel gets another name while the left sidebar has nothing", async () 
   await press("#sales\r");
   await until(() => !/^ Channels/m.test(seen()));
   await press("\x0f");
-  await click("Rename…");
+  await click("Rename");
   await sees("Another name");
   await press("\x15shop\r");
   await until(() => guri.exists("shop"));

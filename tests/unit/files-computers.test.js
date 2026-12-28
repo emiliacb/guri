@@ -64,7 +64,7 @@ test("a command that is cut is copied after all the same", async () => {
     return { text: "pass" };
   };
   bucket = openBucket();
-  await expect(run({ command: ["true"] }, { dir: "cut", bot: "guri", channel: 1, person: "emilia", host: "there", settings: { seconds: 600 }, call })).rejects.toThrow("cut");
+  await expect(run({ command: ["true"] }, { dir: "cut", bot: "guri", channel: 1, person: "emilia", host: "there", settings: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, seconds: 600 }, call })).rejects.toThrow("cut");
   expect(asked).toEqual(["program/run", "pass/keep"]);
 });
 
