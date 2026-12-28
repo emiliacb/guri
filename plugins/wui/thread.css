@@ -17,7 +17,8 @@
 .message { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 0 calc(var(--words) - 34px); padding-top: 14px; font-size: 15px; }
 .message.again { padding-top: 10px; }
 .who { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; line-height: 1.35; }
-.who b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.who .face { max-width: calc(100% - 90px); } /* the time and what a phone has at the right fit beside a long name */
+.who b { display: block; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .message time { user-select: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .who small { font-size: 12px; user-select: none; }
 .face { min-width: 0; border-radius: var(--corner); cursor: pointer; }
@@ -116,7 +117,7 @@
 .message .writes { margin-top: 4px; }
 .message-acts { position: absolute; top: -4px; right: 0; display: flex; --icon-button: 26px; background: var(--back); }
 .message:not(.waiting) .body:has(.edit:not([hidden])) .message-acts { right: var(--icon-button); }
-.body.writing .message-acts, .message-acts .more, .message.waiting .message-acts button:not(.take, .remove), .message:not(.waiting) .message-acts :is(.take, .remove), .message.waiting .body:has(.message-acts:not([hidden])) .edit { display: none; }
+.body.writing .message-acts, .message.waiting .message-acts button:not(.take, .remove), .message:not(.waiting) .message-acts :is(.take, .remove), .message.waiting .body:has(.message-acts:not([hidden])) .edit { display: none; }
 .message :is(.side, .body > :not(.message-acts, .edits)) { transition: opacity 150ms ease; }
 .message.waiting :is(.side, .body > :not(.message-acts, .edits)) { opacity: 0.55; } /* gray until it is read */
 .message.again:has(.text > .code:first-child) :is(.edit, .message-acts) { top: -22px; } /* or they are over its button to copy */

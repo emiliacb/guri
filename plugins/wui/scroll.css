@@ -42,7 +42,7 @@
   #scroll { --fade-end: 0px !important; } /* the field cuts the messages */
   #scroll.held { --fade-start: 0px !important; } /* the message that stays at the top is not faded */
 
-  :where(.menu, .dialog, #question, #beside, .filters, .rubric-options)::before, :where(.menu, .dialog, #question, #beside, .filters, .rubric-options)::after {
+  :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::before, :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::after {
     content: "";
     position: sticky;
     z-index: 1;
@@ -53,28 +53,28 @@
     animation-timeline: scroll(nearest y);
     animation-range: 0px var(--fade);
   }
-  :where(.menu, .dialog, #question, #beside, .filters, .rubric-options)::before { /* the margins leave it without a height of its own */
+  :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::before { /* the margins leave it without a height of its own */
     top: calc(-1 * var(--above));
     margin: calc(-1 * var(--above)) calc(-1 * var(--beside)) calc(var(--above) - var(--fade));
     background: linear-gradient(var(--ground, var(--raised)), transparent var(--fade-start));
   }
-  :where(.menu, .dialog, #question, #beside, .filters, .rubric-options)::after {
+  :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::after {
     bottom: calc(-1 * var(--below));
     margin: calc(var(--below) - var(--fade)) calc(-1 * var(--beside)) calc(-1 * var(--below));
     background: linear-gradient(to top, var(--ground, var(--raised)), transparent var(--fade-end));
     animation-name: fade-end;
     animation-range: calc(100% - var(--fade)) 100%;
   }
-  :where(.menu, .dialog, #question, #beside, .filters, .rubric-options) { scroll-padding-block: var(--fade); }
+  :where(.menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options) { scroll-padding-block: var(--fade); }
   .menu { --above: 5px; --beside: 5px; --below: 5px; }
   .dialog { --above: 20px; --beside: 20px; --below: 20px; }
   #question { --above: 14px; --beside: 14px; --below: 14px; }
-  #beside, .filters { --ground: var(--back); }
+  #beside, .column { --ground: var(--back); }
   .rubric-options { --ground: var(--rubric-back); --above: 4px; --beside: 4px; --below: 4px; }
-  #beside { --above: 14px; --beside: 16px; --below: 20px; }
-  .filters { --above: 10px; --beside: 10px; --below: 20px; }
+  #beside { --above: 10px; --beside: 20px; --below: 12px; }
+  .column { --above: 10px; --beside: 10px; --below: 20px; }
   .sheet .filters { --ground: var(--raised); --above: 0px; --beside: 14px; --below: calc(20px + env(safe-area-inset-bottom)); }
-  @media (max-width: 759.98px) { #beside { --above: 10px; --beside: 14px; --below: 14px; } }
+  @media (max-width: 759.98px) { #beside { --beside: 14px; } }
   .keys::before, .keys::after, [data-phone] .views::before, [data-phone] .views::after { content: none; }
 
   [data-phone] {

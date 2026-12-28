@@ -115,9 +115,9 @@ test("a chat says where it runs", async () => {
 
 test("on the home it is chosen once there is a place, and it goes with what is written there", async () => {
   const isSeen = () => value('document.querySelector("#where .host").checkVisibility()');
-  const picks = async (name) => {
+  const picks = async (name, option = name) => {
     await click(".place");
-    await click(".places .option", name);
+    await click(".places .option", option);
     await until(() => value(`document.querySelector(".place").textContent === "${name}"`), "the place is chosen");
   };
   await click("#left .start");
@@ -136,7 +136,7 @@ test("on the home it is chosen once there is a place, and it goes with what is w
   guri.join("@ana", "emilia");
   await click("#left .start");
   await has("#chat.home #box");
-  await picks("ana");
+  await picks("ana", "@Ana");
   expect(await isSeen()).toBe(false); // nothing runs where no agent is
   await write("#terminal");
   await opens("#terminal");
@@ -177,7 +177,7 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await type("\r");
   await wrote("from the start", "near");
   await type("@guri/later\r"); // a new chat, with its goal, runs in the place that is seen
-  await sees("The goal of @guri/later");
+  await sees("The goal of guri/later");
   await type("it is done\r");
   await wrote("it is done", "near");
   await type("#terminal\r");

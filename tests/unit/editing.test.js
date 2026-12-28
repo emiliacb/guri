@@ -10,7 +10,7 @@ function open(answer) {
   const state = { channel: 1, notice: "" };
   const sent = [];
   const field = { value: "a draft", text: () => field.value, set(text) { field.value = text; } };
-  const app = { state, titleOf: () => "#sales", messages: () => [message], async call(_, input) { sent.push(input); return answer(message); } };
+  const app = { state, placeName: () => "#sales", agents: () => [{ name: "ana", fullname: "Ana Ruiz" }], views: () => [], messages: () => [message], async call(_, input) { sent.push(input); return answer(message); } };
   const editing = createEditing({ app, field, redraw() {} });
   /** As Enter does, which empties the field. */
   const save = (text) => { field.value = ""; return editing.save(text); };
@@ -37,7 +37,7 @@ test("with an error the text stays, and who is late can save over what the other
   });
   editing.start(message);
   await save("twelve");
-  expect([field.value, state.notice]).toEqual(["twelve", "ana changed it before you. Look at it above, and save again to leave yours"]);
+  expect([field.value, state.notice]).toEqual(["twelve", "Ana Ruiz changed it before you. Look at it above, and save again to leave yours"]);
   late = false;
   await save("twelve");
   expect([sent.map(({ from }) => from), editing.now()]).toEqual([[1, 2], undefined]);

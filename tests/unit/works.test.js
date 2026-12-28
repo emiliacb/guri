@@ -9,7 +9,7 @@ test("a message is only seen as waiting if its agent is busy, or if nobody reads
   const works = {};
   const said = [];
   const ended = [];
-  const app = { state: { channel: 1 }, places: () => places, placeName: nameOf, titleOf: nameOf, messages: () => said, work: (id) => works[id] };
+  const app = { state: { channel: 1 }, agents: () => [], views: () => [], places: () => places, placeName: nameOf, titleOf: nameOf, messages: () => said, work: (id) => works[id] };
   const work = createWork(app, () => {}, (bot, { name }) => ended.push(`${bot} in ${name}`));
   const add = (id, text) => said.push({ id, channel: 1, waiting: true, content: { text } });
   const queued = () => work.queued(1).map(({ id }) => id);
@@ -19,7 +19,7 @@ test("a message is only seen as waiting if its agent is busy, or if nobody reads
   expect(queued()).toEqual([]);
   works[2] = { bot: "claude" };
   work.follow();
-  add(2, "@claude, and you?");
+  add(2, "@Claude, and you?");
   work.follow();
   expect([queued(), work.busyWith(said[1]), work.queued(null)]).toEqual([[2], "claude is in #terminal", []]);
   setSystemTime(Date.now() + 3_000);

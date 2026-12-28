@@ -7,8 +7,8 @@
  */
 import { blockOf, isId, markBlock, withIds } from "./blocks.js";
 import { Fatal } from "./db.js";
+import { deleteChannel, empty } from "./deleting.js";
 import { sizesIn } from "./gateway.js";
-import { titleOfFirst } from "./titles.js";
 
 /** @param {import("./guri.js").Guri} guri @returns {string[]} the models that spend a key of this guri, and not the account of a person */
 export const keyModels = (guri) => guri.models.filter(({ agent, account }) => !agent && !account).map(({ name }) => name);
@@ -43,8 +43,8 @@ export function readingPaths(guri) {
     const { by, at } = guri.logOf("messages", id).findLast(({ was }) => "verified" in was);
     return { by, at };
   }
-  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, verified, title, data } }) =>
-    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, title, data }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
+  const lineOf = ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, verified, data } }) =>
+    ({ id, author, person, at, edited, content: { text, system, child, first, from, upto, marks, data }, images: sizesIn(text, guri.images), ...(verified && { verified: verifiedOf(id) }) });
 
   function pathOwn(channel, who) {
     const path = seen(who).find((one) => guri.channelId(one) === Number(channel));
@@ -63,13 +63,6 @@ export function readingPaths(guri) {
     const [message] = guri.find("m.id = ? AND m.channel = ?", Number(id), Number(channel));
     if (!message?.content.data) throw new Fatal("there is no message like that", 404);
     return message;
-  }
-
-  /** Without what it had, but with its row: without one the next message could get its id, and no screen would get that one. */
-  function empty({ id, channel, author }) {
-    guri.save({ id, channel, author, content: {} });
-    guri.sql("UPDATE messages SET log = NULL WHERE id = ?", id);
-    guri.onChange({ id, channel });
   }
 
   const authorOf = (who) => who.tool ? who.bot : who.person;
@@ -96,22 +89,18 @@ export function readingPaths(guri) {
       },
     },
     "own/open": {
-      by: "plugin", params: ["name?", "inside?", "mine?"], help: "get the person who asks in the channel of its view, or in a new or old one inside it. With mine a new one is only of that person: nobody else joins it, no bot reads it, and who gets their name after they lose their access is not in it",
+      by: "plugin", params: ["name", "inside?", "mine?"], help: "get the person who asks in a new or old channel inside the one of its view. With mine a new one is only of that person: nobody else joins it, no bot reads it, and who gets their name after they lose their access is not in it",
       run({ name, inside, mine }, who) {
         const root = channelOf(guri, who.plugin);
         const person = personOf(who);
         const above = inside ? guri.pathOf(inside, person) : root;
-        const isApart = name !== undefined && (mine || guri.members.onlyOf(above) === person);
+        const isApart = mine || guri.members.onlyOf(above) === person;
         if (isApart) guri.channelId(root); // it is there, but nobody joins it: where channels start private, only the first one could
-        const home = isApart ? undefined : guri.exists(root) ? guri.join(root, person) : guri.create(root, person);
-        if (name === undefined) return { id: home };
+        else if (guri.exists(root)) guri.join(root, person);
+        else guri.create(root, person);
         if (!`${above}/`.startsWith(`${root}/`)) throw new Fatal(`that is not inside #${root}`, 400); // before entering, which would leave the person in it
         if (inside) guri.enter(inside, person);
         const wanted = String(name).trim().toLowerCase();
-        if (!isApart && wanted === titleOfFirst(guri, root)) {
-          if (above === root) return { id: home, path: root, made: false };
-          throw new Fatal(`there is already a page called ${wanted}`, 409);
-        }
         const path = `${above}/${wanted}`;
         const made = !guri.exists(path);
         if (made && mine) {
@@ -160,7 +149,7 @@ export function readingPaths(guri) {
         if (Number(to) === message.channel) return { id: message.id };
         const moved = guri.db.transaction(() => { // written again and not moved: the seal of a message is of its channel
           const saved = guri.save({ channel: Number(to), author: message.author, content: message.content });
-          empty(message);
+          empty(guri, message);
           return saved;
         })();
         guri.refreshViewOf(path);
@@ -171,8 +160,17 @@ export function readingPaths(guri) {
       by: "plugin", params: ["channel", "id"], help: "delete one of the messages with data",
       run({ channel, id }, who) {
         const message = withData(channel, id, who);
-        empty(message);
+        empty(guri, message);
         guri.refreshViewOf(guri.channelPath(message.channel));
+        return {};
+      },
+    },
+    "own/delete": {
+      by: "plugin", params: ["channel"], help: "delete one of the channels inside the one of its view, with all that was said in it. What it has inside goes one level up",
+      async run({ channel }, who) {
+        const path = pathOwn(channel, who);
+        if (path === channelOf(guri, who.plugin)) throw new Fatal("there is no channel like that", 404);
+        await deleteChannel(guri, Number(channel), authorOf(who));
         return {};
       },
     },
@@ -232,10 +230,11 @@ export function readingPaths(guri) {
       },
     },
     "chat/summary": {
-      by: "plugin", params: ["opening", "key", "text"], help: "replacing the sentence that everybody sees on a chat",
-      run({ opening, key, text }, who) {
+      by: "plugin", params: ["opening", "last", "key", "text"], help: "replacing the sentence that everybody sees on a chat, which comes from the message with the id last",
+      run({ opening, last, key, text }, who) {
         const [message] = guri.find("m.id = ?", Number(opening));
         if (!message || !chatsOf([message.channel], who).some((chat) => chat.opening === message.id)) throw new Fatal("there is no chat like that", 404);
+        if (guri.find("m.id = ? AND m.channel = ?", Number(last), message.channel)[0]?.content.text === undefined) throw new Fatal("that message was deleted", 409);
         guri.alter(message.id, { summary: { key: String(key), text: String(text), by: who.plugin } });
         return {};
       },

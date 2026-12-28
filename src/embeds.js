@@ -73,7 +73,7 @@ export function embedsOf(app, { inPage = false } = {}) {
       const pages = pagesOf(app);
       if (!pages) return { title: "" };
       const found = name ? pageOf(pages, name) : page ?? pages.find(({ channel }) => channel === app.state.channel);
-      const body = found?.channel === null ? { text: "" } : found && bodyOf(app, found);
+      const body = found && bodyOf(app, found);
       if (found && body === undefined) return { title: heading ? "" : found.title };
       const part = !body ? undefined : heading ? sectionOf(body.text, heading) : { at: "", text: withoutIds(body.text) };
       if (!part) return { isMissing: true };

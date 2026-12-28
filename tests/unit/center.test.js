@@ -15,7 +15,7 @@ beforeEach(() => {
   const views = [{ path: "GET /list", title: "Notes" }, { path: "GET /board", title: "Board", kind: "board" }, { path: "GET /wiki", title: "Wiki", kind: "pages", channel: "wiki" }];
   const names = { 4: "#sales", 5: "#wiki", 6: "#wiki/trip" };
   app = { state: { channel: 4 }, views: () => views, view: (path) => ({ loaded: true, ...readView(data[path]) }), unseen: (id) => id === 1 ? 2 : 0, places: () => [], agents: () => [{ name: "guri", model: "one" }, { name: "claude", model: "two" }], placeName: (id) => names[id] ?? "", master: () => "m", refresh: (path) => did.push(`refresh ${path}`) };
-  center = createCenter({ app, act: (path, action, stays) => did.push(`${action.title} ${stays}`), edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return { join: 9 }; }, go: (channel) => did.push(`go ${channel}`), seek: (start) => did.push(`seek ${start}`), change: ({ content }) => did.push(`change ${content.text}`), pickFrom: () => {}, redraw() {} });
+  center = createCenter({ app, column() {}, act: (path, action, stays) => did.push(`${action.title} ${stays}`), edit: async (path, input) => { did.push(`${path} ${JSON.stringify(input)}`); return { join: 9 }; }, go: (channel) => did.push(`go ${channel}`), seek: (start) => did.push(`seek ${start}`), change: ({ content }) => did.push(`change ${content.text}`), pickFrom: () => {}, redraw() {} });
 });
 const press = (...keys) => keys.map((key) => center.press(key)).at(-1);
 
@@ -137,22 +137,41 @@ test("the master key takes a card to another column, also an empty one, and only
 });
 
 test("a channel that a view of pages keeps is a page", () => {
-  center.open("GET /wiki");
-  expect(did).toEqual(["go #wiki"]);
   app.state.channel = 5;
   expect([center.covers(), center.hasInput(), center.chosen()]).toEqual([false, false, "text"]);
   press("up", "up", "enter");
   center.run("link New one");
   center.run("link trip");
-  expect(did.slice(1)).toEqual(["go 6", 'POST /wiki/pages {"name":"New one"}', "go 6"]);
+  expect(did).toEqual(["go 6", 'POST /wiki/pages {"name":"New one"}', "go 6"]);
   press("x");
-  expect(did.slice(4)).toEqual([]); // there is nowhere to write
+  expect(did.slice(3)).toEqual([]); // there is nowhere to write
   center.run("text", "e");
-  expect(did.slice(4)).toEqual(["change see [[trip]] and [[New one]]"]);
+  expect(did.slice(3)).toEqual(["change see [[trip]] and [[New one]]"]);
   app.state.editing = {};
   expect(center.hasInput()).toBe(true);
   app.state.channel = 6;
   expect(center.shown()).toMatchObject({ page: undefined, note: "…" }); // the one that is there is still of the other channel
+});
+
+test("the wiki opens its list, and with no pages there is what makes one", () => {
+  app.can = () => true;
+  center.open("GET /wiki");
+  expect(center.shown()).toMatchObject({ kind: "places", title: "Wiki", note: "Choose one at the left.", adds: [] });
+  expect(did).toEqual([]);
+  const { pages } = data["GET /wiki"];
+  data["GET /wiki"].pages = [];
+  expect(center.shown()).toMatchObject({ kind: "places", note: "Nothing here yet.", failed: false });
+  press("enter");
+  expect(center.naming().hint).toBe("name of the page");
+  data["GET /wiki"].pages = pages;
+});
+
+test("a list with nothing to choose does not ask to choose", () => {
+  for (const [hasRows, note] of [[true, "Choose one at the left."], [false, ""]]) {
+    center = createCenter({ app, column: () => ({ id: "channels", title: "Channels", list: true, isBeside: true, hasRows }), redraw() {} });
+    app.state.center = { path: "channels" };
+    expect(center.shown()).toMatchObject({ kind: "places", note });
+  }
 });
 
 test("a page can be asked for while something else is in the center", async () => {
@@ -185,7 +204,7 @@ test("what is half written in a page is not verified where it is on the screen, 
   app.state.half = { [center.shown().page.text.id]: { from: 1, written: "half" } };
   press("v");
   expect([center.shown().page.body.text, did]).toEqual(["half", []]);
-  const screen = createCenter({ app, showsHalf: true, edit: async (path) => { did.push(path); }, redraw() {} });
+  const screen = createCenter({ app, column() {}, showsHalf: true, edit: async (path) => { did.push(path); }, redraw() {} });
   screen.press("v");
   expect(did).toHaveLength(0);
   app.state.half = {};
@@ -207,7 +226,7 @@ test("what a page said before is restored only when it is seen, and not over wha
   data["GET /wiki"].page.changed = { by: "ana", at: 1 };
   Object.assign(app, { call: async (path, { text }) => { if (path.startsWith("GET")) return data["GET /wiki"]; saved.push(text); throw Object.assign(new Error("no"), { status: 409 }); } });
   app.state.channel = 5;
-  center = createCenter({ app, changes: { ask: () => {}, of: () => ({ log: [{ id: 1, by: "ana", at: 1, was: { text: "one" } }] }) }, redraw: () => {} });
+  center = createCenter({ app, column() {}, changes: { ask: () => {}, of: () => ({ log: [{ id: 1, by: "ana", at: 1, was: { text: "one" } }] }) }, redraw: () => {} });
   center.run("text", "h");
   press("down", "r");
   expect([center.shown().rows[0].restores, saved]).toEqual([false, []]);
@@ -220,7 +239,7 @@ test("the profile of whoever wrote a message covers the conversation, and the on
   center.openProfile("system");
   expect(center.shown()).toBeUndefined();
   center.openProfile("guri");
-  expect(center.shown()).toMatchObject({ kind: "profile", name: "guri", role: "Agent · one", about: expect.stringContaining("Ask an agent") });
+  expect(center.shown()).toMatchObject({ kind: "profile", name: "guri", role: "@Guri · Agent · one", about: expect.stringContaining("Ask an agent") });
   expect([center.covers(), center.leave(), center.covers()]).toEqual([true, true, false]);
 });
 
