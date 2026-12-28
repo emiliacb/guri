@@ -1,11 +1,9 @@
 /** Whether the page and the window are the same picture, one element at a time: each word, each icon and each box. The browser runs these, because it reads the pictures and knows what is in each place. */
 
 /**
- * How many device pixels can differ in each element, of two for each point. They are the most that a real run has, and not 0 because Chrome and Rune do not draw the edges the same: a letter begins at a fraction of a pixel that each one rounds (`word`), and the shadow of a menu ends in another step of grey over the avatar that is below it (`box`).
+ * How many device pixels can differ in each element, of two for each point. They are the most that a real run has, and not 0 because Chrome and Rune do not draw the edges the same: a letter begins at a fraction of a pixel that each one rounds (`word`, and so any element can be one pixel away), and the shadow of a menu ends in another step of grey over the avatar that is below it (`box`).
  */
-export const LIMITS = { word: 3, icon: 0, box: 10 };
-
-const POINT = 2; // pixels
+export const LIMITS = { word: 2, icon: 0, box: 10 };
 
 /** The same while something grows or fades: a line that is between two pixels, as the one below the icon of the wiki, which is 14 wide, goes to one or to the other. */
 export const MOVING = { word: 8, icon: 14, box: 26 };
@@ -101,11 +99,11 @@ export function differences([page, window], found, known, few, colors) {
     for (let color = 0; color < 3; color++) theirs[(row * width + at) * 4 + color] = window.data[from + color];
   }
   const far = (a, b) => Math.max(Math.abs(page.data[a] - theirs[b]), Math.abs(page.data[a + 1] - theirs[b + 1]), Math.abs(page.data[a + 2] - theirs[b + 2]));
-  const [beside, near] = [1, POINT].map((most) => Array.from({ length: (2 * most + 1) ** 2 }, (_, i) => ((Math.floor(i / (2 * most + 1)) - most) * width + i % (2 * most + 1) - most) * 4));
+  const beside = [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => (y * width + x) * 4));
   /** Whether one of the two is darker, lighter or of another color there than all that the other has there and beside: the edges of the letters are never the same, but a line, a color or a letter is. */
-  const differs = (i, step, limit, around = beside) => [0, 1, 2].some((color) => [[page.data, i, theirs, i + step], [theirs, i + step, page.data, i]].some(([one, at, other, center]) => {
+  const differs = (i, step, limit) => [0, 1, 2].some((color) => [[page.data, i, theirs, i + step], [theirs, i + step, page.data, i]].some(([one, at, other, center]) => {
     let [low, high] = [255, 0];
-    for (const side of around) {
+    for (const side of beside) {
       const now = other[center + side + color];
       if (now < low) low = now;
       if (now > high) high = now;
@@ -142,10 +140,9 @@ export function differences([page, window], found, known, few, colors) {
     said.push({ kind: one.kind, name: one.name, place: [left / 2, top / 2], moved: [best.x, best.y], count });
   }
   const boxes = new Map();
-  for (let row = POINT; row < height - POINT; row++) for (let at = POINT; at < width - POINT; at++) {
+  for (let row = 1; row < height - 1; row++) for (let at = 1; at < width - 1; at++) {
     const i = row * width + at;
-    const limit = used[i] ? colors.edge : colors.plain;
-    if (used[i] === 1 || !differs(i * 4, 0, limit) || !differs(i * 4, 0, limit, near)) continue;
+    if (used[i] === 1 || !differs(i * 4, 0, used[i] ? colors.edge : colors.plain)) continue;
     const node = document.elementFromPoint(at / 2, row / 2);
     const why = knownOf(node, at / 2, row / 2);
     const id = why ?? node;
@@ -156,8 +153,8 @@ export function differences([page, window], found, known, few, colors) {
   return [...said, ...boxes.values()];
 }
 
-/** What fails. What is only a point away does not, because nobody sees it. */
-export const failing = (all, limits = LIMITS) => all.filter(({ kind, count, moved, limit = 0 }) => count > Math.max(limit, limits[kind]) || moved.some((by) => Math.abs(by) > POINT));
+/** What fails. A point is two pixels, and an edge can be in either of them. */
+export const failing = (all, limits = LIMITS) => all.filter(({ kind, count, moved, limit = 0 }) => count > Math.max(limit, limits[kind]) || moved.some((by) => Math.abs(by) > 1));
 
 /** What the page has to run. */
 export const compare = (pictures, known) => `(async (files, known) => {
@@ -167,6 +164,5 @@ export const compare = (pictures, known) => `(async (files, known) => {
     canvas.drawImage(image, 0, 0);
     return canvas.getImageData(0, 0, image.width, image.height);
   };
-  const POINT = ${POINT};
   return (${differences})(await Promise.all(files.map(read)), (${elements})(), known, ${LIMITS.word}, ${JSON.stringify(COLORS)});
 })(...${JSON.stringify([pictures, known])})`;

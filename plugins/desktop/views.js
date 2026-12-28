@@ -48,7 +48,9 @@ const placeNode = ({ i, title, isByHand }, at, { side, ...props }, ...inside) =>
 export function boardTree(app, { columns, filters, ...view }, chosen, room, moves, clear) {
   if (view.note) return col({ grow: 1, wide: true, px: 20, py: 18 }, row({ gap: 10 }, said(view), clear));
   const fits = room >= columns.length * (COLUMN + 14) + 26;
-  const wide = Math.max(COLUMN, (room - 82) / 3.5); // a half of one is seen, so it is known that there are more
+  const inside = room - 40;
+  const whole = inside < 378 ? 1 : inside < 532 ? 2 : 3; // and a half of the next one, so it is known that there are more
+  const wide = Math.max(COLUMN, (inside - 14 * whole) / (whole + 0.5));
   return row({ key: "board", moves, middle: false, gap: 14, px: 20, pt: 18, pb: 14, grow: 1, basis: 0, wide: true, scroll: "xy", drags: !fits }, columns.map(({ title, cards, drop }, i) => {
     const place = (at, props, inside) => filters ? placeNode({ i, title, isByHand: filters.sort === "hand" }, at, props, inside) : col({ wide: true, ...props }, inside);
     return col({ key: `column ${title}`, whole: true, radius: CORNER.large, ...((drop || filters) && { takes: ["center", "move", i] }), ...(fits ? { grow: 1, basis: 0, shrink: true } : { w: wide, minw: wide }) },

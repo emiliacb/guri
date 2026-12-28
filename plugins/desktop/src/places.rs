@@ -356,7 +356,7 @@ impl Places {
     /// Where the button and the name of the header are, with this much of each sidebar beside the conversation.
     pub fn heads(&self, left: f32) -> (f32, f32) {
         let at = (left + START).max(LIGHTS);
-        (at, at + BUTTON + GAP)
+        (at, at + BUTTON + GAP - 6.0) // the name is 6 inside its box
     }
 
     /// How much of each sidebar the tree has beside the conversation. While one moves it is not there yet, or not any more.
