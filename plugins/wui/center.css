@@ -187,7 +187,7 @@
 .wiki .text h1 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .wiki header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .wiki header h1 { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
+.wiki .archived:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 8px 0; }
 .mode[aria-label="Done"] { min-width: 64px; }
 .wiki header:has(~ :is(.writable, .writing)) { position: sticky; z-index: 1; top: calc(44px - var(--over)); background: var(--back); box-shadow: 0 -44px var(--back), 0 4px var(--back); }
 .wiki header h1[contenteditable] { cursor: text; outline: none; }
