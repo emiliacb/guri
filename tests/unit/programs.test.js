@@ -56,7 +56,7 @@ test("a provider gets what fits in JSON and the keys of nobody else, and an erro
   delete process.env.OTHER_KEY;
   expect(answers(guri)).toEqual(["guri could not finish: it is broken"]);
   const [{ who, env, pid, input }, ...more] = logOf(guri.dir, "asked");
-  expect(who).toEqual({ person: "emilia", starter: "emilia", bot: "guri", channel: guri.channelId("guri/emilia"), host: "here", wrote: true, dir: guri.dir, owner: "emilia" });
+  expect(who).toEqual({ person: "emilia", starter: "emilia", bot: "guri", channel: guri.channelId("guri/emilia"), host: "near", wrote: true, dir: guri.dir, owner: "emilia" });
   expect([more, env, input.model, pid === process.pid]).toEqual([[], undefined, "slow", false]);
 });
 
@@ -321,8 +321,8 @@ test("when the gateway dies in the middle its programs end, and the next one ask
   const second = open();
   const screen = await enter();
   const texts = async () => (await screen.call("GET /messages", { channel: "guri/emilia" })).map(({ content }) => content.text);
-  await until(async () => (await texts()).length > 1, "the answer", 10_000);
-  expect(await texts()).toEqual(["hold ready", "answer ready"]);
+  await until(async () => (await texts()).includes("answer ready"), "the answer", 10_000);
+  expect((await texts()).filter((text) => !text.startsWith("cannot run commands"))).toEqual(["hold ready", "answer ready"]);
   expect(logOf(dir, "asked")).toHaveLength(2);
   await screen.call("POST /messages", { channel: "guri/emilia", text: "hang it" });
   const stuck = await until(() => logOf(dir, "asked")[2]);

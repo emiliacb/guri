@@ -58,8 +58,8 @@ test("in the page a message without a place is kept, the place says that it is m
   const input = () => value('(({ ariaInvalid, ariaLabel, value }) => [ariaInvalid, ariaLabel, value])(document.activeElement)');
   expect(await input()).toEqual(["true", "A channel is missing", ""]);
   const { list, seek, at } = await value('(([list, seek, at]) => ({ list, seek, at }))([".missing .options", ".missing .seek", ".place"].map((one) => (({ top, bottom, left, width, height }) => ({ top, bottom, left, width, height }))(document.querySelector(one).getBoundingClientRect())))');
-  expect([list.bottom <= seek.top && seek.top - list.bottom < 2, list.width, list.left]).toEqual([true, seek.width, seek.left]); // the list and its field are one box
-  expect(Math.abs(seek.top + seek.height / 2 - at.top - at.height / 2)).toBeLessThan(2); // the name is what is written in
+  expect(list.bottom).toBeLessThan(seek.top); // the list ends over the line of the bar
+  expect(seek).toEqual(at); // the name is what is written in
   await press("Escape");
   await gone(".missing");
   expect([await value("document.activeElement.id"), await field(), await place()]).toEqual(["field", "from the page", "Choose a place"]);

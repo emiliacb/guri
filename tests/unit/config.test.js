@@ -26,7 +26,7 @@ test("the guide of config.json has every field, and no other one", () => {
 test("the names that nobody reads are told to the owner without their values, and stay", async () => {
   guri.create("trip", "emilia");
   const text = JSON.stringify({
-    agents: { guri: "SECRET" }, server: { listen: "127.0.0.1:1", port: 1 }, defaults: { effort: "low", host: "here", bash: ["SECRET"] },
+    agents: { guri: "SECRET" }, server: { listen: "127.0.0.1:1", port: 1 }, defaults: { effort: "low", host: "near", bash: ["SECRET"] },
     channels: { terminal: { bash: true, effort: "high" }, bash: true, trip: "SECRET", nowhere: {} },
     talks: { ana: { 3: { at: 5 } } }, sidebars: { ana: { favorites: [3] } },
     plugins: { board: { summaries: "off" }, boat: { type: "small", size: "SECRET", enabled: true }, lamp: { any: 1 }, nothing: {}, claude: false },

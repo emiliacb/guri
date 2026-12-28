@@ -187,7 +187,7 @@ export function settings(_, who) {
       name: "url", type: "text", title: "Address for the computers of the agents", value: url ?? "None",
       help: url ? "They send and get their files there"
         : written ? `${written} is not used, because it has to begin with https://`
-          : "All goes through the gateway, which is slower and only for small copies. An https address to the bucket, in url of config.json, avoids it",
+          : "All goes through the gateway, which is slower and only for small copies. An https address to the bucket, in Public address, avoids it",
     },
   ] };
 }

@@ -56,9 +56,10 @@ function aboutOf({ changed, verified }) {
  * @param {boolean} [options.picksCodes] whether each code of a message or a page is chosen apart, to copy it, as `code <message or page> <number>`
  * @param {boolean} [options.comparesTexts] for createLog()
  * @param {(path: string) => string} [options.readPicture] for createNavigation()
+ * @param {(section?: string) => void} [options.openSettings] for createNavigation()
  * @param {() => void} options.redraw
  */
-export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, comparesTexts = false, listsTitles, readPicture }) {
+export function createCenter({ app, changes, act, form, edit, go, seek, change, quote, find, copy, redraw, modes = MODES, showsHalf = false, pointed = false, picksCodes = false, comparesTexts = false, listsTitles, readPicture, openSettings }) {
   const { state } = app;
   let at; // the id of the chosen stop
   let by; // what chose it: the "keys", which are in the page or in the messages and not in the input, or the "mouse", and then they are still for the input
@@ -161,11 +162,11 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
   }
 
   function profileShown(name) {
-    const { model, profile, picture, unaccepted } = app.agents().find((one) => one.name === name) ?? {};
+    const { model, profile, picture } = app.agents().find((one) => one.name === name) ?? {};
     const empty = model ? `Nothing is said about ${name} yet. Ask an agent to write it.` : name === state.person ? "Nothing is said about you yet. Write it in your settings, in Profile." : `Nothing is said about ${name} yet.`;
     const does = model || name === state.person ? [{ id: "picture", title: "Change picture" }, ...(picture ? [{ id: "animal", title: "Use the little animal" }] : [])] : [];
     const doing = doingOf(app.places(), name, state.person);
-    return { kind: "profile", title: `Profile of ${name}`, name, role: model ? `Agent · ${model}` : "Person", about: `${unaccepted ? "It does not run on the computer of the gateway until the owner accepts this profile, in Team of the settings.\n\n" : ""}${profile || empty}`, does, doing, idle: doing.length ? "" : "No open chats that you can see", note: "" };
+    return { kind: "profile", title: `Profile of ${name}`, name, role: model ? `Agent · ${model}` : "Person", about: profile || empty, does, doing, idle: doing.length ? "" : "No open chats that you can see", note: "" };
   }
 
   /** @param {string} [data] the bytes of an image, in base64. Without them it is the little animal again */
@@ -344,6 +345,7 @@ export function createCenter({ app, changes, act, form, edit, go, seek, change, 
     (message.thread || app.can("member")) && { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
     ...(offerOf(message)?.isOpen ? [["adds its task", "Add", "a", true], ["dismisses its task", "Dismiss", "d", false]].map(([title, name, key, accept]) => ({ title, name, key, run: () => edit("PUT /messages/:id/offer", { id: message.id, accept, to: message.content.offer.to, goal: message.content.offer.goal }) })) : []),
     offerOf(message)?.channel && { title: "goes to its task", key: "o", run: () => go(offerOf(message).channel) },
+    openSettings && offerOf(message)?.settings && { title: "opens the settings that solve it", key: "o", run: () => openSettings(offerOf(message).settings) },
     message.content.quote?.channel && { title: "goes to the one that it quotes", key: "g", run: () => find(message.content.quote) },
     !(message.content.system && !message.person) && { title: "shows who wrote it", key: "p", run: () => openProfile(message.author) },
     ...linksOf(message).slice(0, 1).map(({ to }) => ({ title: `goes to ${to}`, key: "l", run: () => follow(to) })),

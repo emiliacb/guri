@@ -109,11 +109,10 @@ export function seenBy(guri, person) {
   const hosts = guri.hosts.of(person);
   for (const row of channel.filter(({ path }) => guri.botsIn(path).length)) {
     const host = guri.hosts.inChannel(person, row);
-    row.shut = guri.hosts.shutFor(person, row.path);
-    if (hosts.length > 1 || !guri.hosts.find(host) || row.shut === host) Object.assign(row, { host, instead: guri.hosts.instead(person, row.path) });
+    if (hosts.length > 1 || !guri.hosts.isUsable(host, person)) Object.assign(row, { host, instead: guri.hosts.instead(person, row.path) });
   }
   const runs = guri.hosts.usual(person); // where what is written with no place picked yet runs
-  const host = hosts.length > 1 || !guri.hosts.find(runs) ? runs : undefined;
+  const host = hosts.length > 1 || !guri.hosts.isUsable(runs, person) ? runs : undefined;
   const accounts = guri.accountsFor(person);
   const reads = (id) => mine.has(id);
   const isSeen = ({ channel: id, path, at, content }) => mine.has(id) && (!content.child || mine.has(content.child)) && at >= guri.sessions.sinceOf(path, person);
@@ -130,7 +129,7 @@ export function seenBy(guri, person) {
   return {
     rows: {
       channel,
-      agent: guri.agents().filter(isKnown).map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), ...(!guri.people.isAccepted(name) && { unaccepted: true }), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().filter(isKnown).map(({ name, model, color, picture, profile, status, password }, order) => ({ id: name, name, model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: titledViews(guri, reads).filter(({ path }) => guri.can({ person }, guri.paths.get(path).by)).map((view, order) => ({ id: view.path, ...view, order })),
     },

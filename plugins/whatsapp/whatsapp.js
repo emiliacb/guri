@@ -35,7 +35,7 @@ const arrived = new Map();
 
 const settingsOf = ({ settings }) => {
   const all = { ...SETTINGS, ...settings };
-  if (!all.phone_id) throw new Fatal('config.json has to say the id of the number, like "plugins": { "whatsapp": { "phone_id": "106540352242922" } }');
+  if (!all.phone_id) throw new Fatal("WhatsApp needs the phone number ID: write it in its page of the settings");
   return all;
 };
 
