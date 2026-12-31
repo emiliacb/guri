@@ -47,7 +47,7 @@ import { DEFAULTS, OF_AGENTS, placedSettings, readJson, writeWhole } from "./con
 import { Db, FIELDS, Fatal, need, opens } from "./db.js";
 import { take } from "./taking.js";
 import { Logins } from "./logins.js";
-import { computerKey, computerOf, createHosts } from "./hosts.js";
+import { computerKey, computerOf, createHosts, inLinux } from "./hosts.js";
 import { createPaths } from "./paths.js";
 import { createPeople } from "./people.js";
 import { Plugins } from "./plugins.js";
@@ -128,6 +128,8 @@ export class Guri extends Db {
   setKey = async (_key, _value) => false;
   /** Ends this process, so the gateway opens again in another one. */
   restart = () => {};
+  /** @type {() => Promise<string | undefined>} why it could not open again now, if it could not */
+  check = async () => undefined;
   /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
   sealing;
   /** @type {string | undefined} what config.json said of the channels when their keys were last put where they have to be */
@@ -168,7 +170,7 @@ export class Guri extends Db {
     if (!this.agent(BOT) && model) this.saveAgent({ name: BOT, model: model.name, password: null });
     for (const { agent, name, path } of this.models) {
       if (!agent || this.agent(agent) || this.exists(agent)) continue;
-      this.saveAgent({ name: agent, model: name, password: null });
+      try { this.saveAgent({ name: agent, model: name, password: null }); } catch ({ message }) { throw new Fatal(`the agent ${agent}, of the plugin ${this.paths.get(path).plugin}: ${message}`); }
       this.sql("UPDATE agents SET color = ? WHERE name = ?", Bun.color(this.paths.get(path).color ?? "", "hex"), agent);
       this.saveConfig(this.config = { ...this.config, defaults: { ...this.config.defaults, bots: [...this.setting("bots", "/"), agent] } });
     }
@@ -432,4 +434,4 @@ export { both } from "./machines.js";
 export { RELEASE } from "./nono.js";
 export { programsOf, underOf } from "./outside.js";
 export { CLEAN, WORKSPACE, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, computerKey, computerOf, fold, need, readJson, writeWhole };
+export { Fatal, computerKey, computerOf, fold, inLinux, need, readJson, writeWhole };

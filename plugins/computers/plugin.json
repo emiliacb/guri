@@ -1,0 +1,17 @@
+{
+  "about": { "title": "Computers of people", "help": "Each person can add computers of their own, where their agents run commands", "loses": "The computers that people added are disconnected until you turn it on again. The files of the agents stay in them.", "uses": ["agent/machines/refresh", "person/access", "view/refresh"] },
+  "host/computer/run": { "function": "runFar", "title": "My computer", "help": "run a command of a bot in a computer of its person" },
+  "host/computer/called": { "function": "calledFar", "help": "the names of the computers of each person" },
+  "host/computer/list": { "function": "listFar", "help": "the agents that something runs for in the computers" },
+  "host/computer/place": { "function": "placeFar", "help": "what a bot has to know of its folder in a computer" },
+  "host/computer/people": { "function": "peopleFar", "help": "who added a computer" },
+  "host/computer/status": { "function": "statusFar", "params": ["load?"], "help": "the computers that joined" },
+  "computers/reset": { "function": "reset", "help": "forget the computers of the other people, when guri starts from zero" },
+  "person/removed": { "function": "personRemoved" },
+  "GET /computers": { "function": "options", "by": "member", "settings": "machines", "help": "how to add a computer where your agents run" },
+  "POST /computers/codes": { "function": "addCode", "by": "member", "help": "a code to add a computer, which works once" },
+  "DELETE /computers/:computer": { "function": "remove", "by": "member", "help": "take away the access of a computer" },
+  "POST /computers": { "function": "joinComputer", "by": "anyone", "params": ["code", "name"], "help": "a computer enters with a code" },
+  "POST /computers/stream": { "function": "stream", "by": "anyone", "params": ["token", "open", "jobs", "machines", "load?"], "help": "what a computer has to do, as it comes" },
+  "POST /computers/results": { "function": "results", "by": "anyone", "params": ["token", "events", "machines", "load?"], "help": "what a computer did" }
+}
