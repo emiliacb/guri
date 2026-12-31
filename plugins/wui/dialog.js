@@ -15,7 +15,9 @@ export function openDialog(className, title, leave, ...children) {
   content.setAttribute("final-focus", "none");
   dialog.setAttribute("close-on-outside-press", "false");
   dialog.addEventListener("openchange", (event) => {
-    if (event.detail.value || event.detail.reason === "imperative") return;
+    const { value, reason } = event.detail;
+    if (value) return addEventListener("hashchange", leave); // a phone goes back also with it open
+    if (reason === "imperative") return removeEventListener("hashchange", leave);
     event.preventDefault(); // it closes when createNavigation() says that nothing is asked for
     queueMicrotask(leave); // it cannot be closed while it says this
   });

@@ -26,6 +26,7 @@ import { enter, login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { imageFor, openMenu } from "./menu.js";
 import { showNotifications } from "./notify.js";
+import { followKeyboard } from "./keyboard.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
 import { createSearch } from "./search.js";
@@ -99,22 +100,6 @@ function followKeys() {
   addEventListener("pointerdown", () => set("pointer"), { capture: true });
   set("pointer");
   return { are: () => document.documentElement.dataset.by === "keys", use: () => set("keys") };
-}
-
-/** Safari puts the keyboard of a phone over the page and moves its top out of the screen, instead of making it shorter. */
-function followKeyboard() {
-  const root = document.documentElement;
-  const { style } = root;
-  const fit = () => {
-    const isBigger = visualViewport.scale > 1.01;
-    root.toggleAttribute("data-bigger", isBigger);
-    if (isBigger) return;
-    const covers = touch.matches && innerHeight - visualViewport.height > 1;
-    style.setProperty("--height", covers ? `${visualViewport.height}px` : "");
-    style.setProperty("--low", covers ? "0px" : "");
-    if (covers) scrollTo(0, 0);
-  };
-  for (const event of ["resize", "scroll"]) visualViewport.addEventListener(event, fit);
 }
 
 function openChat(app) {
@@ -306,7 +291,10 @@ function openChat(app) {
     }, 2_000);
   });
 
-  const address = createAddress(redraw);
+  const address = createAddress(() => { // a phone goes back also with the search open
+    navigation.leave();
+    redraw();
+  });
   const following = createFollowing({ app, navigation, address });
   const beside = createBeside(document.getElementById("beside"), navigation, redraw);
   const over = createCenterPage({ node: document.getElementById("center"), app, navigation, places: () => sidebars.places, on: { redraw, close: focusField, favorites: () => sidebars.favorites, menu: (id, place, from) => showMenu("", id, place, from, { where: "center" }) } });

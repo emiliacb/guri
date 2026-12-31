@@ -6,6 +6,8 @@ guri in a browser. The gateway serves it, on http://127.0.0.1:4821.
 
 Chrome and Edge install it from the address bar or their menu, and Safari on an iPhone with Share, Add to Home Screen. There you log in once more, inside of the app. It stays logged in until you log out or do not use it for 30 days. From another device it needs HTTPS.
 
+An iPhone needs iOS 18.2 or later.
+
 ## From another computer
 
 It is plain HTTP, so it only answers on this computer until you put HTTPS in front, like Caddy or `tailscale serve`, and write that address in Advanced of the settings. With an address without HTTPS the gateway does not open the port, because anybody on the way could read the passwords.

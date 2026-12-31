@@ -132,13 +132,16 @@ export function openMenu(title, groups, place, { close, side, from, look = "" })
   }
 
   content.setAttribute("side", goes);
+  content.setAttribute("collision-padding", Math.max(8, parseFloat(getComputedStyle(document.body).paddingBottom))); // not over the bar of a phone
   if (phone.matches) content.setAttribute("side-offset", "8");
   content.setAttribute("align", place.x < innerWidth / 2 || from?.getBoundingClientRect().x < innerWidth / 2 ? "start" : "end");
   content.setAttribute("final-focus", "none");
   const opener = from?.closest("[aria-haspopup]");
   opener?.setAttribute("aria-expanded", "true");
+  const shut = () => menu.api.close();
   menu.addEventListener("openchange", ({ detail }) => {
-    if (detail.value) return;
+    if (detail.value) return addEventListener("hashchange", shut);
+    removeEventListener("hashchange", shut);
     if (isLeft) return;
     opener?.setAttribute("aria-expanded", "false");
     close();

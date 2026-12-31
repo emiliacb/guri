@@ -50,6 +50,7 @@ export function createShades() {
     event.preventDefault();
   });
   save.addEventListener("click", end);
+  addEventListener("hashchange", () => popover.api.close());
   popover.addEventListener("openchange", ({ detail }) => { if (!detail.value) done(chosen); });
 
   /** @param {{ who?: string, color: string, from: HTMLElement, sees?: (color: string) => void }} given `sees` gets each color that the person goes through @returns {Promise<string | undefined>} nothing if the person left it as it was */

@@ -65,7 +65,7 @@
 .message.asked.stuck > :is(.side, .body) { translate: 0 var(--stay-cut); }
 .message.asked.stuck .text { translate: 0 var(--stay-lift); }
 .message.asked.stuck .text > :is(.picture, .sticker):first-child { scale: var(--stay-scale); }
-.message.asked.stuck .quoted { visibility: hidden; }
+.message.asked.stuck :is(.quoted, .copy-code) { visibility: hidden; }
 .message.asked.stuck::before, .message.asked.stuck::after, .message.asked.stuck.cut .body::after { opacity: 1; }
 .message.again.asked.stuck :is(.who, .side .face) { visibility: visible; }
 .message.again.asked.stuck .side time { visibility: hidden; }
@@ -197,6 +197,7 @@
 .lasted:empty { display: none; }
 
 #latest { position: absolute; bottom: 10px; left: 50%; border-radius: 16px; translate: -50% 0; }
+#view:has(.changing) #latest { display: none; } /* it would be over what is written */
 
 @media (max-width: 759.98px), (pointer: coarse) {
   .edit, .message-acts { --icon-button: 40px; top: -12px; }

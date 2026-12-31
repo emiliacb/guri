@@ -73,7 +73,7 @@ button.setting > .icon { color: var(--quiet); }
   #page .page { padding: 0 14px 32px; }
   #page .page > .top { display: flex; align-items: center; gap: 6px; height: 52px; margin-left: -10px; padding: 0; }
   #page.inside .sections, #page:not(.inside) .page { display: none; }
-  .sections { border: 0; background: none; }
+  .sections { border: 0; background: var(--s2); }
   .sections .current { background: none; }
   .sections .open { min-height: 44px; }
   .setting { gap: 12px; padding: 12px 14px; }
@@ -94,7 +94,7 @@ button.setting > .icon { color: var(--quiet); }
 @media (prefers-reduced-motion: reduce) { .switch::after, button.setting > .icon { transition: none; } }
 
 .setting.mapped > :not(.control) { display: none; }
-.setting.mapped > .control { flex: 1; max-width: none; }
+.setting.mapped > .control { flex: 1; max-width: none; container-type: inline-size; }
 .map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: center; width: 100%; text-align: left; }
 .map .side { display: grid; gap: 12px; }
 .map .node { position: relative; display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--corner-large); overflow-wrap: anywhere; }
@@ -124,7 +124,7 @@ button.setting > .icon { color: var(--quiet); }
 .map .meter i { grid-column: 1 / -1; }
 .map .setting.bare > :not(.control) > :first-child { display: none; }
 .map .box-head .on-it { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); font-size: 13px; }
-@media (max-width: 700px) {
+@container (max-width: 580px) {
   .map { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .map .middle { order: -1; }
   .map .side { padding-left: 20px; border-left: 1px solid var(--strong); margin-left: 12px; }
