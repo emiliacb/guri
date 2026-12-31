@@ -294,6 +294,30 @@ test("the keys take a part between a closed one and the next one", async () => {
   await until(() => places().left.flat().at(-1) === "channels");
 });
 
+test("a view that is left on Favorites is a favorite, Escape there leaves all as it was, and its part does not move", async () => {
+  terminal.screen.terminal.resize(160, 40);
+  await guri.call("PUT /sidebars", {}, { person: "emilia" });
+  await until(() => /^ . Board[^]*^ . Routines[^]*^ Favorites/m.test(seen()), seen);
+  const favorites = () => guri.config.sidebars.emilia.favorites;
+  const [routines, before, was] = [guri.create("routines", "emilia"), favorites(), JSON.stringify(places())];
+  const there = spotOf("Favorites");
+  await take("Routines", there, "Leave it to have it in your favorites · Escape cancels");
+  await mouse(32, { x: 150, y: 35 });
+  await sees("Routines: at the end of the right sidebar");
+  await mouse(32, there);
+  await sees("Leave it to have it in your favorites");
+  await press(ESCAPE);
+  await mouse(0, there, "m");
+  await until(() => !seen().includes("Escape cancels"));
+  expect(favorites()).toEqual(before);
+  await drag("Routines", there, "Leave it to have it in your favorites");
+  await until(() => favorites().length > before.length, seen);
+  expect(favorites()).toEqual([...before, routines]);
+  expect(JSON.stringify(places())).toBe(was);
+  await press(UNDO);
+  await until(() => favorites().length === before.length, seen);
+});
+
 test("a channel gets another name while the left sidebar has nothing", async () => {
   terminal.screen.terminal.resize(160, 40);
   await guri.call("PUT /sidebars", { places: { left: [], links: [], right: [["agents"]], hidden: [["GET /board"], ["GET /wiki"], ["GET /routines"], ["favorites"], ["channels"], ["direct"]] } }, { person: "emilia" });
