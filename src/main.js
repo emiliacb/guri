@@ -49,8 +49,10 @@ async function runGateway() {
   guri.restart = () => process.exit(ASKED);
   let asked; // who waits to know if it can open again
   guri.check = () => {
-    asked ??= Promise.withResolvers();
-    process.send("check"); // the other one has the whole environment, and this one took the keys out of its own
+    if (!asked) {
+      asked = Promise.withResolvers();
+      process.send("check"); // the other one has the whole environment, and this one took the keys out of its own
+    }
     return asked.promise;
   };
   process.on("message", async ({ failed }) => {
@@ -107,7 +109,7 @@ function watchGateway() {
     checking = false;
     if (again) return check();
     if (code) console.error(error.trim());
-    if (gateway) gateway.send(code ? { failed: error.trim().split(/^guri: /m).at(-1) || `it ended with code ${code}` } : {});
+    if (gateway) gateway.send(code ? { failed: (error.trim().match(/^guri: ([^]+)/m)?.[1] ?? error.trim().split("\n").at(-1)) || `it ended with code ${code}` } : {});
     else if (!code) open("inherit");
   }
 

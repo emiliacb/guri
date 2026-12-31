@@ -20,9 +20,18 @@ export const restartOption = () => action("restart", "Restart guri", "Opens the 
   change: change("POST /restart"),
 });
 
+/** The keys that were only typed in the terminal, because there is no keychain: they are not kept anywhere, so the next gateway would not have them. */
+async function typedOnly(guri) {
+  const typed = [...guri.paths.values()].flatMap(({ key }) => key && guri.keys[key.name] && !process.env[key.env] ? [key] : []);
+  const kept = await Promise.all(typed.map(({ name }) => Bun.secrets.get({ service: "guri", name }).catch(() => null)));
+  return typed.filter((_, i) => !kept[i]);
+}
+
 async function restart(guri) {
   const closing = () => { if (guri.stopped) throw new Fatal("the gateway is closing", 409); };
   closing();
+  const [lost] = await typedOnly(guri);
+  if (lost) throw new Fatal(`nothing was restarted, because the ${lost.title} was only typed in the terminal and would be lost. Open the gateway again there${lost.env ? `, with it in ${lost.env}` : ""}`, 409);
   const wrong = await guri.check();
   if (wrong) throw new Fatal(`nothing was restarted, because guri would not open again: ${wrong}`, 409);
   closing(); // somebody else can have asked meanwhile
