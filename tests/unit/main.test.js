@@ -91,17 +91,21 @@ test("what a plugin does on its own starts with the yes of the owner, and ends w
 
 test("the owner restarts only the gateway, and not if it could not open again", async () => {
   await enter();
-  const pid = (command) => Bun.spawnSync(["pgrep", "-f", `${main} ${command} --dir ${dir}`]).stdout.toString().trim();
-  const before = pid("run-gateway");
-  addPlugin(dir, "zed", "export const ask = () => {};", { "zed/ui/open": { function: "ask", help: "a screen, so the gateway does not open again on its own" }, "agent/system/ask": { function: "ask", help: "answers", models: ["zed"] } });
-  await expect(screen.call("POST /restart")).rejects.toThrow("the agent system, of the plugin zed: system is how guri signs");
-  expect(pid("run-gateway")).toBe(before);
-  rmSync(join(dir, "plugins", "zed"), { recursive: true });
+  const pid = () => Bun.spawnSync(["pgrep", "-f", `${main} run-gateway --dir ${dir}`]).stdout.toString().trim();
+  let before = pid();
+  const isAnother = () => until(() => { const now = pid(); return now && now !== before; }, "another process", 20_000);
   await screen.call("POST /restart");
-  await until(() => { const now = pid("run-gateway"); return now && now !== before; }, "another process", 10_000);
+  await isAnother();
+  await enter();
+  before = pid();
+  addPlugin(dir, "zed", "export const ask = () => {};", { "agent/system/ask": { function: "ask", help: "answers", models: ["zed"] } });
+  await expect(screen.call("POST /restart")).rejects.toThrow("the agent system, of the plugin zed: system is how guri signs");
+  expect(pid()).toBe(before);
+  rmSync(join(dir, "plugins", "zed"), { recursive: true }); // the code changed, so now it opens again on its own
+  await isAnother();
   await enter();
   expect(gateway.exitCode).toBe(null);
-}, 40_000);
+}, 60_000);
 
 test("closing it closes both processes, and the program of the plugins ends after them", async () => {
   const alive = (command = "") => Bun.spawnSync(["pgrep", "-f", main + command]).stdout.toString();
