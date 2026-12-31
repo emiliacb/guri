@@ -64,6 +64,7 @@ import { createLater } from "./later.js";
 import { createChannels } from "./channels.js";
 import { createChats } from "./chats.js";
 import { createOffers } from "./offers.js";
+import { refusedNear } from "./refusing.js";
 import { amended, emptyState, isCommand, saidIn } from "./turns.js";
 import { createWork } from "./work.js";
 import { indented, label } from "./label.js";
@@ -285,7 +286,7 @@ export class Guri extends Db {
     const names = Object.fromEntries(this.agents().filter(({ name, fullname }) => fullname && (name === bot || others.includes(name) || name in abouts)).map(({ name, fullname }) => [name, fullname]));
     const opening = this.chats.openingOf(channel);
     const asked = this.agent(opening?.author)?.model ? `${opening.author} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${opening.author} needs: nothing else that you say gets there.` : "";
-    const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Full names, which people see. After an @ goes the other one": names, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
+    const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Full names, which people see. After an @ goes the other one": names, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel), "Plugins that the owner refused. Do not propose them again unless you are asked": refusedNear(this, channel) };
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${indented(JSON.stringify(part))}`).join("\n");
   }
 
@@ -384,10 +385,10 @@ export class Guri extends Db {
 
   /**
    * @param {string} text
-   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string, host?: string, once?: number }} from `host` is the one that they chose
+   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string, host?: string, once?: number, outside?: string }} from `host` is the one that they chose
    * @returns {Message}
    */
-  send(text, { channel: target, author, via, quote, sticker, host, once }) {
+  send(text, { channel: target, author, via, quote, sticker, host, once, outside }) {
     this.readConfig(); // it may have been edited by hand
     const channel = this.enter(target, author);
     const path = this.channelPath(channel);
@@ -397,7 +398,7 @@ export class Guri extends Db {
     if (quote) quote = this.quotes.check(quote, channel, author);
     const woken = this.wakes(text, path, author, quote);
     this.needAccounts(author, woken);
-    const message = this.hosts.explain(this.dispatch({ channel, author, content: { text, via, quote, sticker, once, host: this.hosts.choose(host, author, { id: channel, path }) } }), author, host, woken[0]);
+    const message = this.hosts.explain(this.dispatch({ channel, author, content: { text, via, quote, sticker, once, outside, host: this.hosts.choose(host, author, { id: channel, path }) } }), author, host, woken[0]);
     this.pump();
     this.offers.hear(message);
     return message;

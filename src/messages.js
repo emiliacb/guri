@@ -64,7 +64,7 @@ export function messagesPaths(guri, { reach, channelOf, needPlace, messageOf, pe
         }
         if (!who.tool) {
           guri.sessions.needOpen(who, guri.wakes(String(text), guri.channelPath(guri.enter(channel, who.person)), who.person, quote));
-          return { id: guri.send(String(text), { channel, author: who.person, quote, host, once }).id };
+          return { id: guri.send(String(text), { channel, author: who.person, quote, host, once, outside: who.screen?.outside }).id };
         }
         const isNear = guri.chats.isNear(guri.pathOf(channel, personOf(who)), who);
         const id = isNear ? guri.enter(channel, personOf(who)) : channelOf(channel, who);

@@ -83,6 +83,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | PUT /plugins/:name | admin | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | plugin | values. What `plugins` of config.json has under the name of the plugin. An empty value is taken away |
 | PUT /drafts/:name | owner | version, the one that its option in `GET /settings` has. It is the yes to a plugin of the folder drafts, which goes to plugins and runs. If its files changed since then, or it does not load, it is a 409 and nothing changes |
+| DELETE /drafts/:name | owner | Nothing. It is the no to a plugin of the folder drafts: its files are deleted, and the agent that made it is told not to propose it again |
 | GET /errors | owner, bot | Nothing. The errors that nobody expected, the last one first, the 50 last: `name`, what the engine says of the code in `text`, the code in `line`, where it was in `trace`, `path`, `plugin`, `agent`, and in `count` how many times. One with `screen` was written by the screen of that person, so it is not to be trusted |
 | DELETE /errors/:id | owner | id, or all |
 | POST /errors | guest | where, message, stack. A screen says that it broke. 10 in a minute |
@@ -138,6 +139,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | view/refresh | plugin | path. What that view returns changed: the event refresh says it to every screen |
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | plugin | What the plugin of a way to log in uses, only for its own way |
+| login/grant | plugin | name, password, device. The `token` of a session that only reaches the paths of that plugin, for a program that acts as that person. What it writes says the device |
 | program/run | plugin | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses. It runs in the host of its turn |
 | host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/turn, host/<name>/list | code | A place where the bots can run programs, which a plugin adds: nothing of a bot runs on the computer of the gateway itself. program/run and the four below use the one of the turn |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |

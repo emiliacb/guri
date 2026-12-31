@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { connect } from "./client.js";
 import { isAlways, isOff, needsKey, ownOf } from "./config.js";
 import { COMBINATION, RESERVED } from "./keys.js";
-import { allows } from "./roles.js";
+import { allows, leastOf } from "./roles.js";
 import { Fatal } from "./db.js";
 import { errorOf, own, wired } from "./errors.js";
 import { answer } from "./server.js";
@@ -98,6 +98,8 @@ export function createPrograms(guri) {
     const pass = passes.get(token);
     if (!pass) throw new Fatal("only a plugin can ask here, while it does something", 403);
     const { one } = pass;
+    // Not for the session of a screen: what a person began there goes on after they close it. A new session can have the id of one that was closed.
+    if (pass.who.screen?.outside && !guri.sql("SELECT 1 FROM sessions WHERE id = ? AND created = ?", pass.who.screen.id, pass.who.screen.created).length) throw new Fatal("that session was logged out", 401);
     const who = { ...pass.who, plugin: one.plugin, pass: token };
     const { path, plugin, replaces } = found;
     if (who.heard && !HEARING.includes(path)) throw new Fatal(`while it hears a message, the plugin ${one.plugin} can only ask for ${HEARING.join(" and ")}`, 403);
@@ -108,6 +110,7 @@ export function createPrograms(guri) {
     // One that it replaced is not its own, or it would reach any path only by replacing it. One without a method was asked for by guri.
     const has = plugin === one.plugin && !replaces;
     const may = before ? can || !path.includes(" ") : can && one.uses.includes(path);
+    if (!can && one.uses.includes(path) && !NEVER.test(path) && leastOf(by)) throw new Fatal(`only ${leastOf(by)} can do that`, 403);
     if (!has && (!may || NEVER.test(path))) throw new Fatal(`the plugin ${one.plugin} cannot ask for ${path}${!before && can && !NEVER.test(path) ? ': write it in "uses", in the "about" of its plugin.json' : ""}`, 403);
     return { who, run: who.heard ? guri.core[path].run : run }; // one that replaced it would get what was said
   }
@@ -188,7 +191,7 @@ export function createPrograms(guri) {
       const { removed: last, since } = guri.sessions.accessOf(starter ?? person);
       const holder = (starter ?? person) && guri.holderOf(starter ?? person);
       const removed = "removed" in more ? more.removed : last; // what somebody began before they were removed never goes on as who has their name now
-      const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id } }; // never its token
+      const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id, created: screen.created, outside: screen.outside } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, holder, removed, signal } });
       const slow = screen && one.path.includes(" ") && setTimeout(() => {
         ended.abort(own(new Error(`the plugin ${one.plugin} did not answer in ${me.lateMs / 1_000} s`)));

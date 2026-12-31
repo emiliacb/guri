@@ -30,7 +30,7 @@ const CONTROLS = {
   picture: ({ change, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), change && small("Change", ["set", "picture", at])],
   secret: ({ value, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), small(value ? "Change" : "Connect", ["set", "secret", at])],
   keys: ({ keys, pair }, at) => [small(keys, ["set", "wait", at]), pair && small(pair.keys, ["set", "wait", pair.at])],
-  action: ({ label, danger, copy }, at) => [copy && small("Copy", ["set", "copy", at]), small(label, ["set", "action", at], danger ? "bad" : "text")],
+  action: ({ label, danger, copy, remove }, at) => [copy && small("Copy", ["set", "copy", at]), remove && small(remove.label, ["set", "remove", at]), small(label, ["set", "action", at], danger ? "bad" : "text")],
 };
 
 /** It takes its whole box, with what it says in one line. */
@@ -95,9 +95,9 @@ function optionNode(option, at, first, now, lead) {
 }
 
 /**
- * @param {{ app: any, window: any, focus: (key: string) => void, form: any, menu: any, shortcuts: any, redraw: () => void }} options `shortcuts` is what navigation.shortcuts has
+ * @param {{ app: any, window: any, focus: (key: string) => void, form: any, menu: any, shortcuts: any, redraw: () => void, here: (name: string) => any }} options `shortcuts` is what navigation.shortcuts has, and `here` gives the switch of a program of this computer
  */
-export function createSettings({ app, window, focus, form, menu, shortcuts, redraw, copy }) {
+export function createSettings({ app, window, focus, form, menu, shortcuts, redraw, copy, here }) {
   const panel = createPanel({ app, redraw });
   const shades = createShades();
   const opened = new Set(); // the ones of a list, by name
@@ -263,7 +263,11 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     },
     turn(i) {
       const option = shown[i];
-      if (option.opens) does.section(option.to);
+      if (option.run) void Promise.resolve(option.run(!option.value)).then((problem) => {
+        problems.set(option.name, problem);
+        redraw();
+      });
+      else if (option.opens) does.section(option.to);
       else if (option.confirm) form.open({ title: option.title, help: option.confirm, label: option.value ? "Turn it off" : "Turn it on", danger: true, save: () => send(option, option.change, !option.value) });
       else void save(option, option.change, !option.value);
     },
@@ -293,7 +297,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
   /** Each list in a box of its own, and what is between two of them in another. */
   function groupNodes(section, { title, options }, i) {
     const boxes = [];
-    for (const option of options) {
+    for (const option of options.flatMap((one) => [one.here && here(one.here), one].filter(Boolean))) {
       if (option.type === "list") boxes.push({ isList: true, name: option.title === section.title ? "" : option.title, rows: option.items.flatMap((item, n) => itemNodes(option.name, item, !n)) });
       else if (!boxes.length || boxes.at(-1).isList) boxes.push({ name: boxes.length ? "" : title, rows: [nodeOf(option, true)] });
       else boxes.at(-1).rows.push(nodeOf(option, false));

@@ -12,6 +12,7 @@
   "POST /computers/codes": { "function": "addCode", "by": "member", "help": "a code to add a computer, which works once" },
   "DELETE /computers/:computer": { "function": "remove", "by": "member", "help": "take away the access of a computer" },
   "POST /computers": { "function": "joinComputer", "by": "anyone", "params": ["code", "name"], "help": "a computer enters with a code" },
+  "DELETE /computers": { "function": "leave", "by": "anyone", "params": ["token"], "help": "a computer goes away" },
   "POST /computers/stream": { "function": "stream", "by": "anyone", "params": ["token", "open", "jobs", "machines", "load?"], "help": "what a computer has to do, as it comes" },
   "POST /computers/results": { "function": "results", "by": "anyone", "params": ["token", "events", "machines", "load?"], "help": "what a computer did" }
 }

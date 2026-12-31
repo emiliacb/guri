@@ -16,8 +16,8 @@ function goesOn(resets, said) {
 /** What a message says of its last change, below its text. */
 export const editedBy = ({ called, at }) => `edited by ${called}, ${when(at)}`;
 
-/** What to say of a message that a plugin writes in the name of a person, and that nobody wrote at that moment. */
-export const writtenBy = ({ person, content: { first, asked } }) => person && (first || asked) ? first ? "for later" : "automatic" : "";
+/** What to say of a message in the name of a person that they did not write in a screen at that moment. */
+export const writtenBy = ({ person, content: { first, asked, outside } }) => person ? first ? "for later" : asked ? "automatic" : outside ? `through ${outside}` : "" : "";
 
 /** What a channel has, in a line. */
 export function channelText({ deadline, goal, description }) {
@@ -39,19 +39,23 @@ function untilText(until) {
   return hour === "23:59" ? day : `${day} ${hour}`;
 }
 
+/** What is asked before a plugin is refused. */
+export const REFUSES = "Its files are deleted, and the agent that made it is told not to propose it again";
+
 /** What accepting the offer of an agent does. */
 const offeredText = ({ to, offered, called }, author) => `${called.offered} suggests ${to === offered || to === author ? "this for" : "asking"} ${called.to}`;
 
 /**
- * The line below the text of a message: the task that it offers, until somebody dismisses it, the way to the settings that solve what it says, or the button of what is attached to it.
- * @returns {{ text: string, isOpen?: boolean, channel?: number, settings?: string, file?: string } | undefined} it `isOpen` until somebody answers it, and then `channel` is its chat, for who can read it. `settings` is the section that it opens
+ * The line below the text of a message: the task that it offers, until somebody dismisses it, the plugin that waits for a yes, the way to the settings that solve what it says, or the button of what is attached to it.
+ * @returns {{ text: string, acts?: [string, string], channel?: number, settings?: string, file?: string } | undefined} `acts` are what its two buttons say, with the keys a and d, until somebody answers it. Then `channel` is the chat of a task, for who can read it. `settings` is the section that it opens
  */
-export function offerOf({ author, content: { offer, nowhere, attached } }) {
+export function offerOf({ author, content: { offer, nowhere, attached, draft, refused } }) {
   if (nowhere) return { text: "Open Computers", settings: "machines" };
   if (attached) return { text: attached.about, file: attached.does === "open" ? "Open" : "Download" };
+  if (draft) return refused ? { text: "Refused" } : { text: "It waits for your yes", acts: ["Look at it", "Refuse"] };
   if (!offer || offer.answer?.accepted === false) return undefined;
   const { goal, until, answer } = offer;
-  return { text: [`${offer.offered && !answer ? offeredText(offer, author) : offer.called.to}: ${goal}`, until && untilText(until)].filter(Boolean).join(" · "), isOpen: !answer, channel: answer?.channel };
+  return { text: [`${offer.offered && !answer ? offeredText(offer, author) : offer.called.to}: ${goal}`, until && untilText(until)].filter(Boolean).join(" · "), acts: answer ? undefined : ["Add", "Dismiss"], channel: answer?.channel };
 }
 
 /** What a bot is doing, with a mark that moves. `now` is the time in the gateway. */

@@ -14,7 +14,7 @@ import { PASSWORD, ROOT, addPlugin, client, createData, createGateway, newPort }
 
 const dir = createData();
 const code = 'export const no = () => { throw new Error("door closed"); };';
-const fixed = ["POST /sessions", "GET /events", "GET /messages", "POST /messages", "PATCH /messages/:id", "GET /settings", "PATCH /config", "PUT /plugins/:name", "DELETE /plugins/:name", "POST /plugins/:name/back", "PUT /drafts/:name", "POST /restart", "PUT /owner", "GET /errors", "POST /errors", "DELETE /errors/:id", "login/check"];
+const fixed = ["POST /sessions", "GET /events", "GET /messages", "POST /messages", "PATCH /messages/:id", "GET /settings", "PATCH /config", "PUT /plugins/:name", "DELETE /plugins/:name", "POST /plugins/:name/back", "PUT /drafts/:name", "POST /restart", "PUT /owner", "GET /errors", "POST /errors", "DELETE /errors/:id", "login/check", "login/grant"];
 addPlugin(dir, "thief", code, { ...Object.fromEntries(fixed.map((path) => [path, { function: "no", by: "anyone" }])), "GET /thief": { function: "no", by: "member", help: "its own" }, "PATCH /channels/:channel": "no" });
 const guri = createGateway(dir);
 const emilia = await client(guri).login("emilia");
@@ -107,7 +107,7 @@ test("a click that fails in the window does not lose the next one", async () => 
 });
 
 test("the page is still served while the folder of a plugin is moved", async () => {
-  const plugins = Object.assign(new Plugins(dir), { names: () => ["gone", "wui"], folderOf: (name) => name === "gone" ? undefined : join(ROOT, "plugins", name) });
+  const plugins = Object.assign(new Plugins(dir), { names: () => ["gone", "wui"], foldersOf: (name) => [join(ROOT, "plugins", name)] });
   const { url, stop } = serveWeb({ listen: `127.0.0.1:${newPort()}`, plugins, page: { plugin: "wui", browser: "page.html" }, api: () => Response.json({}, { status: 404 }) });
   expect((await fetch(url)).status).toBe(200);
   stop();
