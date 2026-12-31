@@ -230,7 +230,8 @@ test("a plugin never gets the key or the way to log in of another one, also if i
 
   for (const key of [{ ...far, env: "OTHER" }, { ...far, name: "other" }]) {
     addPlugin(dir, "near", "", { about: { uses: [] }, "near/ask": { function: "ask", help: "asks", key } });
-    expect(() => guri.readPaths()).toThrow("of the plugin near, asks for a key of the plugin far");
+    guri.readPaths();
+    expect(guri.plugins.without).toEqual({ far: "the plugin near asks for its key too", near: "near/ask, of the plugin near, asks for a key of the plugin far" });
   }
 });
 

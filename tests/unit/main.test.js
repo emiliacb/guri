@@ -98,8 +98,8 @@ test("the owner restarts only the gateway, and not if it could not open again", 
   await isAnother();
   await enter();
   before = pid();
-  addPlugin(dir, "zed", "export const ask = () => {};", { "agent/system/ask": { function: "ask", help: "answers", models: ["zed"] } });
-  await expect(screen.call("POST /restart")).rejects.toThrow("the agent system, of the plugin zed: system is how guri signs");
+  addPlugin(dir, "zed", "export const ask = (", { "provider/zed/ask": { function: "ask", help: "answers", models: ["zed"] } });
+  await expect(screen.call("POST /restart")).rejects.toThrow("the plugin zed: ");
   expect(pid()).toBe(before);
   rmSync(join(dir, "plugins", "zed"), { recursive: true }); // the code changed, so now it opens again on its own
   await isAnother();
