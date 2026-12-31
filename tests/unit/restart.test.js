@@ -1,0 +1,95 @@
+/** The owner opens the gateway again: what was going on goes on after, and one that could not open does not close. */
+import { afterEach, expect, spyOn, test } from "bun:test";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { tryOut } from "../../src/gateway.js";
+import { NEVER } from "../../src/programs.js";
+import { addPlugin, client, close, createGateway, openGuri, provider, until } from "../setup.js";
+
+let guri;
+let restarts;
+function open() {
+  guri = createGateway();
+  restarts = 0;
+  guri.restart = () => restarts++;
+  return client(guri).login("emilia");
+}
+afterEach(() => {
+  guri.close?.();
+  close(guri);
+});
+const texts = () => guri.find("c.path = 'terminal' AND m.content ->> '$.text' IS NOT NULL").map(({ content }) => content.text);
+const optionsOf = async (who) => (await who.ask("GET /settings?section=advanced")).sections.flatMap(({ groups }) => groups).flatMap(({ options }) => options.map(({ name }) => name));
+
+test("only the owner has it, and no plugin", async () => {
+  const emilia = await open();
+  const ana = await client(guri).login("ana");
+  guri.saveConfig(guri.config = { ...guri.config, roles: { ...guri.config.roles, ana: "admin" } });
+  expect(await optionsOf(emilia)).toContain("restart");
+  expect(await optionsOf(ana)).toContain("server.name");
+  expect(await optionsOf(ana)).not.toContain("restart");
+  expect(await ana.status("POST /restart", {})).toBe(403);
+  expect(NEVER.test("POST /restart")).toBe(true);
+  expect(guri.stopped).toBe(false);
+});
+
+test("a step on its way ends before, and its turn goes on in the next gateway without doing it twice", async () => {
+  const emilia = await open();
+  const step = Promise.withResolvers();
+  provider.at.terminal = [step.promise];
+  await emilia.ask("POST /messages", { channel: guri.channelId("terminal"), text: "@guri go" });
+  await until(() => guri.turns.size && provider.at.terminal.length === 0);
+  expect((await emilia.ask("POST /restart", {})).text).toContain("opens again");
+  expect(await emilia.status("POST /restart", {})).toBe(409);
+  await Bun.sleep(700);
+  expect(restarts).toBe(0);
+  provider.at.terminal.push("done");
+  const before = provider.requests.length;
+  step.resolve([["call", { path: "GET /channels" }]]);
+  await until(() => restarts === 1);
+  expect(texts()).toEqual(["@guri go"]);
+
+  const { dir } = guri;
+  guri.close();
+  close(guri);
+  guri = openGuri(dir);
+  guri.pump();
+  await until(() => texts().length === 2);
+  expect(texts()).toEqual(["@guri go", "done"]);
+  expect(provider.requests.length).toBe(before + 1);
+});
+
+test("a step that does not end does not stop it", async () => {
+  const emilia = await open();
+  provider.at.terminal = [new Promise(() => {})];
+  await emilia.ask("POST /messages", { channel: guri.channelId("terminal"), text: "@guri go" });
+  await until(() => guri.turns.size);
+  const { sleep } = Bun;
+  const limit = spyOn(Bun, "sleep").mockImplementation((ms) => sleep(ms === 10_000 ? 50 : ms));
+  try {
+    await emilia.ask("POST /restart", {});
+    await until(() => restarts === 1);
+  } finally { limit.mockRestore(); }
+});
+
+test("it does not close if it could not open again, and says why", async () => {
+  const emilia = await open();
+  guri.check = async () => "the plugin z is broken";
+  await expect(emilia.ask("POST /restart", {})).rejects.toThrow("nothing was restarted, because guri would not open again: the plugin z is broken");
+  expect([guri.stopped, restarts]).toEqual([false, 0]);
+});
+
+test("the check says which plugin is wrong", async () => {
+  await open();
+  const wrong = async (code, manifest) => {
+    addPlugin(guri.dir, "zed", code, manifest);
+    const said = await tryOut(guri.dir).then(() => "", ({ message }) => message);
+    rmSync(join(guri.dir, "plugins", "zed"), { recursive: true });
+    return said;
+  };
+  const answers = { function: "ask", help: "answers", models: ["zed"] };
+  expect(await wrong("export const ask = () => {};", { "agent/system/ask": answers })).toStartWith("the agent system, of the plugin zed: ");
+  expect(await wrong("export const ask = (;", { "provider/zed/ask": answers })).toStartWith("the plugin zed: ");
+  expect(await wrong("throw new Error('no moon'); export const ask = () => {};", { "provider/zed/ask": answers })).toBe("the plugin zed: no moon");
+  expect(await wrong("export const ask = () => {};", { "provider/zed/ask": {} })).toStartWith("plugin.json of zed: ");
+});
