@@ -53,7 +53,7 @@ export function createRow({ list, front, newsOf, go, missed, add, leave, move, o
         row.leave();
         if (key === "enter") go(one);
         else if (key === "ctrl+o") offer(optionsOf(one));
-        else return key === "escape" || key === "up" || key === "down";
+        else return key === "up" || key === "down";
       }
       return true;
     },

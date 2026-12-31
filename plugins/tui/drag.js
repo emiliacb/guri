@@ -37,6 +37,7 @@ export function createDrag({ navigation }) {
     /** What leaving a row there does to the favorites. */
     says: () => dragged?.favors ? "Leave it to have it in your favorites" : dragged?.isOut ? "Leave it to take it out of your favorites" : "",
     part,
+    isOpen: () => Boolean(dragged),
     /** How many rows a part has while its end is dragged. */
     rowsOf: (id) => dragged?.tall === id ? dragged.rows : undefined,
     /** @param {any} taken what the mouse took @param {any} below what it is over now @param {import("./titles.js").Over} [place] the one of a sidebar where it is */

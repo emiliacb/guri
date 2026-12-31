@@ -56,7 +56,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
 export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, pickPicture, sure, mine = () => [], above }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
-  let passed; // the text of a page whose links were not completed
+  let passed; // the text whose words were closed
   const opened = createUnfolding({ app, field, cards, go });
   let done; // what was just done, for a moment
   let taking = false; // a message that waited, to edit it
@@ -191,7 +191,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
 
   /** What completes the word that is being typed: a name of a page while one is changed, or a command or a name. */
   function words() {
-    if (editing.now() ? passed === field.text() : drawer.hidden || !center.hasInput()) return { items: [], choosing: false };
+    if (passed === field.text() || (!editing.now() && (drawer.hidden || !center.hasInput()))) return { items: [], choosing: false };
     const links = field.completes?.() ? { items: [], choosing: false } : linksFor(optionsFor, field.text(), field.before().length);
     return editing.now() || links.choosing ? links : wordsFor(app, field, { hides: openSettings ? [] : ["settings"] });
   }
@@ -274,6 +274,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     if (choosing ? pressWord(key) : (!field.text() && question.press(key)) || (key === "up" && opened.picked() === undefined && takeLast()) || opened.press(key)) return true;
     drawer.hidden = !choosing && Boolean(STEP[key]); // a command from the history must not catch the next arrow
     drawer.chosen = 0;
+    passed = undefined;
     return false;
   }
 
@@ -617,6 +618,11 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     editing,
     changes,
     shortcuts,
+    /** A click outside of all that is open, which closes the words too until the text changes. */
+    outside() {
+      if (words().items.length) passed = field.text();
+      release();
+    },
     /** Something was pasted. */
     close: release,
     /** What to say in the input while nothing is written. */

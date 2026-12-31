@@ -493,7 +493,7 @@ function openChat(app) {
   scroll.addEventListener("click", ({ target }) => {
     if (target.closest("button, a, form")) return;
     navigation.center.forget();
-    navigation.close();
+    navigation.outside();
     if (getSelection().isCollapsed) focusField();
   });
   addEventListener("keydown", (event) => { // when nothing has the keys, or a button or the page does. What had them is the target, because a dialog is already closed here

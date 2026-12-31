@@ -15,6 +15,7 @@ import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
 import { hitsOf, rowOf, textOf } from "./hits.js";
 import { attachImages, imagePath, makeSticker } from "./images.js";
+import { createLayers } from "./layers.js";
 import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
 import { paint, wrap } from "./markdown.js";
 import { choosersOf, loading, messageRows, pinnedRows, quoteRow, startRows, tokenLabel } from "./message.js";
@@ -159,8 +160,8 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   }
 
   const { mouse, wheel, cancel } = createMouse({
-    selection, drag, navigation, redraw, widenTo, save, asked, scroll,
-    screen: () => shown, width: () => stdout.columns || 80, before: (where) => where === "column" ? taken("left") : 0, inSettings: () => settings.isOpen(), small: () => small, leave: () => { if (small.title) navigation.finish(line.text); navigation.leave(); }, // a click outside keeps another name
+    selection, drag, redraw, widenTo, save, asked, scroll,
+    screen: () => shown, width: () => stdout.columns || 80, before: (where) => where === "column" ? taken("left") : 0, inSettings: () => settings.isOpen(), outside: (...pressed) => layers.outside(...pressed),
   });
 
   function followSmall() {
@@ -182,7 +183,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     else if ((part === "\x7f" || part === "\b") && !line.text && small.pieces?.length) navigation.drop();
     else if (key === "enter") navigation.finish(line.text);
     else if (key === "tab") navigation.complete();
-    else if (key === "escape") navigation.leave();
     else if (key.includes("+") && navigation.shortcuts.read(key)) navigation.press(key);
     else {
       line = typeIn(line, part, small.long);
@@ -220,13 +220,17 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     redraw();
   }
 
+  /** Whether the side that has the keys is only seen while it has them. */
+  const isPassing = () => focusedSide() === "column" ? !state.isNarrow && Boolean(state.hidesColumn) : Boolean(focusedSide()) && !isBeside(focusedSide());
+  const layers = createLayers({ drag, cancel, settings, navigation, rail, written: () => line.text, isPassing });
   const sideWays = createSideWays({ app, navigation, drag, places, settings, redraw, line: () => line });
 
   /** What a click on the name of a key does. */
   function press(key) {
-    const typed = { enter: "\r", escape: "\x1b" }[key];
-    if (small && typed) typeSmall(typed);
-    else if (!navigation.press(key) && typed) keys.write(typed);
+    if (key === "escape") layers.escape();
+    else if (small && key === "enter") typeSmall("\r");
+    else if (!navigation.press(key) && key === "enter") keys.write("\r");
+    redraw();
   }
 
   /** An arrow up or down goes to another row of what is written. From the first one and the last one it goes to what was sent before, but not while a message is written again. */
@@ -473,6 +477,10 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
         pasted = undefined;
       } else if (pasted !== undefined) pasted += part;
       else if (part === "\r" && !sends) continue;
+      else if (nameOf(part) === "escape") {
+        layers.escape();
+        redraw();
+      }
       else if (part && part !== "\x03" && settings.isOpen() && !(navigation.shortcuts.read(nameOf(part)) === "ctrl+k" && settings.close())) settings.press(nameOf(part), part); // Ctrl+C closes the screen
       else if (part && small && part !== "\x03") typeSmall(part);
       else if (part === " " && navigation.asking() && !navigation.asking().heading) continue;
@@ -483,7 +491,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
           const shortcut = navigation.shortcuts.read(key);
           if ((shortcut === undefined && rail.goTo(key)) || (rail.hasKeys() && rail.press(shortcut ?? key))) redraw();
           else if (key === "ctrl+r" && app.link) app.retry();
-          else if ((key === "escape" && cancel()) || (key === "ctrl+z" && undo.run())) redraw();
+          else if (key === "ctrl+z" && undo.run()) redraw();
           else if (small) typeSmall(one);
           else if (!navigation.press(key)) type(key, one);
         }

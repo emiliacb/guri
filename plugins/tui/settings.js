@@ -489,6 +489,8 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
       if (!dialog) state.settings = undefined;
       return !dialog;
     },
+    /** A click on nothing closes what is asked for, but not what is written there, or an answer, which is seen only once. */
+    outside() { if (dialog && !dialog.line && dialog.type !== "answer") leave(); },
     /** @param {string} [section] the name of one. Without it the person chooses */
     open(section) {
       dialog?.leaves?.();
