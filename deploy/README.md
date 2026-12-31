@@ -25,7 +25,7 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 **On Vultr.** Create a server with Debian 13 or Ubuntu 24.04, 1 GB of memory and an IPv4 address, and as its startup script paste [`vultr.sh`](vultr.sh) with your key of Claude in its line. In some minutes, log in as root, with SSH and the password that the panel says: it shows the link of the first time. If it shows nothing, it has not finished: log in again in a while.
 
 - The key stays in the script, which your panel of Vultr shows and which anything that runs in the server can read at the metadata address, so use one only for guri.
-- To change a variable or add another, edit `/usr/local/sbin/guri-update` and run it: it also brings the new version. If something failed the first time, `/var/log/cloud-init-output.log` says what, and running it tries again.
+- To change a variable or add another, edit `/usr/local/sbin/guri-update` and run it: it also brings the new version. Before version 1 of guri, a new one may not open the data of the one before, so make a copy first. If something failed the first time, `/var/log/cloud-init-output.log` says what, and running it tries again.
 - `docker restart guri` writes another link, and `docker exec guri copy-data > guri.tar.gz` a copy of the data.
 - The certificate lasts six days and renews itself, so ports 80 and 443 stay open to everybody, also in a firewall group of Vultr. If the page does not open, `docker logs caddy` says why.
 
