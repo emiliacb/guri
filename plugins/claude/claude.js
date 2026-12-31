@@ -49,7 +49,7 @@ export function responseApi({ status, body }) {
   const ok = status >= 200 && status < 300;
   if (ok && content) return { content, stop };
 
-  if (status === 401) throw new Fatal("Claude rejected the key. Open the gateway again with --key to change it, or with another one in ANTHROPIC_API_KEY");
+  if (status === 401) throw new Fatal("Claude rejected the key. Open the gateway again with --key to change it. On a server without a keychain, put another one in ANTHROPIC_API_KEY");
   const passing = error?.details?.error_code !== "enforced_spend_limit_reached" && (ok || status >= 500 || [408, 409, 429].includes(status));
   throw Object.assign(new (passing ? Error : Fatal)(`Claude answered ${status}: ${cut(error?.message ?? "something I do not understand", 300)}`), { crowded: passing && status === 429 });
 }
