@@ -76,20 +76,12 @@ async function say(who, place, state, text) {
   await refresh(who);
 }
 
-/** Fails when the gateway closes, which waits for its turns: the machine can take long to be made, and its next one goes on. */
-async function untilClosing(who, over) {
-  while (!over.aborted) {
-    if ((await refresh(who))?.closing) throw Object.assign(new Error("guri was opening again. Try again"), { passing: true });
-    await Bun.sleep(CLOSING_MS);
-  }
-}
-
+/** The gateway waits for its turns when it closes, and the machine can take long to be made: then this one fails. */
 async function open(who, place) {
   await say(who, place, "starting");
-  const over = new AbortController();
   try {
-    const opened = LINUX.open(who.dir, (text) => void say(who, place, "starting", text), await who.call("agent/programs"));
-    await Promise.race([opened.finally(() => over.abort()), untilClosing(who, over.signal)]);
+    const opened = LINUX.open(who.dir, (text) => void say(who, place, "starting", text), await who.call("agent/programs")).then(() => true);
+    while (!await Promise.race([opened, Bun.sleep(CLOSING_MS)])) if ((await refresh(who))?.closing) throw Object.assign(new Error("guri was opening again. Try again"), { passing: true });
   } catch ({ message, passing }) {
     await say(who, place, "failed", message);
     throw new (passing ? Error : Fatal)(`nothing ran in ${nameHere()}: ${message}`);
