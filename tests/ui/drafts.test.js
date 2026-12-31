@@ -69,7 +69,7 @@ test("in the terminal, which has to be tall enough to read all of it", async () 
   await terminal.press("/settings plugins\r");
   await until(() => terminal.shown().includes("[Use it]"), "the settings", TRIED);
   await terminal.screen.terminal.resize(80, 12);
-  await terminal.press("\r");
+  await terminal.press("\r", "\r"); // Use it, and not Refuse
   await terminal.sees("make the terminal taller");
   await terminal.press("\r");
   await Bun.sleep(500);
@@ -77,7 +77,7 @@ test("in the terminal, which has to be tall enough to read all of it", async () 
   await terminal.press(DOWN, "\r"); // Cancel works
   await terminal.sees("[Use it]");
   await terminal.screen.terminal.resize(80, 30);
-  await terminal.press("\r");
+  await terminal.press("\r", "\r");
   await terminal.sees("Its code runs");
   await terminal.press("\r");
   await until(() => isUsed("2") && !existsSync(draft), "it is used, and does not wait", TRIED);

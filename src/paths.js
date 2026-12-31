@@ -402,7 +402,7 @@ export function createPaths(guri) {
           const path = guri.pathOf(channel, who.person);
           guri.sessions.needOpen(who, guri.pair(path) ? guri.botsIn(path) : []);
         }
-        const id = who.tool ? guri.chats.make({ channel, goal, text, waits, host }, who) : guri.create(channel, who.person, who.person, String(goal ?? ""), host, mine === true);
+        const id = who.tool ? guri.chats.make({ channel, goal, text, waits, host }, who) : guri.create(channel, who.person, who.person, String(goal ?? ""), host, mine === true, who.screen?.outside);
         return !who.tool || move ? moving(id) : `Created ${guri.channelPath(id)}. Its id is ${id}.`;
       },
     },

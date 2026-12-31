@@ -215,6 +215,11 @@ export const needsKey = ({ plugin, when, key }, config) => Boolean(key && (!key.
 /** Whether config.json turns a plugin off, whatever else it has for it. */
 export const isOff = (plugin, config) => ownOf(plugin, config)?.enabled === false;
 
+/** What a plugin has to take away what it keeps of channels, and of people and agents that are gone. */
+export const RESET = /^[^/ ]+\/reset$/;
+/** What a plugin does also while it is off: what it kept has to go, or it would be good again when it is on, for who lost it or for somebody new with the same name. */
+export const isAlways = (path) => RESET.test(path) || path === "person/removed";
+
 /**
  * Every plugin, and what turning it on or off means.
  * @param {import("./guri.js").Guri} guri
@@ -228,13 +233,15 @@ export function pluginsOf(guri) {
   return plugins.names().map((name) => {
     const mine = paths.filter(({ plugin }) => plugin === name);
     const { title, help, needs, loses } = plugins.about(name);
-    const own = mine.filter(({ path }) => !path.endsWith("/ui/open")); // a screen has no "when", because it opens without the gateway
+    const own = mine.filter(({ path }) => !path.endsWith("/ui/open") && !isAlways(path)); // a screen has no "when", because it opens without the gateway
     const whens = own.every(({ when }) => when) ? [...new Set(own.map(({ when }) => when))] : [];
     const isOn = (from) => !isOff(name, from) && (!whens.length || whens.some((when) => ownOf(when, from)));
     const screens = mine.filter(({ path }) => path.endsWith("/ui/open"));
     const models = mine.flatMap(({ path, models = [path.match(/^agent\/([^/]+)\/ask$/)?.[1]] }) => /^(provider|agent)\/[^/]+\/ask$/.test(path) ? models : []);
     const bots = guri.agents().filter(({ model }) => model && models.includes(model)).map((agent) => `@${agent.name}`);
-    const replaced = mine.filter(({ path }) => Object.hasOwn(guri.core, path)).map(({ path }) => path);
+    const hosts = guri.hosts.all().filter((host) => mine.some(({ path }) => path === `host/${host.name}/run`));
+    const isUnused = hosts.length > 0 && hosts.every(({ people }) => people?.length === 0);
+    const replaced = mine.filter(({ path }) => Object.hasOwn(guri.core, path) && !isAlways(path)).map(({ path }) => path);
     return {
       name, title, help, whens, on: isOn(config),
       // The gateway has nothing of a screen that is only a program of its own.
@@ -245,7 +252,7 @@ export function pluginsOf(guri) {
         ...screens.map(({ path, browser }) => `${browser ? "The page in the browser and guri" : "guri"} ${path.split("/")[0]} will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.${name}" in config.json.`),
         ...(bots.length ? [`${bots.join(", ")} will not answer.`] : []),
         ...(mine.some(({ path }) => /^bridge\/[^/]+\/open$/.test(path)) ? ["What people write from there will not arrive."] : []),
-        ...(loses ? [loses] : replaced.length ? [`Without it guri does ${replaced.join(", ")} its own way.`] : []),
+        ...(isUnused ? [] : loses ? [loses] : replaced.length ? [`Without it guri does ${replaced.join(", ")} its own way.`] : []),
       ],
     };
   });

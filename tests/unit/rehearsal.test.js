@@ -38,11 +38,11 @@ test("what is wrong is known when it is written, with the file and the line, and
     ["paged", { "paged.js": `${RUNS} export const open = 1;`, "page.html": '<link rel="stylesheet" href="/plugins/paged/gone.css">', "plugin.json": JSON.stringify({ "paged/ui/open": { function: "open", browser: "page.html", help: "x" } }) }, "/plugins/paged/gone.css, which is not there"],
   ]) {
     expect(await write(name, files), name).toContain(says);
-    expect(await optionOf(name), name).toMatchObject({ type: "text", help: expect.stringContaining("It cannot be used") });
+    expect(await optionOf(name), name).toMatchObject({ label: "Refuse", help: expect.stringContaining("It cannot be used") });
     expect(await failed(name), name).toContain(says);
   }
   expect(await write("torn", { "torn.js": `${RUNS} ${good}` })).toContain("Saved. When it is ready");
-  expect(await optionOf("torn")).toMatchObject({ type: "action", label: "Use it" });
+  expect(await optionOf("torn")).toMatchObject({ label: "Use it" });
   expect(existsSync(ran)).toBe(false);
   expect(await use("torn")).toBe("torn is on.");
   expect(existsSync(ran)).toBe(true);

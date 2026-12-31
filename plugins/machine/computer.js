@@ -5,7 +5,7 @@
  *
  * When the connection is cut the jobs go on, and what they said is sent again until the gateway has it.
  */
-import { mkdirSync, renameSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Fatal, loadHere, programsOf, readJson, underOf, writeWhole } from "guri";
 import { askTools } from "./helper.js";
@@ -17,10 +17,15 @@ const REQUEST_MS = 60_000;
 const MAX_CHARS = 2_000_000; // of what goes in one request, because the gateway takes 16 MB and a character can be 6 bytes
 const MAX_WAIT_MS = 60_000;
 const HERE = ["localhost", "127.0.0.1", "[::1]"];
+const LEAVE_MS = 5_000;
 const ENDING_MS = 10_000; // for the jobs to end
 
-/** join/ui/open. @returns {Promise<() => void>} what closes it */
-export async function openComputer({ url, unix, plugins, openTerminal, print = console.log }) {
+/**
+ * join/ui/open
+ * @param {object} how with `call`, which asks the gateway in the name of the person, it gets its code by itself, and with `isNew` it always does: the token that is here can be of somebody else. `ended` is told when the gateway disconnects it
+ * @returns {Promise<(how?: { off?: boolean }) => Promise<void>>} what closes it. With `off` it leaves the gateway too
+ */
+export async function openComputer({ url, unix, plugins, openTerminal, print = console.log, call, isNew, ended = () => {} }) {
   const { protocol, hostname: name } = new URL(url);
   if (!unix && protocol !== "https:" && !HERE.includes(name)) throw new Error("the gateway needs an address with https, because what the agents do goes through it");
   const missing = lacks();
@@ -28,7 +33,7 @@ export async function openComputer({ url, unix, plugins, openTerminal, print = c
   if (process.platform === "darwin") await askTools(print); // now that the person is in front of it
   const under = underOf({ plugins });
   const dir = join(dirname(plugins.own), "computer", new Bun.CryptoHasher("sha256").update(url).digest("hex").slice(0, 12)); // one for each gateway, because their channels have the same numbers
-  const saved = join(dir, "token.json");
+  const saved = join(dir, call ? "window.json" : "token.json");
   const closed = new AbortController();
   const open = crypto.randomUUID();
   /** @type {Map<string, { stop: AbortController, n: number, muted?: boolean }>} */
@@ -44,16 +49,21 @@ export async function openComputer({ url, unix, plugins, openTerminal, print = c
     throw Object.assign(new Error(error ?? `the gateway answered ${response.status}`), { status: response.status });
   }
 
-  async function enter() {
+  async function askCode() {
     const terminal = openTerminal();
     const code = await terminal.ask("The code, from the computers of your settings in guri: ");
     terminal.close();
+    return code;
+  }
+
+  async function enter() {
+    const code = call ? (await call("POST /computers/codes")).code : await askCode();
     const { token } = await (await ask("/computers", { code, name: nameHere() })).json();
     mkdirSync(dir, { recursive: true });
     writeWhole(saved, JSON.stringify({ token }), 0o600);
     return token;
   }
-  const token = readJson(saved).token ?? await enter();
+  const token = (!isNew && readJson(saved).token) || await enter();
 
   const whoOf = ({ bot, channel, person, removed } = {}, signal) => ({ dir, bot, channel, person, removed, signal, call: async (path) => path === "agent/programs" ? programsOf({ plugins }) : void send() });
   const machines = () => list(undefined, whoOf());
@@ -130,16 +140,21 @@ export async function openComputer({ url, unix, plugins, openTerminal, print = c
     } finally { clearTimeout(timer); }
   }
 
+  async function endJobs(why) {
+    for (const { stop } of jobs.values()) stop.abort(why);
+    await Promise.race([Promise.allSettled(working), Bun.sleep(ENDING_MS)]);
+  }
+
   async function stay() {
     for (let tries = 0; !closed.signal.aborted; tries++) {
       const began = Date.now();
       const error = await listen().then(() => new Error("the gateway closed the connection"), (failed) => failed);
       if (closed.signal.aborted) return;
       if (error.status === 401) {
-        renameSync(saved, `${saved}.old`);
-        for (const { stop } of jobs.values()) stop.abort(error);
-        await Promise.race([Promise.allSettled(working), Bun.sleep(ENDING_MS)]);
-        return print(`This computer was disconnected in the settings of guri. Nothing of the agents runs here now, and their files stay in ${dir}. To add it again, run this with a new code.`);
+        rmSync(saved, { force: true });
+        await endJobs(error);
+        print(`This computer was disconnected in the settings of guri. Nothing of the agents runs here now, and their files stay in ${dir}. To add it again, ${call ? "turn it on again" : "run this with a new code"}.`);
+        return ended();
       }
       if (Date.now() - began > MAX_WAIT_MS) tries = 0;
       const wait = Math.min(1_000 * 2 ** tries, MAX_WAIT_MS);
@@ -150,8 +165,13 @@ export async function openComputer({ url, unix, plugins, openTerminal, print = c
 
   const beat = setInterval(send, BEAT_MS);
   void stay().finally(() => clearInterval(beat));
-  return () => {
+  return async ({ off } = {}) => {
     clearInterval(beat);
     closed.abort();
+    if (off) {
+      rmSync(saved, { force: true });
+      await fetch(`${url}/computers`, { unix, method: "DELETE", redirect: "error", headers: { "content-type": "application/json" }, body: JSON.stringify({ token }), signal: AbortSignal.timeout(LEAVE_MS) }).catch(() => {}); // a gateway that does not answer keeps it as away
+    }
+    await endJobs(new Error("this computer was closed"));
   };
 }
