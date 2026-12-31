@@ -73,6 +73,7 @@ function updateMessage(node, message, { again: follows, asks, opened, picked, ta
 /** What is left of a message that cannot be drawn: who wrote it, and its text as it was written. */
 function drawPlain(node, message) {
   node.message = message;
+  node.drawn = {}; // the next time all of it is drawn again, or it would stay plain
   const who = node.querySelector(".who");
   if (!who.textContent) who.textContent = message.called;
   node.querySelector(".text").innerText = message.content.text; // with its line breaks
