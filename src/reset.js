@@ -7,9 +7,9 @@ import { join } from "node:path";
 import { RESET, writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { BOT } from "./guri.js";
+import { reopen } from "./restart.js";
 
 const FOLDERS = ["images", "workspace"];
-export const ANSWER_MS = 500; // for the answer to leave before the gateway closes
 
 /** The folder of the next copy. None is written over. */
 function copyOf(dir) {
@@ -123,7 +123,7 @@ async function reset(guri, name, person) {
     }
     if (failed.length) console.error(`start from zero: ${failed.join(". ")}`);
     return { text: `Started from zero. The copy is in ${copy}.${machinesOf(guri)}${failed.length ? ` A plugin kept what it had: ${failed.join(". ")}` : ""}` };
-  } finally { setTimeout(guri.restart, ANSWER_MS); } // also after a failure: the gateway has stopped
+  } finally { reopen(guri); } // also after a failure: the gateway has stopped
 }
 
 /** @param {import("./guri.js").Guri} guri */

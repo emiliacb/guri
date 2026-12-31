@@ -5,7 +5,7 @@
  * of the system, by the address of its workspace and by the screen.
  */
 import { join } from "node:path";
-import { UNSAFE, connect, isSafe, nameFor, ownName, tellApart, whereOf } from "./client.js";
+import { UNSAFE, connect, isOffline, isSafe, nameFor, ownName, tellApart, whereOf } from "./client.js";
 import { readJson, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { invitationOf } from "./secrets.js";
@@ -29,7 +29,7 @@ function originOf(text) {
  */
 async function reach(address) {
   const { url, unix } = whereOf(address);
-  const fail = (message) => { throw Object.assign(new Fatal(message), { away: true }); };
+  const fail = (message) => { throw Object.assign(new Fatal(message), { away: true, offline: isOffline(address) }); };
   const silent = unix ? "the gateway is not running. Open it in another terminal: guri gateway" : `${address} does not answer`;
   const response = await fetch(`${url}/health`, { unix, signal: AbortSignal.timeout(HEALTH_MS) }).catch(() => fail(silent));
   if (response.status >= 500) fail(silent); // a proxy whose gateway is not there
