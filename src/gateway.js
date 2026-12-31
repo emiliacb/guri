@@ -5,7 +5,7 @@
 import { Database } from "bun:sqlite";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 import { STEADY_MS, waitOf } from "./bridges.js";
@@ -15,6 +15,7 @@ import { saveDownload } from "./downloads.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { goOut } from "./out.js";
 import { Plugins, SHARED } from "./plugins.js";
+import { read, run } from "./rehearsal.js";
 import { readMachines } from "./rows.js";
 import { SOCKET, serve } from "./server.js";
 import { MIN_PASSWORD } from "./sessions.js";
@@ -264,8 +265,11 @@ export async function openGateway(guri, changeKey) {
  * Checks that this code works, with a copy of the data and without asking anything to a provider. It throws if it does not.
  * @param {string} dir
  * @param {Buffer} [key] the one of its messages, if they are encrypted
+ * @param {string} [plugin] the folder of a plugin to use there too, on even if config.json says something else
+ * @param {boolean} [runs] whether its code can run. Without it nothing of it does
+ * @returns {Promise<string | undefined>} what could not be checked of the plugin
  */
-export async function tryOut(dir, key) {
+export async function tryOut(dir, key, plugin, runs) {
   const copy = mkdtempSync(join(tmpdir(), "guri-check-"));
   try {
     if (existsSync(join(dir, "plugins"))) cpSync(join(dir, "plugins"), join(copy, "plugins"), { recursive: true });
@@ -275,15 +279,24 @@ export async function tryOut(dir, key) {
       real.query("VACUUM INTO ?").run(join(copy, "chat.db"));
       real.close();
     }
+    const name = plugin && basename(plugin);
+    if (name) {
+      const config = readJson(join(copy, "config.json"));
+      writeWhole(join(copy, "config.json"), JSON.stringify({ ...config, plugins: { ...config.plugins, [name]: { ...ownOf(name, config), enabled: true } } }));
+      rmSync(join(copy, "plugins", name), { recursive: true, force: true });
+      cpSync(plugin, join(copy, "plugins", name), { recursive: true });
+    }
     const guri = new Guri(copy, key);
+    if (name) await read(guri, name);
+    if (name && !runs) return;
     const person = `check-${Date.now()}`;
     for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
       const file = join(guri.plugins.folderOf(plugin), `${plugin}.js`);
       if (run && !(await guri.programs.check(plugin, file)).includes(run)) throw new Error(`the plugin ${plugin} does not export ${run}`);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
-    guri.config = { ...guri.config, server: { ...guri.config.server, web: false, listen: undefined } }; // only its file: the port is of the gateway that is running
-    delete process.env.GURI_LISTEN;
+    guri.config = { ...guri.config, server: name ? { listen: `127.0.0.1:${freePort()}` } : { ...guri.config.server, web: false, listen: undefined } }; // never the port of the gateway that is running
+    for (const name of ["GURI_LISTEN", "GURI_URL"]) delete process.env[name];
     const close = serve(guri);
     try {
       const gateway = connect({ unix: join(copy, SOCKET) });
@@ -294,8 +307,17 @@ export async function tryOut(dir, key) {
       gateway.close();
       const { failed, text } = await guri.run("person", "help", [], { rows: [], channel: null }, BOT);
       if (failed) throw new Error(text);
+      return name && await run(guri, name, person);
     } finally { close(); }
   } finally { rmSync(copy, { recursive: true, force: true }); }
+}
+
+/** One of this computer that nobody uses. */
+function freePort() {
+  const taken = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() });
+  const { port } = taken;
+  void taken.stop(true);
+  return port;
 }
 
 /**

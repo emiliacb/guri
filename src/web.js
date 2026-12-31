@@ -51,7 +51,7 @@ export function listen(where, answer, proxies = () => []) {
 }
 
 /** The files that a page can ask for, by their path in the address: what the screens share, and the code and the icons of the plugins. */
-function filesOf(plugins, { plugin, browser }) {
+export function filesOf(plugins, { plugin, browser }) {
   const files = new Map(SHARED.map((name) => [`/${name}`, join(plugins.root, "src", name)]));
   for (const name of plugins.names()) {
     const folder = plugins.folderOf(name);

@@ -28,6 +28,8 @@ const HEARING = ["message/before", "message/offer"]; // all that one can ask for
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
+/** What opens guri again in another process. */
+export const SELF = [process.execPath, ...(typeof FILES === "undefined" ? [join(import.meta.dir, "main.js")] : [])];
 let sockets = 0;
 /** The name of the plugin is not in it, because the path of a socket fits in 104 characters. */
 const newSocket = () => `plugins-${sockets++}.sock`;
@@ -112,7 +114,7 @@ export function createPrograms(guri) {
   function start(name) {
     const { promise, resolve, reject } = Promise.withResolvers();
     const secrets = guri.secrets(({ plugin }) => programOf(plugin) !== name);
-    const program = Bun.spawn([process.execPath, ...(guri.plugins.packed ? [] : [join(import.meta.dir, "main.js")]), "run-plugins", newSocket(), "--dir", guri.dir], {
+    const program = Bun.spawn([...SELF, "run-plugins", newSocket(), "--dir", guri.dir], {
       stdio: ["ignore", "inherit", "inherit"],
       env: Object.fromEntries(Object.entries(process.env).filter(([variable]) => !secrets.includes(variable))),
       ipc: resolve,
