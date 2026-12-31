@@ -165,6 +165,8 @@ test("an agent in another machine writes a draft with the paths, only for the ow
   await use("clock");
   expect(await emilia.ask("GET /clock")).toEqual({ says: "noon" });
 
+  expect(await does(files, { name: "clock", files: { "clock.js": { old: "noon", new: "dawn" } } })).toContain("When it is ready"); // without a draft it starts from the one that is used
+  expect(await does("GET /drafts/:name/files", { name: "clock" })).toContain("plugin.json");
   expect(await does(files, { name: "clock", copy: true, files: { "clock.js": { old: "noon", new: "night" } } })).toContain("Saved");
   expect(await does("GET /drafts/:name/files", { name: "clock", path: "clock.js" })).toContain("night");
   expect(await emilia.ask("GET /clock")).toEqual({ says: "noon" });

@@ -84,7 +84,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | GET /guides | bot | Nothing. The guides of guri and of its plugins, each with its name and what it is for |
 | GET /guides/:name | bot | from, a character, for one that is long: the end of each part says from where to ask for the next one. The text of a guide |
 | GET /drafts/:name/files | bot | path, and from, a character, for one that is long. The names of the files of a draft, or of the plugin with that name if there is no draft, or the text of one. Only when the owner asks |
-| PATCH /drafts/:name/files | bot | files, by their path, each one with its text or `{ old, new }`, and copy, to start from the plugin that is used. Only when the owner asks. It never runs what it writes |
+| PATCH /drafts/:name/files | bot | files, by their path, each one with its text or `{ old, new }`, and copy, to start again from the plugin that is used, as it does without a draft. Only when the owner asks. It never runs what it writes |
 | DELETE /plugins/:name | owner | Stops using a plugin of the folder of the data, which goes to the folder used |
 | POST /plugins/:name/back | owner | version, as in PUT /drafts/:name. Goes back to the plugin of the folder used: the one from before, or one that was taken away. The one of now takes its place there |
 | POST /links | member | bridge, channel. Returns the `code` to send from that service, which is not said again |
