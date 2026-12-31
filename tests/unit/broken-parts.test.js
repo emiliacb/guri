@@ -33,6 +33,25 @@ test("a draft that replaces one of those cannot be used, and says why", () => {
   expect(draftsOf(guri).find(({ name }) => name === "robber").problem).toBe("it replaces GET /messages, which no plugin can");
 });
 
+test("what is wrong in the options of a plugin takes away only those, and never the way to take it away", async () => {
+  addPlugin(dir, "odd", 'export const options = () => ({ options: [{ name: "ink", title: "Ink", type: "color", choices: [null], change: { path: "GET /odd", field: "ink" } }] });', {
+    about: { options: [null] }, "GET /odd": { function: "options", by: "member", help: "odd", settings: "plugin", key: { name: "odd-key", url: "https://example.com" } },
+  });
+  guri.readPaths();
+  const { sections } = await emilia.ask("GET /settings");
+  expect(sections.map(({ name }) => name)).toEqual(expect.arrayContaining(["profile", "team", "plugins", "plugins/odd"]));
+  const shown = sections.find(({ name }) => name === "plugins/odd").groups.flatMap(({ options }) => options);
+  expect(shown.map(({ name }) => name)).toEqual(["own.odd.wrong", "odd.wrong", "own.odd"]);
+  expect(shown[1].value).toBe("ink: it needs choices, each one with its title");
+
+  const { about } = guri.plugins;
+  guri.plugins.about = () => { throw new Error("nothing is right"); };
+  const wrong = (await emilia.ask("GET /settings")).sections;
+  guri.plugins.about = about;
+  expect(wrong.map(({ name }) => name)).toEqual(expect.arrayContaining(["profile", "team", "plugins"]));
+  expect(wrong.find(({ name }) => name === "plugins").groups[0].options[0].value).toBe("nothing is right");
+});
+
 test("a part of a screen that throws leaves the others, and is told once", async () => {
   const app = createApp({ unix: join(dir, SOCKET) }, { state: {}, quit() {} });
   const breaks = (message, more) => () => { throw Object.assign(new TypeError(message), more); };
@@ -48,5 +67,5 @@ test("a part of a screen that throws leaves the others, and is told once", async
   expect(changes).toBe(0);
   for (let i = 0; i < 3; i++) expect(app.part("the header", breaks("bad"))).toBeUndefined();
   expect([app.state.notice, changes]).toEqual(["Something broke in the header: bad", 1]);
-  app.quit();
+  await app.quit();
 });

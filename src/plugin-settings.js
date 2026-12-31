@@ -11,7 +11,7 @@ const find = (list, name, what) => {
   return found;
 };
 
-const titleOf = (key) => key.title.split(",")[0];
+const titleOf = ({ title, name }) => String(title ?? name).split(",")[0];
 
 /** The titles of the keys that a plugin asks for and are not there. */
 export async function missingKeys(guri, name) {
