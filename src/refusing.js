@@ -2,8 +2,6 @@
  * The no of the owner to a plugin that an agent made. Its proposal is a line in the conversation where it was asked for, with the name of the
  * plugin in `draft`, so the message says who made it and where: that agent has the no in what it reads there, until it makes the plugin again.
  */
-import { rmSync } from "node:fs";
-
 const proposals = (guri) => guri.find("m.content ->> '$.draft' IS NOT NULL").filter(({ content }) => content.draft); // an encrypted one says its name only once it is open
 const saidOf = (guri, name) => proposals(guri).filter(({ content }) => content.draft === name);
 
@@ -24,11 +22,7 @@ export function propose(guri, { name, title }, { channel, bot }) {
 /** With the yes there is nothing left to answer, and what was refused before does not count anymore. */
 export const accepted = (guri, name) => mark(guri, saidOf(guri, name), { draft: null, refused: null });
 
-export function refuse(guri, name, folder) {
-  rmSync(folder, { recursive: true, force: true }); // without the folder there can still be a line that waits
-  mark(guri, saidOf(guri, name).filter(({ content }) => !content.refused), { refused: true });
-  guri.onSettings();
-}
+export const refused = (guri, name) => mark(guri, saidOf(guri, name).filter(({ content }) => !content.refused), { refused: true });
 
 /** The names of the ones whose last proposal was refused, in a channel, where it was asked from or in another chat that was opened from there. */
 export function refusedNear(guri, channel) {

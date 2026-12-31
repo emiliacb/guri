@@ -13,13 +13,14 @@ import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
 import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, colorsOf, setAgent, setColors, setDefaults, setKeys, setName, setOwn, setPlugin, setUrl, sidebarsOf, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
-import { foldersOf, takeAway, useFolder } from "./drafts.js";
+import { foldersOf, refuseDraft, takeAway, useFolder } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
 import { nameOf } from "./named.js";
 import { overview } from "./overview.js";
 import { PARTS, PRESETS, isPalette } from "./palette.js";
 import { declaredGroups, missingKeys, pluginSettingsPaths } from "./plugin-settings.js";
+import { accepted } from "./refusing.js";
 import { resetOption } from "./reset.js";
 import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
@@ -27,6 +28,7 @@ import { allows } from "./roles.js";
 import { placeTitle, seenBy } from "./rows.js";
 import { action, change, choice, color, colorChoices, colorHelp, ending, list, option, ownNote, palette, secret, text, withNow, write } from "./setting.js";
 import { memberSections, team } from "./team.js";
+import { REFUSES } from "./thread.js";
 import { shownName, userName } from "./who.js";
 
 const PLUGIN_MS = 3_000; // what a plugin can take to say its options
@@ -247,10 +249,12 @@ function sidebars(guri, { person }) {
 }
 
 async function plugins(guri, who, _isWanted, views) {
-  const from = (parent, is, label, path) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem }) => problem
-    ? text(`${is}.${name}`, title, `It cannot be used: ${problem}`, { value: folder })
-    : action(`${is}.${name}`, title, help, { label, confirm: asks, folder: `It is in ${folder}.`, change: change(path, { name, version }) }));
-  const drafts = from(guri.plugins.drafts, "draft", "Use it", "PUT /drafts/:name");
+  const from = (parent, is, label, path, refuse) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem }) => {
+    const [remove, wrong, where] = [refuse?.(name), `It cannot be used: ${problem}`, `It is in ${folder}.`];
+    if (!problem) return action(`${is}.${name}`, title, help, { label, confirm: asks, folder: where, change: change(path, { name, version }), remove });
+    return remove ? action(`${is}.${name}`, title, wrong, { ...remove, folder: where, danger: true }) : text(`${is}.${name}`, title, wrong, { value: folder });
+  });
+  const drafts = from(guri.plugins.drafts, "draft", "Use it", "PUT /drafts/:name", (name) => ({ label: "Refuse", confirm: REFUSES, change: change("DELETE /drafts/:name", { name }) }));
   const used = from(guri.plugins.used, "used", "Go back to it", "POST /plugins/:name/back");
   const had = await Promise.all(pluginsOf(guri).map(async (plugin) => {
     const { name, title, on, running, loses, help } = plugin;
@@ -437,7 +441,15 @@ export const settingsPaths = (guri, ways) => ({
   },
   "PUT /drafts/:name": {
     by: "owner", params: ["name", "version"], help: "say yes to a plugin that waits in the folder drafts, with the version that GET /settings gave, so its code runs. It never does without this",
-    run: ({ name, version }) => useFolder(guri, guri.plugins.drafts, name, version),
+    async run({ name, version }) {
+      const text = await useFolder(guri, guri.plugins.drafts, name, version);
+      accepted(guri, name);
+      return text;
+    },
+  },
+  "DELETE /drafts/:name": {
+    by: "owner", params: ["name"], help: "say no to a plugin that waits in the folder drafts. Its files are deleted, and the agent that made it is told not to propose it again",
+    run: ({ name }) => refuseDraft(guri, name),
   },
   "POST /plugins/:name/back": {
     by: "owner", params: ["name", "version"], help: "go back to the plugin of the folder used, which is the one from before or one that was taken away, with the version that GET /settings gave. The one of now takes its place there",

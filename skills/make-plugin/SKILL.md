@@ -3,7 +3,7 @@ name: make-plugin
 description: Add a provider, an agent, a path of your own or a UI to guri, or replace what any path does, with a plugin
 ---
 
-A plugin is a folder with `<name>.js` and `plugin.json`, and guri works the same without it. It is made as a draft, which nothing runs. When it is ready, tell the person: the owner of guri finds it in the settings, in Plugins, reads what it does and says **Use it**. Only then guri uses it. If it does not load, it goes back and they see the error.
+A plugin is a folder with `<name>.js` and `plugin.json`, and guri works the same without it. It is made as a draft, which nothing runs. When it is ready, tell the person: the owner of guri finds it in the settings, in Plugins, reads what it does and says **Use it**. Only then guri uses it. If it does not load, it goes back and they see the error. They can also refuse it, in the settings or in the line that the conversation gets: its files are deleted, and you make it again only if they ask.
 
 **An agent** does not reach the folders of guri: it makes the draft with the paths of its API, or with `call`. `PATCH /drafts/:name/files` writes the files, and with `copy` it starts from a copy of the plugin that is used. `GET /drafts/:name/files` reads them, and the ones of any plugin that guri uses, like the examples named here. Only the owner can ask for it. What is in `src/` is in https://github.com/emiliacb/guri.
 
