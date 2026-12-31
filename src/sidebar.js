@@ -504,7 +504,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
 
   /**
    * What a key does in a sidebar: Up and Down choose, Right goes into a row and Left goes back, Enter opens the conversation and gives the keys to
-   * the text, and Space opens it and stays where it is. False if it is for the text, and then the sidebar gives up the keys.
+   * the text, Space opens it and stays where it is, and / looks for a channel by its name. False if it is for the text, and then the sidebar gives up the keys.
    */
   function press(key) {
     if (side.choosing) return pressChoice(key);
@@ -542,6 +542,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       else if (where === "column" && !row.depth) enter("left");
       else side.id = row.depth ? row.parent : headIn(shown, row) ?? row.id;
     } else if (action) act(row.view, action, true);
+    else if (key === "/") seek("#");
     else return leave();
     return true;
   }
