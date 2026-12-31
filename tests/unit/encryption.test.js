@@ -77,6 +77,12 @@ test("what guri did before, it does with the messages encrypted", async () => {
   await emilia.ask(`PATCH /messages/${found.id}`, { text: "@guri and the octant" });
   expect((await emilia.ask(`GET /messages/${found.id}/log`)).map(({ was }) => was)).toEqual([{ text: "@guri and the sextant" }]);
 
+  const channel = guri.channelId("terminal");
+  guri.dispatch({ channel, author: "guri", content: { text: "made the plugin Quadrant", draft: "quadrant", system: true, quiet: true, sent: true } });
+  await emilia.ask("DELETE /drafts/quadrant");
+  expect(guri.about("guri", channel, "emilia")).toContain("quadrant");
+  expect(outside()).not.toContain("quadrant");
+
   const { id } = guri.send("@guri forget the astrolabe", { channel: "terminal", author: "emilia" });
   expect(guri.take(id, "emilia")).toBe("@guri forget the astrolabe");
   expect(guri.find("m.id = ?", id)[0].content).toEqual({ deleted: true, host: "near" });

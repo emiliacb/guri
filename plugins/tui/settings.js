@@ -132,7 +132,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
   /** Runs it after a yes, if there is something to ask. What takes something away starts in the no. */
   function sure({ title, confirm, folder, label, danger, more = [] }, run) {
     if (!confirm) return run();
-    ask({ type: "choose", title, text: confirm, folder, at: danger ? 1 : 0, choices: [{ title: label, danger, run: () => { if (dialog.isWhole) run(); } }, ...more, { title: "Cancel", run: () => { dialog = undefined; } }] });
+    ask({ type: "choose", title, text: confirm, folder, at: danger ? 1 : 0, choices: [{ title: label, danger, run: () => { if (dialog.isWhole) run(); } }, { title: "Cancel", run: () => { dialog = undefined; } }, ...more] });
   }
 
   /** Asks for the fields, one after the other, and gives what was written by its name, with what to ask again if it is wrong. */
