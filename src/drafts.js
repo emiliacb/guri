@@ -23,7 +23,7 @@ const OPENS = /^(bridge|service)\/|^agent\/[^/]+\/ask$/; // what only starts whe
 
 /** @returns {string[]} */
 function filesOf(folder) {
-  if (lstatSync(folder).isSymbolicLink()) throw new Error("it has a link to another place, whose files could change after your yes");
+  if (lstatSync(folder).isSymbolicLink()) throw new Fatal("it has a link to another place, whose files could change after your yes");
   return lstatSync(folder).isDirectory() ? readdirSync(folder).sort().flatMap((name) => filesOf(join(folder, name))) : [folder];
 }
 
@@ -62,7 +62,7 @@ function tried(guri, folder, runs, version) {
       const copy = join(temporary, basename(folder));
       cpSync(folder, copy, { recursive: true });
       const now = versionOf(copy);
-      if (version && now !== version) throw new Error(CHANGED);
+      if (version && now !== version) throw new Fatal(CHANGED);
       const [stdout, stderr] = ["out", "error"].map((name) => Bun.file(join(temporary, `${name}.txt`)));
       const code = await Bun.spawn([...SELF, "check", copy, ...(runs ? ["--run"] : []), "--dir", guri.dir], {
         stdin: "ignore", stdout, stderr, timeout: TRY_MS, killSignal: "SIGKILL",
@@ -76,7 +76,7 @@ function tried(guri, folder, runs, version) {
       const [, trace] = (await stderr.text()).split(/^guri: /m); // nothing if something ended it
       const why = trace?.trim() ?? `the check did not end in ${TRY_MS / 1000} s. If this computer is busy, try again`;
       failed.set(folder, { version: now, why, never: Boolean(trace) && !runs });
-      throw new Error(runs ? why.split("\n")[0] : why);
+      throw new Fatal(runs ? why.split("\n")[0] : why);
     } finally { await rm(temporary, { recursive: true, force: true, maxRetries: 5 }); }
   };
   last = Promise.resolve(last).then(go, go);
@@ -94,16 +94,16 @@ export function foldersOf(guri, parent) {
     const folder = join(parent, name);
     try {
       const version = versionOf(folder);
-      if (!existsSync(join(folder, `${name}.js`))) throw new Error(`it has no ${name}.js`);
+      if (!existsSync(join(folder, `${name}.js`))) throw new Fatal(`it has no ${name}.js`);
       const { about, ...paths } = JSON.parse(readFileSync(join(folder, "plugin.json"), "utf8"));
       const does = Object.keys(paths);
-      if (!does.length) throw new Error("its plugin.json has no paths");
+      if (!does.length) throw new Fatal("its plugin.json has no paths");
       const fixed = does.filter((path) => isFixed(guri, path) || (path.startsWith("POST /") && Object.hasOwn(guri.core, path.slice(6))));
-      if (fixed.length) throw new Error(`it replaces ${fixed.join(", ")}, which no plugin can`);
+      if (fixed.length) throw new Fatal(`it replaces ${fixed.join(", ")}, which no plugin can`);
       const others = does.filter((path) => (guri.paths.get(path)?.plugin ?? name) !== name || Object.hasOwn(guri.core, path));
       const takes = does.map((path) => paths[path]?.channel).find(Boolean);
       const why = whyOf(folder, version);
-      if (why?.never) throw new Error(why.why.split("\n")[0]);
+      if (why?.never) throw new Fatal(why.why.split("\n")[0]);
       const looks = looksOf(does.map((path) => ({ path, browser: paths[path]?.browser })));
       const can = canOf(guri, about?.uses ?? [], does);
       const changes = [
@@ -171,10 +171,10 @@ export async function useFolder(guri, parent, name, version, who) {
   await moving(guri, name, moves, async () => {
     unseen = await tried(guri, folder, true, version);
     guri.people.needOwner(who); // meanwhile
-    if (versionOf(folder) !== version) throw new Error(CHANGED);
+    if (versionOf(folder) !== version) throw new Fatal(CHANGED);
   }, () => {
     const [, wrong] = Object.entries(plugins.without).find(([one]) => one === name || !before.includes(one)) ?? []; // guri would open without it, or without another one
-    if (wrong) throw new Error(wrong);
+    if (wrong) throw new Fatal(wrong);
   });
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
   if (!on) return [`${title} is there, but off. Turn it on here.`, unseen].filter(Boolean).join(" ");

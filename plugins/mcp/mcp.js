@@ -110,6 +110,6 @@ export async function run({ server: name, tool, input = {} }, asker) {
     return textOf(result);
   });
   const text = data(`What ${tool} of ${name} answered`, cut(answer, MAX_CHARS));
-  if (failed) throw new Error(`it failed. ${text}`);
+  if (failed) throw new Fatal(`it failed. ${text}`);
   return { text };
 }

@@ -35,6 +35,7 @@ import { seenBy } from "./rows.js";
 import { needPictured, pictureFor, picturesPaths } from "./pictures.js";
 import { allows } from "./roles.js";
 import { withoutSpaces } from "./secrets.js";
+import { errorsPaths } from "./errors.js";
 import { settingsPaths } from "./settings.js";
 import { stickersPaths } from "./stickers.js";
 import { peoplePaths } from "./people.js";
@@ -51,14 +52,14 @@ const COMPACT = `Summarize this conversation, in the language it is in. The summ
  */
 export function createPaths(guri) {
   /** An answer can only move the screen that asked, or the ones of the person, which move if they show the channel of the turn. */
-  const checkScreen = ({ screen, person, channel }) => { if (!screen && !guri.screens(person, channel).length) throw new Error("they are not looking at this channel"); };
+  const checkScreen = ({ screen, person, channel }) => { if (!screen && !guri.screens(person, channel).length) throw new Fatal("they are not looking at this channel"); };
   const moving = (id) => ({ text: `Moving to ${guri.channelPath(id)}.`, join: id });
   /** A request has no turn: what changes what a bot remembers has to wait for its place among the messages. In a channel a bot only gets the ones that name it, so there is nothing to change. */
   const privateTurnOf = (who, name) => {
     const { work } = who;
-    if (!work) throw new Error("write it in the channel, as a /command");
+    if (!work) throw new Fatal("write it in the channel, as a /command");
     needPerson(who);
-    if (!guri.pair(guri.channelPath(work.channel))) throw new Error(`/${name} only works in a private conversation. Write ${userName(who.bot)} alone to go to yours`);
+    if (!guri.pair(guri.channelPath(work.channel))) throw new Fatal(`/${name} only works in a private conversation. Write ${userName(who.bot)} alone to go to yours`);
     return work;
   };
 
@@ -125,8 +126,8 @@ export function createPaths(guri) {
     if (profile !== undefined && !agent.model && agent.name !== person) throw new Fatal(`only ${agent.name} can change their profile`, 403);
     const isAsked = agent.name === person && !agent.model; // who asks a bot can be another bot
     if (color && !(tool ? agent.name === bot || isAsked : agent.name === person)) throw new Fatal("each one chooses the color of their own name", 403);
-    if (color && !hex) throw new Error(`I do not know the color "${color}". Write it in English or as #rrggbb`);
-    if (model && !agent.model) throw new Error(`${agent.name} is a person`);
+    if (color && !hex) throw new Fatal(`I do not know the color "${color}". Write it in English or as #rrggbb`);
+    if (model && !agent.model) throw new Fatal(`${agent.name} is a person`);
     if (model && tool && agent.name !== bot) throw new Fatal("a bot only changes its own model", 403);
     if ((profile !== undefined && agent.model) || model || (!tool && (status !== undefined || before !== undefined))) needAdmin(who, "change an agent");
 
@@ -211,6 +212,7 @@ export function createPaths(guri) {
       },
     },
     ...peoplePaths(guri),
+    ...errorsPaths(guri),
     "GET /events": {
       by: "guest", params: ["after?"], help: "what changes for you, as a stream of server-sent events. After a cut, after or Last-Event-ID is the id of the last message that you got, or that, a colon and its at, and then other in hello says if the data is not the one that you knew",
       run: (input, who) => guri.events(who, input),
@@ -228,7 +230,7 @@ export function createPaths(guri) {
       tool: { get help() { return `Uses the app by its paths, with input as JSON. It is you who acts, not the person. ${[...guri.paths.values()].filter(({ path, by, as, call }) => allows("owner", by, true) && path !== "path/call" && !(as && !call)).map(({ path, call, help = "", params = [] }) => `"${path}" ${call ?? `{${params.join(", ")}}: ${help}.`}`).join(" ")}`; } },
       run({ path, input = "{}" }, who) {
         const found = reached(who).find((one) => one.path === path);
-        if (!found) throw new Error(`path can be ${reached(who).map((one) => `"${one.path}"`).join(", ")}`);
+        if (!found) throw new Fatal(`path can be ${reached(who).map((one) => `"${one.path}"`).join(", ")}`);
         const given = typeof input === "string" ? JSON.parse(input) : input;
         need(found, given, true);
         return found.run(given, who);

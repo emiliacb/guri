@@ -462,7 +462,7 @@ export function createChats(guri) {
 function questionsOf(given) {
   const questions = [given].flat().map((one) => typeof one === "string" ? { text: one } : one ?? {})
     .map(({ text, why, many, options = [] }) => ({ text, why, many: Boolean(many), options: options.map((option) => typeof option === "string" ? { title: option } : { title: String(option.title), note: option.note }) }));
-  if (!questions.length || !questions.every(({ text }) => text)) throw new Error("each question needs a text");
+  if (!questions.length || !questions.every(({ text }) => text)) throw new Fatal("each question needs a text");
   return questions;
 }
 
@@ -470,7 +470,7 @@ function questionsOf(given) {
 function timeOf(text) {
   const [, day, hour, zone = "Z"] = String(text).match(/^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d(?::\d\d)?)(Z|[+-]\d\d:\d\d)?$/) ?? [];
   const at = Date.parse(`${day}T${hour}${zone}`);
-  if (!(at > Date.now())) throw new Error(`write a time that has not passed, in UTC, like 2027-01-31T09:00. Now it is ${new Date().toISOString().slice(0, 16)}`);
+  if (!(at > Date.now())) throw new Fatal(`write a time that has not passed, in UTC, like 2027-01-31T09:00. Now it is ${new Date().toISOString().slice(0, 16)}`);
   return at;
 }
 
@@ -491,7 +491,7 @@ function answerOf(questions, answers) {
 export function chatsPaths(guri) {
   /** An end is of the chat where the bot is, and it counts when its answer ends. */
   const ending = (read) => (input, { channel, work }) => {
-    if (!guri.chats.has(channel)) throw new Error("this channel is not a chat with a goal: say it in your answer");
+    if (!guri.chats.has(channel)) throw new Fatal("this channel is not a chat with a goal: say it in your answer");
     const end = read(input, work);
     return { text: end.until ? `Saved: it goes on at ${new Date(end.until).toLocaleString("sv")} in the clock of this computer.` : "Saved.", end };
   };

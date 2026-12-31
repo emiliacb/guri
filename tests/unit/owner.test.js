@@ -24,8 +24,10 @@ const optionsOf = async (who, name) => (await who.ask(`GET /settings?section=@${
 test("another person is the owner at once, also after it opens again, and can give it back", async () => {
   const { guri, emilia, ana, give } = await open();
   await ana.listen();
+  guri.errors.note(new TypeError("what emilia read"));
   expect(await give()).toEqual({ text: "@Ana is the owner now, and you are an admin." });
   expect(rolesOf(guri)).toEqual([["ana", "owner"], ["bea", "member"], ["emilia", "admin"]]);
+  expect(await ana.ask("GET /errors")).toEqual([]);
   await ana.ended; // its screen connects again, to know its role
   expect(await emilia.status("PUT /url", { url: "" })).toBe(403);
   expect(await ana.status("PUT /url", { url: "" })).toBe(200);

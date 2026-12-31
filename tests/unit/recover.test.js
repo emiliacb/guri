@@ -120,7 +120,7 @@ test("/safe has the page that comes with guri, and changes no path for anybody",
   const { code } = await emilia.ask("POST /invites", { name: "ana", role: "guest" });
   const ana = client(guri.url);
   ana.token = (await ana.ask("POST /sessions", { name: "ana", password: PASSWORD, invite: code, device: "a test" })).token;
-  for (const [who, expected] of [[ana, [403, 400, 403, 200]], [client(guri.url), [401, 401, 401, 401]]]) {
+  for (const [who, expected] of [[ana, [403, 500, 403, 200]], [client(guri.url), [401, 401, 401, 401]]]) {
     for (const headers of [{}, { cookie }]) {
       const answers = [];
       for (const path of ["GET /stickers", "GET /statuses", "GET /wall", "GET /copied"]) answers.push((await who.raw(path, undefined, headers)).status);
@@ -144,7 +144,7 @@ test("with the worst plugin, the owner logs in at /safe and takes it away", asyn
   emilia.token = (await safe("POST /sessions", { name: "emilia", password: PASSWORD, device: "a test" })).token;
   const channel = guri.channelId("terminal");
   expect(replaced).toContain("GET /statuses");
-  expect(await safe("GET /statuses")).toMatchObject({ status: 400, error: "the worst" });
+  expect(await safe("GET /statuses")).toMatchObject({ status: 500, error: "the worst" });
   expect((await safe(`GET /messages?channel=${channel}`)).status).toBe(200);
   const { change } = (await emilia.ask("GET /settings?section=plugins/worst")).sections[0].groups.at(-1).options[0];
   expect(change.path).toBe("DELETE /plugins/:name");

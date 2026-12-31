@@ -20,6 +20,7 @@ for (const [name, globs] of Object.entries(BINARIES)) {
   await Bun.build({
     entrypoints: [join(import.meta.dir, "src", "main.js")],
     define: { FILES: JSON.stringify(files) },
+    sourcemap: "linked", // or an error would only say a line of the binary
     // By default it would also run what the folder where it is opened says in .env and bunfig.toml.
     // `trim` halves the size. It is experimental: what a plugin can still use is in tests/unit/plugins.test.js.
     compile: { outfile: join(import.meta.dir, "dist", name), autoloadDotenv: false, autoloadBunfig: false, trim: true },

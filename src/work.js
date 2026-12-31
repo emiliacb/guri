@@ -14,6 +14,7 @@ import { createOrder, inOrder } from "./order.js";
 import { turnInside } from "./outside.js";
 import { senderFor } from "./remote.js";
 import { askedIn, callsOf, wroteIn } from "./turns.js";
+import { saidOf } from "./errors.js";
 import { shownName } from "./who.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
@@ -107,7 +108,24 @@ export function createWork(guri) {
 
   function begin(turn) {
     working.set(turn.key, { ...turn, began: Date.now() }); // at once, or the next pump() would start it again
-    guri.jobs.set(turn.key, Promise.resolve().then(() => attend(turn.key)));
+    guri.jobs.set(turn.key, Promise.resolve().then(() => attend(turn.key)).catch((error) => broke(turn, error)).then(() => leave(turn.key)));
+  }
+
+  /** What failed is in guri, and not in the turn, which would fail again at once. */
+  function broke({ key, bot }, error) {
+    guri.errors.note(error, { who: { bot } });
+    guri.turns.delete(key);
+    return guri.bridges.pause(RETRY_MS[0]);
+  }
+
+  /** Gives its place to the others, that can wait for it or for what it did. */
+  function leave(key) {
+    guri.turns.delete(key);
+    fixed.delete(key);
+    working.delete(key);
+    if (guri.stopped) return;
+    pump();
+    guri.onChange();
   }
 
   /** Finishes the steps that are on their way and starts no more. What is left is still in the messages. */
@@ -153,12 +171,6 @@ export function createWork(guri) {
       } catch (error) { if (!signal.aborted && !guri.stopped) giveUp(bot, work, error); }
       if (signal.aborted) cutShort(bot, guri.turns.get(key).work, signal.reason);
     }
-    guri.turns.delete(key);
-    fixed.delete(key);
-    working.delete(key);
-    if (guri.stopped) return;
-    pump(); // others can wait for it, or for what it did
-    guri.onChange();
   }
 
   /** What the bots of a channel do, or will do when there is room, and how to stop each thing. */
@@ -187,7 +199,10 @@ export function createWork(guri) {
     await loop((done) => answer(done, Boolean(done)), ({ hide, ...program }) => guri.call("program/run", program, who));
   }
 
-  const giveUp = (bot, work, { message, reached, resets }) => say(bot, work, { text: reached ? `${shownName(guri, bot)} reached ${reached}` : `${shownName(guri, bot)} could not finish: ${message}`, system: true, failed: true, ...(resets && { resets }) });
+  function giveUp(bot, work, error) {
+    const { reached, resets } = guri.errors.note(error, { who: whoOf(bot, work) });
+    return say(bot, work, { text: reached ? `${shownName(guri, bot)} reached ${reached}` : `${shownName(guri, bot)} could not finish: ${saidOf(error)}`, system: true, failed: true, ...(resets && { resets }) });
+  }
 
   /** Does something, and again after a while if it fails and that can help. */
   async function trying(at, act) {
@@ -200,9 +215,10 @@ export function createWork(guri) {
       try { return await act(bot, work, signal, at); } catch (error) {
         signal.throwIfAborted();
         if (guri.stopped) throw error;
+        guri.errors.note(error, { who: whoOf(bot, work, signal) });
         if (error.crowded && began > halved) [seats, halved] = [Math.ceil(seats / 2), Date.now()]; // what was asked before the last time says nothing new
         if (!wait || error instanceof Fatal) return void giveUp(bot, work, error);
-        guri.onNotice(work.channel, `${shownName(guri, bot)} failed in ${guri.channelPath(work.channel)}, retrying: ${error.message}`);
+        guri.onNotice(work.channel, `${shownName(guri, bot)} failed in ${guri.channelPath(work.channel)}, retrying: ${saidOf(error)}`);
         await Promise.race([guri.bridges.pause(wait), cut]);
       }
     }
@@ -458,7 +474,7 @@ export function createWork(guri) {
       const last = Array.isArray(input) && i === params.length - 1; // it gets all the words that are left
       const value = String((last ? input.slice(i).join(" ") : input[i] ?? input[key]) ?? "");
       if (value) args[key] = value;
-      else if (key === param) throw new Error(`"${key}" is missing`);
+      else if (key === param) throw new Fatal(`"${key}" is missing`);
     }
     return args;
   }
@@ -475,12 +491,15 @@ export function createWork(guri) {
     const found = guri.usable(who).find((one) => (who.tool ? one.as : one.slash) === name);
     const { params = [] } = by === "bot" ? { ...found, ...found?.tool } : found ?? {};
     try {
-      if (!found) throw new Error(by === "person" ? `/${name} does not exist. Look in /settings, ask an agent for it in your own words, or write /help to see the commands` : `"${name}" does not exist`);
+      if (!found) throw new Fatal(by === "person" ? `/${name} does not exist. Look in /settings, ask an agent for it in your own words, or write /help to see the commands` : `"${name}" does not exist`);
       const result = await found.run(inputOf(params, input), who);
       const { text = JSON.stringify(result) ?? "Done.", start, join, quit, end } = typeof result === "string" ? { text: result } : result ?? {};
       // Always a text: a message of a bot without one does not end its turn.
       return { text: String(text), ...Object.fromEntries(Object.entries({ start, join, quit, end }).filter(([, value]) => value !== undefined)) };
-    } catch (error) { return { text: `Error: ${error.message}`, failed: true }; }
+    } catch (error) {
+      guri.errors.note(error, { path: found?.path, plugin: found?.plugin, who });
+      return { text: `Error: ${error.message}`, failed: true };
+    }
   }
 
   // The providers

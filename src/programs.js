@@ -3,7 +3,7 @@
  * One has all the included plugins, and each plugin of the folder of the data has its own, away from the keys of the others. The gateway
  * imports none of them.
  *
- * A request is POST /<plugin>/<function> with { input, file, who, gateway } in JSON, where `file` is the code of the plugin, and the answer is what the function returns, or { error, fatal, badAccount }.
+ * A request is POST /<plugin>/<function> with { input, file, who, gateway } in JSON, where `file` is the code of the plugin, and the answer is what the function returns, or { error, name, stack, fatal, badAccount }.
  * DELETE / with the pass in that header, or closing the request, stops the function, whose answer still counts: its `who.signal` ends with either,
  * and its `who.signal.stopped` only with the DELETE, so what has to go on while the gateway is closed can tell them apart. A program opens with the first request, and again with the next one if it died: that is an error
  * that can pass, so the bot asks again. An answer that is a stream of events is passed on as it comes, and its request goes on until it ends.
@@ -13,6 +13,7 @@
  * doing, which is then the one that it replaced. The pass ends with the request, and so does all that was asked with it. For what comes after,
  * like a browser that comes back from a login, pass/keep gives another one of the same person, which ends on its own.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "./client.js";
@@ -20,14 +21,17 @@ import { isAlways, isOff, needsKey, ownOf } from "./config.js";
 import { COMBINATION, RESERVED } from "./keys.js";
 import { allows, leastOf } from "./roles.js";
 import { Fatal } from "./db.js";
+import { errorOf, own, wired } from "./errors.js";
 import { answer } from "./server.js";
 import { checkUserName } from "./username.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|plugins|drafts|encryption|reset$|restart$|username$|code$|owner$)/; // what no plugin can ask for, whatever its "uses" says
+export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|errors|plugins|drafts|encryption|reset$|restart$|username$|code$|owner$)/; // what no plugin can ask for, whatever its "uses" says
 const FIXED = /^GET \/(agents|channels(\/:channel)?)$|^\S+ \/(config|errors|events|health|messages|name|paths|settings)\b|^login\//; // what it can ask for, but not replace: with it a person gets in, reads, writes and takes a plugin away
 const HEARING = ["message/before", "message/offer"]; // all that one can ask for while it hears what a person wrote
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
+const LATE_MS = 60_000; // that a person waits for the first answer to what their screen asks. An agent can be stopped, and a model can say nothing for longer
+const LOOP_MS = 5_000; // for a program to hear that it has to stop, or it is in a loop
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
 /** What opens guri again in another process. */
@@ -82,7 +86,7 @@ export function pluginPaths(guri, paths) {
     if (RESERVED.test(shortcut)) throw new Fatal(`${path}, of the plugin ${plugin}, has the "shortcut" ${shortcut}, which the system or a terminal needs to copy, paste, cut, undo, select all, write or close`);
     const missing = view && kind === "pages" ? ["list", "create", "save", "delete", "mark", "verify"].filter((one) => !asked?.[one]) : [];
     if (missing.length) throw new Fatal(`${path}, of the plugin ${plugin}, is a view of pages, so it needs in "paths" what the screens ask for them, like the one of the plugin wiki: ${missing.join(", ")}`);
-    const run = async (input, who = {}) => guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url, origins: guri.origins });
+    const run = async (input, who = {}) => guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url, origins: guri.origins }).catch((error) => { throw guri.errors.note(error, { path, plugin, who }); });
     if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
     paths.set(path, { ...before, ...facts, ...(key && !needsKey({ plugin, when, key }, config) ? { key: undefined } : {}), path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
   }
@@ -138,11 +142,11 @@ export function createPrograms(guri) {
     const program = Bun.spawn([...SELF, "run-plugins", newSocket(), "--dir", guri.dir], {
       stdio: ["ignore", "inherit", "inherit"],
       env: Object.fromEntries(Object.entries(process.env).filter(([variable]) => !secrets.includes(variable))),
-      ipc: resolve,
+      ipc: ({ failed, ...place }) => failed ? guri.errors.note(errorOf(failed)) : resolve(place),
       onExit() {
         guard.kill();
         if (programs.get(name) === promise) programs.delete(name);
-        reject(Object.assign(new Error("the program of the plugins could not open"), { stopped: true }));
+        reject(Object.assign(own(new Error("the program of the plugins could not open")), { stopped: true }));
       },
     });
     // Its input closes however the gateway ends, and a program that never stops working would not know it. The others have a second to end what they opened.
@@ -153,6 +157,7 @@ export function createPrograms(guri) {
   }
 
   const me = {
+    lateMs: LATE_MS,
     /** @returns {Promise<{ unix: string, token: string }>} where the program of a plugin answers */
     open: async (plugin, name = programOf(plugin)) => programs.get(name) ?? start(name),
     /** The next request to a plugin of the folder of the data opens its program again, which reads its files again. */
@@ -165,9 +170,9 @@ export function createPrograms(guri) {
       const name = `check of ${plugin}`;
       try {
         const { unix, token } = await me.open(plugin, name);
-        const response = await fetch(`http://guri/?${new URLSearchParams({ file })}`, { unix, headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5_000) }).catch(() => { throw new Error("its code did not end loading"); });
+        const response = await fetch(`http://guri/?${new URLSearchParams({ file })}`, { unix, headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5_000) }).catch(() => { throw new Fatal("its code did not end loading"); });
         const output = await response.json();
-        if (!response.ok) throw Object.assign(new Error(output.error), { stack: output.stack });
+        if (!response.ok) throw Object.assign(new Fatal(output.error), { stack: output.stack });
         return output;
       } finally { me.forget(name); }
     },
@@ -202,7 +207,11 @@ export function createPrograms(guri) {
       const removed = "removed" in more ? more.removed : last; // what somebody began before they were removed never goes on as who has their name now
       const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id, created: screen.created, outside: screen.outside } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, holder, removed, signal } });
-      const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
+      const slow = screen && one.path.includes(" ") && setTimeout(() => {
+        ended.abort(own(new Error(`the plugin ${one.plugin} did not answer in ${me.lateMs / 1_000} s`)));
+        fetch("http://guri/", { unix, method: "DELETE", headers: { authorization: `Bearer ${token}`, pass }, signal: AbortSignal.timeout(LOOP_MS) }).catch(() => me.forget(programOf(one.plugin)));
+      }, me.lateMs);
+      const stopped = () => { throw ended.signal.aborted ? ended.signal.reason : Object.assign(own(new Error(`the program of the plugin ${one.plugin} stopped in the middle`)), { stopped: true }); };
       let lasts = false; // an answer that is a stream of events keeps its pass while it is read
       const through = (body) => {
         const reader = body.getReader();
@@ -228,6 +237,7 @@ export function createPrograms(guri) {
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
         }).catch(stopped);
         if (response.headers.has(PAGE)) {
+          clearTimeout(slow);
           response.headers.delete(PAGE);
           if (response.headers.get("content-type") !== "text/event-stream") return new Response(await response.arrayBuffer(), response);
           lasts = true;
@@ -236,9 +246,10 @@ export function createPrograms(guri) {
         const output = await response.json().catch(stopped);
         if (response.ok) return output;
         more.signal?.throwIfAborted();
-        throw Object.assign(new (output.fatal ? Fatal : Error)(output.error), { badAccount: output.badAccount, crowded: output.crowded, status: response.status });
+        throw Object.assign(output.fatal ? new Fatal(output.error) : errorOf({ ...output, message: output.error }), { kept: output.kept, badAccount: output.badAccount, crowded: output.crowded, status: output.status });
       } finally {
         clearTimeout(late);
+        clearTimeout(slow);
         more.signal?.removeEventListener("abort", stop);
         if (!lasts) {
           passes.delete(pass);
@@ -249,6 +260,9 @@ export function createPrograms(guri) {
   };
   return me;
 }
+
+/** What ends the request that a piece of code began in, for an error that nobody catches: without it, who asked would wait forever. It gives if the request was still going on. */
+export const asking = new AsyncLocalStorage();
 
 /**
  * What a program does.
@@ -274,6 +288,13 @@ export function servePlugins(unix) {
         const [, plugin, name] = pathname.split("/");
         const pass = request.headers.get("pass");
         const stopped = new AbortController();
+        const broken = Promise.withResolvers();
+        const breaks = (error) => {
+          if (!running.has(pass)) return false;
+          broken.reject(error);
+          stopped.abort(); // or a bridge that opens again would listen twice
+          return true;
+        };
         running.set(pass, stopped); // before any await, or a stop that comes meanwhile is lost
         try {
           const { input, file, who, gateway } = await request.json();
@@ -281,13 +302,15 @@ export function servePlugins(unix) {
           if (typeof run !== "function") throw new Fatal(`the plugin ${plugin} does not export ${name}`);
           stopped.signal.throwIfAborted();
           const call = (path, more, token = gateway.token) => Object.assign(connect(gateway), { token }).call(path.includes(" ") ? path : `POST /${path}`, more);
-          const output = await run(input, { ...who, signal: Object.assign(AbortSignal.any([request.signal, stopped.signal]), { stopped: stopped.signal }), call });
+          const whole = { ...who, signal: Object.assign(AbortSignal.any([request.signal, stopped.signal]), { stopped: stopped.signal }), call };
+          const output = await Promise.race([broken.promise, asking.run(breaks, async () => run(input, whole))]);
           if (!(output instanceof Response)) return Response.json(output ?? null);
           output.headers.set(PAGE, "1");
           return output;
         } finally { running.delete(pass); }
       } catch (error) {
-        return Response.json({ error: error.message, stack: request.method === "GET" ? error.stack : undefined, fatal: error instanceof Fatal || error.fatal, badAccount: error.badAccount, crowded: error.crowded }, { status: error.status ?? 400 });
+        const { message, ...where } = wired(error);
+        return Response.json({ error: message, ...where, kept: error.kept, fatal: error instanceof Fatal || error.fatal, badAccount: error.badAccount, crowded: error.crowded }, { status: error.status ?? 500 });
       }
     },
   });

@@ -6,6 +6,7 @@ import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, re
 import { join } from "node:path";
 import { RESET, writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
+import { forgetErrors } from "./errors.js";
 import { BOT } from "./guri.js";
 import { needOpens, reopen } from "./restart.js";
 
@@ -100,6 +101,7 @@ function wipe(guri, owner, agents, copy) {
     mkdirSync(guri.images, { recursive: true });
     copyFileSync(join(copy, "images", picture), join(guri.images, picture));
   }
+  forgetErrors(dir);
   if (links) writeWhole(guri.bridges.path, JSON.stringify({ links, sent: {} }, null, 2), 0o600);
 }
 
