@@ -138,6 +138,22 @@ test.each([
   close(guri);
 }, 30_000);
 
+test("the key does not get into the machine of a channel with what the owner of before wrote", async () => {
+  const guri = open();
+  guri.config.channels.quiet = { private: true };
+  guri.saveConfig(guri.config);
+  guri.channelId("quiet");
+  for (const name of ["emilia", "web"]) guri.addMember("quiet", name);
+  await say(guri, "@web hello", "quiet");
+  web.from.length = 0;
+  guri.people.handOver("ana");
+  guri.addMember("quiet", "ana");
+  guri.addMember("quiet", "emilia", 0);
+  await say(guri, "@web and now?", "quiet", "ana");
+  expect(web.from).toEqual(["gateway"]);
+  close(guri);
+}, 30_000);
+
 test("a request that takes all its time is not sent again", async () => {
   const guri = open();
   guri.config.defaults.api_seconds = 1;

@@ -307,6 +307,21 @@ test("the recovery code brings back what only one person held", async () => {
   expect(outside()).not.toContain("diary, the tide");
 });
 
+test("the code that opens the key of the gateway is the one of who was the owner until the new one has theirs", async () => {
+  const current = await client(guri).login("ana", "a fourth password");
+  const opens = (code) => { try { return keyByCode(dir, code) === key.toString("base64"); } catch { return false; } };
+  await emilia.ask("PUT /owner", { name: "ana", password: PASSWORD });
+  expect(guri.find("c.path = 'guri/ana'").at(-1).content.text).toContain("Get a recovery code in your profile");
+  for (const input of [{}, { renew: true }]) expect(opens((await emilia.ask("POST /code", { password: PASSWORD, ...input })).copy)).toBe(true);
+  const { copy: last } = await emilia.ask("POST /code", { password: PASSWORD });
+  const { copy: hers } = await current.ask("POST /code", { password: "a fourth password" });
+  expect([opens(last), opens(hers)]).toEqual([false, true]);
+  expect(opens((await emilia.ask("POST /code", { password: PASSWORD })).copy)).toBe(false);
+  expect(opens(hers)).toBe(true);
+  await current.ask("PUT /owner", { name: "emilia", password: "a fourth password" });
+  expect(opens((await emilia.ask("POST /code", { password: PASSWORD })).copy)).toBe(true);
+});
+
 test("the owner turns it off without losing anything, and the gateway opens without the key", async () => {
   await expect(ana.ask("DELETE /encryption", { password: PASSWORD })).rejects.toThrow();
   await expect(emilia.ask("DELETE /encryption", { password: "wrong" })).rejects.toMatchObject({ status: 401 });

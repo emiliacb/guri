@@ -25,14 +25,12 @@ import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { allows } from "./roles.js";
 import { placeTitle, seenBy } from "./rows.js";
-import { action, change, choice, color, colorChoices, colorHelp, ending, list, option, ownNote, palette, secret, text, withNow, write } from "./setting.js";
+import { action, change, choice, color, colorChoices, colorHelp, ending, list, MINE, option, ownNote, palette, secret, text, withNow, write } from "./setting.js";
 import { memberSections, team } from "./team.js";
 import { shownName, userName } from "./who.js";
 
 const PLUGIN_MS = 3_000; // what a plugin can take to say its options
 const COPY = "chat.before.db"; // the database as it was before it was encrypted, in the folder of the data
-/** @type {Field} */
-const MINE = { name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" };
 const LOSS = "Without this code and without your password, nobody can ever read again what was written where no agent reads, and if this computer is lost too, nothing at all";
 
 /**
