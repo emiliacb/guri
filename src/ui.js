@@ -3,11 +3,12 @@
  * the terminal and the browser do the same way. A UI is a plugin that does <name>/ui/open: it draws what createApp() has, and gives the keys to
  * createNavigation().
  *
- * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js, what a favorite is in favorites.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js what was changed before in changes.js and log.js, what changed between two texts in compare.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, the settings in panel.js, the colors to choose in shades.js, all the ones of a screen in palette.js, what a conversation shows in thread.js, who is an agent, and the name, the color and the picture of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
+ * What the keys do is in navigation.js and their list in keys.js, the sidebars in sidebar.js, where a person has each part of them in arrangement.js, what can be done with one in parts.js what each one shows in lists.js, what a favorite is in favorites.js and how its rows are moved in moving.js, what a plugin shows in view.js, what opens in the center in center.js, which cards of a board are seen in filters.js and who chooses them in filtering.js, the work of the agents in jobs.js, what they ask in question.js, what changes a message in editing.js, what answers one in quoting.js, what writes a page in writing.js, the formats of a text in formats.js what was changed before in changes.js and log.js, what changed between two texts in compare.js, what is in front of the person in alerts.js, the names of the channels in places.js and what finds them in seek.js, what completes a word in words.js, what can be done with a row in options.js, what is asked for in secrets.js, what the machines of the agents do in machines.js, where what is written runs in running.js, the settings in panel.js, the colors to choose in shades.js, all the ones of a screen in palette.js, what a conversation shows in thread.js, who is an agent, and the name, the color and the picture of each one in who.js, who is in a channel inside another in peeks.js, what a screen knows of the work in the channels in works.js, how wide the sidebars are in widths.js, what a page shows of another one in embeds.js, what reads Markdown in markdown.js, and what an arrow says in arrows.js. The browser loads them all, so they cannot use anything of Bun.
  */
 import { createAlerts } from "./alerts.js";
 import { connect, linkText, nameFor, ownName, problemAt, tellApart, whereOf } from "./client.js";
 import { readPlace } from "./places.js";
+import { createRunning } from "./running.js";
 import { allows } from "./roles.js";
 import { waysOf } from "./secrets.js";
 import { byId, readView } from "./view.js";
@@ -27,7 +28,6 @@ export { NOWHERE } from "./seek.js";
 export { createWriting } from "./writing.js";
 export { createDrawn, cutOf } from "./drawn.js";
 export { FORMATS, REST, SHORT, kindsOf } from "./formats.js";
-import { machineLines, stateWord } from "./machines.js";
 import { isFor, mentionsOf } from "./named.js";
 export { KEYS } from "./keys.js";
 export { codesOf, copiedCode, isAddress, parseMarkdown, plainText } from "./markdown.js";
@@ -523,44 +523,6 @@ export function createApp(where, { state, quit }) {
       const bots = Object.keys(agents).filter((bot) => agents[bot] !== "nothing");
       return (quoted?.thread || !text.startsWith("/")) && bots.some((bot) => isFor(bot, { bots, names: mentionsOf(text), quoted: () => quoted?.author, all: () => agents[bot] === "all" }));
     },
-    /** What the button of the computer says, over the field: the `value` that is chosen, all that it `says` for a hint, where what is written runs, and how the computers are while no agent works. With `settings` nothing can run, and that is the section that solves it. Nothing if there is nothing to choose or to tell. */
-    computer() {
-      const nowhere = app.can("member") && !app.me().hosts?.some(({ missing }) => !missing);
-      const host = app.host(state.channel ?? state.to) ?? (nowhere ? { missing: "there is none" } : undefined);
-      const lines = app.work(state.channel) ? [] : machineLines(app.machines(state.channel), app.now());
-      if (!host && !lines.length) return undefined;
-      const where = host && (!host.title ? "There is no isolated place for the commands of the agents yet" : host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
-      const value = nowhere ? "No place to run · Open Computers" : !host ? stateWord({ state: lines[0].state }) : host.missing ? host.title : app.hosts(state.channel ?? state.to).find(({ checked }) => checked).short;
-      return { host, value, where, settings: nowhere ? "machines" : undefined, lines: lines.map(({ text }) => text), says: [host && !where.includes(value) && value, value !== `Auto: ${host?.title}` && where, ...lines.map(({ text }) => text)].filter(Boolean), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
-    },
-    /**
-     * Where what is written in a channel runs, or with no channel yet: the place that the person chose there, or the one that the gateway says. Nothing if there is only one.
-     * @returns {{ name: string, title: string, missing?: string } | undefined} `missing` is why it cannot be used now
-     */
-    host(channel) {
-      const { hosts = [] } = app.me();
-      const there = channel == null ? app.me().host : rows.channel.get(channel)?.host; // none where no agent is, whatever was picked
-      const picked = state.hosts[channel ?? ""];
-      const name = there && (picked && picked !== "auto" ? picked : there);
-      const found = hosts.find((one) => one.name === name);
-      return !name || (found && !found.missing && hosts.length < 2) ? undefined : found ?? { name, title: name, missing: "it is not there, or it is not for you" };
-    },
-    /** All of them, as options to choose one. The title of Auto can say why it is another one, and `short` only says which one it is. What it is `about` is where Auto runs now. */
-    hosts(channel) {
-      const now = app.host(channel);
-      if (!now) return [];
-      const picked = state.hosts[channel ?? ""] ?? "auto";
-      const instead = channel == null ? app.me().instead : rows.channel.get(channel)?.instead;
-      const auto = instead ? `Auto: ${instead.runs ?? "nothing runs"}, as ${instead.skipped} cannot be used now` : "Auto";
-      const { hosts = [] } = app.me();
-      const usual = hosts.find(({ name }) => name === (channel == null ? app.me().host : rows.channel.get(channel).host));
-      const option = (name, title, { short = title, about } = {}) => ({ title, short, about, checked: name === picked, run() {
-        state.hosts[channel ?? ""] = name;
-        tell("");
-      } });
-      const said = { short: usual && !usual.missing ? `Auto: ${usual.title}` : "Auto", about: instead ? auto : usual && !usual.missing ? `Auto runs in ${usual.title} now` : undefined };
-      return [option("auto", auto, said), ...hosts.filter(({ missing }) => !missing).map(({ name, title }) => option(name, title))];
-    },
     /** Whether the person can use what has that `by`, to hide what the gateway would refuse. */
     can: (by) => allows(hello.role, by),
     last: () => last ?? 0,
@@ -607,6 +569,7 @@ export function createApp(where, { state, quit }) {
       return turn = turn.then(() => submit(text, channel, before, quoted, host, once));
     },
   };
+  Object.assign(app, createRunning({ app, state, rowOf: (channel) => rows.channel.get(channel), tell }));
   for (const event of ["online", "offline"]) addEventListener(event, () => closed || (event === "online" && app.link ? app.retry() : changed()));
   return app;
 }
