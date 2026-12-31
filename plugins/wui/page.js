@@ -5,6 +5,7 @@ import { paintAvatars } from "./avatar.js";
 import { wear } from "./palette.js";
 import { createBeside } from "./beside.js";
 import { createCenterPage } from "./center.js";
+import { copy, followCodes } from "./copy.js";
 import { createComposer } from "./composer.js";
 import { createDialogs } from "./dialog.js";
 import "./drag.js";
@@ -21,6 +22,7 @@ import { reloadIfOld } from "./fresh.js";
 import { createHeader } from "./header.js";
 import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
+import { drawPart } from "./keep.js";
 import { openTab, saveFile } from "./leave.js";
 import { enter, login } from "./login.js";
 import { selectedText } from "./markdown.js";
@@ -52,23 +54,6 @@ const saved = JSON.parse(sessionStorage.getItem("guri") ?? (installed.matches &&
 const touch = matchMedia("(pointer: coarse)");
 const HIDES_COLUMN = "guri.hides-column"; // apart from the session, as the hidden sidebars
 
-async function copy(text) {
-  if (navigator.clipboard) return navigator.clipboard.writeText(text);
-  // Over http from another computer there is no clipboard, and only a selected text can be copied.
-  const had = document.activeElement;
-  const selection = getSelection();
-  const ranges = Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i));
-  const holder = Object.assign(element("textarea", "unseen-text"), { value: text, readOnly: true });
-  (had && had !== document.body ? had.parentElement : document.body).append(holder); // inside of the dialog that has the keys, or they cannot leave it
-  holder.focus({ preventScroll: true });
-  holder.setSelectionRange(0, text.length);
-  const done = document.execCommand("copy");
-  holder.remove();
-  had?.focus({ preventScroll: true });
-  selection.removeAllRanges();
-  for (const range of ranges) selection.addRange(range);
-  if (!done) throw new Error("the browser did not let it");
-}
 let leaving = false;
 
 function keep(state) {
@@ -293,20 +278,7 @@ function openChat(app) {
     return false;
   });
 
-  const said = Object.assign(element("div", "unseen-text"), { role: "status" });
-  document.body.append(said);
-  addEventListener("click", async (event) => {
-    const node = event.composedPath()[0].closest?.(".copy-code"); // also in the shadow of what a field shows of another page
-    if (!node || !await copied(node.code)) return;
-    node.replaceChildren(icon("check"));
-    said.textContent = "Copied";
-    clearTimeout(node.timer);
-    node.timer = setTimeout(() => {
-      node.replaceChildren(icon("copy"));
-      said.textContent = "";
-    }, 2_000);
-  });
-
+  followCodes(copied);
   const address = createAddress(redraw);
   const following = createFollowing({ app, navigation, address });
   const beside = createBeside(document.getElementById("beside"), navigation, redraw);
@@ -410,43 +382,50 @@ function openChat(app) {
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
     channel = state.channel;
-    if (pagesPath(app)) field.completeWith([EMBEDS, LINKS], createPagePreviews(app).options);
-    createPagePreviews(app).update();
     const view = full ? undefined : navigation.center.shown();
-    const covers = navigation.center.covers();
+    const covers = Boolean(view) && navigation.center.covers();
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
-    chat.classList.toggle("paged", Boolean(view && covers));
+    chat.classList.toggle("paged", covers);
     chat.classList.toggle("silent", !navigation.center.hasInput());
     field.readOnly = !navigation.center.hasInput(); // it still has the keys
-    selected.update();
     chat.classList.toggle("reading", Boolean(view));
     const isHome = !full && !view && channel === null;
     chat.classList.toggle("home", isHome);
     greeting.hidden = !isHome;
-    over.update(view);
-    filters.update(view);
-    beside.update(full ? undefined : navigation.center.beside());
-    work.follow();
-    const { left, right } = sidebars;
-    sidebars.update(Object.fromEntries(Object.entries({ left, right }).map(([where, one]) => [where, sides.isVisible(where, one.focused() || one.asks())])));
-    top.update(sides.update({ left, right }), covers ? view : undefined, { left: left.isEmpty(), right: right.isEmpty() });
-    question.update();
-    quoting.update();
-    composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways());
-    if (!selecting && !full && !view && !isHome) conversation.update(); // after what is below it has its height
-    foot.update();
-    words.update();
-    stickers.update();
-    places.update();
-    dialogs.update();
     const lost = linkText(app, workspaces.name());
-    toasts.update(Boolean(lost || navigation.small()?.place));
     away.hidden = !lost;
     away.firstChild.textContent = lost;
     away.lastChild.hidden = app.link !== "lost";
-    full?.update(of);
-    paintAvatars(app);
-    if (app.me().name) wear(colorsIn(app), app.me().colors);
+    const { left, right } = sidebars;
+    let seen = {}; // the sides
+    const parts = {
+      "the previews": () => {
+        if (pagesPath(app)) field.completeWith([EMBEDS, LINKS], createPagePreviews(app).options);
+        createPagePreviews(app).update();
+      },
+      "the field": selected.update,
+      "the center": () => over.update(view),
+      "the filters": () => filters.update(view),
+      "the column": () => beside.update(full ? undefined : navigation.center.beside()),
+      "the work of the agents": work.follow,
+      "the sidebars": () => sidebars.update(Object.fromEntries(Object.entries({ left, right }).map(([where, one]) => [where, sides.isVisible(where, one.focused() || one.asks())]))),
+      "the sides": () => { seen = sides.update({ left, right }); },
+      "the header": () => top.update(seen, covers ? view : undefined, { left: left.isEmpty(), right: right.isEmpty() }),
+      "the question": question.update,
+      "the quote": quoting.update,
+      "the composer": () => composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways()),
+      "the conversation": () => { if (!selecting && !full && !view && !isHome) conversation.update(); }, // after what is below it has its height
+      "the menu of the person": foot.update,
+      "the words": words.update,
+      "the stickers": stickers.update,
+      "the places": places.update,
+      "a dialog": dialogs.update,
+      "the notices": () => toasts.update(Boolean(lost || navigation.small()?.place)),
+      "this page": () => full?.update(of),
+      "the pictures": () => paintAvatars(app),
+      "the colors": () => { if (app.me().name) wear(colorsIn(app), app.me().colors); },
+    };
+    for (const [where, update] of Object.entries(parts)) drawPart(app, where, update);
     if (changes && full) full.focus();
     else if (!navigation.small() && (changes || (!full && hadKeys && (document.activeElement === document.body || !document.activeElement.checkVisibility())))) focusField(); // what had them is not there anymore
   }

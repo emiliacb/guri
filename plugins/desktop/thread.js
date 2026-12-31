@@ -79,6 +79,9 @@ function messageNode(app, message, again, { asked, chosen, edits, top, busyWith 
     faded(row({ gap: 8, baseline: true, middle: false }, faceNode(`name ${id}`, author, called, nameNode(called)), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" }))), words));
 }
 
+/** What is left of a message that cannot be drawn: who wrote it, and its text as it was written. */
+const plainNode = ({ id, called, content }, asked) => col({ pt: 14, wide: true, key: `around message ${id}`, asked }, block(`message ${id}`, false, undefined, undefined, nameNode(called), text(content.text, { wrap: true })));
+
 /** What the agent does now, which changes each second, apart from the conversation. */
 export function workTree(work, now) {
   if (!work) return undefined;
@@ -128,7 +131,7 @@ export function threadTree(app, messages, { wide, picked, chosen, size, until, k
     if (type === "cleared") return line("Agents start fresh from here", key);
     if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", false, undefined, faceNode("face now", work.bot, called, avatar(app, work.bot, 34)), faceNode("name now", work.bot, called, nameNode(called)), part("work")));
     if (type === "opened") return openedNode(app, one, picked);
-    return messageNode(app, message, again, { asked: asks, chosen, edits, top, busyWith });
+    return app.part("a message", () => messageNode(app, message, again, { asked: asks, chosen, edits, top, busyWith }), () => plainNode(message, asks));
   });
   const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
   return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: isCut ? "y" : "end", sharp: true, grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], keeps, far: far || isCut, ...(isMore && { early: ["before"] }), ...(isCut && { late: ["after"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },
