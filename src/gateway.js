@@ -24,6 +24,7 @@ import { unseal } from "./vault.js";
 import { serveWeb } from "./web.js";
 import { createWorkspaces } from "./workspaces.js";
 
+const NETWORK_MS = 1_000; // between two looks at whether there is a network
 const RELOAD_MS = 300; // without more changes in the code of the screens
 const CHECK_MS = 5_000;
 const ROOMS_MS = 2_000;
@@ -400,6 +401,18 @@ function savedIn(path) {
   };
 }
 
+/** Says as a browser does, for client.js and ui.js, whether there is a network besides the one inside this computer. An address with a scope only reaches the next one. */
+function followNetwork() {
+  const look = () => Object.values(networkInterfaces()).flat().some(({ internal, scopeid }) => !internal && !scopeid);
+  let onLine = look();
+  Object.defineProperty(navigator, "onLine", { configurable: true, get: () => onLine });
+  setInterval(() => {
+    if (look() === onLine) return;
+    onLine = !onLine;
+    dispatchEvent(new Event(onLine ? "online" : "offline"));
+  }, NETWORK_MS).unref();
+}
+
 /**
  * Opens a UI, and again each time that a plugin or what the screens share changes.
  * @param {string} name the one of the path <name>/ui/open, which a plugin does
@@ -409,8 +422,7 @@ function savedIn(path) {
  */
 export async function openUi(name, dir, url, secrets = Bun.secrets) {
   if (url && !isSafe(url)) throw new Fatal(`${url} ${UNSAFE}, and use that address`);
-  // As a browser has it, for client.js: whether there is a network besides the one inside this computer. An address with a scope only reaches the next one.
-  Object.defineProperty(navigator, "onLine", { configurable: true, get: () => Object.values(networkInterfaces()).flat().some(({ internal, scopeid }) => !internal && !scopeid) });
+  followNetwork();
   const plugins = new Plugins(dir);
   const config = readJson(join(dir, "config.json"));
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */

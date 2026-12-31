@@ -34,7 +34,7 @@ export async function enter(door, app, token, nameOf) {
       return true;
     } catch (error) {
       if (error.status === 401) return false;
-      await away(door, problemAt(nameOf(), { ...error, away: true }));
+      await away(door, problemAt(nameOf(), Object.assign(error, { away: true })));
     }
   }
 }

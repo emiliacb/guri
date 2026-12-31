@@ -53,8 +53,8 @@ export function tellApart(list) {
 /** Whether there is no network to reach an address with. The gateway of this same computer needs none. */
 export const isOffline = (address) => navigator.onLine === false && nameFor(address) !== HERE;
 const OFFLINE = "You have no internet connection";
-/** What a person reads when something failed there. */
-export const problemAt = (name, error) => error.offline ? OFFLINE : error.away ? `${name.replace(HERE, "guri on this computer")} does not answer` : error.message;
+/** What a person reads when something failed there. A screen that waits for it to work marks any error as `away`, and what the gateway did answer is still said. */
+export const problemAt = (name, error) => error.offline ? OFFLINE : error.away && !error.answered ? `${name.replace(HERE, "guri on this computer")} does not answer` : error.message;
 /** What a screen says while its gateway does not answer. When `app.link` is "lost" it offers app.retry(). @param {string} name the one of the gateway */
 export const linkText = ({ link, isOffline }, name) => isOffline() ? OFFLINE : ({ again: "Connecting again…", lost: problemAt(name, { away: true }) })[link] ?? "";
 export const UNSAFE = "goes without https, so anybody on the way could read the passwords. Put a server with https in front, like Caddy or tailscale serve";
@@ -81,8 +81,9 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
   /** Throws what the gateway says that went wrong, with its `status`. */
   async function checked(response) {
     if (response.ok) return response;
-    const { error, ...more } = await response.json().catch(() => ({ error: `the gateway answered ${response.status}` }));
-    throw Object.assign(new Error(error), { ...more, status: response.status, away: response.status >= 500 }); // a proxy whose gateway is not there
+    const { status } = response;
+    const { error, ...more } = await response.json().catch(() => ({}));
+    throw Object.assign(new Error(error ?? `the gateway answered ${status}`), { ...more, status, answered: Boolean(error), away: !error && status >= 500 }); // without the words of guri it is a proxy whose gateway is not there
   }
 
   const gateway = {

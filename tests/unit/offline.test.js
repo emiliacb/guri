@@ -23,3 +23,12 @@ test("with one, or when nobody knows, it is the gateway, also behind a proxy tha
   }
   expect(["", "again", "lost"].map((link) => linkText({ link, isOffline: () => false }, "Office"))).toEqual(["", "Connecting again…", "Office does not answer"]);
 });
+
+test("an error that guri answers is said as it is, also in a screen that waits for it", async () => {
+  let given = { error: "something broke here" };
+  using gateway = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => Response.json(given, { status: 500 }) });
+  const broke = await failure(gateway.url.origin);
+  expect([broke.away, problemAt("Office", broke), problemAt("Office", Object.assign(broke, { away: true }))]).toEqual([false, "something broke here", "something broke here"]);
+  given = { code: 502, message: "Application failed to respond" }; // of the platform, and not of guri
+  expect(problemAt("Office", await failure(gateway.url.origin))).toBe("Office does not answer");
+});

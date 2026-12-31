@@ -488,7 +488,7 @@ function openChat(app) {
     focusField();
     if (!field.dispatchEvent(new KeyboardEvent("keydown", event))) event.preventDefault();
   });
-  for (const event of ["resize", "focus", "blur", "online", "offline"]) addEventListener(event, redraw);
+  for (const event of ["resize", "focus", "blur"]) addEventListener(event, redraw);
   visualViewport.addEventListener("resize", redraw);
   document.addEventListener("visibilitychange", redraw);
   scroll.addEventListener("click", ({ target }) => {
@@ -507,7 +507,6 @@ function openChat(app) {
   });
   field.addEventListener("input", leave); // who writes wants to see it
   addEventListener("pagehide", save);
-  addEventListener("online", () => app.link && app.retry());
   app.onReconnect = () => reloadIfOld(app);
   app.onChange = () => {
     clearRead();

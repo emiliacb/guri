@@ -201,7 +201,7 @@ test("the web on a server apart passes on the login, the messages, the images an
   far.close();
   await emilia.ended;
   const down = await emilia.raw("GET /channels");
-  expect([down.status, await down.json()]).toEqual([502, { error: "the gateway is not running" }]);
+  expect([down.status, await down.text()]).toEqual([502, "the gateway is not running"]);
   far.close = serve(far);
   await say(far, "while the gateway was away");
   await emilia.listen(last);

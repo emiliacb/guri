@@ -418,6 +418,7 @@ export function createApp(where, { state, quit }) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
       else if (error.away) {
         if (going.arrived) return;
+        if (error.status) tell(error.message); // the stream can be there, and then nothing else says it
         state.unsure = going;
         return false;
       } else tell(error.message);
@@ -470,9 +471,7 @@ export function createApp(where, { state, quit }) {
       gateway.close();
       return other;
     },
-    call: gateway.call,
-    now: gateway.now, isOffline: gateway.isOffline,
-    download: gateway.download,
+    call: gateway.call, download: gateway.download, now: gateway.now, isOffline: gateway.isOffline,
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, how) => follow(await visit(place, how), how?.stays),
     messages: messagesOf,
@@ -592,5 +591,6 @@ export function createApp(where, { state, quit }) {
       return turn = turn.then(() => submit(text, channel, before, quoted, host, once));
     },
   };
+  for (const event of ["online", "offline"]) addEventListener(event, () => closed || (event === "online" && app.link ? app.retry() : changed()));
   return app;
 }

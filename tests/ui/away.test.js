@@ -36,6 +36,29 @@ test("the window keeps what it has while there is no gateway, offers to retry, a
   await guri.close();
 }, 20_000);
 
+test("the window says at once that the network went, and stops saying it when it is back", async () => {
+  const guri = createGateway();
+  using proxy = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, async fetch(request) {
+    const { pathname, search } = new URL(request.url);
+    return fetch(guri.url + pathname + search, { method: request.method, headers: { ...Object.fromEntries(request.headers), host: new URL(guri.url).host }, body: request.method === "GET" ? undefined : await request.text(), decompress: false });
+  } });
+  const desktop = createDesktop(guri);
+  await desktop.open({ url: `http://guri.localhost:${proxy.port}` }); // it is this computer, but its name does not say so
+  await desktop.login();
+  await desktop.sees("terminal");
+  let onLine = false;
+  Object.defineProperty(navigator, "onLine", { configurable: true, get: () => onLine });
+  try {
+    dispatchEvent(new Event("offline"));
+    await desktop.sees("You have no internet connection");
+    onLine = true;
+    dispatchEvent(new Event("online"));
+    await until(() => !desktop.shown().includes("internet"), () => desktop.shown());
+  } finally { delete navigator.onLine; }
+  desktop.stop();
+  await guri.close();
+}, 20_000);
+
 test("the terminal keeps the screen while the gateway is away, and starts again with what changed, in the same place with the draft", async () => {
   const guri = createGateway();
   guri.create("sales", "emilia");
