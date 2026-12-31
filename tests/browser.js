@@ -58,7 +58,7 @@ export async function startChrome(more = []) {
   const downloads = newFolder(); // instead of the ones of who runs this
   mkdirSync(join(profile, "Default"));
   writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify({ ...PREFERENCES, download: { default_directory: downloads, prompt_for_download: false } }));
-  const chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
+  const chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, ...(more.some((one) => one.startsWith("--app=")) ? [] : ["about:blank"])], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
   let said = "";
   for await (const part of chrome.stderr) {
     said += new TextDecoder().decode(part);
