@@ -32,6 +32,7 @@ jobs:
       - name: See that both open
         run: |
           dist/guri-full check --dir "$RUNNER_TEMP/guri"
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers; fi # it has no graphics card
           echo '{"test":{"id":1,"picture":"dist/window.png"}}' | dist/desktop/release/guri-desktop --headless
           test -s dist/window.png
       - name: Pack them
