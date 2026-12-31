@@ -468,6 +468,17 @@ test("the keys that move the edge of a sidebar do nothing while none has the key
   await press("\x05\x15");
 });
 
+test("/ in a sidebar goes to a channel by how its name starts, also with the letter that moves a row", async () => {
+  guri.create("mojo", "emilia");
+  await press(LEFT);
+  await sees("#mojo");
+  await press("/mo");
+  await chooses("#mojo");
+  await press("\r");
+  await until(() => shown().split("\n").at(-1).includes("#mojo ▾"));
+  expect(shown().split("\n").at(-1)).not.toContain("/mo");
+});
+
 test("an Enter that is pressed as soon as the screen opens sends what is written", async () => {
   terminal.screen.kill();
   await terminal.screen.exited;
