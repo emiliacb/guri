@@ -440,6 +440,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     });
   };
 
+  app.onReopen = () => tell("guri is open again");
+
   const isBack = ({ text }) => field.text().trim() === text;
   /** What came back and had arrived leaves the field, unless the person changed it. */
   app.onArrived = (message) => {
