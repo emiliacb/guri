@@ -69,7 +69,7 @@ export function messageRows({ person, author, called: whole, drawn: said, conten
   const codes = drawn ? [] : codeRows(text, room, titleOf, true);
   const says = writtenBy({ person, content });
   if (content.quote) rows.unshift(quoteRow(content.quote, room));
-  if (says) rows.push(paint(90, says));
+  if (says) rows.push(paint(90, clean(says)));
   if (edited) rows.push(paint(90, clean(editedBy(edited))));
   if (thread) rows.push(paint(90, `↳ ${answersOf(thread)}`));
   const offer = !drawn && offerOf({ author, content });

@@ -3,7 +3,7 @@
  * the browser or config.json says where to listen. How a request travels is only here: what each path does and who can reach it
  * is in paths.js and guri.js.
  *
- * A request is the route of a path, with what it takes in the query of a GET or in a JSON body otherwise, and the token of the
+ * A request is the route of a path, with what it takes in the query of a GET or in the body otherwise, in JSON or as a form, and the token of the
  * session in Authorization. The answer is JSON, and an error is { error } with its status. GET /events is a stream of server-sent
  * events: first `hello`, with the time there in `now`, then every row that the person sees and `ready`, and from then on what changed in a row, by the
  * name of its list (`channel`, `agent`, `work`), with the fields that it lost in `without`, and with `gone` when it is not there anymore, the `message` rows with
@@ -157,8 +157,9 @@ function decoded(part) {
 async function inputOf(request, url, params) {
   if (request.method === "GET") return { ...Object.fromEntries(url.searchParams), ...params };
   const body = await request.text();
+  const isForm = request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") && /^\w+=/.test(body); // curl says the same type of any JSON
   let given;
-  try { given = body ? JSON.parse(body) : {}; } catch { throw new Fatal("the body has to be JSON", 400); }
+  try { given = isForm ? Object.fromEntries(new URLSearchParams(body)) : body ? JSON.parse(body) : {}; } catch { throw new Fatal("the body has to be JSON", 400); }
   if (given === null || typeof given !== "object" || Array.isArray(given)) throw new Fatal("the body has to be an object", 400);
   return { ...given, ...params };
 }
@@ -200,10 +201,11 @@ export function serve(guri) {
   const beat = setInterval(guri.beat, BEAT_MS);
 
   /** With the token of a session, or without one, who is nobody. */
-  const reply = (request, address) => answer(guri, request, (token, { path, by = "" }) => {
+  const reply = (request, address) => answer(guri, request, (token, { path, plugin, by = "" }) => {
     if (!path.includes(" ")) throw new Fatal(`there is no POST /${path}`, 404);
     const screen = token && guri.sessions.find(token);
     if (token && !screen) throw new Fatal("Log in again.", 401);
+    if (screen?.only && screen.only !== plugin) throw new Fatal(`that token is only for the plugin ${screen.only}`, 403);
     const person = screen?.person;
     const can = guri.can({ person }, by);
     if (!can && !person) throw new Fatal("Log in first.", 401);

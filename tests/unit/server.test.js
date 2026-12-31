@@ -41,7 +41,7 @@ test("each path of the core says who can reach it", () => {
   const core = Object.entries(guri.core).map(([path, { by = "code", slash, as }]) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
   expect(core).toEqual([
     "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest",
-    "POST /invites/read | anyone", "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
+    "POST /invites/read | anyone", "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "login/grant | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
     "PUT /agents/:name/role | admin", "PUT /owner | owner", "DELETE /agents/:name/password | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
     "pass/keep | plugin", "view/refresh | plugin", "path/call | guest bot call", "GET /messages | guest bot read", "GET /preview | guest", "GET /search | guest",
     "POST /messages | guest bot", "PATCH /messages/:id | guest bot", "GET /messages/:id/log | guest bot", "DELETE /messages/:id | guest", "DELETE /channels/:channel/turn | guest bot", "POST /images | guest",
@@ -194,6 +194,14 @@ const ROUTES = {
   "POST /mcp/servers/nothing/tools/echo": [undefined, 401, 404, 404],
   "GET /mcp/login/not-a-login": [undefined, 410, 410, 410],
   "GET /mcp/callback": [undefined, 410, 410, 410],
+  "POST /mcp": [{ id: 1, method: "ping" }, 401, 200, 200],
+  "GET /mcp": [undefined, 405, 405, 405],
+  "GET /mcp/address": [undefined, 401, 200, 200],
+  "GET /.well-known/oauth-protected-resource/mcp": [undefined, 200, 200, 200],
+  "GET /.well-known/oauth-authorization-server": [undefined, 200, 200, 200],
+  "GET /mcp/authorize": [undefined, 400, 400, 400],
+  "POST /mcp/authorize": [{}, 400, 400, 400],
+  "POST /mcp/token": [{}, 400, 400, 400],
   "GET /logins/google/setup": [undefined, 401, 403, 200],
   "GET /logins/google/setup/client": [undefined, 401, 403, 200],
   "PUT /logins/google/client": [{ id: "" }, 401, 403, 200],
@@ -231,7 +239,7 @@ test("every route answers each one what they can do", async () => {
       got[request].push(response.status);
       await response.body.cancel();
       if (response.status !== expected[i]) continue;
-      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : expected[i] === 410 || request === "GET /github/installed" ? "text/html" : "application/json");
+      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : expected[i] === 410 || request === "GET /github/installed" || request.endsWith(" /mcp/authorize") ? "text/html" : "application/json");
     }
   }
   expect(got).toEqual(Object.fromEntries(Object.entries(ROUTES).map(([request, [, ...expected]]) => [request, expected])));
@@ -239,7 +247,7 @@ test("every route answers each one what they can do", async () => {
 });
 
 test("nothing answers without the password", async () => {
-  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /name", "POST /computers", "POST /computers/stream", "POST /computers/results", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback"]);
+  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /name", "POST /computers", "POST /computers/stream", "POST /computers/results", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback", "GET /mcp", "GET /.well-known/oauth-protected-resource/mcp", "GET /.well-known/oauth-authorization-server", "GET /mcp/authorize", "POST /mcp/authorize", "POST /mcp/token"]);
   expect((await nobody.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has
