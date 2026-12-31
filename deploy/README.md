@@ -20,7 +20,7 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 
 - **A Mac with an Apple processor**, only for the agents of who adds it. Computers, in the settings, gives a code and the `guri join` to leave open there, with guri. [More](../plugins/computers/README.md)
 - **[Boat](../plugins/boat/README.md)**, a paid machine for each agent. Put its key in `BOAT_API_KEY`, turn it on in Plugins, in the settings, and restart.
-- **[Render](../plugins/render/README.md)**, a free and slow service for each person, which loses its files when it sleeps. @claude does not run there.
+- **[Render](../plugins/render/README.md)**, a free and slow service for each person, which loses its files when it sleeps, unless a plugin copies them. @claude does not run there.
 
 **On Vultr.** Create a server with Debian 13 or Ubuntu 24.04, 1 GB of memory and an IPv4 address, and as its startup script paste [`vultr.sh`](vultr.sh) with your key of Claude in its line. In some minutes, log in as root, with SSH and the password that the panel says: it shows the link of the first time.
 
