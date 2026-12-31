@@ -134,7 +134,7 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
     putApart(before, one);
     try { state.address = await next() ?? before; } catch (error) {
       one.app.state.notice = to ? problemAt(nameOf(to), error) : error.message;
-      missed = to && error.away ? { name: nameOf(to), address: to } : undefined;
+      missed = to && error.away ? { notice: one.app.state.notice, address: to } : undefined;
     }
     await show();
   }
@@ -191,7 +191,7 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
         state.address = unix;
         const app = await enter(unix);
         if (app) app.state.notice = problemAt(name, error);
-        missed = { name, address };
+        missed = { notice: problemAt(name, error), address };
         return app;
       }
     }

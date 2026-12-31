@@ -200,6 +200,20 @@ test("one that takes its time says at once that it is being opened, and has nowh
   await sees("garden");
 });
 
+test("without a network it says that, and not that the other one does not answer", async () => {
+  workspaces.put({ name: "Attic", address: "https://nobody.invalid", person: "emilia" });
+  Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false });
+  try {
+    await go("Attic");
+    await sees("You have no internet connection");
+    expect(buttons()).toEqual(["Retry"]);
+  } finally { delete navigator.onLine; }
+  await desktop.hear({ act: ["nth workspace", 1] });
+  await sees("garden");
+  await choose("Attic", "Leave", "Leave");
+  await until(() => !workspaces.list().some(({ name }) => name === "Attic"), "it is not in the list");
+});
+
 test("one behind a proxy that has no gateway does not answer, and keeps its session", async () => {
   let answer = () => new Response("<h1>Bad gateway</h1>", { status: 502 });
   const proxy = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (request) => answer(new URL(request.url).pathname) });

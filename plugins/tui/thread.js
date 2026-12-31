@@ -3,7 +3,7 @@ import { createDrawn, cutOf, offerOf, pagesOf, pagesPath, threadOf } from "guri/
 import { linkRows, markLinks } from "./center.js";
 import { textOf } from "./hits.js";
 import { paint } from "./markdown.js";
-import { OFFER_ACTS, messageRows, nameIn, openedRows, opening } from "./message.js";
+import { actsText, messageRows, nameIn, openedRows, opening } from "./message.js";
 import { safe } from "./text.js";
 
 const PINNED = 4; // rows that the last question can have over the conversation
@@ -86,7 +86,7 @@ export function threadRows(items, width, { app, picked, chosenId, titleOf, follo
       rows.push(...opening(linked(own), addresses, titleOf));
       if (addresses.size) shown.push({ addresses, start, end: rows.length });
       const called = nameIn(message.called, width);
-      if (message.content.text) written.push({ id: `message ${id}`, author: message.author, called, named: Bun.stripANSI(textOf(rows[start])).indexOf(called), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), offer: offer && { ...offer, rows: own.offered, at: Bun.stringWidth(Bun.stripANSI(textOf(rows.at(-1))).split(OFFER_ACTS).slice(0, -1).join(OFFER_ACTS)) }, text: safe(message.content.text) });
+      if (message.content.text) written.push({ id: `message ${id}`, author: message.author, called, named: Bun.stripANSI(textOf(rows[start])).indexOf(called), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), offer: offer && { ...offer, rows: own.offered, at: offer.acts && Bun.stringWidth(Bun.stripANSI(textOf(rows.at(-1)))) - actsText(offer.acts).length }, text: safe(message.content.text) });
     }
   }
   return { rows, asked, opened, written, codes, shown, split };

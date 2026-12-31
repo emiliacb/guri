@@ -64,7 +64,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const isMoving = () => places.areMoving() || shift.isCarrying();
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
   const own = createOwn({ form, workspaces });
-  const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; }, copy: (words) => navigation.copy(words, copier) });
+  const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; }, copy: (words) => navigation.copy(words, copier), here: workspaces.here });
   const stickers = createStickers({ app, window, form, send: navigation.sendSticker, remove: navigation.removeSticker });
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
   const naming = createNaming({ window, redraw, focus(key) { focus = key; } });
@@ -147,7 +147,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
     const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list && !small.over ? listTree(navigation.drawer(), small) : isSearch() ? away("search room", ["leave"]) : small?.place ? finderTree(app, navigation.drawer(), small, placeOf(small), state.notice, window.field("find").text, breadth) : undefined;
-    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), settings.shades.isOpen() && settings.shades.tree(), menu.isOpen() && menu.tree(), app.link && awayTree(linkText(app, workspaces.name()), { canRetry: app.link === "lost" }))); // always there, or what closes would have nowhere to do it
+    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), settings.shades.isOpen() && settings.shades.tree(), menu.isOpen() && menu.tree(), awayTree(linkText(app, workspaces.name()), { canRetry: app.link === "lost" }))); // always there, or what closes would have nowhere to do it
   }
 
   /** The one that has the keys is always seen. */

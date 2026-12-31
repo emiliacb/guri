@@ -122,8 +122,8 @@ export function createApp(where, { state, quit }) {
       Object.assign(thread, { isWhole: false, isCut: false }); // whether nothing is above what it has, and whether something is below
       const newer = [...messages].filter(([id]) => id > (found.at(-1)?.id ?? 0) && !old.includes(id)); // came meanwhile
       thread.messages = new Map([...found.filter(({ id }) => !taken.has(id)).map((message) => [message.id, message]), ...newer]); // another Map, so what was asked for before is not added to it
-    }, ({ message, status }) => {
-      if (!status && thread.arrived) { // the gateway went away again: what it had stays, and it is asked for once more
+    }, ({ message, away }) => {
+      if (away && thread.arrived) { // the gateway went away again: what it had stays, and it is asked for once more
         thread.stale = true;
         return true;
       }
@@ -222,7 +222,7 @@ export function createApp(where, { state, quit }) {
       const started = new Map([...rows.channel.values()].filter(({ source }) => messages.has(source)).map((row) => [row.source, row]));
       return [...messages.values()].sort((a, b) => a.id - b.id)
         .filter(({ content }) => (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
-        .map((message) => signed(app, message)).map((message) => ({ ...message, ...(!app.can("member") && message.author !== state.person && { locked: true }), thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child), ...(!app.can("member") && !message.content.offer?.answer && { offer: undefined }) } })); // who cannot answer it is not asked
+        .map((message) => signed(app, message)).map((message) => ({ ...message, ...(!app.can("member") && message.author !== state.person && { locked: true }), thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child), ...(!app.can("member") && !message.content.offer?.answer && { offer: undefined }), ...(!app.can("owner") && { draft: undefined }) } })); // who cannot answer it is not asked
     });
   }
 
@@ -292,6 +292,7 @@ export function createApp(where, { state, quit }) {
     if (event === "hello") {
       if (data.last !== last || data.names !== hello.names) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, or it names somebody by a user name of before, so each channel is asked for again
       for (const list of lists.values()) list.stale = true;
+      if (hello.began && data.began !== hello.began) app.onReopen?.(); // another one took its place
       [hello, app.holder, last, lastAt] = [data, data.holder, data.last, data.at];
       if (state.person) state.person = data.person;
       if (data.other) startOver();
@@ -356,7 +357,7 @@ export function createApp(where, { state, quit }) {
       app.link = "";
       for (const thread of threads.values()) thread.retryAt = 0;
       tell(""); // what failed meanwhile
-      app.onReconnect();
+      app.onReconnect?.();
     });
   }
 
@@ -418,6 +419,7 @@ export function createApp(where, { state, quit }) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
       else if (error.away) {
         if (going.arrived) return;
+        if (error.status) tell(error.message); // the stream can be there, and then nothing else says it
         state.unsure = going;
         return false;
       } else tell(error.message);
@@ -433,7 +435,6 @@ export function createApp(where, { state, quit }) {
       return gateway.call("DELETE /sessions/:id", { id: "current" }).catch(() => {}).then(quit);
     },
     onChange: () => {},
-    onReconnect: () => {},
     /** Gets the `text` and the `quoted` of a message that send() gave back, when it is known that it had arrived. */
     onArrived: () => {},
     /** Picks the place that the next message goes to. What was chosen before there was one goes with it. */
@@ -470,9 +471,7 @@ export function createApp(where, { state, quit }) {
       gateway.close();
       return other;
     },
-    call: gateway.call,
-    now: gateway.now,
-    download: gateway.download,
+    call: gateway.call, download: gateway.download, now: gateway.now, isOffline: gateway.isOffline,
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, how) => follow(await visit(place, how), how?.stays),
     messages: messagesOf,
@@ -592,5 +591,6 @@ export function createApp(where, { state, quit }) {
       return turn = turn.then(() => submit(text, channel, before, quoted, host, once));
     },
   };
+  for (const event of ["online", "offline"]) addEventListener(event, () => closed || (event === "online" && app.link ? app.retry() : changed()));
   return app;
 }

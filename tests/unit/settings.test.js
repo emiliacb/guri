@@ -232,6 +232,13 @@ test("each person has three colors, one at a time or all, and nobody else sees t
   expect([config().colors, await mine()]).toEqual([undefined, PRESETS[0].colors]);
 });
 
+test("a bot changes the colors of who asks, and only theirs", async () => {
+  provider.answers = [[["call", { path: "PUT /colors", input: JSON.stringify({ start: "#0b7285", person: "emilia" }) }]], "done"];
+  await say(guri, "@guri make it blue", "terminal", "ana");
+  expect(config().colors).toEqual({ ana: { ...PRESETS[0].colors, start: "#0b7285" } });
+  await ana.ask("PUT /colors");
+});
+
 test("ana cannot do what is only of the owner", async () => {
   const before = readFileSync(path, "utf8");
   for (const [route, body] of [["PATCH /config", { bash_seconds: 60 }], ["PATCH /agents/guri/config", { effort: "low" }], ["PUT /plugins/dice", { on: false }], ["POST /invites", { name: "bea" }], ["DELETE /agents/emilia/password"]]) await expect(ana.ask(route, body)).rejects.toMatchObject({ status: 403 });
@@ -420,4 +427,8 @@ test("the screens know that something changed, and not with each message", async
     await until(() => count() > seen);
     seen = count();
   }
+});
+
+test("a plugin that nobody turned on is off, also if it has something to forget when guri starts from zero", async () => {
+  for (const name of ["boat", "whatsapp"]) expect(await option(emilia, `plugin.${name}`)).toMatchObject({ value: false });
 });

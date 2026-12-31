@@ -1,15 +1,7 @@
 /** What a computer cannot do: stay when its person loses their access, be trusted with what it says, or run for another person. */
 import { expect, setSystemTime, test } from "bun:test";
 import { connect as connectTo } from "../../src/client.js";
-import { PASSWORD, client, close, createGateway } from "../setup.js";
-
-function openGateway() {
-  const guri = createGateway();
-  guri.config.plugins = { computers: {} };
-  guri.saveConfig(guri.config);
-  guri.readPaths();
-  return guri;
-}
+import { PASSWORD, client, close, createGateway, until } from "../setup.js";
 
 function end(guri) {
   guri.close();
@@ -47,7 +39,7 @@ const refused = async (guri, token) => [
 ];
 
 test("without access a token is worth nothing, also if the plugin was not told", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const computer = await fake(guri, "ana");
   expect(await computer.say([])).toBe(200);
   guri.sessions.remove("ana", "emilia");
@@ -64,7 +56,7 @@ async function invite(guri, name, told) {
 }
 
 test("access given again does not bring back a computer, also when nothing told of its end", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const computer = await fake(guri, "ana");
   await Bun.sleep(5);
   guri.sessions.remove("ana", "emilia");
@@ -76,7 +68,7 @@ test("access given again does not bring back a computer, also when nothing told 
 });
 
 test("a new password disconnects the computers of that person, at once or when they come", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const [mine, hers] = [await fake(guri, "emilia"), await fake(guri, "ana")];
   await Bun.sleep(5);
   await invite(guri, "ana", true);
@@ -97,7 +89,7 @@ test("a gateway that is not reached says why", async () => {
 });
 
 test("starting from zero ends the computers of the other people", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const [mine, hers] = [await fake(guri, "emilia"), await fake(guri, "ana")];
   await guri.call("computers/reset", { owner: "emilia" });
   expect(await refused(guri, hers.token)).toEqual([401, 401]);
@@ -110,7 +102,7 @@ test("starting from zero ends the computers of the other people", async () => {
 });
 
 test("the owner sees the computers of everybody and can disconnect them, and nobody else can", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const [hers, theirs] = [await fake(guri, "emilia"), await fake(guri, "ana")];
   expect((await listed(guri, "emilia")).map(({ title }) => title).sort()).toEqual(["fake", "fake of ana"]);
   expect((await listed(guri, "ana")).map(({ title }) => title)).toEqual(["fake"]);
@@ -124,7 +116,7 @@ test("the owner sees the computers of everybody and can disconnect them, and nob
 });
 
 test("of what a computer says that a job did, only what a job says arrives, with the end of its texts", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const computer = await fake(guri, "emilia");
   const said = { output: `start${"x".repeat(50)}end`, errors: { evil: true }, code: "0", stopped: "1", after: { start: "evil" }, env: { A: "1" } };
   const answer = async (path, input, ran) => {
@@ -147,7 +139,7 @@ test("of what a computer says that a job did, only what a job says arrives, with
 });
 
 test("a computer only gets the work of who added it", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const computer = await fake(guri, "ana");
   const none = "you have no computer connected";
   await expect(guri.call("host/computer/run", { command: ["true"], seconds: 5 }, who(guri, "emilia"))).rejects.toThrow(none);
@@ -158,7 +150,7 @@ test("a computer only gets the work of who added it", async () => {
 });
 
 test("a computer tells its load with what it already sends, only to who sees it, and only what is a load", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const [mine, hers] = [await fake(guri, "emilia"), await fake(guri, "ana")];
   const tell = (computer, load) => post(guri, "/computers/results", { token: computer.token, events: [], machines: [], load });
   await tell(mine, { cpu: 0.5, memory: [1e9, 4e9], disk: [1, 0] });
@@ -172,7 +164,7 @@ test("a computer tells its load with what it already sends, only to who sees it,
 });
 
 test("a load of two minutes ago is not shown, and it is asked again of the computer", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const computer = await fake(guri, "emilia");
   const load = async () => {
     const [{ help, groups }] = (await guri.call("GET /settings", { section: "machines" }, { person: "emilia" })).sections;
@@ -193,7 +185,7 @@ test("a load of two minutes ago is not shown, and it is asked again of the compu
 });
 
 test("a guest adds no computer, and who becomes one loses theirs", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const roleOf = (role) => guri.call("PUT /agents/:name/role", { name: "ana", role }, { person: "emilia" });
   const ana = await client(guri).login("ana");
   const computer = await fake(guri, "ana");
@@ -209,5 +201,45 @@ test("a guest adds no computer, and who becomes one loses theirs", async () => {
   guri.people.give("ana", "guest", "emilia"); // with nothing that tells the plugin
   expect(await refused(guri, again.token)).toEqual([401, 401]);
   await Promise.all([computer.close(), again.close()]);
+  end(guri);
+});
+
+/** Turns the plugin on or off, and opens the gateway again. */
+async function turn(guri, on) {
+  await guri.call("PUT /plugins/:name", { name: "computers", on }, { person: "emilia" });
+  guri.opened = guri.config;
+  guri.readPaths();
+}
+
+test("the owner turns the computers off where they are, which asks only if there is one, and on again they are back", async () => {
+  const guri = createGateway();
+  guri.opened = guri.config;
+  const optionsOf = async (person) => (await guri.call("GET /settings", { section: "machines" }, { person })).sections[0].groups.flatMap(({ options }) => options);
+  const find = async (name, person = "emilia") => (await optionsOf(person)).find((one) => one.name === name);
+  const at = "machines.plugin.computers";
+  expect(await find(at)).toMatchObject({ value: true, confirm: undefined });
+  expect(await find(at, "ana")).toBeUndefined();
+  expect(await find("computers.add", "ana")).toBeDefined();
+
+  const computer = await fake(guri, "ana");
+  await until(async () => (await find(at)).confirm?.includes("disconnected"), "it asks before");
+  await turn(guri, false);
+  expect(await find(at)).toMatchObject({ value: false });
+  expect(await find("computers.add", "ana")).toBeUndefined();
+  expect(await refused(guri, computer.token)).toEqual([404, 404]);
+  await turn(guri, true);
+  expect(await computer.say([])).toBe(200);
+  await computer.close();
+  end(guri);
+});
+
+test("who loses their access while the computers are off has none when they are on again, also as a member again", async () => {
+  const guri = createGateway();
+  const computer = await fake(guri, "ana");
+  await turn(guri, false);
+  for (const role of ["guest", "member"]) await guri.call("PUT /agents/:name/role", { name: "ana", role }, { person: "emilia" });
+  await turn(guri, true);
+  expect(await refused(guri, computer.token)).toEqual([401, 401]);
+  await computer.close();
   end(guri);
 });

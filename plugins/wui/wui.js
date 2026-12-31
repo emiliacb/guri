@@ -5,7 +5,7 @@
  */
 const PORT = 4821; // the one of the gateway, to open the same address when it is not on this computer
 const PASSED = ["authorization", "content-type", "last-event-id"]; // of what the page sends, what the gateway reads
-const ANSWERED = ["content-type", "content-disposition", "content-security-policy", "x-content-type-options", "cache-control"]; // of what the gateway answers: without them a file that an agent made could open as a page of guri, or stay in the browser
+const ANSWERED = ["content-type", "content-disposition", "content-security-policy", "referrer-policy", "x-content-type-options", "cache-control"]; // of what the gateway answers: without them a file that an agent made could open as a page of guri, or stay in the browser
 const PORTS = 10; // to try, when the one of the gateway is taken on this computer
 
 /**
@@ -26,7 +26,7 @@ export async function open({ url, unix, settings, page, plugins, serveWeb, state
       const passed = new ReadableStream({ pull: (stream) => reader.read().then(({ value, done }) => done ? stream.close() : stream.enqueue(value), () => stream.close()), cancel: () => reader.cancel() });
       return new Response(passed, { status: response.status, headers: some(response.headers, ANSWERED) });
     } catch {
-      return Response.json({ error: "the gateway is not running" }, { status: 502 });
+      return new Response("the gateway is not running", { status: 502 }); // not as the errors of guri, which say that it answered
     }
   }
 

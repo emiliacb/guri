@@ -28,6 +28,7 @@ import { isKept, keptPaths, save } from "./kept.js";
 import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
 import { resetPaths } from "./reset.js";
+import { restartPaths } from "./restart.js";
 import { textOf } from "./loop.js";
 import { seenBy } from "./rows.js";
 import { needPictured, pictureFor, picturesPaths } from "./pictures.js";
@@ -362,6 +363,7 @@ export function createPaths(guri) {
 
     ...settingsPaths(guri, { channelOf, needPlace, personOf }),
     ...resetPaths(guri),
+    ...restartPaths(guri),
     ...usernamePaths(guri),
     ...guidesPaths(guri),
     ...draftsPaths(guri),
@@ -400,7 +402,7 @@ export function createPaths(guri) {
           const path = guri.pathOf(channel, who.person);
           guri.sessions.needOpen(who, guri.pair(path) ? guri.botsIn(path) : []);
         }
-        const id = who.tool ? guri.chats.make({ channel, goal, text, waits, host }, who) : guri.create(channel, who.person, who.person, String(goal ?? ""), host, mine === true);
+        const id = who.tool ? guri.chats.make({ channel, goal, text, waits, host }, who) : guri.create(channel, who.person, who.person, String(goal ?? ""), host, mine === true, who.screen?.outside);
         return !who.tool || move ? moving(id) : `Created ${guri.channelPath(id)}. Its id is ${id}.`;
       },
     },
