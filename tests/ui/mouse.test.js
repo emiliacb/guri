@@ -98,9 +98,38 @@ test("a narrow terminal shows a sidebar with a click, and a click out of it hide
   await press(ESCAPE, ESCAPE, ESCAPE, LEFT);
   await press("\x1b[<0;60;10M", "\x1b[<0;60;10m"); // out of it
   await until(() => !seen().includes("Direct messages"));
+  await click("◧");
+  await sees("Direct messages");
+  await click("▾", { after: "emilia" }); // in it
+  await sees("Log out");
+  await press(ESCAPE, ESCAPE, LEFT);
+  await press("\x1b[<0;60;1M", "\x1b[<0;60;1m"); // on what is over the conversation
+  await until(() => !seen().includes("Direct messages"));
   terminal.rows.clear();
   terminal.screen.terminal.resize(160, 24);
   await sees("Direct messages");
+});
+
+const NOTHING = ["\x1b[<0;90;6M", "\x1b[<0;90;6m"]; // a click in the middle of the conversation
+
+test("a click outside only closes what is on top", async () => {
+  await press("#terminal\r");
+  await until(() => place().includes("#terminal"));
+  await press("#");
+  await chooses("#boats");
+  await click("▾ #"); // where it is written
+  await press("t");
+  await chooses("#terminal");
+  await press(...NOTHING);
+  await until(() => !seen().includes("╭"));
+  expect(place()).toContain("#t");
+  await press("e");
+  await chooses("#terminal"); // it is another word
+  await press(ESCAPE, "\x05\x15", "\x0f");
+  await sees("Search inside");
+  await click("◧");
+  await until(() => !seen().includes("Search inside"));
+  expect(seen()).toContain("Direct messages"); // the button did nothing
 });
 
 test("a channel that is dragged goes where it is left", async () => {

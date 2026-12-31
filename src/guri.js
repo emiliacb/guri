@@ -47,6 +47,7 @@ import { DEFAULTS, OF_AGENTS, placedSettings, readJson, writeWhole } from "./con
 import { Db, FIELDS, Fatal, need, opens } from "./db.js";
 import { take } from "./taking.js";
 import { Logins } from "./logins.js";
+import { routeOf } from "./manifest.js";
 import { computerKey, computerOf, createHosts, inLinux } from "./hosts.js";
 import { createPaths } from "./paths.js";
 import { createPeople } from "./people.js";
@@ -173,7 +174,7 @@ export class Guri extends Db {
     if (!this.agent(BOT) && model) this.saveAgent({ name: BOT, model: model.name, password: null });
     for (const { agent, name, path } of this.models) {
       if (!agent || this.agent(agent) || this.exists(agent)) continue;
-      try { this.saveAgent({ name: agent, model: name, password: null }); } catch ({ message }) { throw new Fatal(`the agent ${agent}, of the plugin ${this.paths.get(path).plugin}: ${message}`); }
+      this.saveAgent({ name: agent, model: name, password: null });
       this.sql("UPDATE agents SET color = ? WHERE name = ?", Bun.color(this.paths.get(path).color ?? "", "hex"), agent);
       this.saveConfig(this.config = { ...this.config, defaults: { ...this.config.defaults, bots: [...this.setting("bots", "/"), agent] } });
     }
@@ -189,13 +190,19 @@ export class Guri extends Db {
    * keeps what it does not say of itself, like who can reach it.
    */
   readPaths() {
-    const paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
-
-    this.hidden = pluginPaths(this, paths);
+    const { plugins } = this;
+    let paths;
+    let left;
+    plugins.without = {};
+    do { // again without the ones that were wrong
+      left = Object.keys(plugins.without).length;
+      paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
+      this.hidden = pluginPaths(this, paths);
+    } while (Object.keys(plugins.without).length > left);
     /** @type {Map<string, Path & { path: string, plugin?: string, function?: string, [fact: string]: any }>} */
     this.paths = paths;
     /** @type {[RegExp, string][]} what a request has to look like to be each path that is a route */
-    this.routes = [...paths.keys()].filter((path) => path.includes(" ")).map((path) => [new RegExp(`^${path.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/:(\w+)/g, "(?<$1>[^/]+)")}$`), path]);
+    this.routes = [...paths.keys()].filter((path) => path.includes(" ")).map((path) => [routeOf(path), path]);
     /** @type {{ name: string, path: string, agent?: string, account?: Path, turn?: Path }[]} the models that the providers offer, and the ones of the agents that the plugins bring. The first path that has a model keeps it */
     this.models = [...paths.values()].flatMap(({ path, models }) => {
       const [, kind, name] = path.match(ASK) ?? [];

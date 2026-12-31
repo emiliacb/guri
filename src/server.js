@@ -15,6 +15,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { need } from "./guri.js";
+import { pushesOf } from "./pushes.js";
 import { allows, leastOf } from "./roles.js";
 import { seenBy } from "./rows.js";
 import { PORT, json, listen, serveWeb } from "./web.js";
@@ -81,7 +82,9 @@ export function createScreens(guri) {
         stream.sent[event] = texts;
       }
       for (const { id, channel } of old) if (id <= stream.last && seen.reads(channel)) send(stream, "message", seen.messages("m.id = ?", id)[0] ?? { id, channel, gone: true });
-      for (const message of seen.messages("m.id > ?", stream.last)) send(stream, "message", { ...message, notify: guri.attention.tell(stream.person, message.id) }, message.id);
+      const news = seen.messages("m.id > ?", stream.last);
+      const { told = 0 } = news.length ? pushesOf(guri).find(({ id }) => id === stream.session) ?? {} : {}; // it was told of those while it was closed
+      for (const message of news) send(stream, "message", { ...message, notify: message.id > told ? guri.attention.tell(stream.person, message.id) : undefined }, message.id);
       stream.last = guri.lastId();
     }
   }
@@ -143,6 +146,7 @@ export function createScreens(guri) {
      */
     screens: (person, from) => [...streams].filter((stream) => stream.person === person).map((stream) => ({
       looking: stream.looking,
+      session: stream.session,
       join: (to) => send(stream, "move", { from, to }),
       quit: () => send(stream, "quit", { from }),
     })),
@@ -213,7 +217,6 @@ export function serve(guri) {
     return { who: { person, screen, address } };
   });
 
-
   const socket = join(guri.dir, SOCKET);
   rmSync(socket, { force: true });
   const mask = process.umask(0o177); // the file is created already closed to everybody else
@@ -222,12 +225,14 @@ export function serve(guri) {
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
 
-  const page = guri.config.server?.web === false ? undefined : [...guri.paths.values()].find(({ browser }) => browser);
-  const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? (page && `127.0.0.1:${PORT}`);
+  const hasWeb = guri.config.server?.web !== false;
+  const page = hasWeb ? [...guri.paths.values()].find(({ browser }) => browser) : undefined;
+  const safe = hasWeb ? guri.plugins.builtIn() : undefined;
+  const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? ((page ?? safe) && `127.0.0.1:${PORT}`);
   /** While another program has the port, it goes on without it and tries again, or the page would not answer until the next time it is opened. */
   function listenOnPort(waited) {
     try {
-      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: reply, proxies });
+      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, safe, api: reply, proxies });
       Object.assign(guri, { url: web.url, origins: web.origins });
       stops[2] = web.stop;
       if (waited) console.log(`The gateway listens on ${address} now.`);

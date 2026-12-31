@@ -26,7 +26,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 | `server.listen` | The address and the port of the gateway, `"127.0.0.1:4821"` if it serves the web. `GURI_LISTEN` goes over it |
 | `server.url` | The address that people open, if it is another one, or a list. `GURI_URL` goes over it |
 | `server.proxies` | The addresses of the servers in front that it believes about who asks, `[]` |
-| `server.web` | `false` leaves the web out of the gateway |
+| `server.web` | `false` leaves the web out of the gateway, and closes its port, also for `/safe` |
 
 ## defaults and channels
 
@@ -75,7 +75,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## plugins
 
-What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: blood-browser, boat, email, google, oauth-google, own-bucket, render, sentry, telegram and whatsapp. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
+What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. When the owner turns off in the settings a copy of a plugin that comes with guri, the copy goes away and the included one is used again. Some are off until they are here, even as `{}`: blood-browser, boat, email, google, oauth-google, own-bucket, render, sentry, telegram and whatsapp. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
 
 | Field | What it is |
 |---|---|
@@ -87,7 +87,6 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.files.bucket`, `plugins.files.access_key_id` | The name of the bucket, and the id of its key. They are needed |
 | `plugins.files.region` | The region of the bucket, if its S3 asks for one |
 | `plugins.files.pause` | `false` to let the programs run while a copy is read. `true` |
-| `plugins.files.seconds` | How long after a command the copy is made, 60, and 600 at most |
 | `plugins.own-bucket.program` | Garage, which has the bucket in the computer of the gateway: `"garage"`, or its path |
 | `plugins.own-bucket.port` | Where it answers, 3900, only there. It also takes the next one |
 | `plugins.own-bucket.url` | An https address where the computers of the agents reach it |

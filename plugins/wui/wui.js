@@ -3,6 +3,8 @@
  * from a server apart, for a gateway that is on another computer or that the browsers should not reach. That one keeps nothing,
  * not even who is logged in: it passes what the page asks for to the gateway as it is, so the page only talks to who gave it.
  */
+export { key, tell } from "./push.js";
+
 const PORT = 4821; // the one of the gateway, to open the same address when it is not on this computer
 const PASSED = ["authorization", "content-type", "last-event-id"]; // of what the page sends, what the gateway reads
 const ANSWERED = ["content-type", "content-disposition", "content-security-policy", "referrer-policy", "x-content-type-options", "cache-control"]; // of what the gateway answers: without them a file that an agent made could open as a page of guri, or stay in the browser
@@ -33,7 +35,7 @@ export async function open({ url, unix, settings, page, plugins, serveWeb, state
   const wanted = process.env.GURI_LISTEN ?? settings.listen;
   for (let port = PORT; ; port++) {
     try {
-      const web = serveWeb({ listen: wanted ?? `127.0.0.1:${port}`, url: process.env.GURI_URL ?? settings.url, plugins, page, api: pass, proxies: () => settings.proxies ?? [] });
+      const web = serveWeb({ listen: wanted ?? `127.0.0.1:${port}`, url: process.env.GURI_URL ?? settings.url, plugins, page, safe: plugins.builtIn(), api: pass, proxies: () => settings.proxies ?? [] });
       if (state.url !== web.url) console.log(`Open ${web.url} in your browser. Leave this open.`);
       state.url = web.url;
       return web.stop;

@@ -1,14 +1,15 @@
 /**
- * How a person is told of a message that no screen of theirs has seen: through a bridge that they linked from a screen, and only if
- * they turned it on. The gateway writes the text, which only says who and where: of what a bot writes only the name of a channel can be in it, and nobody
- * but the person chooses where it goes.
+ * How a person is told of a message that no screen of theirs has seen: through a bridge that they linked from a screen, or in a
+ * browser with guri closed, as pushes.js says, and only if they turned it on. The gateway writes the text, which only says who and
+ * where: of what a bot writes only the name of a channel can be in it, and nobody but the person chooses where it goes.
  *
  * What is left to tell is computed from the messages, the ones after the last one that was told, so it goes on after the gateway opens again.
  */
 import { sayOf } from "./alerts.js";
 import { waitOf } from "./bridges.js";
 import { Fatal } from "./db.js";
-import { placeTitle } from "./rows.js";
+import { endPush, passPush, pushesOf } from "./pushes.js";
+import { placeName, placeTitle } from "./rows.js";
 import { shownName } from "./who.js";
 
 const UNSEEN_MS = 60_000; // with a screen open, how long a message waits for somebody to see it there
@@ -17,13 +18,14 @@ const CHECK_MS = 60_000; // the longest timer: one does not count while the comp
 const MAX_PLACES = 3; // channels that one names
 const MAX_NAME = 60; // characters of each
 
+const idOf = (person) => `away/${person}`;
 const cut = (name) => name.length > MAX_NAME ? `${name.slice(0, MAX_NAME)}…` : name;
 
 /** @param {import("./guri.js").Guri} guri */
 export function createAway(guri) {
   const closed = new Map(); // by person, when their last screen did
-  const retries = new Map(); // by person, how many times it failed and when to try again
-  const sending = new Set(); // the people who are being told
+  const retries = new Map(); // by the id of what tells them, how many times it failed and when to try again
+  const sending = new Set(); // the ids of what is telling somebody now
   let opened; // when the gateway did. Before that nothing is sent, so checking new code with a copy of the data tells nobody
   let timer;
 
@@ -37,48 +39,68 @@ export function createAway(guri) {
     return `${messages.length} new messages in ${places.slice(0, MAX_PLACES).join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
   }
 
+  /**
+   * What tells somebody: the bridge that they chose, and each browser where they turned it on. Each one goes on its own.
+   * @returns {{ id: string, title: string, person: string, told: number, session?: number, until?: number, send: (text: string, last: import("./guri.js").Message) => Promise<any>, pass: (message: number) => void }[]}
+   */
+  function waysNow() {
+    const { signal } = guri.bridges;
+    const bridges = guri.sql("SELECT name AS person, away, told FROM agents WHERE away IS NOT NULL").flatMap(({ person, away, told }) => {
+      const { to, until } = guri.bridges.waysOf(person).find(({ bridge }) => bridge === away) ?? {};
+      return until === undefined ? [] : { id: idOf(person), title: away, person, told, until, pass: (message) => pass(person, message), send: (text, { id }) => guri.call(`bridge/${away}/send`, { to, text, id: `away-${person}-${id}` }, { signal }) };
+    });
+    const browsers = pushesOf(guri).filter(({ ui }) => guri.paths.has(`${ui}/ui/tell`)).map(({ id, person, ui, to, told }) => ({
+      id: `session/${id}`, title: ui, person, told, session: id, pass: (message) => passPush(guri, to, message),
+      async send(title, { id: message, channel, path }) {
+        if ((await guri.call(`${ui}/ui/tell`, { to, title, name: placeName(guri, path, person), channel, message }, { signal })).gone) endPush(guri, to);
+      },
+    }));
+    return [...bridges, ...browsers];
+  }
+
   /** @returns {Promise<void>} It never fails, and an error is tried again as the bridges do */
-  async function send(person, { bridge, to }, messages) {
-    const last = messages.at(-1).id;
-    const done = () => pass(person, last);
+  async function send(way, messages) {
+    const { id, title, person } = way;
+    const last = messages.at(-1);
     try {
-      await guri.call(`bridge/${bridge}/send`, { to, text: textOf(person, messages), id: `away-${person}-${last}` }, { signal: guri.bridges.signal });
-      done();
-      retries.delete(person);
+      await way.send(textOf(person, messages), last);
+      way.pass(last.id);
+      retries.delete(id);
     } catch (error) {
-      const { tries = 0 } = retries.get(person) ?? {};
+      const { tries = 0 } = retries.get(id) ?? {};
       const wait = waitOf(tries, error);
-      if (wait) retries.set(person, { tries: tries + 1, at: Date.now() + wait });
-      else done();
-      console.error(`${bridge} could not tell ${person} of what is new${wait ? `, trying again in ${wait / 1_000} s` : ""}: ${error.message}`);
+      if (wait) retries.set(id, { tries: tries + 1, at: Date.now() + wait });
+      else way.pass(last.id);
+      console.error(`${title} could not tell ${person} of what is new${wait ? `, trying again in ${wait / 1_000} s` : ""}: ${error.message}`);
     }
   }
 
   /** Tells a person what is due. @returns {number} when to look again, or Infinity if only something new can change it */
-  function attendOne({ name: person, away, told }) {
+  function attendOne(way) {
+    const { id, person, told, session, until = Infinity } = way;
     const now = Date.now();
-    const way = guri.bridges.waysOf(person).find((one) => one.bridge === away);
-    if (!way || sending.has(person) || !guri.agent(person).password) return Infinity;
-    const { at: again = 0 } = retries.get(person) ?? {};
+    if (sending.has(id) || !guri.agent(person).password) return Infinity;
+    const { at: again = 0 } = retries.get(id) ?? {};
     if (again > now) return again;
-    if (way.until < now) return Infinity; // the service takes nothing until they write there
+    if (until < now) return Infinity; // the service takes nothing until they write there
 
     const left = guri.find("m.id > ? AND m.content ->> '$.text' <> ''", told)
       .flatMap((one) => one.id > guri.attention.lastSeen(person, one.channel) ? { ...one, reason: guri.attention.reasonFor(person, one) } : []).filter(({ reason }) => reason);
-    if (!left.length) pass(person, guri.lastId()); // so they are not read again
-    const isOpen = guri.screens(person).length > 0;
-    const dueAt = ({ at }) => isOpen ? at + UNSEEN_MS : Math.max(at, (closed.get(person) ?? opened) + CLOSED_MS);
+    if (!left.length) way.pass(guri.lastId()); // so they are not read again
+    const screens = guri.screens(person);
+    // The page of that same browser says what it showed. A phone stops it and it still seems open, so it is only given the time to say it.
+    const isElsewhere = screens.some((one) => session === undefined || one.session !== session);
+    const dueAt = ({ at }) => isElsewhere ? at + UNSEEN_MS : Math.max(at + (screens.length ? CLOSED_MS : 0), (closed.get(person) ?? opened) + CLOSED_MS);
     const due = left.filter((one) => dueAt(one) <= now);
     if (!due.length) return left.length ? dueAt(left[0]) : Infinity;
-    sending.add(person);
-    guri.jobs.set(`away/${person}`, send(person, way, due).finally(() => { sending.delete(person); soon(); }));
+    sending.add(id);
+    guri.jobs.set(id, send(way, due).finally(() => { sending.delete(id); soon(); }));
     return Infinity;
   }
 
   function attend() {
     if (guri.stopped) return;
-    const next = guri.sql("SELECT name, away, told FROM agents WHERE away IS NOT NULL").map(attendOne);
-    const at = Math.min(...next);
+    const at = Math.min(...waysNow().map(attendOne));
     if (at < Infinity) wait(Math.min(Math.max(at - Date.now(), 0), CHECK_MS));
   }
 
@@ -109,7 +131,7 @@ export function createAway(guri) {
       const names = guri.bridges.waysOf(person).map((one) => one.bridge);
       if (bridge && !names.includes(bridge)) throw new Fatal(`it can be ${names.join(", ") || "nothing yet"}: only a service that you linked in the settings and where you have written since`);
       guri.sql("UPDATE agents SET away = ?, told = ? WHERE name = ?", bridge ?? null, guri.lastId(), person);
-      retries.delete(person);
+      retries.delete(idOf(person));
       guri.onChange();
       guri.onSettings();
     },
