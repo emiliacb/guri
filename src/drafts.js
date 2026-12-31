@@ -97,7 +97,7 @@ const busy = new Set(); // the plugins with a yes that is being done
 const older = (folder) => `${folder}.${Date.now()}`;
 
 /** The yes of the owner to the one of `drafts`, or of `used` to go back to it, for the `version` that they saw. */
-export async function useFolder(guri, parent, name, version) {
+export async function useFolder(guri, parent, name, version, who) {
   const { plugins } = guri;
   const [folder, own, used] = [parent, plugins.own, plugins.used].map((one) => join(one, name));
   if (!NAME.test(name) || !existsSync(folder)) throw new Fatal(folder === used ? `there is no ${name} from before` : `no ${name} waits for your yes`, 404);
@@ -113,6 +113,7 @@ export async function useFolder(guri, parent, name, version) {
   const same = (one) => { if (versionOf(one) !== version) throw new Error("it changed since you looked at it. Look at it again"); };
   busy.add(name);
   await moving(guri, name, moves, (exported) => {
+    guri.people.needOwner(who);
     same(own);
     guri.readPaths();
     const [, wrong] = Object.entries(plugins.without).find(([one]) => one === name || !before.includes(one)) ?? []; // guri would open without it, or without another one

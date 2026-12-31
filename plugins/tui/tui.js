@@ -361,7 +361,8 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const did = drag.part() ? undefined : undo.now(focused?.says ?? "");
     if (did) status.push(paint(32, short(clean(did.text), Math.max(2, width - Bun.stringWidth(status.map(textOf).join("")) - UNDOES.length - 2))), "  ", { text: paint("4;90", UNDOES), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));
-    if (app.link) status.push(paint(90, linkText(app, rail.name())), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
+    const lost = linkText(app, rail.name());
+    if (lost) status.push(paint(90, lost), ...(app.link === "lost" ? ["  ", { text: paint("4;90", "Ctrl+R retries"), run: app.retry }] : []));
     else {
       const said = computer && !view && !did ? short(clean([...(navigation.computer()?.host?.missing ? [computer.where] : []), ...computer.lines.slice(computer.failed)].join(" · ")), Math.max(10, rest - 24)) : ""; // room is left for the keys
       if (said) status.push(paint(90, said), "  ");

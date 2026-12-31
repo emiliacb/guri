@@ -26,7 +26,7 @@ export async function open({ url, unix, settings, page, plugins, serveWeb, state
       const passed = new ReadableStream({ pull: (stream) => reader.read().then(({ value, done }) => done ? stream.close() : stream.enqueue(value), () => stream.close()), cancel: () => reader.cancel() });
       return new Response(passed, { status: response.status, headers: some(response.headers, ANSWERED) });
     } catch {
-      return Response.json({ error: "the gateway is not running" }, { status: 502 });
+      return new Response("the gateway is not running", { status: 502 }); // not as the errors of guri, which say that it answered
     }
   }
 

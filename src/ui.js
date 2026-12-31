@@ -123,8 +123,8 @@ export function createApp(where, { state, quit }) {
       Object.assign(thread, { isWhole: false, isCut: false }); // whether nothing is above what it has, and whether something is below
       const newer = [...messages].filter(([id]) => id > (found.at(-1)?.id ?? 0) && !old.includes(id)); // came meanwhile
       thread.messages = new Map([...found.filter(({ id }) => !taken.has(id)).map((message) => [message.id, message]), ...newer]); // another Map, so what was asked for before is not added to it
-    }, ({ message, status }) => {
-      if (!status && thread.arrived) { // the gateway went away again: what it had stays, and it is asked for once more
+    }, ({ message, away }) => {
+      if (away && thread.arrived) { // the gateway went away again: what it had stays, and it is asked for once more
         thread.stale = true;
         return true;
       }
@@ -420,6 +420,7 @@ export function createApp(where, { state, quit }) {
       if (error.account && app.onAccount) app.onAccount(error.account, text, channel, quoted);
       else if (error.away) {
         if (going.arrived) return;
+        if (error.status) tell(error.message); // the stream can be there, and then nothing else says it
         state.unsure = going;
         return false;
       } else tell(error.message);
@@ -486,9 +487,7 @@ export function createApp(where, { state, quit }) {
       gateway.close();
       return other;
     },
-    call: gateway.call,
-    now: gateway.now,
-    download: gateway.download,
+    call: gateway.call, download: gateway.download, now: gateway.now, isOffline: gateway.isOffline,
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, how) => follow(await visit(place, how), how?.stays),
     messages: messagesOf,
@@ -608,5 +607,6 @@ export function createApp(where, { state, quit }) {
       return turn = turn.then(() => submit(text, channel, before, quoted, host, once));
     },
   };
+  for (const event of ["online", "offline"]) addEventListener(event, () => closed || (event === "online" && app.link ? app.retry() : changed()));
   return app;
 }

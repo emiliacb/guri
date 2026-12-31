@@ -79,6 +79,18 @@ test("it does not close if it could not open again, and says why", async () => {
   expect([guri.stopped, restarts]).toEqual([false, 0]);
 });
 
+test("it does not lose a key that was only typed in the terminal", async () => {
+  const emilia = await open();
+  addPlugin(guri.dir, "moon", "export const ask = () => {};", { "provider/moon/ask": { function: "ask", help: "answers", models: ["moon"], key: { name: "moon-key-for-tests", title: "key of the moon", url: "https://moon.test", env: "MOON_KEY_FOR_TESTS" } } });
+  guri.readPaths();
+  guri.keys["moon-key-for-tests"] = "typed";
+  await expect(emilia.ask("POST /restart", {})).rejects.toThrow("the key of the moon was only typed in the terminal and would be lost. Open the gateway again there, with it in MOON_KEY_FOR_TESTS");
+  expect(guri.stopped).toBe(false);
+  process.env.MOON_KEY_FOR_TESTS = "typed";
+  try { await emilia.ask("POST /restart", {}); } finally { delete process.env.MOON_KEY_FOR_TESTS; }
+  await until(() => restarts === 1);
+});
+
 test("the check says which plugin is wrong, and passes without one that is left out", async () => {
   await open();
   const wrong = async (code, manifest) => {

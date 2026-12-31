@@ -318,7 +318,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
       showDoor({ opens: true });
       try { await join(address); } catch (error) {
         if (signal.aborted) return;
-        if (error.away) return showDoor({ away: true });
+        if (error.away) return showDoor({ away: error });
         problem = "Your session was closed. Log in again.";
       }
     }
