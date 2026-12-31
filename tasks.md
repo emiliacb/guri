@@ -46,17 +46,9 @@ Los agentes no ven las carpetas de la computadora. Hoy la vuelta es pasar por Gi
 - [ ] Definir cómo compartir una carpeta elegida, con permiso explícito
 - [ ] Resolver el riesgo: el agente podría modificar, borrar o enviar afuera lo que haya ahí
 
-### Que el bot sepa qué estás viendo
-
-Viene de otra sesión, "Captura de pantalla del bot".
-
-- [ ] El estado de la pantalla en Markdown, para web, terminal y escritorio
-- [ ] Una tool para que el bot pida ver la pantalla, con permiso de la persona
-- [ ] Capturas de imagen, solo para lo visual
-
 ### Voz con TinyASR
 
-Viene de la misma sesión. TinyASR transcribe en la máquina y Haiku corrige con el contexto de la conversación.
+Viene de otra sesión, "Captura de pantalla del bot". TinyASR transcribe en la máquina y Haiku corrige la transcripción viendo solo los últimos mensajes de la conversación, no la pantalla.
 
 - [ ] Probar 20 o 30 frases reales, con spanglish, con y sin Haiku. Si no mejora claramente, no seguir
 - [ ] Si funciona, sumarlo a la web y después al escritorio. El texto queda en el campo para revisarlo, sin enviarse solo
