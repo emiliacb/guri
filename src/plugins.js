@@ -70,7 +70,10 @@ export class Plugins {
   isOver = (name) => this.isIncluded(name) && Object.values(readJson(join(this.included, name, "plugin.json"))).some(({ browser }) => browser);
 
   /** Where the files of a plugin are, or of its draft in `first`. The first one that has a file counts. @returns {string[]} */
-  foldersOf = (name, first = this.folderOf(name)) => [...new Set([first, ...(this.isOver(name) ? [this.folderOf(name), realpathSync(join(this.included, name))] : [])])];
+  foldersOf(name, first = this.folderOf(name)) {
+    if (first === this.folderOf(name) && !this.isOwn(name)) return [first]; // the page asks this for each file, of all the plugins
+    return [...new Set([first, ...(this.isOver(name) ? [this.folderOf(name), realpathSync(join(this.included, name))] : [])])];
+  }
 
   /** The included ones first: what a plugin of the folder of the data says of a path goes over what they say. */
   names() {
