@@ -42,6 +42,8 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | GET /sessions | guest | Where they are logged in |
 | DELETE /sessions/:id | guest | The id of one of theirs, `current` for this one, or `others` |
 | PUT /sessions/current/password | guest | password. In a session that began without it, opens the accounts that they connected. Without it, a request that needs one answers 403 with `account.locked` |
+| GET /sessions/current/push | guest | ui, the plugin of the screen, like `wui`. Whether this session is told of what is new while that screen is closed, in `on`, and the `key` that a browser needs for it |
+| PUT /sessions/current/push | guest | ui, and to, where the browser is told. With `press: true` it begins now, and a screen says that only when the person asks for it. Without it, what this person had turned on goes on, also if another session of theirs had it, and with anybody else it ends. With message, the screen has told them up to that one. Without to it ends. Returns `on` |
 | DELETE /logins/:way | guest | Stops logging in with that service. Their other sessions are closed |
 | POST /logins/<way> | anyone, member | Of a plugin, as the guide make-plugin says. Logs in with another service, or links it to who is logged in |
 | POST /invites | admin | name, or nothing for somebody new, and role, `admin`, `member` or `guest`, below the one of who invites: a member without it. Returns the `code`, the `link` that carries it, and `expires`. It works once. Only the owner gives a new password to somebody who had one |

@@ -3,15 +3,14 @@ import { shownName } from "/ui.js";
 import { avatar } from "./avatar.js";
 import { button, element, named } from "./element.js";
 import { arrow, icon } from "./icon.js";
-import { askToNotify, notifyState } from "./notify.js";
 
-/** @param {{ app: any, mine: () => any[], openMenu: Function, settings: () => void, close: () => void }} options `mine` gives the groups of the menu that are between its first and Log out */
-export function createFoot({ app, mine, openMenu, settings, close }) {
+/** @param {{ app: any, notices: any, mine: () => any[], openMenu: Function, settings: () => void, close: () => void }} options `mine` gives the groups of the menu that are between its first and Log out */
+export function createFoot({ app, notices, mine, openMenu, settings, close }) {
   const name = element("span", "name");
   let face = avatar(app, app.state.person, "medium");
   const me = Object.assign(button("me", "me", face, name, arrow(15)), { ariaHasPopup: "menu" });
   me.addEventListener("click", () => openMenu("", [
-    ...(notifyState() === "ask" ? [[{ title: "Allow notifications", image: "bell", run: askToNotify }]] : []),
+    ...[notices.options()].filter((group) => group.length),
     ...mine(),
     [{ title: "Log out", image: "log-out", run: app.quit }],
   ], me, { side: "top", from: me, look: "mine", close }));

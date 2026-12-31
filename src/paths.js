@@ -27,6 +27,7 @@ import { readingPaths } from "./reading.js";
 import { isKept, keptPaths, save } from "./kept.js";
 import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
+import { pushPaths } from "./pushes.js";
 import { resetPaths } from "./reset.js";
 import { restartPaths } from "./restart.js";
 import { textOf } from "./loop.js";
@@ -197,6 +198,7 @@ export function createPaths(guri) {
         return "Your accounts are open.";
       },
     },
+    ...pushPaths(guri),
     ...loginPaths(guri),
     "PUT /agents/:name/password": {
       by: "anyone", params: ["name", "password", "code?", "old?"],

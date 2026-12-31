@@ -31,7 +31,7 @@ async function starts(program, check, what) {
 }
 
 /** Talks with a Chrome, or with one of its pages. @param {(method: string, params: any) => void} [hear] gets what it says without being asked */
-async function connect(url, hear) {
+export async function connect(url, hear) {
   const waiting = new Map(); // what it has to answer
   const socket = new WebSocket(url);
   await new Promise((done) => { socket.onopen = done; });
@@ -204,9 +204,9 @@ export function createBrowser(guri, more = [], there = {}) {
     await starts(server, () => value('Boolean(globalThis.settled && document.querySelector("#door input[type=password]"))'), "the login");
   }
 
-  async function login() {
+  async function login(name = "emilia") {
     await value('document.querySelector("#door input").focus()');
-    await cdp("Input.insertText", { text: "emilia" });
+    await cdp("Input.insertText", { text: name });
     await value('document.querySelector("#door input[type=password]").focus()');
     await write(PASSWORD);
     await starts(server, isHome, "the chat");

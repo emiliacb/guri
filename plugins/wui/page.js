@@ -25,7 +25,7 @@ import { openTab, saveFile } from "./leave.js";
 import { enter, login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { imageFor, openMenu } from "./menu.js";
-import { showNotifications } from "./notify.js";
+import { closeNotices, createNotices, endNotices } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
 import { createSearch } from "./search.js";
@@ -76,10 +76,11 @@ function keep(state) {
 }
 
 /** A page cannot close its tab, so it goes back to the door. */
-function quit() {
+async function quit() {
   leaving = true; // what it kept is not saved again
   sessionStorage.clear();
   if (installed.matches) localStorage.removeItem("guri");
+  await endNotices();
   history.replaceState(null, "", location.pathname); // who logs in next can be another person
   if (!workspaces.goOn()) location.reload();
 }
@@ -367,7 +368,11 @@ function openChat(app) {
   const toasts = createToasts(state, navigation);
   const away = Object.assign(element("div", "away", element("span"), Object.assign(element("button", "", "Retry"), { type: "button" })), { role: "status", hidden: true });
 
-  const foot = createFoot({ app, mine: workspaces.options, openMenu, settings: () => address.go("settings"), close: focusField });
+  const notices = createNotices(app, (text) => {
+    state.notice = text;
+    redraw();
+  });
+  const foot = createFoot({ app, notices, mine: workspaces.options, openMenu, settings: () => address.go("settings"), close: focusField });
 
   function fillSidebars() {
     const home = button("start", "start", element("b", "", "guri"));
@@ -380,11 +385,6 @@ function openChat(app) {
     }
     nodes.left.append(foot.node);
   }
-
-  const clearRead = showNotifications(app, (channel) => {
-    navigation.open(channel);
-    leave();
-  });
 
   function save() {
     localStorage.setItem(HIDES_COLUMN, state.hidesColumn ? "1" : "");
@@ -514,9 +514,13 @@ function openChat(app) {
   field.addEventListener("input", leave); // who writes wants to see it
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); }); // a phone closes an app that is not seen without a pagehide
-  app.onReconnect = () => reloadIfOld(app);
+  app.onReconnect = () => {
+    notices.goOn();
+    return reloadIfOld(app);
+  };
+  notices.goOn();
   app.onChange = () => {
-    clearRead();
+    notices.clear();
     redraw();
   };
 
@@ -534,6 +538,8 @@ function openChat(app) {
 
 followKeyboard();
 navigator.serviceWorker?.register("/plugins/wui/worker.js", { type: "module", scope: "/" }).catch(() => {}); // a browser that cannot run it says itself that there is no connection
+navigator.serviceWorker?.addEventListener("message", ({ data }) => { if (data.address) location.hash = `/${data.address}`; }); // a click on a notification
+navigator.serviceWorker?.startMessages();
 document.addEventListener("touchstart", () => {}, { passive: true }); // without one, Safari on a phone does not apply :active
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);
@@ -544,6 +550,7 @@ const { person } = saved;
 const known = saved.token && await enter(door, app, saved.token, workspaces.name);
 if (!known) {
   for (const key in saved) delete saved[key]; // who logs in now can be another person
+  closeNotices().catch(() => {});
   if (installed.matches) localStorage.removeItem("guri");
 }
 if (!known) await workspaces.asked;

@@ -40,7 +40,7 @@ test("only the user of the computer can open the socket", () => expect(statSync(
 test("each path of the core says who can reach it", () => {
   const core = Object.entries(guri.core).map(([path, { by = "code", slash, as }]) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
   expect(core).toEqual([
-    "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest",
+    "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest", "GET /sessions/current/push | guest", "PUT /sessions/current/push | guest",
     "POST /invites/read | anyone", "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
     "PUT /agents/:name/role | admin", "PUT /owner | owner", "DELETE /agents/:name/password | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
     "pass/keep | plugin", "view/refresh | plugin", "path/call | guest bot call", "GET /messages | guest bot read", "GET /preview | guest", "GET /search | guest",
@@ -71,6 +71,8 @@ const ROUTES = {
   "GET /sessions": [undefined, 401, 200, 200],
   "DELETE /sessions/999999": [undefined, 401, 404, 404],
   "PUT /sessions/current/password": [{ password: PASSWORD }, 401, 200, 200],
+  "GET /sessions/current/push?ui=wui": [undefined, 401, 200, 200],
+  "PUT /sessions/current/push": [{ ui: "wui" }, 401, 200, 200],
   "POST /invites/read": [{ code: "not-a-code" }, 403, 403, 403],
   "DELETE /logins/nothing": [undefined, 401, 404, 404],
   "PUT /agents/nobody/password": [{ password: "long enough", code: "not-a-code" }, 403, 403, 403],
