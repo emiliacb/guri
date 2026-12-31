@@ -38,6 +38,16 @@ Un servicio gratis aparte del gateway, que se duerme sin uso y que el gateway de
 - [ ] Decidir cómo se separan las personas y los agentes: un servicio por persona, nono adentro, o las dos cosas
 - [ ] Probar si alcanza: 0,1 CPU, 512 MB, cerca de un minuto para despertar y 750 horas por mes entre todos los servicios gratis
 
+### Un template para Vultr
+
+- [ ] Un script de instalación que se pega al crear el servidor y deja guri andando, con HTTPS
+- [ ] Mostrar cómo encontrar el link `#invite=` del dueño en ese servidor
+- [ ] Explicar cómo actualizar guri y cómo copiar los datos
+- [ ] Comprobar en un servidor VX1 que se pueden crear máquinas virtuales. Vultr dice que esa línea lo permite; de los planes comunes no hay confirmación
+- [ ] Cuando esté probado, publicarlo en el Marketplace. Hay que registrarse como vendedor y que Vultr lo apruebe
+
+Precios al 31/12/2026: US$5 por mes solo para guri (1 GB), y US$41 para que los agentes corran en el mismo servidor (VX1, 2 CPU, 4 GB, con disco). Esto último necesita antes la VM en Linux. Un servidor apagado se sigue cobrando.
+
 ### Que la web funcione como PWA
 
 Hoy la web se adapta al celular, pero no tiene manifest ni service worker. Los avisos los crea la página abierta (`plugins/wui/notify.js`).
