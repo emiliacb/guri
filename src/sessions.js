@@ -168,7 +168,7 @@ export class Sessions {
 
   /**
    * The session of a token, if it is open. It opens the accounts of its person when the gateway has just opened again.
-   * @returns {{ id: number, created: number, person: string, token: string, only?: string, outside?: string } | undefined} `only` is the plugin that it reaches, and `outside` what writes with it
+   * @returns {{ id: number, created: number, person: string, device: string, token: string, only?: string, outside?: string } | undefined} `only` is the plugin that it reaches, and `outside` what writes with it
    */
   find(token) {
     const now = Date.now();
@@ -179,7 +179,7 @@ export class Sessions {
       if (!this.guri.unlocked.has(row.person)) this.guri.open(row.person, Buffer.from(unseal(wrapOf(token), this.guri.holderOf(row.person), row.key), "base64"));
     } catch {} // the session is good anyway, and its person connects their accounts again
     const only = ONLY.exec(token)?.[1];
-    return { id: row.id, created: row.created, person: row.person, token, only, outside: only && row.device };
+    return { id: row.id, created: row.created, person: row.person, device: row.device, token, only, outside: only && row.device };
   }
 
   /**
