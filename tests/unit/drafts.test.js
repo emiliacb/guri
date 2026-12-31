@@ -107,8 +107,8 @@ test("one that would break the settings, or would not let guri open again, goes 
   const read = { function: "read", by: "member", help: "x" };
   for (const [name, paths, says] of [
     ["needy", { about: { needs: "address" }, "GET /needy": { ...read, when: "needy" } }, "stays as it was"],
-    ["listed", { about: { fields: 5 }, "GET /listed": read }, "have to be a list"],
-    ["titled", { about: { title: { a: 1 } }, "GET /titled": read }, "have to be texts"],
+    ["listed", { about: { fields: 5 }, "GET /listed": read }, "has to be a list of texts"],
+    ["titled", { about: { title: { a: 1 } }, "GET /titled": read }, "has to be a text"],
     ["bob", { "agent/Bob/ask": read }, "a user name can only have"],
     ["hidden", { "agent/Bob/ask": { ...read, when: "hidden" } }, "a user name can only have"],
   ]) {

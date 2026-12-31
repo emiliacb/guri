@@ -6,7 +6,8 @@ const isObject = (value) => value !== null && typeof value === "object" && !Arra
 const hasTexts = (value) => isObject(value) && Object.values(value).every(isText);
 const TYPES = [
   ["a list of texts", (value) => Array.isArray(value) && value.every((one) => isText(one) && one), ["fields", "models", "needs", "params", "secrets", "texts", "uses"]],
-  ["a list of objects", (value) => Array.isArray(value) && value.every(isObject), ["adds", "options"]],
+  ["a list of objects", (value) => Array.isArray(value) && value.every(isObject), ["adds"]],
+  ["a list", Array.isArray, ["options"]], // settings.js says which one of them is wrong, and shows the rest
   ["true or false", (value) => typeof value === "boolean", ["chats", "owner", "previews"]],
   ["a number", Number.isFinite, ["hours", "order"]],
   ["an object of texts", hasTexts, ["here", "paths"]],
