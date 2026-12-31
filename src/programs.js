@@ -13,6 +13,7 @@
  * doing, which is then the one that it replaced. The pass ends with the request, and so does all that was asked with it. For what comes after,
  * like a browser that comes back from a login, pass/keep gives another one of the same person, which ends on its own.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "./client.js";
@@ -247,6 +248,9 @@ export function createPrograms(guri) {
   return me;
 }
 
+/** What ends the request that a piece of code began in, for an error that nobody catches: without it, who asked would wait forever. It gives if the request was still going on. */
+export const asking = new AsyncLocalStorage();
+
 /**
  * What a program does.
  * @param {import("./plugins.js").Plugins} plugins
@@ -272,6 +276,13 @@ export function servePlugins(plugins, unix) {
         const [, plugin, name] = pathname.split("/");
         const pass = request.headers.get("pass");
         const stopped = new AbortController();
+        const broken = Promise.withResolvers();
+        const breaks = (error) => {
+          if (!running.has(pass)) return false;
+          broken.reject(error);
+          stopped.abort(); // or a bridge that opens again would listen twice
+          return true;
+        };
         running.set(pass, stopped); // before any await, or a stop that comes meanwhile is lost
         try {
           const { [name]: run } = await plugins.load(plugin);
@@ -279,7 +290,8 @@ export function servePlugins(plugins, unix) {
           const { input, who, gateway } = await request.json();
           stopped.signal.throwIfAborted();
           const call = (path, more, token = gateway.token) => Object.assign(connect(gateway), { token }).call(path.includes(" ") ? path : `POST /${path}`, more);
-          const output = await run(input, { ...who, signal: Object.assign(AbortSignal.any([request.signal, stopped.signal]), { stopped: stopped.signal }), call });
+          const whole = { ...who, signal: Object.assign(AbortSignal.any([request.signal, stopped.signal]), { stopped: stopped.signal }), call };
+          const output = await Promise.race([broken.promise, asking.run(breaks, async () => run(input, whole))]);
           if (!(output instanceof Response)) return Response.json(output ?? null);
           output.headers.set(PAGE, "1");
           return output;

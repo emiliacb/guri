@@ -48,7 +48,7 @@ function framesOf({ message, stack }) {
   return (start < 0 ? stack : stack.slice(start + message.length)).split("\n").map((one) => one.trim()).flatMap((one) => {
     const [, name, where] = one.match(/^at (.+) \((.+)\)$/) ?? one.match(/^([^@/]*)@(.+)$/) ?? ["", "", one.match(/^at (?:async )?(.+)$/)?.[1] ?? ""];
     const [, whole, line, column] = where.match(/^(.+?):(\d+):(\d+)$/) ?? [];
-    const place = whole?.replace(/[?#].*/, "").replace(/^\w+:\/\/[^/]*\//, (start) => start === "file:///" ? "/" : "").replace(PLACE, "");
+    const place = whole?.replace(/[?#].*/, "").replace(/^\w+:\/\/[^/]*\//, (origin) => origin === "file:///" ? "/" : "").replace(PLACE, "");
     if (!place || !ADDRESS.test(place)) return [];
     const at = `${place}:${line}:${column}`;
     return { file: whole.replace("file://", ""), place, line, column, short: (NAME.test(name) && name.length + at.length < WIDE ? `at ${name} (${at})` : `at ${at}`).slice(0, WIDE) };
@@ -85,7 +85,7 @@ export function keep(dir, error, { path, plugin, agent, screen, silent } = {}) {
   const said = error?.own || LOADING.test(name) ? message : ENGINE.test(name) && !code && !silent ? message.split(VALUE)[0].trim() : "";
   const one = { name: [name, code, Number.isInteger(status) ? status : undefined].filter((part) => /^\w+$/.test(part ?? "")).join(" ").slice(0, 60), text: said.slice(0, 500), trace, path, plugin: plugin ?? trace.match(/plugins\/([\w-]+)\//)?.[1], agent, screen };
   const errors = readAll(dir);
-  const same = errors.find((it) => ["name", "trace", "path"].every((key) => it[key] === one[key])); // not the words, which can have a number that is another each time
+  const same = errors.find((it) => ["name", "trace", "path"].every((key) => it[key] === one[key]) && !it.screen === !screen); // not the words, which can have a number that is another each time
   const first = frames.find(({ place }) => /^(plugins|src)\//.test(place));
   const line = same ? same.line : (first && !screen && lineOf(dir, first)) || undefined; // whoever says the frames of a screen would choose the file
   console.error(`${[path ?? "guri", one.name, one.text].filter(Boolean).join(": ")}\n${trace}`);

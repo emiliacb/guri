@@ -82,6 +82,9 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | PUT /plugins/:name | admin | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | plugin | values. What `plugins` of config.json has under the name of the plugin. An empty value is taken away |
 | PUT /drafts/:name | owner | version, the one that its option in `GET /settings` has. It is the yes to a plugin of the folder drafts, which goes to plugins and runs. If its files changed since then, or it does not load, it is a 409 and nothing changes |
+| GET /errors | owner, bot | Nothing. The errors that nobody expected, the last one first, the 50 last: `name`, what the engine says of the code in `text`, the code in `line`, where it was in `trace`, `path`, `plugin`, `agent`, and in `count` how many times. One with `screen` was written by the screen of that person, so it is not to be trusted |
+| DELETE /errors/:id | owner | id, or all |
+| POST /errors | guest | where, message, stack. A screen says that it broke. 10 in a minute |
 | GET /guides | bot | Nothing. The guides of guri and of its plugins, each with its name and what it is for |
 | GET /guides/:name | bot | from, a character, for one that is long: the end of each part says from where to ask for the next one. The text of a guide |
 | GET /drafts/:name/files | bot | path, and from, a character, for one that is long. The names of the files of a draft, or of the plugin with that name if there is no draft, or the text of one. Only when the owner asks |

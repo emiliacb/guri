@@ -83,8 +83,8 @@ async function runGateway() {
 /** The plugins, in a program that the gateway opens, as programs.js says. */
 async function runPlugins() {
   process.on("disconnect", () => process.exit(0)); // the gateway is not there anymore
-  const [{ Plugins }, { servePlugins }, { wired }] = await Promise.all([import("./plugins.js"), import("./programs.js"), import("./errors.js")]);
-  onUncaught((error) => process.send({ failed: wired(error) }));
+  const [{ Plugins }, { servePlugins, asking }, { wired }] = await Promise.all([import("./plugins.js"), import("./programs.js"), import("./errors.js")]);
+  onUncaught((error) => { if (!asking.getStore()?.(error)) process.send({ failed: wired(error) }); });
   process.send(servePlugins(new Plugins(dir), join(dir, file)));
 }
 

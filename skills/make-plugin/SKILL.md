@@ -28,6 +28,7 @@ Everything that guri does is a path, like `PATCH /channels/:channel`: the guide 
 `echo/echo.js`:
 
 ```js
+import { Fatal } from "guri";
 import { connect } from "guri/ui";
 
 /** @type {import("guri").Ask} */
@@ -47,7 +48,7 @@ export async function roll({ sides = 6 }, { person, call }) {
 export const rolls = () => ({ rows: [{ id: "new", title: "Roll a die", actions: [{ title: "roll it", path: "POST /dice/rolls" }] }, ...rolled] });
 
 export function rename(input, { call }) {
-  if (input.name?.length < 3) throw new Error("that name is too short");
+  if (input.name?.length < 3) throw new Fatal("that name is too short");
   return call("PATCH /channels/:channel", input); // asking for the path that it is doing runs the one that it replaced
 }
 
@@ -63,7 +64,9 @@ export async function open({ url, unix, openTerminal }) {
 }
 ```
 
-**A plugin runs in a program of its own**, never inside the gateway, and only reaches guri by HTTP. A function gets the input of the path and, in a second object, who asks: `person`, `bot`, `channel`, `owner`, the name of the first person, `url`, the address of the gateway for a browser if it has one, `dir`, the folder of the data, `signal`, which ends when a person stops the bot, and `call(path, input)`. All of it is what fits in JSON, but for the last two. It returns a text, or an object with a `text`. If it throws, who asked gets the error, and if it never ends, or it kills its program, the gateway goes on.
+**A plugin runs in a program of its own**, never inside the gateway, and only reaches guri by HTTP. A function gets the input of the path and, in a second object, who asks: `person`, `bot`, `channel`, `owner`, the name of the first person, `url`, the address of the gateway for a browser if it has one, `dir`, the folder of the data, `signal`, which ends when a person stops the bot, and `call(path, input)`. All of it is what fits in JSON, but for the last two. It returns a text, or an object with a `text`. If it throws, who asked gets the error, and if it never ends, or it kills its program, the gateway goes on: what a screen asks for has 60 s for its first answer.
+
+**What you expect to go wrong is a `Fatal`**, from `"guri"`: it is an answer, like "that name is too short". Any other error is a bug or a service that fails, and guri keeps it for the owner in the settings, in Errors, and in `GET /errors`: where it was, with the line of the code, and never what it says, which can be private. So write one `throw` for each reason, because that line is what the owner reads.
 
 `"uses"`, in `about`, has the paths of guri that the functions ask for with `call`, and the owner reads what they do before the yes. **Without it they can ask only for their own paths and the one that they replaced**, not for the ones marked plugin in the guide use-paths, and the error says which one to write there. With it, `call` reaches those that the person or the bot can, only until the function returns, so `await` it, and it gives what the route answers: a text comes in `text`. Asking for the path that it is doing runs the one that it replaced, if who asks could have it. For what comes later, like a browser that comes back from a login, `call("pass/keep")` gives in `text` a pass for the same person that lasts 15 minutes: keep it in memory, and give it as the third value of `call`. A function can also return a `Response`, which is a page for a browser. One that it replaced is not its own for its other functions, and nothing of passwords, invitations, sessions, links, plugins or drafts can be asked for.
 

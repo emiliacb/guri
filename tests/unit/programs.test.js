@@ -345,8 +345,9 @@ test("a plugin without uses runs in its own program and can ask for nothing, and
   expect([pid === process.pid, given.includes("guri"), given.includes("before")]).toEqual([false, false, false]);
   await expect(run("ask")).rejects.toThrow('the plugin alone cannot ask for GET /channels: write it in "uses", in the "about" of its plugin.json');
   await expect(run("fail")).rejects.toThrow("it broke");
-  await expect(run("crash")).rejects.toThrow("the program of the plugin alone stopped in the middle");
-  const again = (await until(() => run("facts").catch(() => false))).pid;  expect(again).not.toBe(pid);
+  await expect(run("crash", { bot: "guri" })).rejects.toThrow("it broke later"); // nobody catches it, and only who asked for it gets it
+  expect(guri.errors.all()[0]).toMatchObject({ path: "alone/crash", plugin: "alone", agent: "guri", count: 1 });
+  expect((await run("facts")).pid).toBe(pid);
 
   const stop = new AbortController();
   const hung = run("hang", { signal: stop.signal }).catch((error) => error.message);
@@ -355,7 +356,7 @@ test("a plugin without uses runs in its own program and can ask for nothing, and
   expect((await guri.call("GET /channels", {}, { person: "emilia" })).length).toBeGreaterThan(0);
   guri.programs.forget("alone");
   expect(await hung).toBe("the program of the plugin alone stopped in the middle");
-  await until(() => !isAlive(again));
+  await until(() => !isAlive(pid));
 }, 15_000);
 
 test("a draft whose code never ends loading goes back, and leaves no program behind", async () => {

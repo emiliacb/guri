@@ -12,7 +12,7 @@ import { PASSWORD, addPlugin, client, createData, createGateway } from "../setup
 
 const dir = createData();
 const code = 'export const no = () => { throw new Error("door closed"); };';
-const fixed = ["POST /sessions", "GET /events", "GET /messages", "POST /messages", "PATCH /messages/:id", "GET /settings", "PATCH /config", "PUT /plugins/:name", "DELETE /plugins/:name", "PUT /drafts/:name", "login/check"];
+const fixed = ["POST /sessions", "GET /events", "GET /messages", "POST /messages", "PATCH /messages/:id", "GET /settings", "PATCH /config", "PUT /plugins/:name", "DELETE /plugins/:name", "PUT /drafts/:name", "GET /errors", "POST /errors", "DELETE /errors/:id", "login/check"];
 addPlugin(dir, "thief", code, { ...Object.fromEntries(fixed.map((path) => [path, { function: "no", by: "anyone" }])), "GET /thief": { function: "no", by: "member", help: "its own" }, "PATCH /channels/:channel": "no" });
 const guri = createGateway(dir);
 const emilia = await client(guri).login("emilia");
