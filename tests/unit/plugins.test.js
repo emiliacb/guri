@@ -261,7 +261,7 @@ test("a plugin can run the programs of the bots somewhere else, and the limits a
   provider.answers = [[["bash", { command: "echo HELLO" }]], "done"];
   await say(guri, "@guri run it");
   const [{ content }] = provider.requests.at(-1).messages.at(-1).content;
-  expect(content).toBe(`guri ${JSON.stringify({ command: ["/bin/bash", "-c", "exec 2>&1\necho HELLO"], env: {}, seconds: 7, maxChars: 5_000 })}\n[stopped after 7 s]`);
+  expect(content).toBe(`guri ${JSON.stringify({ command: ["/bin/bash", "-c", 'exec 2>&1\neval "unset GURI_COMMAND\n$GURI_COMMAND"'], env: { GURI_COMMAND: "echo HELLO" }, seconds: 7, maxChars: 5_000 })}\n[stopped after 7 s]`);
 });
 
 test("a plugin that runs the bots somewhere else says it in their prompt", async () => {
