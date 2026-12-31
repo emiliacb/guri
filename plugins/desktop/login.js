@@ -4,12 +4,12 @@ import { CORNER, button, col, field, text } from "./elements.js";
 
 const labeled = (label, node) => col({ gap: 5, wide: true }, text(label, { size: 13, weight: 500 }), node);
 
-/** @param {{ ways: { name: string, title: string }[], problem?: string, busy?: boolean, waits?: string, code?: string, first?: boolean, name?: string, isKept?: boolean, away?: boolean, opens?: boolean, others?: { name: string, address: string }[] }} how `name` is the one of the workspace, `isKept` whether it is in the list of the person, `away` whether it did not answer, `opens` whether it is being asked, `others` are the workspaces that the person can go to, `code` is the one of an invitation, `first` says that there is no owner yet, and `waits` is the way whose page is open in the browser */
+/** @param {{ ways: { name: string, title: string }[], problem?: string, busy?: boolean, waits?: string, code?: string, first?: boolean, name?: string, isKept?: boolean, away?: any, opens?: boolean, others?: { name: string, address: string }[] }} how `name` is the one of the workspace, `isKept` whether it is in the list of the person, `away` is the error if it did not answer, `opens` whether it is being asked, `others` are the workspaces that the person can go to, `code` is the one of an invitation, `first` says that there is no owner yet, and `waits` is the way whose page is open in the browser */
 export function doorTree({ ways, problem, busy, waits, code, first, away, opens, isKept, name = "guri", others = [] }) {
   const page = (...children) => col({ wide: true, tall: true, pad: FRAME, drag: true }, col({ wide: true, grow: 1, middle: true, center: true, radius: CORNER.large, fill: "page" }, col({ w: 320, gap: 14 }, children)));
   const heading = (words) => text(words, { wrap: true, size: 22, line: 28.6, weight: 600, track: -0.02, role: "heading" });
   if (opens) return page(text(`Opening ${name}…`, { color: "quiet", role: "status" }));
-  if (away) return page(heading(problemAt(name, { away })), button("Retry", ["retry"], "primary", { h: 40 }));
+  if (away) return page(heading(problemAt(name, away)), button("Retry", ["retry"], "primary", { h: 40 }));
   const send = ["login"];
   const secret = code ? "New password" : "Password";
   const hint = code ? `You can also log in with your account of ${ways.map(({ title }) => title).join(" or ")}. If you link it now, you choose it after your password, which works as always.`

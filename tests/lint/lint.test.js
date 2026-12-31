@@ -42,7 +42,7 @@ test("the arrow of what opens or closes is the one of src/arrows.js", () => {
 });
 
 test("there are no dependencies, but the library of a plugin, which stays in its folder", () => {
-  expect(wrong(scripts.filter(({ path }) => !Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk/entry.js`)), ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/(ui|palette)\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
+  expect(wrong(scripts.filter(({ path }) => !Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk/entry.js`)), ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/(ui|client|palette)\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
 });
 
 test.each(Object.entries(LIBRARIES))("the library of %s has only its packages, and the one that was made is of those versions", (plugin, packages) => {
