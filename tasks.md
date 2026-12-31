@@ -8,6 +8,11 @@ De la conversación del 31/12/2026 sobre desplegar guri y empezar a usarlo. Ning
 
 Hoy los comandos de los agentes solo corren en una Mac con Apple Silicon o en `boat`, que es pago. En Render, sin ninguna de las dos, los agentes conversan pero no ejecutan nada.
 
+guri prepara todo solo: la persona no instala nada a mano. Lo que el sistema no deja hacer sin permiso, como activar WSL2 en Windows, se pide con un botón.
+
+- [ ] Que guri descargue lo que necesita, con versión fija y comprobando que sea el archivo esperado, como ya hace en la Mac
+- [ ] Sacar de la Mac el paso de `xcode-select --install`, que hoy es a mano
+
 Son tres tareas, y ninguna reemplaza a la otra.
 
 #### Detectar si la máquina puede aislar a los agentes
@@ -27,7 +32,7 @@ Firecracker crea la VM en Linux, y en Windows 11 dentro de WSL2. La Mac sigue co
 - [ ] Crear la VM en Linux con Firecracker, en la máquina del gateway o en otra conectada con `guri join`
 - [ ] Preparar el kernel y el sistema que arranca Firecracker, que no usa el disco de la Mac tal como está
 - [ ] Soportar x86 además de ARM
-- [ ] Explicar cómo instalarlo en Windows 11, dentro de WSL2
+- [ ] Que en Windows guri prepare WSL2 y se instale adentro, sin pasos a mano
 - [ ] Probar que un agente no puede leer lo de otro, ni los datos y las keys de guri
 
 La restricción está en `plugins/machine/linux.js`, en `lacks()`. Lo que corre dentro de la VM de la Mac (`plugins/machine/guest`) ya es Linux; falta ver cuánto se puede reusar.
