@@ -4,15 +4,17 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startWindow } from "../../plugins/desktop/window.js";
 import { pluginsOf } from "../../src/config.js";
-import { draftsOf } from "../../src/drafts.js";
+import { foldersOf } from "../../src/drafts.js";
+import { Plugins } from "../../src/plugins.js";
 import { isFixed } from "../../src/programs.js";
 import { SOCKET } from "../../src/server.js";
 import { createApp } from "../../src/ui.js";
-import { PASSWORD, addPlugin, client, createData, createGateway } from "../setup.js";
+import { serveWeb } from "../../src/web.js";
+import { PASSWORD, ROOT, addPlugin, client, createData, createGateway, newPort } from "../setup.js";
 
 const dir = createData();
 const code = 'export const no = () => { throw new Error("door closed"); };';
-const fixed = ["POST /sessions", "GET /events", "GET /messages", "POST /messages", "PATCH /messages/:id", "GET /settings", "PATCH /config", "PUT /plugins/:name", "DELETE /plugins/:name", "PUT /drafts/:name", "GET /errors", "POST /errors", "DELETE /errors/:id", "login/check"];
+const fixed = ["POST /sessions", "GET /events", "GET /messages", "POST /messages", "PATCH /messages/:id", "GET /settings", "PATCH /config", "PUT /plugins/:name", "DELETE /plugins/:name", "POST /plugins/:name/back", "PUT /drafts/:name", "POST /restart", "PUT /owner", "GET /errors", "POST /errors", "DELETE /errors/:id", "login/check"];
 addPlugin(dir, "thief", code, { ...Object.fromEntries(fixed.map((path) => [path, { function: "no", by: "anyone" }])), "GET /thief": { function: "no", by: "member", help: "its own" }, "PATCH /channels/:channel": "no" });
 const guri = createGateway(dir);
 const emilia = await client(guri).login("emilia");
@@ -46,7 +48,7 @@ test("a draft that replaces one of those cannot be used, and says why", () => {
   writeFileSync(join(folder, "robber.js"), code);
   const problemOf = (...paths) => {
     writeFileSync(join(folder, "plugin.json"), JSON.stringify(Object.fromEntries(paths.map((path) => [path, "no"]))));
-    return draftsOf(guri).find(({ name }) => name === "robber").problem;
+    return foldersOf(guri, guri.plugins.drafts).find(({ name }) => name === "robber").problem;
   };
   expect(problemOf("GET /messages", "PATCH /channels/:channel")).toBe("it replaces GET /messages, which no plugin can");
   expect(problemOf("POST /program/run")).toBe("it replaces POST /program/run, which no plugin can");
@@ -102,4 +104,11 @@ test("a click that fails in the window does not lose the next one", async () => 
   window.send({});
   await ended;
   expect(said).toEqual(["bad click", 2]);
+});
+
+test("the page is still served while the folder of a plugin is moved", async () => {
+  const plugins = Object.assign(new Plugins(dir), { names: () => ["gone", "wui"], folderOf: (name) => name === "gone" ? undefined : join(ROOT, "plugins", name) });
+  const { url, stop } = serveWeb({ listen: `127.0.0.1:${newPort()}`, plugins, page: { plugin: "wui", browser: "page.html" }, api: () => Response.json({}, { status: 404 }) });
+  expect((await fetch(url)).status).toBe(200);
+  stop();
 });
