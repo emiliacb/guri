@@ -516,6 +516,8 @@ followKeyboard();
 startWorker();
 document.addEventListener("touchstart", () => {}, { passive: true }); // without one, Safari on a phone does not apply :active
 const app = createApp({}, { state: saved, quit });
+addEventListener("error", ({ error }) => { if (error) app.failed("the page", error); });
+addEventListener("unhandledrejection", ({ reason }) => { if (reason?.name !== "AbortError") app.failed("the page", reason); });
 app.goOut = (path, input) => goOut(app.call, path, input);
 app.onStartOver = startOver;
 const workspaces = createWorkspaces({ app, copy: (text) => copy(text).then(() => true, () => false) });

@@ -85,13 +85,10 @@ function messagesWith(guri, person, places, words, test) {
 }
 
 /** What one plugin finds, which fails alone. */
-async function foundBy({ path, finds, run }, q, who, asked) {
+async function foundBy({ finds, run }, q, who, asked) {
   try {
     return { title: finds, items: (await run({ q, ...asked }, who)).slice(0, q ? MOST : Infinity) }; // without words it is the list of all of them
-  } catch (error) {
-    console.error(`${path}: ${error.message}`);
-    return { title: finds, items: [] };
-  }
+  } catch { return { title: finds, items: [] }; }
 }
 
 /**
