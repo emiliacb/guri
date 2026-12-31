@@ -42,6 +42,7 @@ export function createWindow(send) {
     /** What the person did. */
     onSay: (_said) => {},
     onEnd: () => {},
+    onFail: (error) => { throw error; },
     speaks: SPEAKS, // of the program, which ends if it says another one
     width: Infinity, // until the program says it
     hasRubric: true, // until the program says that there is none for this computer
@@ -109,7 +110,9 @@ export function startWindow({ root, program = findProgram(root), args = [] } = {
     for await (const chunk of child.stdout) {
       const lines = (pending + decoder.decode(chunk, { stream: true })).split("\n");
       pending = lines.pop();
-      for (const line of lines) window.hear(JSON.parse(line));
+      for (const line of lines) {
+        try { window.hear(JSON.parse(line)); } catch (error) { window.onFail(error); } // and what comes next is still heard
+      }
     }
     ended = true;
     const code = await child.exited;

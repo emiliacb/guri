@@ -162,11 +162,14 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const drawn = { asked: Object.fromEntries(SIDES.map((where) => [where, isSeen(where) || Boolean(places.hand())])) };
     for (const where of SIDES) drawn[where] = { ...navigation.sidebar(where, drawn.asked[where]), isNearest: !center.asks(cards()) || (where === "right" && isNarrow()) };
     drawn.open = Object.fromEntries(SIDES.map((where) => [where, isSeen(where) && drawn[where].groups.length > 0]));
-    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), moves: moves(), shift, isMenu: menu.isAt("me"), hasNews: own.hasNews(), show: window.show }));
+    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && app.part(`the ${where} sidebar`, () => sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), moves: moves(), shift, isMenu: menu.isAt("me"), hasNews: own.hasNews(), show: window.show })));
     return drawn;
   }
 
-  function draw() {
+  /** When all of it fails, what was there stays, with why over it. */
+  const draw = () => app.part("the window", drawAll, ({ message }) => window.show("over", noticeTree(`Something broke in the window: ${message}`, { isDone: false })));
+
+  function drawAll() {
     wear();
     const isOpen = (where) => isSeen(where) && navigation.sidebar(where).groups.length > 0;
     const beside = { left: isOpen("left"), right: isOpen("right") && !isNarrow() };
@@ -220,7 +223,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     window.show("place", placeTree(app, choosing()));
     const goal = !center.isAlone() && goalTree(app, wide);
     const composer = navigation.center.hasInput() && composerTree(app, { computer: navigation.computer(), ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked ? questionTree(app, asked) : telling && tellingTree(telling), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide, tall: isHome });
-    const conversation = (room) => [goal, isHome ? startTree(navigation.greeting, composer) : [!shownView && center.beside(), shownView ? center.tree(shownView, room, moves()) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), ...drawn.how(), far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer]];
+    const conversation = (room) => [goal, isHome ? startTree(navigation.greeting, composer) : [!shownView && center.beside(), shownView ? app.part("the center", () => center.tree(shownView, room, moves())) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), ...drawn.how(), far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer]];
     const listing = (width) => placesRows(app, shift, navigation.sidebar("column", true), width);
     window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, column ? withColumn(column.id, { isOpen: column.isBeside, width: edges.width("column"), room, draw: conversation, inside: () => listing(taken), corner: (!state.isNarrow || navigation.center.goesBack()) && listingButton(column), menu: column.isOver && listingMenu(room, listing) }) : conversation(room))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },

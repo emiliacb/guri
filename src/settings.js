@@ -269,7 +269,7 @@ async function pluginViews(guri, who, wanted) {
   if (wanted && !wanted.startsWith("plugins")) return [];
   const views = await Promise.all(pluginsOf(guri).filter(({ name }) => !wanted || ["plugins", viewOf(name)].includes(wanted)).map(async ({ name, title, help, on, loses }) => {
     const given = on ? (await added(guri, who, "plugin", { plugin: name })).filter(({ options }) => options.length) : [];
-    const declared = guri.can(who, "owner") ? (await declaredGroups(guri, name)).filter(({ options }) => options.length) : [];
+    const declared = guri.can(who, "owner") ? (await apart(`own.${name}`, () => declaredGroups(guri, name))).filter(({ options }) => options.length) : [];
     const [mine, everybody] = [true, false].map((isTheirs) => given.filter(({ by }) => allows("member", by) === isTheirs));
     const named = (groups, whose) => groups.map((group, i) => mine.length && everybody.length && !i ? { ...group, title: group.title ?? whose } : group);
     const taking = guri.plugins.isOwn(name) && ending(`own.${name}`, "Made for this guri", `It is in ${guri.plugins.folderOf(name)}`, "Take it away",
@@ -352,11 +352,11 @@ function checked(guri, { person }, plugin, option) {
   const { name, title, type, help, note, value, change, remove } = option;
   if (!name || !title || !Object.hasOwn(FACTS, type)) throw new Error("each option needs a name, a title and a type");
   const facts = Object.fromEntries(FACTS[type].map((fact) => [fact, option[fact]]));
-  if (type === "choice" && !Array.isArray(option.choices)) throw new Error(`${name}: it has no choices`);
+  if (["choice", "color"].includes(type) && !(Array.isArray(option.choices) && option.choices.every((one) => one?.title))) throw new Error(`${name}: it needs choices, each one with its title`);
   if (type === "secret" && !option.fields?.length) throw new Error(`${name}: it has no fields`);
   if (type === "list") facts.items = (option.items ?? []).map((item) => ({ name: String(item.name), title: String(item.title), help: item.help, color: item.color, at: item.at, options: (item.options ?? []).map((one) => checked(guri, { person }, `${plugin}.${name}.${item.name}`, one)) }));
   if (remove) facts.remove = { label: String(remove.label), confirm: remove.confirm, change: reach(remove.change) };
-  return { name: `${plugin}.${name}`, title: String(title), type, help, note, value: type === "secret" ? Boolean(value) : value, ...facts, ...(["text", "list"].includes(type) ? {} : { change: reach(change) }) };
+  return { name: `${plugin}.${name}`, title: String(title), type, help: help && String(help), note: note && String(note), value: type === "secret" ? Boolean(value) : value, ...facts, ...(["text", "list"].includes(type) ? {} : { change: reach(change) }) };
 }
 
 /** The options that the plugins add to a section, to an `agent`, or to the one of a `plugin`, a group for each path. What is wrong with one is said in its place. */
@@ -370,13 +370,18 @@ const added = (guri, who, section, { agent, plugin: only } = {}) => Promise.all(
   } catch (error) { return { by, title, options: [{ name: `${prefix}.wrong`, type: "text", title: agent ? `The options of ${title} cannot be shown` : "Its options cannot be shown", value: error.message }] }; }
 }));
 
+/** The groups that `make` gives, or why not in their place, so the others are still there: the way to take a plugin away is one of them. */
+async function apart(name, make) {
+  try { return await make(); } catch ({ message }) { return [{ options: [text(`${name}.wrong`, "This cannot be shown", undefined, { value: message })] }]; }
+}
+
 /** @returns {Promise<{ sections: Section[] }>} what a person can see and change, in order */
 async function settingsFor(guri, who, wanted) {
-  const views = await pluginViews(guri, who, wanted);
+  const views = await pluginViews(guri, who, wanted).catch(() => []); // the section of the plugins says why
   const members = memberSections(guri, who, (name) => added(guri, who, "agent", { agent: name }));
   const mine = [...SECTIONS, ...members].filter(({ name, by = "guest" }) => guri.can(who, by) && (!wanted || name === wanted));
   const sections = await Promise.all(mine.map(async ({ by: _, last = () => [], ...section }) => {
-    const groups = [...await section.groups(guri, who, section.name === wanted, views), ...await added(guri, who, section.name), ...last(guri, who)];
+    const groups = await apart(section.name, async () => [...await section.groups(guri, who, section.name === wanted, views), ...await added(guri, who, section.name), ...last(guri, who)]);
     const help = [section.help, ...groups.map((one) => one.help)].filter(Boolean).join(" · "); // a group can add to the line under the title
     return { ...section, help, groups: withOptions(guri, who, groups) };
   }));
