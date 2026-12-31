@@ -76,7 +76,6 @@ test("a copy of an included plugin that is turned off gives its place back, and 
   const emilia = await client(guri).login("emilia");
   cpSync(join(ROOT, "plugins", "wui"), join(dir, "plugins", "wui"), { recursive: true });
   writeFileSync(join(dir, "plugins", "wui", "page.html"), "mine");
-  writeFileSync(join(dir, "plugins", "wui", "page.js"), "my code");
   guri.readPaths();
   const page = async () => (await fetch(guri.url)).text();
   expect(await page()).toStartWith("mine");
@@ -101,6 +100,7 @@ test("/safe has the page that comes with guri, and changes no path for anybody",
   addPlugin(dir, "wall", `${READ} export const no = () => { throw new Error('no'); };`, { "GET /stickers": { ...no, by: "owner" }, "GET /statuses": no, "GET /wall": { ...no, by: "member" } });
   addPlugin(dir, "wui", READ, { "wui/ui/open": { function: "read", browser: "page.html", help: "opens" }, "GET /copied": { ...read, by: "guest" } });
   writeFileSync(join(dir, "plugins", "wui", "page.html"), "mine");
+  writeFileSync(join(dir, "plugins", "wui", "page.js"), "my code");
   guri.readPaths();
   expect(guri.plugins.without).toEqual({});
   const opened = await get("/safe");
