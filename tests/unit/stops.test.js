@@ -18,7 +18,7 @@ function start({ room } = {}) {
   boat.program("node", `#!/bin/sh\nBUN_RUNTIME_TRANSPILER_CACHE_PATH=0 exec ${process.execPath} "$@"\n`);
   const guri = turnOn(boat);
   bucket = openBucket();
-  guri.config.plugins.files = { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false, seconds: 60 };
+  guri.config.plugins.files = { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false };
   guri.saveConfig(guri.config);
   guri.keys["files-secret-key"] = bucket.secret;
   guri.readPaths();
@@ -63,6 +63,8 @@ test("while the copy fails the computer stays on, three times in all, and its pe
   const { guri, told, runs, soon, records, stops } = start();
   await guri.call("PATCH /agents/:name", { name: "guri", fullname: "Guri Rivers" }, { person: "emilia" });
   await runs("true");
+  const isTold = async () => (await guri.call("agent/place", {}, { ...at(guri), host: "boat" })).text.includes("copied to a bucket");
+  expect(await isTold()).toBe(true);
   bucket.fail = { kind: "500" };
   const stays = () => boat.requests.filter(({ method, body }) => method === "PATCH" && body.ttlSeconds === 121).length;
   await soon();
@@ -70,6 +72,7 @@ test("while the copy fails the computer stays on, three times in all, and its pe
   expect(stays()).toBe(2);
   expect(told).toEqual(["the computer of Guri Rivers stays on to try again, because its files could not be copied", "the computer of Guri Rivers stops without a copy of its last files"]);
   expect(records()).toBe(0);
+  expect(await isTold()).toBe(false);
   close(guri);
 }, 30_000);
 

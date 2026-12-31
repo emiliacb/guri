@@ -1,5 +1,5 @@
 /** The copies of the computers that the agents use, with the computers of tests/boat.js and the S3 of tests/bucket.js. */
-import { afterEach, expect, test } from "bun:test";
+import { afterAll, afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { at, openBoat, RUN, turnOn } from "../boat.js";
@@ -8,6 +8,9 @@ import { close, provider, say, until } from "../setup.js";
 
 const { run, waiting } = await import("../../plugins/files/files.js"); // only after guri, which says where its own package is
 
+const usual = { ...waiting };
+waiting.after = 100;
+afterAll(() => Object.assign(waiting, usual));
 let boat;
 let bucket;
 afterEach(() => {
@@ -18,7 +21,7 @@ afterEach(() => {
 
 function filesOn(guri) {
   bucket = openBucket();
-  guri.config.plugins = { ...guri.config.plugins, files: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false, seconds: 0.1 } };
+  guri.config.plugins = { ...guri.config.plugins, files: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false } };
   guri.saveConfig(guri.config);
   guri.keys["files-secret-key"] = bucket.secret;
   guri.readPaths();
@@ -66,7 +69,7 @@ test("a command that is cut is copied after all the same", async () => {
     return { text: "pass" };
   };
   bucket = openBucket();
-  await expect(run({ command: ["true"] }, { dir: "cut", bot: "guri", channel: 1, person: "emilia", host: "there", settings: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, seconds: 60 }, call })).rejects.toThrow("cut");
+  await expect(run({ command: ["true"] }, { dir: "cut", bot: "guri", channel: 1, person: "emilia", host: "there", settings: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id }, call })).rejects.toThrow("cut");
   expect(asked).toEqual(["program/run", "pass/keep"]);
 });
 
@@ -114,6 +117,24 @@ test("while the bucket does not answer nothing runs in a new computer that has c
   bucket.fail = undefined;
   expect(await runs("cat note")).toBe("hello");
   expect(told).toHaveLength(1);
+  close(guri);
+});
+
+test("a bucket that gives the files back and takes no new ones is said, though a command had said that they were not back", async () => {
+  const { guri, told, runs, records, loseDisk } = start();
+  await runs("echo hello > note");
+  await until(() => records() === 1);
+  await Bun.sleep(300);
+  waiting.after = 3_000;
+  await runs("true");
+  waiting.after = 100;
+  loseDisk();
+  bucket.fail = { kind: "500" };
+  await expect(runs("cat note")).rejects.toThrow("not back yet");
+  writeFileSync(join(boat.boxes[0].home, "workspace", "new"), "new");
+  bucket.fail = { method: "PUT", match: "/packs/", kind: "500" };
+  await until(() => told.length > 1, "it is said", 20_000);
+  expect(told.map(({ text }) => text.slice(0, 62))).toEqual(["Files: the files of the computer of guri are not back yet, so ", "Files: the files of the computer of guri were not copied: the b"].map((text) => text.slice(0, 62)));
   close(guri);
 });
 

@@ -19,10 +19,9 @@ const MACHINE = await Bun.file(new URL("machine.js", import.meta.url)).text();
 const newKey = () => randomBytes(32).toString("base64");
 const KEPT = 3; // the last copies of each computer
 const DAYS = 7; // and the last one of each of the last days that have copies
-/** What a command waits for the files of a new computer, and how soon a copy has to fail to be tried again. The tests wait less. */
-export const waiting = { ms: 60_000, quick: 60_000 };
+/** What a command waits for the files of a new computer, how long after a command its copy is made, and how soon that has to fail to be tried again. The tests wait less. */
+export const waiting = { ms: 60_000, after: 60_000, quick: 60_000 };
 const NOT_BACK = 503; // the status of a command that did not run because of them
-const COPY_AFTER_S = 60;
 const TRIES = 3; // with a minute before each one, and the ten that the last one can take, they fit in the 15 minutes of pass/keep
 export const FULL = "the disk of the bucket is almost full";
 const NEW = "guri-files: this computer is new";
@@ -244,8 +243,6 @@ function besideText({ kept = [], more = 0 }, bot) {
   return `the files of the computer of ${bot} are back, and some had a new one with the same name. Both are there: ${all}${more ? `; and ${Number(more)} more` : ""}`;
 }
 
-/** How many seconds after a command its copy is made. */
-const afterOf = ({ settings }) => Math.min(settings?.seconds ?? COPY_AFTER_S, COPY_AFTER_S);
 /** The MB of the biggest home that is copied. */
 const mostOf = ({ url }) => (url ? LIMIT : LIMIT_THROUGH) / 2 ** 20;
 
@@ -257,7 +254,8 @@ function work(computer, who, what, pass) {
     const run = (program) => who.call("program/run", program, pass);
     const done = await filesOf({ ...bucket, dir: who.dir, run })[what](who);
     if (what === "copy") Object.assign(computer, { said: undefined, failed: 0 });
-    else if (done.kept?.length) await who.call("plugin/notice", { text: `Files: ${besideText(done, await calledOf(who, pass))}`, mine: true }, pass).catch(() => {});
+    else if (computer.said === "waits") computer.said = undefined;
+    if (done?.kept?.length) await who.call("plugin/notice", { text: `Files: ${besideText(done, await calledOf(who, pass))}`, mine: true }, pass).catch(() => {});
     return true;
   }).catch((error) => {
     computer.problem = error;
@@ -274,10 +272,7 @@ function work(computer, who, what, pass) {
 async function bringBack(computer, who) {
   const end = Date.now() + waiting.ms;
   for (let pause = 500; ; pause = Math.min(2 * pause, 10_000)) {
-    if (await work(computer, who, "back")) {
-      computer.said = undefined;
-      return true;
-    }
+    if (await work(computer, who, "back")) return true;
     const why = whyOf(computer.problem);
     if (!existsSync(markOf(who.dir, who))) {
       await tell(computer, who, `the files of the computer of ${await calledOf(who)} were not brought back: ${why}`);
@@ -297,7 +292,11 @@ async function bringBack(computer, who) {
 const isCopied = async (who) => Boolean(who.host && await bucketFor(who).catch(() => true));
 
 /** A copy, once the files are back if the computer lost them meanwhile. */
-const save = async (computer, who, pass) => await work(computer, who, "back", pass) && work(computer, who, "copy", pass);
+async function save(computer, who, pass) {
+  const copied = await work(computer, who, "back", pass) && await work(computer, who, "copy", pass);
+  if (!copied) computer.failed++;
+  return copied;
+}
 
 /**
  * One copy, a while after the first command since the one before. One that fails is tried again, because a computer can lose its disk before its next command.
@@ -308,18 +307,18 @@ async function copyLater(computer, who) {
   computer.waits = true;
   try {
     const { text: pass } = await who.call("pass/keep");
-    const again = () => setTimeout(async () => {
-      computer.waits = false;
-      const began = Date.now();
-      if (await save(computer, who, pass)) return;
-      if (++computer.failed >= TRIES || Date.now() - began > waiting.quick) {
-        // The command that waits for the files has said it already.
-        if (computer.said !== "waits") await tell(computer, who, `the files of the computer of ${await calledOf(who, pass)} were not copied: ${whyOf(computer.problem)}`, pass);
-      } else if (!computer.waits) {
-        computer.waits = true;
-        again();
-      }
-    }, afterOf(who) * 1_000).unref();
+    const again = () => {
+      computer.waits = true;
+      setTimeout(async () => {
+        computer.waits = false;
+        const began = Date.now();
+        if (await save(computer, who, pass)) return;
+        if (computer.failed >= TRIES || Date.now() - began > waiting.quick) {
+          // The command that waits for the files has said it already.
+          if (computer.said !== "waits") await tell(computer, who, `the files of the computer of ${await calledOf(who, pass)} were not copied: ${whyOf(computer.problem)}`, pass);
+        } else if (!computer.waits) again();
+      }, waiting.after).unref();
+    };
     again();
   } catch {
     computer.waits = false; // the next command tries again
@@ -331,7 +330,7 @@ export async function place(_, who) {
   const { text, commands } = await who.call("agent/place");
   const bucket = commands !== "nowhere" && who.host && await bucketFor(who).catch(() => {});
   if (!bucket || bucket.full || computerOf(who).failed) return { text, commands };
-  return { commands, text: `${text}\n\nYour home is copied to a bucket ${afterOf(who)} seconds after a command, if it has less than ${mostOf(bucket)} MB and what changed can be sent in 10 minutes: keep it small. If your computer starts again without its files they come back before your next command, which then takes longer. What you wrote after the last copy is lost, also by programs that you left running. Logins, caches, node_modules and Python environments are not copied: install them again.` };
+  return { commands, text: `${text}\n\nYour home is copied to a bucket a minute after a command, if it has less than ${mostOf(bucket)} MB and what changed can be sent in 10 minutes: keep it small. If your computer starts again without its files they come back before your next command, which then takes longer. What you wrote after the last copy is lost, also by programs that you left running. Logins, caches, node_modules and Python environments are not copied: install them again.` };
 }
 
 /** agent/closing: a last copy before a computer stops, of what was written since the one before. */

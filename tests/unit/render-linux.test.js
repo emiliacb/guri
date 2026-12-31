@@ -13,7 +13,6 @@ import { REAL } from "../nono.js";
 import { ROOT, newPort } from "../setup.js";
 
 const { START } = await import("../../plugins/render/api.js"); // after setup.js, which is what gives it guri
-const { filesOf } = await import("../../plugins/files/files.js");
 const real = process.platform === "linux" && process.getuid() === 0 && Boolean(process.env.GURI_REAL_NONO);
 const TOKEN = "Bearer made-up";
 const [GUEST, OTHER] = ["a", "b"].map((letter) => letter.repeat(24));
@@ -93,6 +92,7 @@ test.skipIf(!real)("each agent has a user of its own, and reaches nothing of ano
 }, 180_000);
 
 test.skipIf(!real)("the home of an agent is copied under nono, and comes back to a new service", async () => {
+  const { filesOf } = await import("../../plugins/files/files.js");
   const { files, release } = await serveReal();
   const bucket = openBucket();
   const dir = newFolder();

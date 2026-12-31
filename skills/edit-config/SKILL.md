@@ -87,7 +87,6 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.files.bucket`, `plugins.files.access_key_id` | The name of the bucket, and the id of its key. They are needed |
 | `plugins.files.region` | The region of the bucket, if its S3 asks for one |
 | `plugins.files.pause` | `false` to let the programs run while a copy is read. `true` |
-| `plugins.files.seconds` | How long after a command the copy is made, 60 at most |
 | `plugins.own-bucket.program` | Garage, which has the bucket in the computer of the gateway: `"garage"`, or its path |
 | `plugins.own-bucket.port` | Where it answers, 3900, only there. It also takes the next one |
 | `plugins.own-bucket.url` | An https address where the computers of the agents reach it |

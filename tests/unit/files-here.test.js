@@ -23,7 +23,7 @@ afterEach(() => {
 
 const useBucket = () => {
   bucket = openBucket();
-  guri.config.plugins = { ...guri.config.plugins, files: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false, seconds: 60 } };
+  guri.config.plugins = { ...guri.config.plugins, files: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false } };
   guri.saveConfig(guri.config);
   guri.keys["files-secret-key"] = bucket.secret;
   guri.readPaths();

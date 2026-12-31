@@ -1,5 +1,5 @@
 /** The copies of a computer that loses its disk each time that it sleeps, with the service of tests/render.js and the S3 of tests/bucket.js. */
-import { afterEach, expect, test } from "bun:test";
+import { afterAll, afterEach, expect, test } from "bun:test";
 import { openBucket } from "../bucket.js";
 import { openRender, runs, turnOn } from "../render.js";
 import { close, until } from "../setup.js";
@@ -7,6 +7,9 @@ import { close, until } from "../setup.js";
 const { place, run, waiting } = await import("../../plugins/files/files.js"); // only after guri, which says where its own package is
 
 const LONG_MS = 20_000;
+const usual = { ...waiting };
+waiting.after = 100;
+afterAll(() => Object.assign(waiting, usual));
 let render;
 let bucket;
 let guri;
@@ -22,7 +25,7 @@ function start(hasBucket = true) {
   bucket = openBucket();
   guri = turnOn(render);
   if (hasBucket) {
-    guri.config.plugins.files = { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false, seconds: 0.1 };
+    guri.config.plugins.files = { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false };
     guri.saveConfig(guri.config);
     guri.keys["files-secret-key"] = bucket.secret;
     guri.readPaths();
@@ -34,7 +37,7 @@ function start(hasBucket = true) {
 const command = (text, channel = "terminal") => runs(guri, text, "guri", channel, "emilia", { host: "render" });
 const copies = (count) => until(() => [...bucket.objects.keys()].filter((name) => name.includes("/records/")).length === count, `${count} copies`, LONG_MS);
 const placeOf = async (more) => (await guri.call("agent/place", {}, { bot: "guri", person: "emilia", channel: guri.channelId("terminal"), host: "render", ...more })).text;
-const COPIED = "Your home is copied to a bucket 0.1 seconds after a command, if it has less than 5120 MB";
+const COPIED = "Your home is copied to a bucket a minute after a command, if it has less than 5120 MB";
 
 test("two agents that wake at once in an empty service get their own files", async () => {
   start();
@@ -94,7 +97,6 @@ test("one that always fails is said in one line after three times, and until one
 
 test("one that is slow to fail is said at once, and is not tried again", async () => {
   start();
-  const { quick } = waiting;
   waiting.quick = 200;
   const asked = [];
   const notices = [];
@@ -115,7 +117,7 @@ test("one that is slow to fail is said at once, and is not tried again", async (
     expect(asked).toHaveLength(length);
     expect(notices).toEqual([expect.stringContaining("were not copied: it took more than 10 minutes")]);
     expect((await place({}, who)).text).toBe("Here.");
-  } finally { waiting.quick = quick; }
+  } finally { waiting.quick = usual.quick; }
 });
 
 test("without a bucket it wakes empty, the agent knows it and the settings say what to do", async () => {
