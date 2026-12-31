@@ -116,7 +116,7 @@ export function startWindow({ root, program = findProgram(root), args = [] } = {
     }
     ended = true;
     const code = await child.exited;
-    if (code) console.error(`the window ended with ${child.signalCode ?? code}. Open it again: guri desktop`);
+    if (code) console.error(`the window ended with ${child.signalCode ?? code}`);
     window.onEnd(code);
   }
 

@@ -20,7 +20,7 @@ import { isOff, needsKey, ownOf } from "./config.js";
 import { COMBINATION, RESERVED } from "./keys.js";
 import { allows } from "./roles.js";
 import { Fatal } from "./db.js";
-import { errorOf, wired } from "./errors.js";
+import { errorOf, own, wired } from "./errors.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
@@ -132,7 +132,7 @@ export function createPrograms(guri) {
       onExit() {
         guard.kill();
         if (programs.get(name) === promise) programs.delete(name);
-        reject(Object.assign(new Error("the program of the plugins could not open"), { stopped: true }));
+        reject(Object.assign(own(new Error("the program of the plugins could not open")), { stopped: true }));
       },
     });
     // Its input closes however the gateway ends, and a program that never stops working would not know it. The others have a second to end what they opened.
@@ -194,10 +194,10 @@ export function createPrograms(guri) {
       const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, holder, removed, signal } });
       const slow = screen && one.path.includes(" ") && setTimeout(() => {
-        ended.abort(new Error(`the plugin ${one.plugin} did not answer in ${me.lateMs / 1_000} s`));
+        ended.abort(own(new Error(`the plugin ${one.plugin} did not answer in ${me.lateMs / 1_000} s`)));
         fetch("http://guri/", { unix, method: "DELETE", headers: { authorization: `Bearer ${token}`, pass }, signal: AbortSignal.timeout(LOOP_MS) }).catch(() => me.forget(programOf(one.plugin)));
       }, me.lateMs);
-      const stopped = () => { throw ended.signal.aborted ? ended.signal.reason : Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
+      const stopped = () => { throw ended.signal.aborted ? ended.signal.reason : Object.assign(own(new Error(`the program of the plugin ${one.plugin} stopped in the middle`)), { stopped: true }); };
       let lasts = false; // an answer that is a stream of events keeps its pass while it is read
       const through = (body) => {
         const reader = body.getReader();
@@ -222,8 +222,8 @@ export function createPrograms(guri) {
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
         }).catch(stopped);
-        if (response.headers.has(PAGE)) clearTimeout(slow);
         if (response.headers.has(PAGE)) {
+          clearTimeout(slow);
           response.headers.delete(PAGE);
           if (response.headers.get("content-type") !== "text/event-stream") return new Response(await response.arrayBuffer(), response);
           lasts = true;
@@ -232,7 +232,7 @@ export function createPrograms(guri) {
         const output = await response.json().catch(stopped);
         if (response.ok) return output;
         more.signal?.throwIfAborted();
-        throw Object.assign(output.fatal ? new Fatal(output.error) : errorOf({ ...output, message: output.error }), { kept: output.kept, badAccount: output.badAccount, crowded: output.crowded, status: response.status });
+        throw Object.assign(output.fatal ? new Fatal(output.error) : errorOf({ ...output, message: output.error }), { kept: output.kept, badAccount: output.badAccount, crowded: output.crowded, status: output.status });
       } finally {
         clearTimeout(late);
         clearTimeout(slow);

@@ -11,13 +11,15 @@ import { SPEAKS, buildProgram, startWindow } from "./window.js";
 import { ofWorkspace } from "./workspaces.js";
 
 const AGAIN_MS = 30_000; // for a workspace that did not answer
+const STEADY_MS = 10_000; // a window that ends before was broken from the start
 const FAILS = ["uncaughtException", "unhandledRejection"];
 
 /**
  * @param {object} host what openUi() gives, and what the tests change: the window and what to do when it closes
  */
-export async function open({ url, unix, plugins, image, saveDownload, goOut, saved, save, workspaces, state: kept, start = startWindow, build = buildProgram, leave = (code = 0) => process.exit(code) }) {
+export async function open({ url, unix, plugins, image, saveDownload, goOut, saved, save, workspaces, reopen, state: kept, start = startWindow, build = buildProgram, leave = (code = 0) => process.exit(code) }) {
   if (kept.updating || (kept.window && kept.window.speaks !== SPEAKS && !await update())) return () => {};
+  if (!kept.window) kept.since = Date.now();
   const window = kept.window ??= start({ root: plugins?.root });
   kept.open ??= new Map(); // by address, each workspace that was opened: its `app`, what its door needs, and what was half written in it
   kept.address ??= unix ? workspaces.front()?.address ?? unix : url;
@@ -39,13 +41,18 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     say("Updating guri…");
     kept.updating = true; // a change that arrives while it builds does not build again
     try { await build(); } catch (error) { return say(`Could not update guri: ${error.message}`); } finally { delete kept.updating; }
-    const front = kept.open?.get(kept.address);
-    const written = old.field("draft");
-    if (front && written.text) front.draft = written; // the door of an invitation has none, and the one that waits stays
     old.onEnd = () => {};
     old.close();
-    kept.window = undefined;
+    leaveWindow();
     return true;
+  }
+
+  /** Another one takes its place, with what was half written. */
+  function leaveWindow() {
+    const front = kept.open?.get(kept.address);
+    const written = kept.window.field("draft");
+    if (front && written.text) front.draft = written; // the door of an invitation has none, and the one that waits stays
+    kept.window = undefined;
   }
 
   const front = ofWorkspace(window, (channel) => ticketOf(kept.address, channel));
@@ -344,7 +351,13 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     if (!signal.aborted) enter();
   }
 
-  window.onEnd = leave;
+  /** One that breaks opens again, once: if it does it again, it is what it shows. */
+  window.onEnd = (code) => {
+    if (!code || kept.fell || Date.now() - kept.since < STEADY_MS) return leave(code);
+    kept.fell = new Error("it closed by itself, and it was opened again");
+    leaveWindow();
+    reopen();
+  };
   window.onSay = (said) => {
     if (said.focused !== undefined) kept.focused = said.focused;
     if (said.act?.[0] === "workspace") void go(said.act[1]);
@@ -369,6 +382,10 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   const onFail = (error) => chat ? here().app.failed("the window", error) : showDoor({ problem: error?.message ?? String(error) }); // of a click, a timer or a promise
   window.onFail = onFail;
   for (const event of FAILS) process.on(event, onFail);
+  if (kept.fell instanceof Error) {
+    onFail(kept.fell);
+    kept.fell = true;
+  }
 
   return () => {
     trying.abort();

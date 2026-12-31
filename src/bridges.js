@@ -345,7 +345,7 @@ export const bridgesPaths = (guri) => ({
         const { from, to = from, place } = message;
         const { person } = guri.bridges.linkOf(bridge, String(from)) ?? {};
         guri.errors.note(error, { path: "bridge/receive", plugin, who: { person } });
-        if (person) await guri.call(`bridge/${bridge}/send`, { to, place, text: `Nobody got this message: ${saidOf(guri, error)}` }).catch(() => {});
+        if (person) await guri.call(`bridge/${bridge}/send`, { to, place, text: `Nobody got this message: ${saidOf(error)}` }).catch(() => {});
       }
       return {};
     },

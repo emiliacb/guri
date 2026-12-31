@@ -25,6 +25,12 @@ const HEADERS = {
 /** An answer that is not a file: always JSON, and an error is { error } with its status. */
 export const json = (body, status = 200) => Response.json(body, { status });
 
+/** Without a gateway there is nowhere to keep it. */
+function broke(error) {
+  console.error(error);
+  return json({ error: "Something broke here, and not because of you" }, 500);
+}
+
 /**
  * @param {object} where the `unix` file, or the `hostname` and the `port`
  * @param {(request: Request, address: string) => Promise<Response>} answer `address` is where the request comes from
@@ -32,10 +38,12 @@ export const json = (body, status = 200) => Response.json(body, { status });
  *   else could write there many addresses, to take the turns of the others to log in. On a file it is this user who asks.
  *   GURI_PROXIED says that only a proxy that nobody can name reaches the port: with 1 it says for whom in the last address of
  *   X-Forwarded-For, and with any other value that is the name of its header that does
+ * @param {(error: any) => Response} [failed] the answer when something that is not of the API breaks
  */
-export function listen(where, answer, proxies = () => []) {
+export function listen(where, answer, proxies = () => [], failed = broke) {
   return Bun.serve({
     ...where,
+    error: failed,
     maxRequestBodySize: 2 * MAX_BODY,
     async fetch(request, server) {
       if (Number(request.headers.get("content-length")) > MAX_BODY) return json({ error: "that is too large" }, 413);
@@ -81,9 +89,10 @@ function codeOf(plugins, page) {
  * @param {{ plugin: string, browser: string }} [options.page] the path of the UI for the browser. Without it there is no page, only the API
  * @param {(request: Request, address: string) => Promise<Response>} options.api answers what is not a file
  * @param {() => string[]} [options.proxies] as listen() takes them
+ * @param {(error: any) => Response} [options.failed] the same
  * @returns {{ url: string, origins: string[], stop: Function }} with the address to open, and all the ones where it answers
  */
-export function serveWeb({ listen: address, url = [], plugins, page, api, proxies }) {
+export function serveWeb({ listen: address, url = [], plugins, page, api, proxies, failed }) {
   const at = address.lastIndexOf(":");
   const [hostname, port] = at < 0 ? ["127.0.0.1", address] : [address.slice(0, at), address.slice(at + 1)];
   const local = /^(0\.0\.0\.0|\[::\])$/.test(hostname) ? "127.0.0.1" : hostname; // open to every address of the computer
@@ -108,6 +117,6 @@ export function serveWeb({ listen: address, url = [], plugins, page, api, proxie
     for (const [name, value] of Object.entries(HEADERS)) if (!response.headers.has(name)) response.headers.set(name, value);
     return response;
   }
-  const server = listen({ hostname: hostname.replace(/^\[|\]$/g, ""), port: Number(port) }, answer, proxies);
+  const server = listen({ hostname: hostname.replace(/^\[|\]$/g, ""), port: Number(port) }, answer, proxies, failed);
   return { url: origins.at(-1), origins, stop: () => server.stop(true) };
 }

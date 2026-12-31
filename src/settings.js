@@ -269,7 +269,7 @@ async function pluginViews(guri, who, wanted) {
   if (wanted && !wanted.startsWith("plugins")) return [];
   const views = await Promise.all(pluginsOf(guri).filter(({ name }) => !wanted || ["plugins", viewOf(name)].includes(wanted)).map(async ({ name, title, help, on, loses }) => {
     const given = on ? (await added(guri, who, "plugin", { plugin: name })).filter(({ options }) => options.length) : [];
-    const declared = guri.can(who, "owner") ? (await apart(`own.${name}`, () => declaredGroups(guri, name))).filter(({ options }) => options.length) : [];
+    const declared = guri.can(who, "owner") ? (await apart(guri, `own.${name}`, () => declaredGroups(guri, name))).filter(({ options }) => options.length) : [];
     const [mine, everybody] = [true, false].map((isTheirs) => given.filter(({ by }) => allows("member", by) === isTheirs));
     const named = (groups, whose) => groups.map((group, i) => mine.length && everybody.length && !i ? { ...group, title: group.title ?? whose } : group);
     const taking = guri.plugins.isOwn(name) && ending(`own.${name}`, "Made for this guri", `It is in ${guri.plugins.folderOf(name)}`, "Take it away",
@@ -371,8 +371,11 @@ const added = (guri, who, section, { agent, plugin: only } = {}) => Promise.all(
 }));
 
 /** The groups that `make` gives, or why not in their place, so the others are still there: the way to take a plugin away is one of them. */
-async function apart(name, make) {
-  try { return await make(); } catch ({ message }) { return [{ options: [text(`${name}.wrong`, "This cannot be shown", undefined, { value: message })] }]; }
+async function apart(guri, name, make) {
+  try { return await make(); } catch (error) {
+    guri.errors.note(error, { path: `settings ${name}` });
+    return [{ options: [text(`${name}.wrong`, "This cannot be shown", undefined, { value: error.message })] }];
+  }
 }
 
 /** @returns {Promise<{ sections: Section[] }>} what a person can see and change, in order */
@@ -381,7 +384,7 @@ async function settingsFor(guri, who, wanted) {
   const members = memberSections(guri, who, (name) => added(guri, who, "agent", { agent: name }));
   const mine = [...SECTIONS, ...members].filter(({ name, by = "guest" }) => guri.can(who, by) && (!wanted || name === wanted));
   const sections = await Promise.all(mine.map(async ({ by: _, last = () => [], ...section }) => {
-    const groups = await apart(section.name, async () => [...await section.groups(guri, who, section.name === wanted, views), ...await added(guri, who, section.name), ...last(guri, who)]);
+    const groups = await apart(guri, section.name, async () => [...await section.groups(guri, who, section.name === wanted, views), ...await added(guri, who, section.name), ...last(guri, who)]);
     const help = [section.help, ...groups.map((one) => one.help)].filter(Boolean).join(" · "); // a group can add to the line under the title
     return { ...section, help, groups: withOptions(guri, who, groups) };
   }));

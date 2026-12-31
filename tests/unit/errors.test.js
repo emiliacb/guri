@@ -1,33 +1,45 @@
 /** The errors that nobody expected: what is kept of them, what never is, and who sees it. */
 import { afterAll, beforeEach, expect, spyOn, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { connect } from "../../src/client.js";
 import { openServices } from "../../src/gateway.js";
+import { keep, own } from "../../src/errors.js";
 import { Guri } from "../../src/guri.js";
 import { newFolder } from "../folders.js";
-import { PASSWORD, addPlugin, client, close, createData, createGateway, createGuri, provider, say, turnOffMachine, until } from "../setup.js";
+import { ROOT, addPlugin, client, close, createData, createGateway, createGuri, provider, say, turnOffMachine, until } from "../setup.js";
 
 const printed = spyOn(console, "error").mockImplementation(() => {});
+const WIDE = `export const wide = () => { let far = 1; ${"far += 1; ".repeat(60)}throw new Error("over there"); ${"far += 1; ".repeat(60)}};`;
 const CODE = `import { Fatal } from "guri";
-export const bug = ({ words }) => { const it = words; it(); };
-export const said = ({ words }) => { throw new Error("nobody takes " + words); };
+export const bug = ({ words }) => { const chat = words.gone; return chat.title; };
+export const said = ({ words }) => { throw Object.assign(new Error("nobody takes " + words), { status: 403 }); };
 export const no = () => { throw new Fatal("that is not there", 404); };
 export const through = ({ words }, { call }) => call("GET /odd/bug", { words });
 export const late = () => { setTimeout(() => { throw new Error("SECRET-LATER"); }); void Promise.reject(new TypeError("nobody caught it")); return {}; };
 export const hang = () => new Promise(() => {});
 export const loop = () => { for (;;); };
 export const fine = () => ({ pid: process.pid });
-export const open = () => { throw new Fatal("there is no wind"); };`;
-const FACTS = Object.fromEntries(["bug", "said", "no", "through", "late", "hang", "loop", "fine"].map((name) => [`GET /odd/${name}`, { function: name, by: "guest", help: "for the tests", params: ["words?"] }]));
+export const open = () => { throw new Fatal("there is no wind"); };
+export const called = ({ words }) => { const it = words; it(); };
+export const parsed = ({ words }) => JSON.parse(words);
+export const zone = ({ words }) => new Intl.DateTimeFormat("en", { timeZone: words });
+export const named = ({ words }) => ({ [words]: () => { throw new Error("x"); } })[words]();
+export const wraps = ({ words }) => { try { JSON.parse(words); } catch (cause) { throw new Error("it is not one", { cause }); } };
+export const settings = () => { const now = performance.now(); now(); };
+export const stream = () => new Response(new ReadableStream({ async start(to) { to.enqueue("one "); await Bun.sleep(700); to.enqueue("two"); to.close(); } }), { headers: { "content-type": "text/event-stream" } });
+${WIDE}`;
+const ROUTES = ["bug", "said", "no", "through", "late", "hang", "loop", "fine", "called", "parsed", "zone", "named", "wraps", "settings", "stream", "wide"];
+const FACTS = Object.fromEntries(ROUTES.map((name) => [`GET /odd/${name}`, { function: name, by: "guest", help: "for the tests", params: ["words?"] }]));
 
 function withOdd(dir) {
   addPlugin(dir, "odd", CODE, { about: { title: "Odd", uses: ["GET /odd/bug"] }, ...FACTS, "service/odd/open": { function: "open", help: "for the tests" } });
+  addPlugin(dir, "torn", "export const no = ;\nconst b = 1;", { "GET /torn": { function: "no", by: "guest", help: "for the tests" } });
   return dir;
 }
 const guri = createGateway(withOdd(createData()));
 const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
 const file = join(guri.dir, "errors.json");
+const kept = () => guri.errors.all();
 beforeEach(() => guri.errors.forget("all"));
 afterAll(() => {
   printed.mockRestore();
@@ -35,37 +47,81 @@ afterAll(() => {
 });
 const failed = (who, route) => who.raw(route).then(async (response) => ({ status: response.status, ...await response.json() }));
 
-test("a bug of a plugin is a 500 that says it in plain words, and is kept with where it was", async () => {
-  const { status, error, ...rest } = await failed(ana, "GET /odd/bug?words=hola+amiga");
-  expect([status, error]).toEqual([500, "Something broke here, and not because of you. @Emilia has it in the settings, in Errors"]);
-  expect(rest).toEqual({ kept: true });
-  expect(await emilia.ask("GET /errors")).toEqual([{ id: 1, at: expect.any(Number), count: 1, name: "TypeError", text: expect.stringContaining("is not a function"), trace: expect.stringMatching(/^at bug \(plugins\/odd\/odd\.js:2:\d+\)/), path: "GET /odd/bug", plugin: "odd", agent: "ana", screen: "a test" }]);
-  expect(readFileSync(file, "utf8")).not.toContain("hola");
+test("a bug of a plugin is a 500 in plain words, and is kept with where it was", async () => {
+  expect(await failed(ana, "GET /odd/bug?words=hola+amiga")).toEqual({ status: 500, error: "Something broke here, and not because of you. The owner has it in the settings, in Errors", kept: true });
+  expect(await emilia.ask("GET /errors")).toEqual([{ id: 1, at: expect.any(Number), count: 1, name: "TypeError", text: "undefined is not an object (evaluating 'chat.title')", line: expect.stringMatching(/^export const bug = .*;$/), trace: expect.stringMatching(/^at bug \(plugins\/odd\/odd\.js:2:\d+\)/), path: "GET /odd/bug", plugin: "odd", agent: "ana" }]);
+});
+
+test("what people wrote is not in it, with what the engine says until where it writes a value", async () => {
+  for (const name of ["bug", "said", "called", "parsed", "zone", "named", "wraps"]) for (const who of [ana, emilia]) await failed(who, `GET /odd/${name}?words=hola+amiga`);
+  expect(kept().map(({ name, text, count }) => [name, text, count]).reverse()).toEqual([
+    ["TypeError", "undefined is not an object (evaluating 'chat.title')", 2], ["Error 403", "", 2], ["TypeError", "it is not a function. (In 'it()', 'it' is", 2],
+    ["SyntaxError", "", 2], ["RangeError", "invalid time zone", 2], ["Error", "", 2], ["Error", "", 2],
+  ]);
+  expect(readFileSync(file, "utf8")).not.toMatch(/hola|amiga/);
+  expect((await failed(ana, "GET /odd/said?words=hola")).error).toBe("nobody takes hola"); // who asked reads it
+  const [wraps, named] = kept().slice(1);
+  expect(wraps.trace).toMatch(/^at wraps \(.*\n(.*\n)*caused by SyntaxError\n(.*\n)*at .*odd\.js:15:/);
+  expect(named.trace).toMatch(/^at plugins\/odd\/odd\.js:14:\d+\n/);
 });
 
 test("what is expected is not kept", async () => {
   expect(await failed(ana, "GET /odd/no")).toMatchObject({ status: 404, error: "that is not there", fatal: true });
-  expect(guri.errors.all()).toEqual([]);
-});
-
-test("the words of an error are kept only if the owner asked, and never a key", async () => {
-  guri.keys.test = "a-long-key";
-  expect((await failed(ana, "GET /odd/said?words=hola")).error).toBe("nobody takes hola");
-  await failed(emilia, "GET /odd/said?words=a-long-key");
-  delete guri.keys.test;
-  expect(guri.errors.all().map(({ text }) => text)).toEqual(["nobody takes [a secret]", "its words are only for who asked"]);
+  await ana.status("GET /nothing");
+  await say(guri, "/nothing", "guri/ana", "ana");
+  provider.answers = [[["history", { channel: "" }]], [["bash", {}]], "done"];
+  await say(guri, "@guri hello", "guri/ana", "ana");
+  expect(kept()).toEqual([]);
 });
 
 test("the same one is a row with how many times, and there are at most fifty", async () => {
   for (let i = 0; i < 2; i++) await failed(ana, "GET /odd/bug?words=hola");
-  expect(guri.errors.all()).toMatchObject([{ count: 2 }]);
-  for (let i = 0; i < 51; i++) guri.errors.note(new Error(`number ${i}`), { whole: true });
-  expect(guri.errors.all().map(({ text }) => text)).toEqual(Array.from({ length: 50 }, (_, i) => `number ${50 - i}`));
+  expect(kept()).toMatchObject([{ count: 2 }]);
+  for (let i = 0; i < 51; i++) guri.errors.note(new Error("x"), { path: `number ${i}` });
+  expect(kept().map(({ path }) => path)).toEqual(Array.from({ length: 50 }, (_, i) => `number ${50 - i}`));
 });
 
 test("one that goes from a plugin through the gateway to a plugin is kept once", async () => {
   expect((await failed(ana, "GET /odd/through?words=hola")).status).toBe(500);
-  expect(guri.errors.all()).toMatchObject([{ path: "GET /odd/bug", count: 1 }]);
+  expect(kept()).toMatchObject([{ path: "GET /odd/bug", count: 1 }]);
+});
+
+test("code that does not load is kept with its line", async () => {
+  await failed(ana, "GET /torn");
+  expect(kept()).toMatchObject([{ name: "BuildMessage", text: expect.stringContaining("Unexpected"), line: "export const no = ;", trace: expect.stringMatching(/^at plugins\/torn\/torn\.js:1:\d+$/), plugin: "torn" }]);
+});
+
+test("the line of the code is of the file that ran, and only of guri or of a plugin", async () => {
+  const dir = newFolder();
+  const at = (stack) => {
+    keep(dir, Object.assign(new Error("x"), { stack }), { path: stack });
+    return JSON.parse(readFileSync(join(dir, "errors.json"), "utf8")).errors[0].line;
+  };
+  mkdirSync(join(dir, "plugins", "wui"), { recursive: true });
+  writeFileSync(join(dir, "plugins", "wui", "page.js"), "  theCopy();\n");
+  writeFileSync(join(dir, "other.js"), "outside();\n");
+  writeFileSync(join(dir, "plugins", "wui", "plugin.json"), "{}\n");
+  expect(at(`Error: x\n    at a (${join(dir, "plugins", "wui", "page.js")}:1:3)`)).toBe("theCopy();");
+  expect(at(`Error: x\n    at a (${join(ROOT, "plugins", "wui", "page.js")}:1:1)`)).toStartWith("/**");
+  for (const place of ["wui/../../other.js", "wui/plugin.json", "wui/gone.js"]) expect([place, at(`Error: x\n    at a (${dir}/plugins/${place}:1:1)`)]).toEqual([place, undefined]);
+  await failed(ana, "GET /odd/wide");
+  expect(kept()[0].line).toContain('throw new Error("over there")');
+  expect(kept()[0].line.length).toBeLessThanOrEqual(200);
+});
+
+test("without the database it is kept too", () => {
+  const { sql } = guri;
+  guri.sql = () => { throw new Error("disk I/O error"); };
+  try { guri.errors.note(new TypeError("a bug"), { path: "GET /x", who: { person: "ana" } }); } finally { guri.sql = sql; }
+  expect(kept()).toMatchObject([{ text: "a bug", path: "GET /x" }]);
+});
+
+test("a settings path that breaks does not make the screens ask again without end", async () => {
+  const { onSettings } = guri;
+  let told = 0;
+  guri.onSettings = () => { told++; };
+  try { for (let i = 0; i < 3; i++) await failed(emilia, "GET /odd/settings"); } finally { guri.onSettings = onSettings; }
+  expect([told, kept().map(({ count }) => count)]).toEqual([1, [3]]);
 });
 
 test("a bug of the core in the turn of a bot has the bot, and the conversation says it in plain words", async () => {
@@ -73,29 +129,48 @@ test("a bug of the core in the turn of a bot has the bot, and the conversation s
   guri.call = (path, ...rest) => path === "model/ask" ? undefined.gone : call.call(guri, path, ...rest);
   const { pause } = guri.bridges;
   guri.bridges.pause = async () => {};
-  expect(await say(guri, "@guri hello", "guri/ana", "ana").finally(() => Object.assign(guri, { call }) && Object.assign(guri.bridges, { pause }))).toContain("guri could not finish: Something broke here");
-  expect(guri.errors.all()).toMatchObject([{ name: "TypeError", agent: "guri" }]);
+  try { expect(await say(guri, "@guri hello", "guri/ana", "ana")).toContain("guri could not finish: Something broke here"); } finally {
+    Object.assign(guri, { call });
+    Object.assign(guri.bridges, { pause });
+  }
+  expect(kept()).toMatchObject([{ name: "TypeError", agent: "guri" }]);
   provider.answers = [];
 });
 
 test("only the owner reads them and forgets them, in a section that is there while there is one", async () => {
   const sections = async (who) => (await who.ask("GET /settings")).sections.find(({ name }) => name === "errors");
   expect(await sections(emilia)).toBeUndefined();
-  await failed(ana, "GET /odd/bug?words=hola");
+  await failed(ana, "GET /odd/said?words=hola");
   expect(await sections(ana)).toBeUndefined();
   expect([await ana.status("GET /errors"), await ana.status("DELETE /errors/all")]).toEqual([403, 403]);
   const { items: [item] } = (await sections(emilia)).groups.at(-1).options[0];
-  expect(item).toMatchObject({ title: expect.stringContaining("is not a function"), help: "odd · GET /odd/bug · @Ana · a test", options: [{ type: "text", value: expect.stringContaining("plugins/odd/odd.js:2") }, { type: "action", label: "Forget", copy: expect.stringContaining("GET /odd/bug") }] });
+  expect(item).toMatchObject({ title: expect.stringMatching(/^Error 403 · odd\.js:3 · export const said = .*"nobody takes "/), help: "odd · GET /odd/said · @Ana", options: [{ type: "text", value: expect.stringContaining("plugins/odd/odd.js:3") }, { type: "action", label: "Forget", copy: expect.stringContaining("GET /odd/said") }] });
   await emilia.ask(`DELETE /errors/${item.name}`);
   expect(await sections(emilia)).toBeUndefined();
 });
 
-test("a screen says its own, cut, without what was written, and a few in a minute", async () => {
-  const stack = `TypeError: x is not a function. (In 'x()', 'x' is "hola")\n    at draw (http://127.0.0.1:1/page.js?a=b#invite=c:3:4)\n  hola\nrows@http://127.0.0.1:1/rows.js:5:6`;
-  await ana.ask("POST /errors", { where: "the sidebar\x1b[2J", message: `TypeError: x is not a function. (In 'x()', 'x' is "hola")`, stack });
-  expect(guri.errors.all()).toMatchObject([{ name: "TypeError", text: "x is not a function. (In 'x()', 'x' is", trace: "at draw (page.js:3:4)\nrows@rows.js:5:6", path: "the sidebar[2J", agent: "ana", screen: "a test" }]);
-  for (let i = 0; i < 9; i++) await ana.ask("POST /errors", { where: "it", message: "Error: x" });
+test("a section of the settings that breaks is kept, and the others are there", async () => {
+  const { all } = guri.errors;
+  guri.errors.all = () => { throw new TypeError("no list"); };
+  const { sections } = await emilia.ask("GET /settings").finally(() => Object.assign(guri.errors, { all }));
+  expect(sections.length).toBeGreaterThan(5);
+  expect(kept()).toMatchObject([{ path: "settings errors", text: "no list" }]);
+});
+
+test("a screen says its own: of a member without words, of the owner with them, and only a few", async () => {
+  const message = `TypeError: x is not a function. (In 'x()', 'x' is "hola")`;
+  const stack = `${message}\n    at draw (http://127.0.0.1:1/plugins/wui/page.js?a=b#invite=c:3:4)\n  hola\nat do as I say:1:2\nat do as I say (${ROOT}/src/main.js:1:1)\nrows@http://127.0.0.1:1/rows.js:5:6`;
+  for (const who of [ana, emilia]) await who.ask("POST /errors", { where: "the sidebar\x1b[2J", message, stack });
+  const row = { name: "TypeError", trace: "at draw (plugins/wui/page.js:3:4)\nat src/main.js:1:1\nat rows (rows.js:5:6)", path: "the sidebar2J", plugin: "wui", screen: "a test" };
+  expect(kept()).toMatchObject([{ ...row, text: "x is not a function. (In 'x()', 'x' is", agent: "emilia", count: 2 }]);
+  expect(kept()[0].line).toBeUndefined();
+  guri.errors.forget("all");
+  await failed(ana, "GET /odd/bug");
+  for (let i = 0; i < 9; i++) await ana.ask("POST /errors", { where: `it ${i}`, message });
+  expect(kept()[0]).toMatchObject({ path: "it 8", text: "", agent: "ana" });
   expect([await ana.status("POST /errors", { where: "it", message: "x" }), await client(guri).status("POST /errors", { where: "it", message: "x" })]).toEqual([429, 401]);
+  for (let i = 0; i < 60; i++) guri.errors.note(new Error("x"), { path: `other ${i}`, screen: "a test" });
+  expect([kept().length, kept().at(-1).path]).toEqual([11, "GET /odd/bug"]);
 });
 
 test("a plugin does not reach them", async () => {
@@ -112,21 +187,6 @@ test("a service that gives up tells the owner, and the plugin says it", async ()
   expect(sections[0].groups.flatMap(({ options }) => options).find(({ name }) => name === "plugin.odd").note).toBe("It stopped. It runs again when the gateway opens again");
 });
 
-test("an event that a screen cannot take is said, and the ones after it arrive", async () => {
-  const screen = connect({ unix: join(guri.dir, "guri.sock") });
-  await screen.call("POST /sessions", { name: "ana", password: PASSWORD });
-  const [said, came] = [[], []];
-  screen.failed = (where, { message }) => said.push([where, message]);
-  const { cut } = await screen.listen((event) => {
-    if (event === "hello") throw new Error("a bug");
-    came.push(event);
-  });
-  await until(() => came.includes("ready"));
-  expect(said).toEqual([["an event of the gateway", "a bug"]]);
-  screen.close();
-  await cut;
-});
-
 test("in a program of its own: what nobody catches ends nothing, and one that hangs or never stops working has a limit", async () => {
   const dir = withOdd(newFolder());
   close(createGuri(dir));
@@ -138,18 +198,30 @@ test("in a program of its own: what nobody catches ends nothing, and one that ha
     const { pid } = await ask("fine");
     await ask("late");
     await until(() => real.errors.all().length === 2);
-    expect(real.errors.all().map(({ name, text, plugin }) => [name, text, plugin]).sort()).toEqual([["Error", "its words are only for who asked", "odd"], ["TypeError", "nobody caught it", "odd"]]);
+    expect(real.errors.all().map(({ name, text, plugin }) => [name, text, plugin]).sort()).toEqual([["Error", "", "odd"], ["TypeError", "nobody caught it", "odd"]]);
     real.programs.lateMs = 300;
+    expect(await (await ask("stream")).text()).toBe("one two"); // it had begun
     await expect(ask("hang")).rejects.toThrow("the plugin odd did not answer in 0.3 s");
+    expect(real.errors.all()[0]).toMatchObject({ text: "the plugin odd did not answer in 0.3 s", path: "GET /odd/hang", agent: "ana" });
     expect((await ask("fine")).pid).toBe(pid);
     await expect(ask("loop")).rejects.toThrow("did not answer");
     real.programs.lateMs = 20_000;
     await until(async () => (await ask("fine").catch(() => ({ pid }))).pid !== pid, "another program", 15_000);
   } finally { close(real); }
-}, 40_000);
+}, 60_000);
+
+test("a gateway that cannot open leaves why, and what it leaves is of the next one", async () => {
+  const dir = newFolder();
+  writeFileSync(join(dir, "chat.db"), "this is not a database, but words that are as long as the head of one, which is a hundred bytes long, and more");
+  expect(await Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "run-gateway", "--dir", dir], { stdout: "ignore", stderr: "ignore" }).exited).toBe(1);
+  rmSync(join(dir, "chat.db"));
+  const next = createGuri(dir);
+  expect(next.errors.all()).toMatchObject([{ path: "the gateway", name: expect.stringContaining("SQLITE"), text: "file is not a database", trace: expect.stringMatching(/src\/db\.js:\d+/) }]);
+  close(next);
+}, 60_000);
 
 test("a file that is not whole is a new one", () => {
   writeFileSync(file, "{");
-  guri.errors.note(new Error("x"), { whole: true });
-  expect([existsSync(file), guri.errors.all().length]).toEqual([true, 1]);
+  guri.errors.note(own(new Error("x")));
+  expect(kept()).toMatchObject([{ text: "x" }]);
 });

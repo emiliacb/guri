@@ -45,12 +45,12 @@ function onUncaught(note) {
 
 /** The gateway, in the process that has all of guri. */
 async function runGateway() {
-  const [{ Guri }, { openGateway, messagesKey }, { errorOf, wired }] = await Promise.all([import("./guri.js"), import("./gateway.js"), import("./errors.js")]);
+  const [{ Guri }, { openGateway, messagesKey }, { errorOf, own }] = await Promise.all([import("./guri.js"), import("./gateway.js"), import("./errors.js")]);
   const guri = new Guri(dir, await messagesKey(dir));
-  const note = (message, stack = "") => guri.errors.note(errorOf({ name: "Error", message, stack }), { whole: true });
+  const note = (path, message, stack = "") => guri.errors.note(own(errorOf({ name: "Error", message, stack })), { path });
 
-  onUncaught((error) => guri.errors.note(errorOf(wired(error))));
-  if (died) note(`the gateway ended with ${died}, and it is open again${died === "SIGKILL" ? ". The computer does that when it has no memory left" : ""}`);
+  onUncaught((error) => guri.errors.note(error));
+  if (died) note("the gateway", `the gateway ended with ${died}, and it is open again${died === "SIGKILL" ? ". The computer does that when it has no memory left" : ""}`);
 
   process.on("disconnect", () => process.exit(0)); // the one that watches is not there anymore
   guri.restart = () => process.exit(CHANGED);
@@ -58,7 +58,7 @@ async function runGateway() {
   process.on("message", async ({ failed }) => {
     if (failed) {
       const why = failed.split("\n").at(-1);
-      note(`the new code does not work: ${why}`, failed);
+      note("the new code", `the new code does not work: ${why}`, failed);
       return guri.onNotice(undefined, `the new code does not work, so the one before goes on: ${why}`);
     }
     await guri.stop();
@@ -152,8 +152,9 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   if (["check", "run-gateway"].includes(command) && error.constructor.name !== "Fatal") console.error(error.stack);
+  if (command === "run-gateway" && error.constructor.name !== "Fatal") await import("./errors.js").then(({ keep, own }) => keep(dir, own(error), { path: "the gateway" })).catch(() => {}); // the next one that opens shows it
   console.error(`guri: ${error.message}`); // the last line, which the one that watches tells the screens
   process.exit(1);
 });

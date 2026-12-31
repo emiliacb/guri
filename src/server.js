@@ -191,9 +191,15 @@ export async function answer(guri, request, enter) {
     if (output instanceof Response) return output;
     return output instanceof Blob ? new Response(output) : json(typeof output === "string" ? { text: output } : output ?? {});
   } catch (error) {
-    guri.errors.note(error, asked);
-    return json({ error: asked.who?.tool ? error.message : saidOf(guri, error), kept: error.kept, account: error.account, needs: error.needs, join: error.join, badAccount: error.badAccount, fatal: error instanceof Fatal || undefined }, error.status ?? (error instanceof Fatal ? 400 : 500));
+    return refused(guri, error, asked);
   }
+}
+
+/** The answer to who asked for what failed. What nobody expected is kept for the owner, and is a 500. */
+function refused(guri, error, asked) {
+  guri.errors.note(error, asked);
+  const isFatal = error instanceof Fatal;
+  return json({ error: asked.who?.tool ? error.message : saidOf(error), kept: error.kept, account: error.account, needs: error.needs, join: error.join, badAccount: error.badAccount, fatal: isFatal || undefined }, error.status ?? (isFatal ? 400 : 500));
 }
 
 /**
@@ -214,12 +220,12 @@ export function serve(guri) {
     if (!can) throw allows("owner", by) ? new Fatal(`only ${leastOf(by)} can do that`, 403) : new Fatal(`there is no ${path}`, 404);
     return { who: { person, screen, address } };
   });
-
+  const failed = (error) => refused(guri, error, { path: "the web" });
 
   const socket = join(guri.dir, SOCKET);
   rmSync(socket, { force: true });
   const mask = process.umask(0o177); // the file is created already closed to everybody else
-  const file = listen({ unix: socket }, reply);
+  const file = listen({ unix: socket }, reply, undefined, failed);
   const proxies = () => guri.config.server?.proxies ?? [];
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
@@ -229,7 +235,7 @@ export function serve(guri) {
   /** While another program has the port, it goes on without it and tries again, or the page would not answer until the next time it is opened. */
   function listenOnPort(waited) {
     try {
-      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: reply, proxies });
+      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: reply, proxies, failed });
       Object.assign(guri, { url: web.url, origins: web.origins });
       stops[2] = web.stop;
       if (waited) console.log(`The gateway listens on ${address} now.`);

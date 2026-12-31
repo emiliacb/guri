@@ -190,7 +190,7 @@ export function createWork(guri) {
 
   function giveUp(bot, work, error) {
     const { reached, resets } = guri.errors.note(error, { who: whoOf(bot, work) });
-    return say(bot, work, { text: reached ? `${shownName(guri, bot)} reached ${reached}` : `${shownName(guri, bot)} could not finish: ${saidOf(guri, error)}`, system: true, failed: true, ...(resets && { resets }) });
+    return say(bot, work, { text: reached ? `${shownName(guri, bot)} reached ${reached}` : `${shownName(guri, bot)} could not finish: ${saidOf(error)}`, system: true, failed: true, ...(resets && { resets }) });
   }
 
   /** Does something, and again after a while if it fails and that can help. */
@@ -207,7 +207,7 @@ export function createWork(guri) {
         guri.errors.note(error, { who: whoOf(bot, work, signal) });
         if (error.crowded && began > halved) [seats, halved] = [Math.ceil(seats / 2), Date.now()]; // what was asked before the last time says nothing new
         if (!wait || error instanceof Fatal) return void giveUp(bot, work, error);
-        guri.onNotice(work.channel, `${shownName(guri, bot)} failed in ${guri.channelPath(work.channel)}, retrying: ${saidOf(guri, error)}`);
+        guri.onNotice(work.channel, `${shownName(guri, bot)} failed in ${guri.channelPath(work.channel)}, retrying: ${saidOf(error)}`);
         await Promise.race([guri.bridges.pause(wait), cut]);
       }
     }
