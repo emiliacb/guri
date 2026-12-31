@@ -15,6 +15,7 @@ const OUTSIDE = "GURI_ENV_"; // the names of the variables until they are inside
 const PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const TRIES = 3;
 const LOOK_MS = 200;
+const CLOSING_MS = 3_000;
 
 /** By the key of each agent in a folder of data: how many of its programs run, and `doing` what is said of it. @type {Map<string, { dir: string, key: string, running: number, doing?: { state: string, at: number, text?: string } }>} */
 const places = new Map();
@@ -75,9 +76,21 @@ async function say(who, place, state, text) {
   await refresh(who);
 }
 
+/** Fails when the gateway closes, which waits for its turns: the machine can take long to be made, and its next one goes on. */
+async function untilClosing(who, over) {
+  while (!over.aborted) {
+    if ((await refresh(who))?.closing) throw Object.assign(new Error("guri was opening again. Try again"), { passing: true });
+    await Bun.sleep(CLOSING_MS);
+  }
+}
+
 async function open(who, place) {
   await say(who, place, "starting");
-  try { await LINUX.open(who.dir, (text) => void say(who, place, "starting", text), await who.call("agent/programs")); } catch ({ message, passing }) {
+  const over = new AbortController();
+  try {
+    const opened = LINUX.open(who.dir, (text) => void say(who, place, "starting", text), await who.call("agent/programs"));
+    await Promise.race([opened.finally(() => over.abort()), untilClosing(who, over.signal)]);
+  } catch ({ message, passing }) {
     await say(who, place, "failed", message);
     throw new (passing ? Error : Fatal)(`nothing ran in ${nameHere()}: ${message}`);
   }

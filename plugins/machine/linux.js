@@ -6,7 +6,7 @@ import { cpus, totalmem } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { downloads, getAll } from "./downloads.js";
-import { helperIn } from "./helper.js";
+import { helperIn, offerAgain } from "./helper.js";
 
 const GB = 1_073_741_824;
 const SYSTEM_BYTES = 32 * GB; // the disks only take from this computer what is written in them
@@ -169,7 +169,9 @@ export const LINUX = {
     if (!opening.has(dir)) opening.set(dir, { said: new Set() });
     const one = opening.get(dir);
     one.said.add(say);
-    one.done ??= open(dir, (text) => one.said.forEach((tell) => tell(text)), programs).finally(() => opening.delete(dir));
+    if (one.text) say(one.text);
+    offerAgain();
+    one.done ??= open(dir, (text) => one.said.forEach((tell) => tell(one.text = text)), programs).finally(() => opening.delete(dir));
     return one.done;
   },
 };

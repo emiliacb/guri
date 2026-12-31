@@ -14,16 +14,24 @@ const isWhole = () => hasCompiler() && Bun.spawnSync(["/usr/bin/xcrun", "--sdk",
 
 const LOOK_MS = 1_000;
 const WAIT_MS = 30 * 60_000; // macOS does not say if somebody closed its window
-const HOW = "click Install in the window of macOS, on the Mac where guri runs. If there is none, because nobody is logged in there, guri was opened by ssh or it was closed, log in to the desktop of that Mac and run xcode-select --install in its terminal";
+const HOW = "click Install in the window of macOS, on the Mac that will run the agents. If there is none, because nobody is logged in there, guri was opened by ssh or it was closed, log in to the desktop of that Mac and run xcode-select --install in its terminal";
+
+const offer = () => Bun.spawnSync(["/usr/bin/xcode-select", "--install"], { stdout: "ignore", stderr: "ignore" });
+let waiting = 0;
+/** Opens the window again if somebody waits for the tools: it can have been closed. */
+export const offerAgain = () => { if (waiting) offer(); };
 
 /** Has macOS offer the tools of Apple if they are not there, and waits for them. @param {(text: string) => void} say */
 export async function askTools(say) {
   if (hasCompiler()) return;
   say(`waiting for the developer tools of Apple, only this once: ${HOW}`);
-  Bun.spawnSync(["/usr/bin/xcode-select", "--install"], { stdout: "ignore", stderr: "ignore" });
-  for (const end = Date.now() + WAIT_MS; !isWhole(); await Bun.sleep(LOOK_MS)) {
-    if (Date.now() >= end) throw new Error(`the developer tools of Apple are not there yet: ${HOW}. When they are installed, try again`);
-  }
+  offer();
+  waiting++;
+  try {
+    for (const end = Date.now() + WAIT_MS; !isWhole(); await Bun.sleep(LOOK_MS)) {
+      if (Date.now() >= end) throw new Error(`the developer tools of Apple are not there yet: ${HOW}. When they are installed, try again`);
+    }
+  } finally { waiting--; }
 }
 
 /** @param {string} folder where it is kept @param {(text: string) => void} say @returns {Promise<string>} */
