@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { on: macos-15, formats: dmg }
-          - { on: macos-15-intel, formats: dmg }
+          - { on: macos-26, formats: dmg } # the SQLite of macOS 15 is too old for guri
+          - { on: macos-26-intel, formats: dmg }
           - { on: ubuntu-22.04, formats: "deb,tar-gz" } # an old one, because the app does not open in a Linux older than the one that builds it
     runs-on: ${{ matrix.on }}
     timeout-minutes: 90
