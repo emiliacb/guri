@@ -39,13 +39,6 @@ No hay releases: la ventana se compila desde el código, con Rust.
 - [ ] Publicar una app que no necesite el repo, Bun ni Rust
 - [ ] Decidir si se firma para macOS, que requiere una cuenta paga de Apple Developer
 
-### Trabajar sobre una carpeta o un worktree local
-
-Los agentes no ven las carpetas de la computadora. Hoy la vuelta es pasar por GitHub.
-
-- [ ] Definir cómo compartir una carpeta elegida, con permiso explícito
-- [ ] Resolver el riesgo: el agente podría modificar, borrar o enviar afuera lo que haya ahí
-
 ### Voz con TinyASR
 
 Viene de otra sesión, "Captura de pantalla del bot". TinyASR transcribe en la máquina y Haiku corrige la transcripción viendo solo los últimos mensajes de la conversación, no la pantalla.
