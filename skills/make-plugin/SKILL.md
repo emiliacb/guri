@@ -14,9 +14,9 @@ A plugin is a folder with `<name>.js` and `plugin.json`, and guri works the same
 
 **An agent** does not reach the folders of guri: it makes the draft with the paths of its API, or with `call`. `PATCH /drafts/:name/files` writes the files, and without a draft, or with `copy`, it starts from the plugin that is used. `GET /drafts/:name/files` reads them, and the ones of any plugin that guri uses. Only the owner can ask for it. What is in `src/` is in https://github.com/emiliacb/guri.
 
-**A person** in the computer of the gateway can write the files. Make it in `~/.guri/drafts/<name>/`: with the yes its folder goes to `~/.guri/plugins/<name>/`, where guri reads it. If there is one with that name in `drafts`, move it aside before, like to `<name>.1`, which guri does not read. The one that was used goes to `~/.guri/used/<name>/`. **Go back to it**, in Plugins, uses it again.
+**A person** in the computer of the gateway can write the files. Make it in `~/.guri/drafts/<name>/`: with the yes its folder goes to `~/.guri/plugins/<name>/`, where guri reads it. If there is one with that name in `drafts`, move it aside before, like to `<name>.1`, which guri does not read. The one from before goes to `~/.guri/used/<name>/`. **Go back to it**, in Plugins, uses it again.
 
-**Take it away** in the same place stops using it, and keeps it there too. Never write in `~/.guri/plugins/` for somebody else, and never ask them for a yes before you say what the plugin does and which paths it replaces.
+**Take it away** in the same place stops using it and keeps it there. Never write in `~/.guri/plugins/` for somebody else, and never ask them for a yes before you say what the plugin does and which paths it replaces.
 
 Everything that guri does is a path, like `PATCH /channels/:channel`: the guide use-paths says how to use them, and `GET /paths` has them all. `plugin.json` says which function of the plugin does each path, and a plugin can have any number of them, of any kind. Each one needs a `help`, one short sentence that says what it does, and its `params`, so `GET /paths` has them all. One that replaces another keeps what it had. `echo/plugin.json`:
 
