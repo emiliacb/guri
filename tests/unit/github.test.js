@@ -78,6 +78,9 @@ test("a link works once, and one that nobody asked for gives nothing", async () 
   expect((await fetch(first)).status).toBe(410); // the last one is the good one
   expect((await fetch(`${guri.url}/github/callback?code=x&state=y`)).status).toBe(410);
   expect((await fetch(`${guri.url}/github/callback`)).status).toBe(410);
+  guri.people.handOver("ana");
+  expect((await fetch(link)).status).toBe(410); // it was of another owner
+  guri.people.handOver("emilia");
   expect((await goThrough(link)).status).toBe(302);
   expect(github.apps.at(-1).owner.login).toBe("the-org");
   expect((await fetch(link)).status).toBe(410);

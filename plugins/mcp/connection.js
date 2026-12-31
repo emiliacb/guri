@@ -111,6 +111,7 @@ function explain(error, server, { transport = {}, secret }) {
  */
 export async function use(who, server, work, again = false) {
   const { signal } = who;
+  if (server.near && who.person !== who.owner) throw new Fatal(`the MCP server ${server.name} is on the computer of the gateway, so only ${who.owner} can use it`, 403); // who added it was the owner then
   const secret = await secretOf(who, server); // it can wait for the person to log in
   signal?.throwIfAborted();
   const lasting = !server.key ? await lastingOf(who) : who;
