@@ -2,7 +2,9 @@
 
 guri in a window of its own, with the menus, the shortcuts and the notifications of the system. It is drawn with [Rune](https://github.com/anomalyco/rune), and nothing else in guri needs it.
 
-It is built once from the source, with Rust: without it, `guri desktop` says the command. A page of the wiki has Live preview on a Mac with Apple silicon, the only one with a library in `rubric/lib`. On other computers it has Source and Preview. It keeps your session in the keychain, and `guri desktop --url http://server:4821` opens it against another computer.
+The app of the [releases](https://github.com/emiliacb/guri/releases/latest) has it built, with guri inside: it uses the gateway of this computer, and opens one if there is none, which closes with it. `.github/workflows/app.yml` builds it for macOS and Linux, and makes the release when somebody pushes a tag like `v0.1.0`. There is none for Windows, where guri does not run.
+
+From the source it is built once, with Rust: without it, `guri desktop` says the command. A page of the wiki has Live preview on a Mac with Apple silicon, the only one with a library in `rubric/lib`. On other computers it has Source and Preview. It keeps your session in the keychain, and `guri desktop --url http://server:4821` opens it against another computer.
 
 ## Is it like the page?
 

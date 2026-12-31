@@ -15,7 +15,7 @@ const AGAIN_MS = 30_000; // for a workspace that did not answer
 /**
  * @param {object} host what openUi() gives, and what the tests change: the window and what to do when it closes
  */
-export async function open({ url, unix, plugins, image, saveDownload, goOut, saved, save, workspaces, state: kept, start = startWindow, build = buildProgram, leave = () => process.exit(0) }) {
+export async function open({ url, unix, plugins, image, saveDownload, goOut, saved, save, workspaces, code: invite, state: kept, start = startWindow, build = buildProgram, leave = () => process.exit(0) }) {
   if (kept.updating || (kept.window && kept.window.speaks !== SPEAKS && !await update())) return () => {};
   const window = kept.window ??= start({ root: plugins?.root });
   kept.open ??= new Map(); // by address, each workspace that was opened: its `app`, what its door needs, and what was half written in it
@@ -85,7 +85,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     const { ways = [] } = here() ?? {};
     const isKept = Boolean(find(kept.address));
     window.show("root", doorTree({ ways, code, first, others, isKept, name: door.opens || door.away || (others.length && isKept) ? nameOf(kept.address) : here()?.app.name, ...door }));
-    front.send({ keys: code ? { escape: ["invited"] } : door.away ? { enter: ["retry"] } : {} });
+    front.send({ keys: code && !first ? { escape: ["invited"] } : door.away ? { enter: ["retry"] } : {} });
     if (!door.away && !door.opens) window.send({ focus: how.problem === undefined && !window.field("name").text ? "name" : "password" });
   }
 
@@ -257,10 +257,18 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
 
   /** Who pastes an invitation as their username has not written it yet. */
   function readInvitation(text) {
+    if (/https:\/\/\S+#invite=/i.test(text) && !text.includes(`${kept.address}/`)) return void goTo(text); // its code is not for this gateway
     try {
       const given = invitationOf(text, whereOf(kept.address));
       if (given) invited(given);
     } catch ({ message }) { invited(guest && code, message); }
+  }
+
+  /** Who writes the address of another guri, or the link of its invitation, as their username. */
+  async function goTo(text) {
+    showDoor({ busy: true });
+    const problem = await addWorkspace({ text });
+    if (problem) showDoor({ problem });
   }
 
   /** @param {string} [other] the name of another way to log in, or the one to link to who was invited */
@@ -268,6 +276,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     const waits = code ? undefined : other;
     const name = window.field("name").text.trim();
     const password = window.field("password").text;
+    if (!waits && /^https?:\/\//i.test(name)) return goTo(name);
     const device = `the app of ${hostname()}`;
     if (!waits && (!name || !password)) return showDoor({ ...door, problem: code ? "Write your username and a new password." : "Write your username and your password. If somebody invited you, paste their link as your username." });
     trying.abort();
@@ -363,7 +372,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   window.send({ icons: ICONS });
   for (const address of kept.open.keys()) if (address !== kept.address) putApart(address); // the functions of before are of other code
   listenAll(); // before the one in front, which can take its time
-  await comeBack();
+  await comeBack(invite);
   const again = setInterval(listenAll, AGAIN_MS);
 
   return () => {

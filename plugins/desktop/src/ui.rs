@@ -1,7 +1,6 @@
 //! What the window shows and what it says. It knows elements and nothing about guri: the plugin sends the trees.
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
-use std::io::Write;
 use std::rc::Rc;
 
 use crate::compared::{self, Compared};
@@ -9,7 +8,7 @@ use crate::drag::Ghost;
 use crate::places::Places;
 use crate::draw::ends;
 use crate::reading::reveal;
-use crate::{base64, draw};
+use crate::{app, base64, draw};
 use rune::rune_json::{Value, json, parse_owned};
 use rubric_window::field::{self, HasField};
 use rubric_window::{HAS_CORE, markdown, options};
@@ -145,8 +144,7 @@ fn bar_of(value: &Value) -> Vec<MenuItem<Ui>> {
 
 /// Writes a line for the plugin.
 pub fn say(value: Value) {
-    let mut out = std::io::stdout().lock();
-    let _ = writeln!(out, "{value}").and_then(|()| out.flush());
+    app::write(&value.to_string());
 }
 
 pub fn act(what: &Value) {

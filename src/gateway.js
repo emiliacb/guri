@@ -14,6 +14,7 @@ import { isOff, ownOf, readJson, unknownIn, writeWhole } from "./config.js";
 import { saveDownload } from "./downloads.js";
 import { BOT, Fatal, Guri, cut, label } from "./guri.js";
 import { goOut } from "./out.js";
+import { openOwn } from "./own-gateway.js";
 import { Plugins, SHARED } from "./plugins.js";
 import { readMachines } from "./rows.js";
 import { SOCKET, serve } from "./server.js";
@@ -406,8 +407,9 @@ function savedIn(path) {
  * @param {string} dir
  * @param {string} [url] of a gateway on another computer, like https://guri.example.com. Without it, the one of this folder, by its file
  * @param {typeof Bun.secrets} [secrets] where the sessions of the screens are kept
+ * @param {boolean} [opens] the gateway of this folder too, unless the person was in another one the last time
  */
-export async function openUi(name, dir, url, secrets = Bun.secrets) {
+export async function openUi(name, dir, url, secrets = Bun.secrets, opens = false) {
   if (url && !isSafe(url)) throw new Fatal(`${url} ${UNSAFE}, and use that address`);
   const plugins = new Plugins(dir);
   const config = readJson(join(dir, "config.json"));
@@ -427,9 +429,13 @@ export async function openUi(name, dir, url, secrets = Bun.secrets) {
     return () => open({ ...host, page });
   }
 
-  if (url || !workspaces.front()) await connect(host).call("GET /health"); // one that is away does not stop the others
+  const front = workspaces.front();
+  // Without a terminal nobody reads why it did not open, so the screen is there and says that it does not answer.
+  if (opens && !url && [undefined, host.unix].includes(front?.address)) host.code = await openOwn(dir).catch(({ message }) => console.error(message));
+  else if (url || !front) await connect(host).call("GET /health"); // one that is away does not stop the others
   let open = await prepare();
   let stop = await open();
+  delete host.code; // it is only good once
 
   async function reload() {
     try { await connect(host).call("GET /health"); } catch { return changed(); } // the screen stays as it is until there is a gateway

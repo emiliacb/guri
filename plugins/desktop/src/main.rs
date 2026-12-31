@@ -1,4 +1,5 @@
-//! The window of guri. The plugin starts it, writes to its stdin a line of JSON for each thing to show, and reads from its stdout what the person did.
+//! The window of guri. The plugin starts it, or it starts guri as app.rs says. The plugin writes to its stdin a line of JSON for each thing to show, and reads from its stdout what the person did.
+mod app;
 mod base64;
 mod chord;
 mod compared;
@@ -82,10 +83,11 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     writes
 }
 
-/// The window closes with the plugin that started it.
+/// The window closes with the plugin.
 fn listen(handle: AppHandle<Ui>) {
+    let lines = app::lines();
     std::thread::spawn(move || {
-        for line in std::io::stdin().lock().lines() {
+        for line in lines.lines() {
             let Ok(line) = line else { break };
             handle.update(move |ui, tx| ui.hear(&line, tx));
         }
@@ -95,6 +97,7 @@ fn listen(handle: AppHandle<Ui>) {
 
 fn main() {
     rune::text::set_pretty_wrap(true);
+    rune::set_app_id("guri.desktop"); // the one of its package, which has its icon
     let args: Vec<String> = std::env::args().skip(1).collect();
     let spec = AppSpec::<Ui> {
         min_size: Some((760.0, 420.0)),

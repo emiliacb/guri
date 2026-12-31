@@ -17,7 +17,7 @@ export function doorTree({ ways, problem, busy, waits, code, first, away, opens,
   return page(
     col({ gap: 6, pb: 6 },
       heading(code ? `Welcome to ${name}` : `Log in to ${name}`),
-      text(code ? first ? "You are the first one here. Choose a username and a password." : "Somebody invited you. Write the username that they gave you and choose a password." : "Your channels and your agents, on this gateway.", { color: "quiet", wrap: true })),
+      text(code ? first ? "You are the first one here. Choose a username and a password. If your guri is on a server, write its address as the username." : "Somebody invited you. Write the username that they gave you and choose a password." : "Your channels and your agents, on this gateway.", { color: "quiet", wrap: true })),
     labeled("Username", field("name", { submit: ["focus", "password"], label: "Username" })),
     labeled(secret, field("password", { secret: true, submit: send, label: secret })),
     problem && text(problem, { color: "bad", size: 13, wrap: true, role: "status" }),
