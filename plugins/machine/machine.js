@@ -5,7 +5,7 @@
 import { existsSync, realpathSync, renameSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { Fatal, computerKey, computerOf } from "guri";
+import { Fatal, computerKey, computerOf, inLinux } from "guri";
 import { LINUX, answers, dial, keep } from "./linux.js";
 
 const HOME = "/home/agent";
@@ -15,6 +15,7 @@ const OUTSIDE = "GURI_ENV_"; // the names of the variables until they are inside
 const PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const TRIES = 3;
 const LOOK_MS = 200;
+const CLOSING_MS = 3_000;
 
 /** By the key of each agent in a folder of data: how many of its programs run, and `doing` what is said of it. @type {Map<string, { dir: string, key: string, running: number, doing?: { state: string, at: number, text?: string } }>} */
 const places = new Map();
@@ -75,9 +76,13 @@ async function say(who, place, state, text) {
   await refresh(who);
 }
 
+/** The gateway waits for its turns when it closes, and the machine can take long to be made: then this one fails. */
 async function open(who, place) {
   await say(who, place, "starting");
-  try { await LINUX.open(who.dir, (text) => void say(who, place, "starting", text), await who.call("agent/programs")); } catch ({ message, passing }) {
+  try {
+    const opened = LINUX.open(who.dir, (text) => void say(who, place, "starting", text), await who.call("agent/programs")).then(() => true);
+    while (!await Promise.race([opened, Bun.sleep(CLOSING_MS)])) if ((await refresh(who))?.closing) throw Object.assign(new Error("guri was opening again. Try again"), { passing: true });
+  } catch ({ message, passing }) {
     await say(who, place, "failed", message);
     throw new (passing ? Error : Fatal)(`nothing ran in ${nameHere()}: ${message}`);
   }
@@ -180,11 +185,7 @@ export async function reset({ copy }, { dir }) {
 /** host/machine/status */
 export const status = () => ({ places: [{ here: true, missing: lacks(), facts: ["one Linux machine for all the agents, with a place of its own for each one", "it is off when no agent works"] }] });
 
-/** What an agent has to know of a computer, which is `where`. */
-export const describe = (where) => `Your commands run in a Linux machine inside of ${where}, Debian on arm64, in ${HOME}/workspace: leave your files there. Your home is only for you, this channel and the person who asks. You have no sudo: install what you need in your home. Node, Python, git and compilers are there. You can open a server and try it in localhost, in the same command that opens it, and reach the internet by TCP, but not the other programs of that computer, its network or other agents, and what a command leaves running can be ended as soon as it ends.`;
-
 /** host/machine/place */
-export const place = () => ({ text: describe(`${nameHere()}, where guri is`), commands: `in the machine of the agents in ${nameHere()}, in a place of its own` });
+export const place = () => ({ text: inLinux(`${nameHere()}, where guri is`), commands: `in the machine of the agents in ${nameHere()}, in a place of its own` });
 
 export { openComputer } from "./computer.js";
-export { addCode, calledFar, joinComputer, listFar, options, peopleFar, personRemoved, placeFar, remove, reset as resetComputers, results, runFar, statusFar, stream } from "./computers.js";

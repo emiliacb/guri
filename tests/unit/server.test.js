@@ -40,9 +40,9 @@ test("only the user of the computer can open the socket", () => expect(statSync(
 test("each path of the core says who can reach it", () => {
   const core = Object.entries(guri.core).map(([path, { by = "code", slash, as }]) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
   expect(core).toEqual([
-    "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest",
-    "POST /invites/read | anyone", "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
-    "PUT /agents/:name/role | admin", "DELETE /agents/:name/password | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
+    "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest", "GET /sessions/current/push | guest", "PUT /sessions/current/push | guest",
+    "POST /invites/read | anyone", "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "login/grant | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
+    "PUT /agents/:name/role | admin", "PUT /owner | owner", "DELETE /agents/:name/password | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
     "pass/keep | plugin", "view/refresh | plugin", "path/call | guest bot call", "GET /messages | guest bot read", "GET /preview | guest", "GET /search | guest",
     "POST /messages | guest bot", "PATCH /messages/:id | guest bot", "GET /messages/:id/log | guest bot", "DELETE /messages/:id | guest", "DELETE /channels/:channel/turn | guest bot", "POST /images | guest",
     "GET /images/:name | guest", "GET /stickers | guest bot", "POST /stickers | guest", "DELETE /stickers/:name | guest", "message/before | plugin", "message/offer | plugin bot", "PUT /messages/:id/offer | member", "PUT /channels/:channel/hearers/:plugin | guest", "GET /agents | guest", "POST /agents | admin bot agent",
@@ -50,13 +50,13 @@ test("each path of the core says who can reach it", () => {
     "bridge/receive | plugin", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/change | plugin", "later/again | plugin",
     "own/read | plugin", "own/open | plugin", "own/keep | plugin", "own/put | plugin", "own/move | plugin", "own/drop | plugin", "own/delete | plugin", "own/mark | plugin", "own/verify | plugin", "attached/put | plugin", "attached/list | plugin", "attached/read | plugin", "attached/asked | plugin", "attached/own | plugin", "attached/drop | plugin", "model/offered | plugin", "chat/read | plugin",
     "chat/summary | plugin", "PUT /agents/:name/away | member bot", "agent/forget | member bot /clear clear", "agent/compact | member bot /compact compact", "agent/model | admin bot model", "agent/color | bot color",
-    "GET /config | admin bot config", "PATCH /sidebars | guest", "PUT /sidebars | guest", "PATCH /favorites | guest bot", "PATCH /plugins/:name/config | owner", "PUT /plugins/:name/keys/:key | owner", "DELETE /plugins/:name/keys/:key | owner", "GET /settings | guest /settings", "PATCH /config | admin", "PATCH /agents/:name/config | admin", "GET /name | anyone", "PUT /name | admin", "PUT /url | owner", "PUT /keys | guest", "PUT /colors | guest",
-    "config/save | plugin", "PUT /plugins/:name | admin", "PUT /drafts/:name | owner", "DELETE /plugins/:name | owner", "POST /links | member", "POST /encryption | owner",
-    "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "POST /reset | owner", "PUT /username | guest",
+    "GET /config | admin bot config", "PATCH /sidebars | guest", "PUT /sidebars | guest", "PATCH /favorites | guest bot", "PATCH /plugins/:name/config | owner", "PUT /plugins/:name/keys/:key | owner", "DELETE /plugins/:name/keys/:key | owner", "GET /settings | guest /settings", "PATCH /config | admin", "PATCH /agents/:name/config | admin", "GET /name | anyone", "PUT /name | admin", "PUT /url | owner", "PUT /keys | guest", "PUT /colors | guest bot",
+    "config/save | plugin", "PUT /plugins/:name | admin", "PUT /drafts/:name | owner", "DELETE /drafts/:name | owner", "POST /plugins/:name/back | owner", "DELETE /plugins/:name | owner", "POST /links | member", "POST /encryption | owner",
+    "PUT /encryption | owner", "POST /encryption/key | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "POST /reset | owner", "POST /restart | owner", "PUT /username | guest",
     "GET /guides | bot", "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot", "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot",
     "chat/ask | bot", "chat/wait | bot", "POST /channels/:channel/answers | member", "POST /channels/:channel/progress | member", "POST /channels/:channel/archive | member bot", "program/run | plugin", "program/turn | plugin",
     "program/note | plugin",
-    "agent/stops | plugin", "agent/closing | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/heard | plugin", "agent/programs | plugin",
+    "agent/stops | plugin", "agent/closing | plugin", "agent/wake | code", "agent/machines | code", "agent/machines/refresh | plugin", "agent/heard | plugin", "agent/programs | plugin", "agent/nono | plugin",
     "agent/working | plugin", "agent/place | code", "GET /channels | guest bot", "GET /channels/:channel | guest",
     "PUT /channels/:channel/members/:name | member bot", "DELETE /channels/:channel/members/:name | guest bot", "POST /channels | member bot", "PATCH /channels/:channel | member bot", "GET /channels/:channel/log | member bot", "PUT /channels/:channel/subscription | guest bot", "GET /statuses | guest",
     "PUT /statuses/:name | admin bot", "DELETE /statuses/:name | admin", "session/quit | guest bot /quit quit", "bash/run | bot bash", "bash/env | code", "bucket/find | plugin", "model/ask | plugin", "model/read | code",
@@ -71,11 +71,14 @@ const ROUTES = {
   "GET /sessions": [undefined, 401, 200, 200],
   "DELETE /sessions/999999": [undefined, 401, 404, 404],
   "PUT /sessions/current/password": [{ password: PASSWORD }, 401, 200, 200],
+  "GET /sessions/current/push": [undefined, 401, 400, 400],
+  "PUT /sessions/current/push": [{ ui: "wui" }, 401, 200, 200],
   "POST /invites/read": [{ code: "not-a-code" }, 403, 403, 403],
   "DELETE /logins/nothing": [undefined, 401, 404, 404],
   "PUT /agents/nobody/password": [{ password: "long enough", code: "not-a-code" }, 403, 403, 403],
   "POST /invites": [undefined, 401, 403, 200],
   "PUT /agents/nobody/role": [{ role: "guest" }, 401, 403, 404],
+  "PUT /owner": [{ name: "nobody", password: PASSWORD }, 401, 403, 404],
   "DELETE /agents/nobody/password": [undefined, 401, 403, 404],
   "GET /events": [undefined, 401, 200, 200],
   "PUT /screens/999999": [{ channel: "terminal", message: 1 }, 401, 404, 404],
@@ -118,15 +121,19 @@ const ROUTES = {
   "PUT /colors": [{ accent: "none" }, 401, 400, 400],
   "PUT /plugins/probe": [{ on: true }, 401, 403, 200],
   "PUT /drafts/nothing": [{ version: "x" }, 401, 403, 404],
+  "DELETE /drafts/nothing": [undefined, 401, 403, 200], // a line of the chat can wait for one that is gone
+  "POST /plugins/nothing/back": [{ version: "x" }, 401, 403, 404],
   "DELETE /plugins/nothing": [undefined, 401, 403, 404],
   "POST /links": [{ bridge: "nothing", channel: "terminal" }, 401, 404, 404],
   "POST /encryption": [{ password: PASSWORD }, 401, 403, 200],
   "PUT /encryption": [{ code: "0000" }, 401, 403, 400],
+  "POST /encryption/key": [{ password: PASSWORD }, 401, 403, 409],
   "DELETE /encryption": [{ password: PASSWORD }, 401, 403, 409],
   "POST /code": [{ password: PASSWORD }, 401, 409, 409],
   "PUT /code": [{ code: "0000" }, 401, 409, 409],
   "DELETE /links/nothing": [undefined, 401, 200, 200],
   "POST /reset": [{ name: "nobody" }, 401, 403, 400],
+  "POST /restart": [undefined, 401, 403, 409],
   "PUT /username": [{ name: "two words" }, 401, 400, 400],
   "GET /guides": [undefined, 401, 404, 404],
   "GET /guides/make-plugin": [undefined, 401, 404, 404],
@@ -152,6 +159,13 @@ const ROUTES = {
   "PUT /board/filters": [{ needs: true }, 401, 200, 200],
   "GET /board/settings": [undefined, 401, 403, 200],
   "PATCH /board/settings": [{ summaries: "sonnet" }, 401, 403, 200],
+  "GET /computers": [undefined, 401, 200, 200],
+  "POST /computers/codes": [undefined, 401, 200, 200],
+  "DELETE /computers/nothing": [undefined, 401, 404, 404],
+  "POST /computers": [{ code: "not-a-code", name: "x" }, 403, 403, 403],
+  "DELETE /computers": [{ token: "x" }, 401, 401, 401],
+  "POST /computers/stream": [{ token: "x", open: "a", jobs: [], machines: [] }, 401, 401, 401],
+  "POST /computers/results": [{ token: "x", events: [], machines: [] }, 401, 401, 401],
   "GET /files": [undefined, 401, 200, 200],
   "GET /files/tree": [undefined, 401, 200, 200],
   "POST /files/folders": [{}, 401, 400, 400],
@@ -185,6 +199,14 @@ const ROUTES = {
   "POST /mcp/servers/nothing/tools/echo": [undefined, 401, 404, 404],
   "GET /mcp/login/not-a-login": [undefined, 410, 410, 410],
   "GET /mcp/callback": [undefined, 410, 410, 410],
+  "POST /mcp": [{ id: 1, method: "ping" }, 401, 200, 200],
+  "GET /mcp": [undefined, 405, 405, 405],
+  "GET /mcp/address": [undefined, 401, 200, 200],
+  "GET /.well-known/oauth-protected-resource/mcp": [undefined, 200, 200, 200],
+  "GET /.well-known/oauth-authorization-server": [undefined, 200, 200, 200],
+  "GET /mcp/authorize": [undefined, 400, 400, 400],
+  "POST /mcp/authorize": [{}, 400, 400, 400],
+  "POST /mcp/token": [{}, 400, 400, 400],
   "GET /logins/google/setup": [undefined, 401, 403, 200],
   "GET /logins/google/setup/client": [undefined, 401, 403, 200],
   "PUT /logins/google/client": [{ id: "" }, 401, 403, 200],
@@ -213,6 +235,7 @@ const ROUTES = {
 test("every route answers each one what they can do", async () => {
   const routeOf = (request) => guri.routes.find(([route]) => route.test(request))?.[1];
   expect(Object.keys(ROUTES).map(routeOf)).toEqual(guri.routes.map(([, path]) => path)); // a new route needs its line here
+  guri.check = async () => "it closes nothing here";
   const got = {};
   for (const [request, [body, ...expected]] of Object.entries(ROUTES)) {
     got[request] = [];
@@ -221,7 +244,7 @@ test("every route answers each one what they can do", async () => {
       got[request].push(response.status);
       await response.body.cancel();
       if (response.status !== expected[i]) continue;
-      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : expected[i] === 410 || request === "GET /github/installed" ? "text/html" : "application/json");
+      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : expected[i] === 410 || request === "GET /github/installed" || request.endsWith(" /mcp/authorize") ? "text/html" : "application/json");
     }
   }
   expect(got).toEqual(Object.fromEntries(Object.entries(ROUTES).map(([request, [, ...expected]]) => [request, expected])));
@@ -229,7 +252,7 @@ test("every route answers each one what they can do", async () => {
 });
 
 test("nothing answers without the password", async () => {
-  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /name", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback"]);
+  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /name", "POST /computers", "DELETE /computers", "POST /computers/stream", "POST /computers/results", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback", "GET /mcp", "GET /.well-known/oauth-protected-resource/mcp", "GET /.well-known/oauth-authorization-server", "GET /mcp/authorize", "POST /mcp/authorize", "POST /mcp/token"]);
   expect((await nobody.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has

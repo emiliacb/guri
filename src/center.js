@@ -16,7 +16,7 @@ import { aboutOf, textOf } from "./page-text.js";
 import { CHOOSE, EMPTY, placesOf } from "./none-open.js";
 import { profileOf } from "./profile.js";
 import { nameOf } from "./named.js";
-import { offerOf, threadOf } from "./thread.js";
+import { REFUSES, offerOf, threadOf } from "./thread.js";
 import { actionsOf, byId, capital, channelIn, givenBy, line, nested, pageOf, viewOf } from "./view.js";
 import { shownName, withNames } from "./who.js";
 
@@ -257,7 +257,8 @@ export function createCenter({ app, column, favorite, askPage, changes, act, for
   };
 
   /** What to draw, or nothing for a conversation. `note` is what to say when there is nothing else, or what `failed`. */
-  function shown() {
+  const shown = () => app.part("the center", read, ({ message }) => ({ path: state.center?.path ?? keeper()?.path, kind: "list", title: "", rows: [], about: "", adds: [], note: `Something broke here: ${message}`, failed: true }));
+  function read() {
     if (state.center?.log) return log.shown(state.center.log, state.center.log.now ?? byId(app.messages(state.channel), state.center.log.message)?.content.text);
     if (state.center?.profile) return profileOf(app, state.center.profile);
     const path = state.center?.path ?? keeper()?.path;
@@ -265,7 +266,7 @@ export function createCenter({ app, column, favorite, askPage, changes, act, for
     const [open, own] = [column(), app.views().find((one) => one.path === path)];
     if (state.center?.path && !open && !own) { // a plugin that was taken away, or a list that is no longer a link
       state.center = undefined;
-      return shown();
+      return read();
     }
     if (state.center?.path && open?.list) return placesOf(path, open);
     const { kind = "list", title, loaded, error, ...view } = app.view(path, true);
@@ -324,6 +325,12 @@ export function createCenter({ app, column, favorite, askPage, changes, act, for
 
   const linksOf = ({ content }) => content.child || !pagesPath(app) ? [] : linksIn(content.text ?? "");
 
+  /** The yes is only in the settings, which show all that the plugin can do. */
+  const answersTo = (name) => [
+    { title: "shows what the plugin can do, to use it", name: "Look at it", image: "plug", key: "a", run: () => openSettings("plugins") },
+    { title: "refuses the plugin", name: "Refuse", image: "x", key: "d", run: () => act(undefined, { title: "refuse", confirm: REFUSES, path: "DELETE /drafts/:name", input: { name } }) },
+  ];
+
   /** @returns {Stop} */
   const stopOf = (message) => ({ id: `message ${message.id}`, message, does: [
     canEdit(message) && { title: "changes it", name: "Edit", image: "edit", key: "e", run: () => change(message) },
@@ -332,7 +339,7 @@ export function createCenter({ app, column, favorite, askPage, changes, act, for
     { title: "copies it", name: "Copy", image: "copy", key: "c", run: () => copy(message.content.text) },
     { title: "quotes it", name: "Quote", image: "reply", key: "q", run: () => quote(message) },
     (message.thread || app.can("member")) && { title: message.thread ? "opens its thread" : "opens a thread", name: "Thread", image: "message", key: "t", run: () => message.thread ? go(message.thread.id) : quote(message, true) },
-    ...(offerOf(message)?.isOpen ? [["adds its task", "Add", "plus", "a", true], ["dismisses its task", "Dismiss", "x", "d", false]].map(([title, name, image, key, accept]) => ({ title, name, image, key, run: () => edit("PUT /messages/:id/offer", { id: message.id, accept, to: message.content.offer.to, goal: message.content.offer.goal }) })) : []),
+    ...(offerOf(message)?.acts ? message.content.draft ? answersTo(message.content.draft) : [["adds its task", "Add", "plus", "a", true], ["dismisses its task", "Dismiss", "x", "d", false]].map(([title, name, image, key, accept]) => ({ title, name, image, key, run: () => edit("PUT /messages/:id/offer", { id: message.id, accept, to: message.content.offer.to, goal: message.content.offer.goal }) })) : []),
     offerOf(message)?.file && { title: "takes what is attached", name: offerOf(message).file, image: message.content.attached.does === "open" ? "arrow-right" : "arrow-down", key: "o", run: () => perform(undefined, { path: message.content.attached.path, input: { id: message.id }, [message.content.attached.does]: true }) },
     offerOf(message)?.channel && { title: "goes to its task", key: "o", run: () => go(offerOf(message).channel) },
     openSettings && offerOf(message)?.settings && { title: "opens the settings that solve it", key: "o", run: () => openSettings(offerOf(message).settings) },

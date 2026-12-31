@@ -38,6 +38,7 @@ test("what goes in the + of the field needs a route that a person can reach, and
   const read = (path, more) => {
     addPlugin(guri.dir, "dice", "export const roll = () => 'rolled';", { [path]: { function: "roll", help: "roll a die", plus: "Roll a die", ...more } });
     guri.readPaths();
+    if (guri.plugins.without.dice) throw new Error(guri.plugins.without.dice);
   };
   expect(() => read("POST /dice", {})).toThrow('is in the + of the field, so it needs a role in "by"');
   expect(() => read("dice/roll", { by: "member" })).toThrow("and a route");
@@ -163,7 +164,7 @@ test("the last plugin that says a path keeps it, with what the one before said o
 test("a plugin.json that does not say which function does a path is not read", () => {
   const dir = createData();
   addPlugin(dir, "old", "export const answer = () => {};", { models: { echo: { function: "answer" } } });
-  expect(() => createGuri(dir)).toThrow('plugin.json of old: "models" has to be a path');
+  expect(createGuri(dir).plugins.without.old).toContain('plugin.json of old: "models" has to be a path');
 });
 
 test("every path says what it does, and a plugin with one that does not is refused", async () => {
@@ -172,9 +173,11 @@ test("every path says what it does, and a plugin with one that does not is refus
   expect(paths.map(({ plugin }) => plugin)).toEqual(expect.arrayContaining([undefined, "claude", "tui", "wui"]));
   for (const { path, help, params } of paths) expect([path, /^\S.{5,}/.test(help), Array.isArray(params)]).toEqual([path, true, true]);
   addPlugin(guri.dir, "dice", "", { "dice/roll": "roll" });
-  expect(() => guri.readPaths()).toThrow('dice/roll, of the plugin dice, needs a "help"');
+  guri.readPaths();
+  expect(guri.plugins.without.dice).toContain('dice/roll, of the plugin dice, needs a "help"');
   addPlugin(guri.dir, "dice", "", { "GET /dice": { function: "rolls", by: "member", help: "the dice that were rolled", view: "Dice", kind: "pages", paths: { list: "GET /dice/pages", save: "PATCH /dice/pages" } } });
-  expect(() => guri.readPaths()).toThrow(/so it needs in "paths" .*: create, delete, mark, verify$/);
+  guri.readPaths();
+  expect(guri.plugins.without.dice).toMatch(/so it needs in "paths" .*: create, delete, mark, verify$/);
   close(guri);
 });
 
@@ -258,7 +261,7 @@ test("a plugin can run the programs of the bots somewhere else, and the limits a
   provider.answers = [[["bash", { command: "echo HELLO" }]], "done"];
   await say(guri, "@guri run it");
   const [{ content }] = provider.requests.at(-1).messages.at(-1).content;
-  expect(content).toBe(`guri ${JSON.stringify({ command: ["/bin/bash", "-c", "exec 2>&1\necho HELLO"], env: {}, seconds: 7, maxChars: 5_000 })}\n[stopped after 7 s]`);
+  expect(content).toBe(`guri ${JSON.stringify({ command: ["/bin/bash", "-c", 'exec 2>&1\neval "unset GURI_COMMAND\n$GURI_COMMAND"'], env: { GURI_COMMAND: "echo HELLO" }, seconds: 7, maxChars: 5_000 })}\n[stopped after 7 s]`);
 });
 
 test("a plugin that runs the bots somewhere else says it in their prompt", async () => {

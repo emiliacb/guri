@@ -24,6 +24,7 @@ const SAYS = [
   ["create, change and delete statuses", "PUT /statuses/:name", "DELETE /statuses/:name"],
   ["read, change and delete what others keep in the bucket of the gateway", "bucket/find"],
   ["keep and remove your accounts and secrets", "secret/save", "PUT /agents/:name/accounts/:model", "DELETE /agents/:name/accounts/:model"],
+  ["let another program act as whoever gives it their password", "login/grant"],
   ["log in with outside accounts, and check your password", "login/link", "login/open", "login/check", "DELETE /logins/:way"],
   ["send notices to the owner", "plugin/notice"],
   ["change what bots remember, their model and colors", "agent/forget", "agent/compact", "agent/model", "agent/color"],
@@ -31,7 +32,7 @@ const SAYS = [
   ["change your notices, shortcuts and screen", "PUT /agents/:name/away", "PUT /channels/:channel/subscription", "PUT /keys", "PUT /colors", "PATCH /sidebars", "PUT /sidebars", "PATCH /favorites", "session/quit"],
 ];
 /** The ones that are not said, as each GET: they only read, which the sentence before the list already says, or are how a plugin works. */
-export const QUIET = ["secret/read", "chat/read", "message/before", "own/read", "attached/list", "attached/read", "attached/asked", "attached/own", "later/list", "agent/heard", "agent/working", "agent/programs", "model/offered", "person/access", "pass/keep", "view/refresh", "agent/machines/refresh", "PUT /screens/:screen"];
+export const QUIET = ["secret/read", "chat/read", "message/before", "own/read", "attached/list", "attached/read", "attached/asked", "attached/own", "later/list", "agent/heard", "agent/working", "agent/programs", "agent/nono", "model/offered", "person/access", "pass/keep", "view/refresh", "agent/machines/refresh", "PUT /screens/:screen"];
 const LONGEST = 60; // characters of a text of a draft, or of another plugin
 
 export const isSaid = (path) => SAYS.some(([, ...paths]) => paths.includes(path));

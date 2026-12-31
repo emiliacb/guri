@@ -47,7 +47,8 @@ import { DEFAULTS, OF_AGENTS, placedSettings, readJson, writeWhole } from "./con
 import { Db, FIELDS, Fatal, need, opens } from "./db.js";
 import { take } from "./taking.js";
 import { Logins } from "./logins.js";
-import { computerKey, computerOf, createHosts } from "./hosts.js";
+import { routeOf } from "./manifest.js";
+import { computerKey, computerOf, createHosts, inLinux } from "./hosts.js";
 import { createPaths } from "./paths.js";
 import { createPeople } from "./people.js";
 import { Plugins } from "./plugins.js";
@@ -63,6 +64,7 @@ import { createLater } from "./later.js";
 import { createChannels } from "./channels.js";
 import { createChats } from "./chats.js";
 import { createOffers } from "./offers.js";
+import { refusedNear } from "./refusing.js";
 import { amended, emptyState, isCommand, saidIn } from "./turns.js";
 import { createWork } from "./work.js";
 import { indented, label } from "./label.js";
@@ -128,8 +130,12 @@ export class Guri extends Db {
   setKey = async (_key, _value) => false;
   /** Ends this process, so the gateway opens again in another one. */
   restart = () => {};
+  /** @type {() => Promise<string | undefined>} why it could not open again now, if it could not */
+  check = async () => undefined;
   /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
   sealing;
+  /** Whether the key of the messages is only in this process, and the next gateway would not have it. */
+  unkept = false;
   /** @type {string | undefined} what config.json said of the channels when their keys were last put where they have to be */
   settled;
 
@@ -184,13 +190,19 @@ export class Guri extends Db {
    * keeps what it does not say of itself, like who can reach it.
    */
   readPaths() {
-    const paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
-
-    this.hidden = pluginPaths(this, paths);
+    const { plugins } = this;
+    let paths;
+    let left;
+    plugins.without = {};
+    do { // again without the ones that were wrong
+      left = Object.keys(plugins.without).length;
+      paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
+      this.hidden = pluginPaths(this, paths);
+    } while (Object.keys(plugins.without).length > left);
     /** @type {Map<string, Path & { path: string, plugin?: string, function?: string, [fact: string]: any }>} */
     this.paths = paths;
     /** @type {[RegExp, string][]} what a request has to look like to be each path that is a route */
-    this.routes = [...paths.keys()].filter((path) => path.includes(" ")).map((path) => [new RegExp(`^${path.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/:(\w+)/g, "(?<$1>[^/]+)")}$`), path]);
+    this.routes = [...paths.keys()].filter((path) => path.includes(" ")).map((path) => [routeOf(path), path]);
     /** @type {{ name: string, path: string, agent?: string, account?: Path, turn?: Path }[]} the models that the providers offer, and the ones of the agents that the plugins bring. The first path that has a model keeps it */
     this.models = [...paths.values()].flatMap(({ path, models }) => {
       const [, kind, name] = path.match(ASK) ?? [];
@@ -281,7 +293,7 @@ export class Guri extends Db {
     const names = Object.fromEntries(this.agents().filter(({ name, fullname }) => fullname && (name === bot || others.includes(name) || name in abouts)).map(({ name, fullname }) => [name, fullname]));
     const opening = this.chats.openingOf(channel);
     const asked = this.agent(opening?.author)?.model ? `${opening.author} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${opening.author} needs: nothing else that you say gets there.` : "";
-    const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Full names, which people see. After an @ goes the other one": names, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
+    const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Full names, which people see. After an @ goes the other one": names, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel), "Plugins that the owner refused. Do not propose them again unless you are asked": refusedNear(this, channel) };
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${indented(JSON.stringify(part))}`).join("\n");
   }
 
@@ -380,10 +392,10 @@ export class Guri extends Db {
 
   /**
    * @param {string} text
-   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string, host?: string, once?: number }} from `host` is the one that they chose
+   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string, host?: string, once?: number, outside?: string }} from `host` is the one that they chose
    * @returns {Message}
    */
-  send(text, { channel: target, author, via, quote, sticker, host, once }) {
+  send(text, { channel: target, author, via, quote, sticker, host, once, outside }) {
     this.readConfig(); // it may have been edited by hand
     const channel = this.enter(target, author);
     const path = this.channelPath(channel);
@@ -393,7 +405,7 @@ export class Guri extends Db {
     if (quote) quote = this.quotes.check(quote, channel, author);
     const woken = this.wakes(text, path, author, quote);
     this.needAccounts(author, woken);
-    const message = this.hosts.explain(this.dispatch({ channel, author, content: { text, via, quote, sticker, once, host: this.hosts.choose(host, author, { id: channel, path }) } }), author, host, woken[0]);
+    const message = this.hosts.explain(this.dispatch({ channel, author, content: { text, via, quote, sticker, once, outside, host: this.hosts.choose(host, author, { id: channel, path }) } }), author, host, woken[0]);
     this.pump();
     this.offers.hear(message);
     return message;
@@ -432,4 +444,4 @@ export { both } from "./machines.js";
 export { RELEASE } from "./nono.js";
 export { programsOf, underOf } from "./outside.js";
 export { CLEAN, WORKSPACE, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, computerKey, computerOf, fold, need, readJson, writeWhole };
+export { Fatal, computerKey, computerOf, fold, inLinux, need, readJson, writeWhole };

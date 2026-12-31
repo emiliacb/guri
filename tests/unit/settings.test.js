@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chmodSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pluginsOf } from "../../src/config.js";
 import { PRESETS } from "../../src/palette.js";
 import { createPanel, placeIn } from "../../src/panel.js";
 import { PASSWORD, addPlugin, client, createData, createGateway, lastRead, provider, say, until } from "../setup.js";
@@ -232,6 +233,13 @@ test("each person has three colors, one at a time or all, and nobody else sees t
   expect([config().colors, await mine()]).toEqual([undefined, PRESETS[0].colors]);
 });
 
+test("a bot changes the colors of who asks, and only theirs", async () => {
+  provider.answers = [[["call", { path: "PUT /colors", input: JSON.stringify({ start: "#0b7285", person: "emilia" }) }]], "done"];
+  await say(guri, "@guri make it blue", "terminal", "ana");
+  expect(config().colors).toEqual({ ana: { ...PRESETS[0].colors, start: "#0b7285" } });
+  await ana.ask("PUT /colors");
+});
+
 test("ana cannot do what is only of the owner", async () => {
   const before = readFileSync(path, "utf8");
   for (const [route, body] of [["PATCH /config", { bash_seconds: 60 }], ["PATCH /agents/guri/config", { effort: "low" }], ["PUT /plugins/dice", { on: false }], ["POST /invites", { name: "bea" }], ["DELETE /agents/emilia/password"]]) await expect(ana.ask(route, body)).rejects.toMatchObject({ status: 403 });
@@ -338,7 +346,8 @@ test("turning off what somebody needs says before what happens", async () => {
   expect((await option(emilia, "plugin.lamp")).confirm).toBe('guri lamp will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.lamp" in config.json.');
   expect((await option(emilia, "plugin.dice")).confirm).toContain("Without it guri does agent/wake its own way");
   expect((await option(emilia, "plugin.cloud")).confirm).toBe("The agents work here again.");
-  expect((await option(emilia, "plugin.claude")).confirm).toContain("@guri, @helper will not answer.");
+  expect(pluginsOf(guri).find(({ name }) => name === "claude").loses).toContain("@guri, @helper will not answer.");
+  expect((await option(emilia, "plugin.claude")).confirm).toStartWith("The claude that comes with guri is used again."); // the one of the tests is a copy
   expect(await change(emilia, await option(emilia, "plugin.lamp"), false)).toEqual({ text: "lamp is off." }); // the gateway has nothing of it
   expect((await option(emilia, "plugin.lamp")).confirm).toBeUndefined();
   const screen = Bun.spawn([process.execPath, join(import.meta.dir, "..", "..", "src", "main.js"), "lamp", "--dir", dir], { stderr: "pipe" });
@@ -420,4 +429,8 @@ test("the screens know that something changed, and not with each message", async
     await until(() => count() > seen);
     seen = count();
   }
+});
+
+test("a plugin that nobody turned on is off, also if it has something to forget when guri starts from zero", async () => {
+  for (const name of ["boat", "whatsapp"]) expect(await option(emilia, `plugin.${name}`)).toMatchObject({ value: false });
 });

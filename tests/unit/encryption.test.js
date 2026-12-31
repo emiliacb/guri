@@ -1,6 +1,6 @@
 /** The messages encrypted in a whole guri: how the owner turns it on, and that everything goes on after, also when the gateway opens again. */
 import { afterAll, expect, setSystemTime, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { keyByCode, keyNameOf } from "../../src/gateway.js";
 import { PASSWORD, ask, attendRoutines, client, close, createData, createGateway, lastRead, say, settle } from "../setup.js";
@@ -76,6 +76,12 @@ test("what guri did before, it does with the messages encrypted", async () => {
   expect(found.content.text).toBe("@guri and the sextant");
   await emilia.ask(`PATCH /messages/${found.id}`, { text: "@guri and the octant" });
   expect((await emilia.ask(`GET /messages/${found.id}/log`)).map(({ was }) => was)).toEqual([{ text: "@guri and the sextant" }]);
+
+  const channel = guri.channelId("terminal");
+  guri.dispatch({ channel, author: "guri", content: { text: "made the plugin Quadrant", draft: "quadrant", system: true, quiet: true, sent: true } });
+  await emilia.ask("DELETE /drafts/quadrant");
+  expect(guri.about("guri", channel, "emilia")).toContain("quadrant");
+  expect(outside()).not.toContain("quadrant");
 
   const { id } = guri.send("@guri forget the astrolabe", { channel: "terminal", author: "emilia" });
   expect(guri.take(id, "emilia")).toBe("@guri forget the astrolabe");
@@ -307,6 +313,25 @@ test("the recovery code brings back what only one person held", async () => {
   expect(outside()).not.toContain("diary, the tide");
 });
 
+test("the code that opens the key of the gateway is the one of who was the owner until the new one has theirs", async () => {
+  const current = await client(guri).login("ana", "a fourth password");
+  const opens = (code) => { try { return keyByCode(dir, code) === key.toString("base64"); } catch { return false; } };
+  await emilia.ask("PUT /owner", { name: "ana", password: PASSWORD });
+  expect(guri.find("c.path = 'guri/ana'").at(-1).content.text).toContain("Get a recovery code in your profile");
+  for (const input of [{}, { renew: true }]) expect(opens((await emilia.ask("POST /code", { password: PASSWORD, ...input })).copy)).toBe(true);
+  const { copy: last } = await emilia.ask("POST /code", { password: PASSWORD });
+  const { copy: hers } = await current.ask("POST /code", { password: "a fourth password" });
+  expect([opens(last), opens(hers)]).toEqual([false, true]);
+  expect(opens((await emilia.ask("POST /code", { password: PASSWORD })).copy)).toBe(false);
+  expect(opens(hers)).toBe(true);
+  await current.ask("PUT /owner", { name: "emilia", password: "a fourth password" });
+  expect(guri.find("c.path = 'guri/emilia'").at(-1).content.text).toContain("the one of an owner before you");
+  expect(opens((await emilia.ask("POST /code", { password: PASSWORD })).copy)).toBe(true);
+  guri.people.handOver("ana");
+  guri.people.handOver("emilia"); // whose code still opens it
+  expect(guri.find("c.path = 'guri/emilia'").at(-1).content.text).not.toContain("recovery code");
+});
+
 test("the owner turns it off without losing anything, and the gateway opens without the key", async () => {
   await expect(ana.ask("DELETE /encryption", { password: PASSWORD })).rejects.toThrow();
   await expect(emilia.ask("DELETE /encryption", { password: "wrong" })).rejects.toMatchObject({ status: 401 });
@@ -322,4 +347,18 @@ test("the owner turns it off without losing anything, and the gateway opens with
   expect(await options(emilia)).toContainEqual(expect.objectContaining({ name: "encryption.state", value: "Off" }));
   guri.send("one more thing", { channel: "@ana", author: "emilia" });
   expect(outside()).toContain("one more thing");
+});
+
+test("without a keychain the owner is told to keep the key, and gets it again, until a gateway opens with it", async () => {
+  rmSync(copy);
+  guri.keepKey = async () => false;
+  const { copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
+  const { copy: given } = await emilia.ask("PUT /encryption", { code });
+  expect((await options(emilia)).find(({ name }) => name === "encryption.key")).toMatchObject({ help: expect.stringContaining("GURI_KEY"), note: expect.stringContaining("does not open again") });
+  expect((await emilia.ask("POST /encryption/key", { password: PASSWORD })).copy).toBe(given);
+  await expect(emilia.ask("POST /encryption/key", { password: "wrong" })).rejects.toMatchObject({ status: 401 });
+  key = Buffer.from(given, "base64");
+  reopen();
+  expect((await options(emilia)).map(({ name }) => name)).toEqual(["encryption.state", "encryption.stop"]);
+  await expect(emilia.ask("POST /encryption/key", { password: PASSWORD })).rejects.toMatchObject({ status: 409 });
 });

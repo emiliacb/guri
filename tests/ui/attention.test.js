@@ -169,43 +169,19 @@ test("the terminal notifies of what is not in front, and a message cannot write 
   await until(() => terminal.output.includes("ana named you in #terminal;@Emilia again"));
 });
 
-test("the browser notifies when the person allowed it, and a click goes to the channel", async () => {
-  await browser.value(`window.told = []; window.Notification = class {
-    static permission = "default";
-    static requestPermission = async () => { this.permission = "granted"; };
-    constructor(title, { body, tag }) { told.push(this); Object.assign(this, { title, body, tag }); }
-    close() { this.closed = true; this.onclose?.(); }
-  }; import("/plugins/wui/notify.js").then((all) => { window.notify = all; })`);
-  const told = () => browser.value("told.map(({ title, body, closed }) => [title, body, Boolean(closed)])");
-  await until(() => browser.value("Boolean(window.notify)"));
+test("the browser notifies when the person allowed it, and it goes away when it is read in the terminal", async () => {
+  const shown = () => browser.value("navigator.serviceWorker.ready.then((tray) => tray.getNotifications()).then((all) => all.map(({ title, body }) => [title, body]))");
   write("sales", "@emilia first");
   await until(() => unseen("sales") >= 3);
   await Bun.sleep(200);
-  expect([await told(), await browser.value("notify.notifyState()")]).toEqual([[], "ask"]);
-  const allow = `[...document.querySelectorAll(".menu .item")].find((one) => one.innerText.includes("Allow notifications"))`;
-  await browser.clickOn(".me", "");
-  await until(() => browser.value(`Boolean(${allow})`), "the way to allow them");
-  await Bun.sleep(200); // it is not moving anymore
-  await browser.clickOn(".menu .item", "Allow notifications");
-  await until(async () => await browser.value("notify.notifyState()") === "on", "they are allowed");
-  await until(() => browser.value('!document.querySelector("ui-menu")'), "no menu");
-  await browser.clickOn(".me", "");
-  await until(() => browser.value('document.querySelector(".menu")?.innerText.includes("Log out")'), "the menu");
-  expect(await browser.value(`Boolean(${allow})`)).toBe(false);
-  await browser.press("Escape");
+  expect(await shown()).toEqual([]);
+  await browser.cdp("Browser.grantPermissions", { permissions: ["notifications"] });
   write("sales", "@emilia <b>second</b>");
-  await until(async () => (await told()).length);
-  expect(await told()).toEqual([["ana named you in #sales", "@Emilia <b>second</b>", false]]);
-  await browser.value("told[0].onclick()");
-  await browser.opens("#sales");
-  await until(() => unseen("sales") === 0);
-  write("terminal/trip", "@emilia third");
-  await until(async () => (await told()).length === 2);
-  await terminal.press("#terminal/trip\r", FOCUS);
-  await until(async () => (await told())[1][2], "it goes away when it is read in the terminal");
-  await browser.value('Notification.permission = "denied"');
-  expect(await browser.value("notify.notifyState()")).toBe("blocked");
-  await terminal.press(BLUR, "#sales\r");
+  await until(async () => (await shown()).length);
+  expect(await shown()).toEqual([["ana named you in #sales", "@Emilia <b>second</b>"]]);
+  await terminal.press("#sales\r", FOCUS);
+  await until(async () => !(await shown()).length, "it goes away");
+  await terminal.press(BLUR);
 });
 
 test("a narrow terminal says that there is something new in the sidebar that it hides", async () => {

@@ -1,6 +1,8 @@
 # Isolated agents
 
-Runs the agents in this Mac, and in the Macs that people add, inside of one Linux machine that all of them share. The machine keeps the Mac apart: its files, its keychain, its programs and its network are not there. In it each agent has, for each channel and person, a user, a home, processes, temporary files and a network of its own, and [nono](https://github.com/nolabs-ai/nono) around what it runs. It is on by itself. For now it needs a Mac with an Apple processor and the command line tools of Apple. In another computer nothing runs, and guri says it.
+Runs the agents in this Mac inside of one Linux machine that all of them share. The machine keeps the Mac apart: its files, its keychain, its programs and its network are not there. In it each agent has, for each channel and person, a user, a home, processes, temporary files and a network of its own, and [nono](https://github.com/nolabs-ai/nono) around what it runs. It is on by itself. For now it needs a Mac with an Apple processor. In another computer nothing runs, and guri says it.
+
+If the Mac does not have the developer tools of Apple, the first turn, or `guri join`, opens the window of macOS that installs them: click Install, and guri goes on by itself when they are there. With nobody logged in, or by ssh, no window opens: log in to the desktop of that Mac and run `xcode-select --install` in its terminal.
 
 The first command downloads 515 MB of fixed files, from Debian, Node, nono and what the agents that are programs need, and checks the hash of each one. They are kept, so a new version of guri only downloads what changed. Nothing is installed in the system: all is in `machine` of the data. If something is missing or is not what was expected, nothing runs, and there is no way to go on without it.
 
@@ -24,16 +26,6 @@ The first command downloads 515 MB of fixed files, from Debian, Node, nono and w
 
 Only the owner can use the computer of the gateway.
 
-## Adding a Mac
-
-With `"plugins": { "computers": {} }` in `config.json`, each person can add a Mac in Computers, in the settings. It gives a code, and on that Mac, with guri:
-
-```sh
-guri join https://guri.example.com
-```
-
-- Only the commands of the agents of that person run there, in a machine like this one. The rest of the turn stays in the gateway.
-- It opens the connections, so nothing has to be open in it. It is there while the program is open.
-- Disconnect it in the same place. The files of the agents stay in it.
+`guri join` makes the same machine in the Mac of a person, for a gateway in another computer.
 
 `bun test tests/real/machine.test.js` makes the machine and tries to get out of it, with secrets that it makes up.

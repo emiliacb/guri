@@ -4,13 +4,12 @@
  */
 import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { writeConfig, writeWhole } from "./config.js";
+import { RESET, writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { BOT } from "./guri.js";
-import { RESET } from "./programs.js";
+import { needOpens, reopen } from "./restart.js";
 
 const FOLDERS = ["images", "workspace"];
-export const ANSWER_MS = 500; // for the answer to leave before the gateway closes
 
 /** The folder of the next copy. None is written over. */
 function copyOf(dir) {
@@ -28,7 +27,7 @@ function sync(path) {
 /** The ones that other services keep, which only their owner can delete. */
 function machinesOf(guri) {
   const counts = Object.entries(Object.groupBy(guri.machines, ({ host }) => host)).map(([host, all]) => `${all.length} in ${guri.hosts.titleOf(host)}`);
-  return counts.length ? ` Machines that stay, for you to delete there: ${counts.join(", ")}.` : "";
+  return counts.length ? ` Machines in other services, look there for the ones that stay: ${counts.join(", ")}.` : "";
 }
 
 /** The option of the settings. */
@@ -37,7 +36,7 @@ export function resetOption(guri) {
   return {
     name: "reset", type: "action", title: "Start from zero", label: "Start from zero", danger: true,
     help: "Goes: channels, messages, wiki pages, routines, private conversations, stickers, the other people, and the agents that somebody made. Stays: you, with your password and accounts, the settings, the statuses, the plugins with their keys, and the agents that come with guri",
-    confirm: `A copy of the database, the pictures and the files of the agents stays in ${copyOf(guri.dir)}. What is in other services is not deleted.${machinesOf(guri)}`,
+    confirm: `A copy of the database, the pictures and the files of the agents stays in ${copyOf(guri.dir)}.${machinesOf(guri)}`,
     fields: [{ name: "name", title: `Write ${owner} to confirm`, type: "write" }],
     change: { path: "POST /reset", input: {} },
   };
@@ -107,8 +106,12 @@ function wipe(guri, owner, agents, copy) {
 async function reset(guri, name, person) {
   const owner = guri.owner();
   if (name !== owner) throw new Fatal(`nothing changed. To start from zero, write ${owner}`, 400);
-  if (guri.stopped) throw new Fatal("the gateway is closing", 409);
   if (!guri.models.length) throw new Fatal("nothing changed. Turn on a plugin with models first", 409);
+  // The one that still opens the messages is in the row of who was the owner before, which goes.
+  if (guri.sealed && !guri.locks.rowOf(owner).gate) throw new Fatal("nothing changed. Get a recovery code in your profile first", 409);
+  await needOpens(guri, person);
+  if (guri.stopped) throw new Fatal("the gateway is closing", 409); // two that asked at once waited for the same check
+  guri.people.needOwner({ person });
 
   const stopped = guri.stop();
   for (const { stop } of guri.turns.values()) stop.abort(person);
@@ -124,7 +127,7 @@ async function reset(guri, name, person) {
     }
     if (failed.length) console.error(`start from zero: ${failed.join(". ")}`);
     return { text: `Started from zero. The copy is in ${copy}.${machinesOf(guri)}${failed.length ? ` A plugin kept what it had: ${failed.join(". ")}` : ""}` };
-  } finally { setTimeout(guri.restart, ANSWER_MS); } // also after a failure: the gateway has stopped
+  } finally { reopen(guri); } // also after a failure: the gateway has stopped
 }
 
 /** @param {import("./guri.js").Guri} guri */

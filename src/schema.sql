@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS agents (
   model TEXT,
   -- Only for a person: the hash that Bun.password makes. NULL if they cannot log in, like a bot, or like a person who was invited
   -- and has not chosen it yet, or whose access was taken away.
-  -- The first one who has it is the owner, the person who opened this guri for the first time.
+  -- The first one who has it is the owner, the person who opened this guri for the first time, until log says that another one is.
   password TEXT,
   -- Who they are, in any words. For a person, what the others should know of them. For a bot, its personality, what it is for and how
   -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of
@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS agents (
   -- One of the same statuses as the channels, and one for everybody: if emilia puts guri in doing, ana sees it there too.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What it had before each change, as in channels. Of the password it only says whether there was one, as "access", and nothing of the
-  -- accounts: the bots can read this.
+  -- accounts: the bots can read this. When the owner gives guri to another person, both have there whether they were the "owner".
   log BLOB,
   -- The order. NULL until somebody moves one, and those go last, from the oldest to the newest.
   position INTEGER,
@@ -187,6 +187,9 @@ CREATE INDEX IF NOT EXISTS hears ON messages (channel) WHERE content ->> '$.hear
 -- Who was told in a channel that nothing can run for them is asked for with each message of a person to a bot.
 CREATE INDEX IF NOT EXISTS nowhere ON messages (channel) WHERE content ->> '$.nowhere' IS NOT NULL;
 
+-- The plugins that agents proposed: each turn looks for the ones that were refused.
+CREATE INDEX IF NOT EXISTS drafts ON messages (channel) WHERE content ->> '$.draft' IS NOT NULL;
+
 -- Each message that a screen sends is looked for, in case it is already here.
 CREATE INDEX IF NOT EXISTS once ON messages (content ->> '$.once') WHERE content ->> '$.once' IS NOT NULL;
 
@@ -242,7 +245,10 @@ CREATE TABLE IF NOT EXISTS sessions (
   device TEXT NOT NULL DEFAULT '',
   -- When they logged in, and the last time that the token was used, to the minute. Both in milliseconds since 1970.
   created INTEGER NOT NULL,
-  used INTEGER NOT NULL
+  used INTEGER NOT NULL,
+  -- JSON: {"ui": "...", "to": {...}, "told": 12}, where its screen is told of what is new while it is closed, as `ui` takes it, and the id of
+  -- the last message that it was told of. NULL if the person did not turn it on. It is here because it has to end when the session does.
+  push TEXT
 );
 
 -- The invitations that nobody has used yet. An admin makes one, and gets a code that is shown once: with it a person chooses

@@ -31,7 +31,7 @@ async function starts(program, check, what) {
 }
 
 /** Talks with a Chrome, or with one of its pages. @param {(method: string, params: any) => void} [hear] gets what it says without being asked */
-async function connect(url, hear) {
+export async function connect(url, hear) {
   const waiting = new Map(); // what it has to answer
   const socket = new WebSocket(url);
   await new Promise((done) => { socket.onopen = done; });
@@ -58,7 +58,7 @@ export async function startChrome(more = []) {
   const downloads = newFolder(); // instead of the ones of who runs this
   mkdirSync(join(profile, "Default"));
   writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify({ ...PREFERENCES, download: { default_directory: downloads, prompt_for_download: false } }));
-  const chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, "about:blank"], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
+  const chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, ...(more.some((one) => one.startsWith("--app=")) ? [] : ["about:blank"])], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
   let said = "";
   for await (const part of chrome.stderr) {
     said += new TextDecoder().decode(part);
@@ -204,9 +204,9 @@ export function createBrowser(guri, more = [], there = {}) {
     await starts(server, () => value('Boolean(globalThis.settled && document.querySelector("#door input[type=password]"))'), "the login");
   }
 
-  async function login() {
+  async function login(name = "emilia") {
     await value('document.querySelector("#door input").focus()');
-    await cdp("Input.insertText", { text: "emilia" });
+    await cdp("Input.insertText", { text: name });
     await value('document.querySelector("#door input[type=password]").focus()');
     await write(PASSWORD);
     await starts(server, isHome, "the chat");

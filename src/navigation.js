@@ -440,6 +440,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     });
   };
 
+  app.onReopen = () => tell("guri is open again");
+
   const isBack = ({ text }) => field.text().trim() === text;
   /** What came back and had arrived leaves the field, unless the person changed it. */
   app.onArrived = (message) => {
@@ -617,6 +619,12 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     editing,
     changes,
     shortcuts,
+    /** A click outside of what is open, which hides the words too, as Escape does. */
+    outside() {
+      if (editing.now()) passed = field.text();
+      else if (words().items.length) drawer.hidden = true;
+      release();
+    },
     /** Something was pasted. */
     close: release,
     /** What to say in the input while nothing is written. */

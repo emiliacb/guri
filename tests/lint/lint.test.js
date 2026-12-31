@@ -42,7 +42,7 @@ test("the arrow of what opens or closes is the one of src/arrows.js", () => {
 });
 
 test("there are no dependencies, but the library of a plugin, which stays in its folder", () => {
-  expect(wrong(scripts.filter(({ path }) => !Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk/entry.js`)), ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/(ui|palette)\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
+  expect(wrong(scripts.filter(({ path }) => !Object.keys(LIBRARIES).some((plugin) => path === `${plugin}/sdk/entry.js`)), ({ code }) => importsOf(code).some(({ from }) => !/^(\.|\/(ui|client|palette)\.js$|node:|bun:|guri(\/ui)?$)/.test(from)))).toEqual([]);
 });
 
 test.each(Object.entries(LIBRARIES))("the library of %s has only its packages, and the one that was made is of those versions", (plugin, packages) => {
@@ -100,7 +100,6 @@ const ON_PURPOSE = {
   "offers modes: wui": "the browser has every mode, which is what there is without it",
   "offers sure: wui": "the browser shows what is asked in its own dialog",
   "row folds: tui": "src/center.js opens what a row has inside, and only a click and an address have to know which rows do",
-  "card last: wui": "src/center.js orders the cards by it for every screen, and the others have something else with that name",
   "offers pickPicture: tui": "a terminal cannot choose a file: its path is written",
   "offers readPicture: wui,desktop": "they open the picker of files of the system, and a terminal takes the path of one",
 };

@@ -9,12 +9,37 @@ const RIGHTS = `<?xml version="1.0" encoding="UTF-8"?>
 
 /** Whether there is a compiler. `swiftc` cannot be asked: without the tools of Apple it opens a window that offers to install them. */
 export const hasCompiler = () => Bun.spawnSync(["/usr/bin/xcode-select", "-p"], { stdout: "ignore", stderr: "ignore" }).success;
+/** Its folder can be there before the compiler. */
+const isWhole = () => hasCompiler() && Bun.spawnSync(["/usr/bin/xcrun", "--sdk", "macosx", "--find", "swiftc"], { stdout: "ignore", stderr: "ignore" }).success;
 
-/** @param {string} folder where it is kept @returns {Promise<string>} */
-export async function helperIn(folder) {
+const LOOK_MS = 1_000;
+const WAIT_MS = 30 * 60_000; // macOS does not say if somebody closed its window
+const HOW = "click Install in the window of macOS, on the Mac that will run the agents. If there is none, because nobody is logged in there, guri was opened by ssh or it was closed, log in to the desktop of that Mac and run xcode-select --install in its terminal";
+
+const offer = () => Bun.spawnSync(["/usr/bin/xcode-select", "--install"], { stdout: "ignore", stderr: "ignore" });
+let waiting = 0;
+/** Opens the window again if somebody waits for the tools: it can have been closed. */
+export const offerAgain = () => { if (waiting) offer(); };
+
+/** Has macOS offer the tools of Apple if they are not there, and waits for them. @param {(text: string) => void} say */
+export async function askTools(say) {
+  if (hasCompiler()) return;
+  say(`waiting for the developer tools of Apple, only this once: ${HOW}`);
+  offer();
+  waiting++;
+  try {
+    for (const end = Date.now() + WAIT_MS; !isWhole(); await Bun.sleep(LOOK_MS)) {
+      if (Date.now() >= end) throw new Error(`the developer tools of Apple are not there yet: ${HOW}. When they are installed, try again`);
+    }
+  } finally { waiting--; }
+}
+
+/** @param {string} folder where it is kept @param {(text: string) => void} say @returns {Promise<string>} */
+export async function helperIn(folder, say) {
   const source = readFileSync(join(import.meta.dir, "machine.swift"));
   const path = join(folder, `helper-${new Bun.CryptoHasher("sha256").update(source).digest("hex").slice(0, 16)}`);
   if (existsSync(path)) return path;
+  await askTools(say);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const making = mkdtempSync(join(folder, "making-"));
   try {

@@ -116,6 +116,15 @@ test("only its person uses a server, and only the owner adds an address of this 
   expect(added).toContain("only emilia can add it");
 });
 
+test("who is not the owner anymore cannot use a server of this computer, and can again as the owner", async () => {
+  const server = await add("good");
+  expect(await run(server, "echo", { said: "x" })).toContain("x");
+  guri.people.handOver("ana");
+  for (const go of [() => run(server, "echo"), () => toolsOf(server)]) await expect(go()).rejects.toThrow("only ana can use it");
+  guri.people.handOver("emilia");
+  expect(await run(server, "echo", { said: "x" })).toContain("x");
+});
+
 test("a chat and a routine use the servers of their person, and do not add or remove one", async () => {
   const server = await add("good");
   const uses = call("POST /mcp/servers/:server/tools/:tool", { server, tool: "echo", input: { said: "x" } });

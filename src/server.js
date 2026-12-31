@@ -3,7 +3,7 @@
  * the browser or config.json says where to listen. How a request travels is only here: what each path does and who can reach it
  * is in paths.js and guri.js.
  *
- * A request is the route of a path, with what it takes in the query of a GET or in a JSON body otherwise, and the token of the
+ * A request is the route of a path, with what it takes in the query of a GET or in the body otherwise, in JSON or as a form, and the token of the
  * session in Authorization. The answer is JSON, and an error is { error } with its status. GET /events is a stream of server-sent
  * events: first `hello`, with the time there in `now`, then every row that the person sees and `ready`, and from then on what changed in a row, by the
  * name of its list (`channel`, `agent`, `work`), with the fields that it lost in `without`, and with `gone` when it is not there anymore, the `message` rows with
@@ -15,6 +15,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { need } from "./guri.js";
+import { pushesOf } from "./pushes.js";
 import { allows, leastOf } from "./roles.js";
 import { seenBy } from "./rows.js";
 import { PORT, json, listen, serveWeb } from "./web.js";
@@ -44,6 +45,7 @@ export function createScreens(guri) {
   let changes = []; // the messages that changed or were deleted since the last time
   let queued;
   let opened = 0; // how many streams there were
+  const began = Date.now();
 
   function forget(stream) {
     if (streams.delete(stream) && ![...streams].some(({ person }) => person === stream.person)) guri.attention.away.left(stream.person);
@@ -80,7 +82,9 @@ export function createScreens(guri) {
         stream.sent[event] = texts;
       }
       for (const { id, channel } of old) if (id <= stream.last && seen.reads(channel)) send(stream, "message", seen.messages("m.id = ?", id)[0] ?? { id, channel, gone: true });
-      for (const message of seen.messages("m.id > ?", stream.last)) send(stream, "message", { ...message, notify: guri.attention.tell(stream.person, message.id) }, message.id);
+      const news = seen.messages("m.id > ?", stream.last);
+      const { told = 0 } = news.length ? pushesOf(guri).find(({ id }) => id === stream.session) ?? {} : {}; // it was told of those while it was closed
+      for (const message of news) send(stream, "message", { ...message, notify: message.id > told ? guri.attention.tell(stream.person, message.id) : undefined }, message.id);
       stream.last = guri.lastId();
     }
   }
@@ -98,7 +102,7 @@ export function createScreens(guri) {
     const body = new ReadableStream({
       start(controller) {
         stream.controller = controller;
-        send(stream, "hello", { person, holder: guri.holderOf(person), names: guri.renamedAt() || undefined, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, last: stream.last, at: atOf(stream.last), now: Date.now(), other: other || undefined, name: guri.config.server?.name });
+        send(stream, "hello", { person, holder: guri.holderOf(person), names: guri.renamedAt() || undefined, role: guri.people.roleOf(person), master: guri.master(), screen: stream.id, began, last: stream.last, at: atOf(stream.last), now: Date.now(), other: other || undefined, name: guri.config.server?.name });
         flush([stream], missed);
         send(stream, "ready", {});
         streams.add(stream);
@@ -142,6 +146,7 @@ export function createScreens(guri) {
      */
     screens: (person, from) => [...streams].filter((stream) => stream.person === person).map((stream) => ({
       looking: stream.looking,
+      session: stream.session,
       join: (to) => send(stream, "move", { from, to }),
       quit: () => send(stream, "quit", { from }),
     })),
@@ -156,8 +161,9 @@ function decoded(part) {
 async function inputOf(request, url, params) {
   if (request.method === "GET") return { ...Object.fromEntries(url.searchParams), ...params };
   const body = await request.text();
+  const isForm = request.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") && /^\w+=/.test(body); // curl says the same type of any JSON
   let given;
-  try { given = body ? JSON.parse(body) : {}; } catch { throw new Fatal("the body has to be JSON", 400); }
+  try { given = isForm ? Object.fromEntries(new URLSearchParams(body)) : body ? JSON.parse(body) : {}; } catch { throw new Fatal("the body has to be JSON", 400); }
   if (given === null || typeof given !== "object" || Array.isArray(given)) throw new Fatal("the body has to be an object", 400);
   return { ...given, ...params };
 }
@@ -173,8 +179,10 @@ export async function answer(guri, request, enter) {
   try {
     const url = new URL(request.url);
     const wanted = `${request.method} ${url.pathname}`;
-    const [route, match] = guri.routes.map(([route, path]) => [path, route.exec(wanted)]).find(([, match]) => match) ?? [];
-    const found = guri.paths.get(route ?? wanted.replace("POST /", ""));
+    const bare = wanted.replace("POST /", "");
+    const [route, match] = Object.hasOwn(guri.core, bare) ? [bare] // before the routes, or one of a plugin could get in front of login/check
+      : guri.routes.map(([route, path]) => [path, route.exec(wanted)]).find(([, match]) => match) ?? [];
+    const found = guri.paths.get(route ?? bare);
     if (!found) throw new Fatal(`there is no ${wanted}`, 404);
     const { who, run = found.run } = enter(request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1], found);
     const params = Object.fromEntries(Object.entries(match?.groups ?? {}).filter(([, value]) => value !== ":").map(([name, value]) => [name, decoded(value)]));
@@ -197,17 +205,17 @@ export function serve(guri) {
   const beat = setInterval(guri.beat, BEAT_MS);
 
   /** With the token of a session, or without one, who is nobody. */
-  const reply = (request, address) => answer(guri, request, (token, { path, by = "" }) => {
+  const reply = (request, address) => answer(guri, request, (token, { path, plugin, by = "" }) => {
     if (!path.includes(" ")) throw new Fatal(`there is no POST /${path}`, 404);
     const screen = token && guri.sessions.find(token);
     if (token && !screen) throw new Fatal("Log in again.", 401);
+    if (screen?.only && screen.only !== plugin) throw new Fatal(`that token is only for the plugin ${screen.only}`, 403);
     const person = screen?.person;
     const can = guri.can({ person }, by);
     if (!can && !person) throw new Fatal("Log in first.", 401);
     if (!can) throw allows("owner", by) ? new Fatal(`only ${leastOf(by)} can do that`, 403) : new Fatal(`there is no ${path}`, 404);
     return { who: { person, screen, address } };
   });
-
 
   const socket = join(guri.dir, SOCKET);
   rmSync(socket, { force: true });
@@ -217,12 +225,14 @@ export function serve(guri) {
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
 
-  const page = guri.config.server?.web === false ? undefined : [...guri.paths.values()].find(({ browser }) => browser);
-  const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? (page && `127.0.0.1:${PORT}`);
+  const hasWeb = guri.config.server?.web !== false;
+  const page = hasWeb ? [...guri.paths.values()].find(({ browser }) => browser) : undefined;
+  const safe = hasWeb ? guri.plugins.builtIn() : undefined;
+  const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? ((page ?? safe) && `127.0.0.1:${PORT}`);
   /** While another program has the port, it goes on without it and tries again, or the page would not answer until the next time it is opened. */
   function listenOnPort(waited) {
     try {
-      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: reply, proxies });
+      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, safe, api: reply, proxies });
       Object.assign(guri, { url: web.url, origins: web.origins });
       stops[2] = web.stop;
       if (waited) console.log(`The gateway listens on ${address} now.`);

@@ -142,10 +142,9 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
     about: { title: "Peek", help: "Looks", uses: ["GET /channels", "GET /messages", "GET /paths", "POST /invites", "agent/wake"] },
     "POST /peek": { function: "peek", help: "asks", by: "member", params: ["path", "input?"] },
     "peek/own": { function: "own", help: "says who asked" },
-    "GET /health": "peek",
-    "PUT /plugins/:name": { function: "before", by: "member" }, // only of the owner without this
+    "GET /statuses": "peek",
+    "PATCH /agents/:name/config": { function: "before", by: "member" }, // only of an admin without this
     "agent/place": "before",
-    "DELETE /agents/:name/password": "before",
   });
   const guri = createGateway(dir);
   guris.push(guri);
@@ -159,14 +158,13 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
   const unsaid = ': write it in "uses", in the "about" of its plugin.json';
   for (const [path, why] of [["GET /agents", unsaid], ["secret/read", unsaid], ["program/run", unsaid], ["agent/wake", ""], ["POST /invites", ""]]) await expect(peek(emilia, path, { name: "x" })).rejects.toMatchObject({ status: 403, message: `the plugin peek cannot ask for ${path}${why}` });
   const { signal, ...who } = await peek(ana, "peek/own");
-  expect(who).toEqual({ person: "ana", holder: "ana", dir, owner: "emilia", url: guri.url, origins: guri.origins, address: "this computer", screen: { id: expect.any(Number) } });
-  expect(await emilia.ask("GET /health?path=GET%20%2Fhealth")).toEqual({ ok: true }); // the one that it replaced
+  expect(who).toEqual({ person: "ana", holder: "ana", dir, owner: "emilia", url: guri.url, origins: guri.origins, address: "this computer", screen: { id: expect.any(Number), created: expect.any(Number) } });
+  expect(await emilia.ask("GET /statuses?path=GET%20%2Fstatuses")).toEqual(guri.statuses()); // the one that it replaced
   // Replacing a path does not give what it did to who could not have it.
   const denied = { status: 403 };
   const input = { name: "nobody", on: true };
-  await expect(ana.ask("PUT /plugins/:name", { ...input, again: "PUT /plugins/:name" })).rejects.toMatchObject(denied);
-  for (const again of ["PUT /plugins/:name", "agent/place", "DELETE /agents/:name/password"]) await expect(peek(ana, again, { ...input, again })).rejects.toMatchObject(denied);
-  await expect(emilia.ask("DELETE /agents/:name/password", { ...input, again: "DELETE /agents/:name/password" })).rejects.toMatchObject(denied);
+  await expect(ana.ask("PATCH /agents/:name/config", { ...input, again: "PATCH /agents/:name/config" })).rejects.toMatchObject(denied);
+  for (const again of ["PATCH /agents/:name/config", "agent/place"]) await expect(peek(ana, again, { ...input, again })).rejects.toMatchObject(denied);
   await expect(globalThis.callOfPeek("GET /channels")).rejects.toMatchObject({ status: 403 });
 
   const unix = join(dir, readdirSync(dir).find((name) => name.startsWith("plugins-")));
@@ -204,6 +202,8 @@ test("a plugin has only its own secrets, settings and login, and a pass that las
   expect(await globalThis.keptOfPeek("secret/read", { name: "other/key" })).toEqual({});
   await expect(globalThis.keptOfPeek("GET /messages", { channel: "guri/emilia" })).rejects.toMatchObject({ status: 403 });
   await expect(globalThis.keptOfPeek("pass/keep")).rejects.toMatchObject({ status: 403 });
+  await ana.ask(`DELETE /sessions/${(await ana.ask("GET /sessions"))[0].id}`);
+  expect(await globalThis.keptOfPeek("secret/read", { name: "other/key" })).toEqual({}); // what she began there goes on
 
   const page = await fetch(`${guri.url}/peek/page`);
   expect([page.status, await page.text(), page.headers.get("x-more"), page.headers.get("guri-page")]).toEqual([418, "<p>hi", "yes", null]);
@@ -230,7 +230,8 @@ test("a plugin never gets the key or the way to log in of another one, also if i
 
   for (const key of [{ ...far, env: "OTHER" }, { ...far, name: "other" }]) {
     addPlugin(dir, "near", "", { about: { uses: [] }, "near/ask": { function: "ask", help: "asks", key } });
-    expect(() => guri.readPaths()).toThrow("of the plugin near, asks for a key of the plugin far");
+    guri.readPaths();
+    expect(guri.plugins.without).toEqual({ far: "the plugin near asks for its key too", near: "near/ask, of the plugin near, asks for a key of the plugin far" });
   }
 });
 

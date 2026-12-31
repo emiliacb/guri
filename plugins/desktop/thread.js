@@ -49,7 +49,7 @@ function offerNode(message) {
   const act = (label, key) => quietLink(label, ["center", "follow", `message ${message.id}`, key], 13, { key: `${label} ${message.id}` });
   if (offer.settings) return row({ pt: 3 }, act(offer.text, "o"));
   if (offer.channel) return row({ pt: 3, gap: 5, maxw: 600 }, icon("arrow-right", { size: 13, color: "quiet" }), quietLink(offer.text, ["center", "follow", `message ${message.id}`, "o"], 13, { key: `task ${message.id}`, shrink: true }));
-  return row({ pt: 3, gap: 12, maxw: 600, flow: true }, text(offer.text, { size: 13, color: "quiet", wrap: true, shrink: true }), offer.isOpen && row({ gap: 12 }, act("Add", "a"), act("Dismiss", "d")), offer.file && act(offer.file, "o"));
+  return row({ pt: 3, gap: 12, maxw: 600, flow: true }, text(offer.text, { size: 13, color: "quiet", wrap: true, shrink: true }), offer.acts && row({ gap: 12 }, act(offer.acts[0], "a"), act(offer.acts[1], "d")), offer.file && act(offer.file, "o"));
 }
 
 function messageNode(app, message, again, { asked, chosen, edits, top, busyWith }) {
@@ -78,6 +78,9 @@ function messageNode(app, message, again, { asked, chosen, edits, top, busyWith 
   return col({ pt: 14, wide: true, key: `around ${key}`, ...passes }, block(key, key === chosen, waits, faded(faceNode(`face ${id}`, author, called, avatar(app, author, 34))), ring,
     faded(row({ gap: 8, baseline: true, middle: false }, faceNode(`name ${id}`, author, called, nameNode(called)), text(clock(at), { size: 12, line: 16.2, tabular: true, color: "quiet", help: new Date(at).toLocaleString("en-GB") }), writtenBy(message) && text(writtenBy(message), { size: 12, line: 16.2, color: "quiet" }))), words));
 }
+
+/** What is left of a message that cannot be drawn: who wrote it, and its text as it was written. */
+const plainNode = ({ id, called, content }, asked) => col({ pt: 14, wide: true, key: `around message ${id}`, asked }, block(`message ${id}`, false, undefined, undefined, nameNode(called), text(content.text, { wrap: true })));
 
 /** What the agent does now, which changes each second, apart from the conversation. */
 export function workTree(work, now) {
@@ -128,7 +131,7 @@ export function threadTree(app, messages, { wide, picked, chosen, size, until, k
     if (type === "cleared") return line("Agents start fresh from here", key);
     if (type === "reply") return col({ pt: 14, wide: true, key: "reply" }, block("reply now", false, undefined, faceNode("face now", work.bot, called, avatar(app, work.bot, 34)), faceNode("name now", work.bot, called, nameNode(called)), part("work")));
     if (type === "opened") return openedNode(app, one, picked);
-    return messageNode(app, message, again, { asked: asks, chosen, edits, top, busyWith });
+    return app.part("a message", () => messageNode(app, message, again, { asked: asks, chosen, edits, top, busyWith }), () => plainNode(message, asks));
   });
   const isEmpty = !app.loading(app.state.channel) && !messages.length && !work;
   return col({ grow: 1, basis: 0, wide: true }, col({ key: `thread ${app.state.channel}`, scroll: isCut ? "y" : "end", sharp: true, grow: 1, basis: 0, wide: true, role: "main", scrolled: ["scrolled"], keeps, far: far || isCut, ...(isMore && { early: ["before"] }), ...(isCut && { late: ["after"] }), rest: ["focus", "draft"], drop: ["attach"], label: "Messages" },

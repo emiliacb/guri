@@ -66,6 +66,19 @@ test("the arrows open what a row has inside, and close it", async () => {
   await press("Backspace");
 });
 
+test("a click on the conversation closes the words until the text changes", async () => {
+  const words = (is) => until(() => value(`Boolean(document.querySelector("#words .option")) === ${is}`), `words: ${is}`);
+  await cdp("Input.insertText", { text: "#" });
+  await words(true);
+  for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, { x: 600, y: 300 });
+  await words(false);
+  await cdp("Input.insertText", { text: "s" });
+  await words(true);
+  await press("Backspace");
+  await press("Backspace");
+  await words(false);
+});
+
 test("the private conversations are under the channels, and Space opens one and stays, without the arrows opening others", async () => {
   await press("ArrowLeft");
   for (let i = 0; i < 3; i++) await press("ArrowDown"); // one is the title

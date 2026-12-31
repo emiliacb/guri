@@ -135,6 +135,14 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     ask({ type: "choose", title, text: confirm, folder, at: danger ? 1 : 0, choices: [{ title: label, danger, run: () => { if (dialog.isWhole) run(); } }, { title: "Cancel", run: () => { dialog = undefined; } }] });
   }
 
+  /** The question of each button of an option that has two. */
+  const takes = (option) => sure({ title: option.title, ...option.remove, danger: true }, () => send(option, option.remove.change, {}));
+  function acts(option) {
+    const run = (given, back) => sure(option, () => send(option, option.change, given, back));
+    if (option.fields?.length) fill(option, option.fields, run);
+    else run({});
+  }
+
   /** Asks for the fields, one after the other, and gives what was written by its name, with what to ask again if it is wrong. */
   function fill({ title, help, command }, fields, after) {
     const all = fields.flatMap((field) => field.again ? [field, { ...field, title: `${field.title}, again`, help: "", same: true }] : [field]);
@@ -203,9 +211,8 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     } else if (option.opens) clickSection(option.to);
     else if (type === "switch") sure({ ...option, label: value ? "Turn it off" : "Turn it on", danger: true }, () => save(!value));
     else if (type === "action") {
-      const run = (given, back) => sure(option, () => save(given, back));
-      if (option.fields?.length) fill(option, option.fields, run);
-      else run({});
+      if (!remove) return acts(option);
+      ask({ type: "choose", title, text: help, at: 0, choices: [{ title: option.label, run: () => acts(option) }, { title: remove.label, danger: true, run: () => takes(option) }] });
     } else if (type === "picture" && change) {
       const write = () => fill({ title }, [{ name: "path", title: "Path of an image", type: "write" }], ({ path }, back) => {
         try { void save(readPicture(path), back); } catch ({ message }) { ask({ ...back, problem: message }); }
@@ -215,7 +222,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     } else if (type === "secret") {
       const write = () => fill(option, option.fields, save);
       if (!remove) return write();
-      ask({ type: "choose", title, text: help, at: 0, choices: [{ title: "Change it", run: write }, { title: remove.label, danger: true, run: () => sure({ title, ...remove, danger: true }, () => send(option, remove.change, {})) }] });
+      ask({ type: "choose", title, text: help, at: 0, choices: [{ title: "Change it", run: write }, { title: remove.label, danger: true, run: () => takes(option) }] });
     }
   }
 
@@ -288,13 +295,13 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
 
   // The mouse
 
-  /** A click does what choosing it with the arrows and Enter does. */
-  function clickRow(key) {
+  /** A click does what choosing it with the arrows and Enter does, or only what one of its buttons `does`. */
+  function clickRow(key, does = () => press("enter")) {
     const { settings } = state;
     const { section, keys } = look();
     Object.assign(settings, { section: section.name, focus: "options" });
     choose(key, keys.indexOf(key));
-    press("enter");
+    does();
   }
   function clickSection(name, fromMenu = false) {
     dialog?.leaves?.();
@@ -306,12 +313,12 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
   // How it looks
 
   /** What an option has, in a few words. */
-  function valueOf({ type, value, now, kind, choices, own, label, danger, to, pair, who }) {
+  function valueOf({ type, value, now, kind, choices, own, label, danger, to, pair, who, remove }) {
     if (type === "switch") return `${now !== undefined ? paint(33, value ? "◐ not on yet" : "◐ not off yet") : value ? paint(32, "● on") : paint(90, "○ off")}${to ? " ›" : ""}`;
     if (type === "secret") return value ? paint(32, "● set") : paint(90, "○ not set");
     if (type === "picture") return value ? "its own" : "the little animal";
     if (type === "keys") return [value, pair?.value].filter(Boolean).map(shortcuts.textOf).join("  ");
-    if (type === "action") return paint(danger ? 31 : 36, `[${oneLine(label)}]`);
+    if (type === "action") return `${paint(danger ? 31 : 36, `[${oneLine(label)}]`)}${remove ? ` ${paint(31, `[${remove.label}]`)}` : ""}`;
     if (type === "choice" || type === "color") {
       const found = choices.find((one) => one.value === value);
       return found ? `${who ? `${tint(value, `${shownName(app, who)}  ●`)} ` : ""}${oneLine(found.title)}` : paint(90, "none");
@@ -421,6 +428,15 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     return rows.slice(Math.max(0, Math.min(current - Math.floor(height / 2), rows.length - height)));
   }
 
+  /** The two buttons of a row that end `at` a column, each one with its question. */
+  function buttonsOf({ key, option }, at) {
+    const from = at - Bun.stringWidth(`[${option.remove.label}]`);
+    return [
+      { run: () => clickRow(key, () => acts(option)), from: from - 1 - Bun.stringWidth(`[${oneLine(option.label)}]`), to: from - 1 },
+      { run: () => clickRow(key, () => takes(option)), from, to: at },
+    ];
+  }
+
   /** The options of where the person is, from the first one that lets the chosen one be seen whole. */
   function listRows({ section, path, rows, row, error, loading }, room, height) {
     if (error) return ["", ...words(error, room, 31)];
@@ -432,9 +448,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
       const before = rows[i - 1];
       if (!before?.title && !(one.item && before?.item) && !(one.box && (before?.box || before?.rest)) && !one.rest) all.push("");
       if (isChosen) start = all.length;
-      const { type, to } = one.option ?? {};
+      const { type, to, remove } = one.option ?? {};
       const lead = one.option && one.rest ? one.rest : "";
-      const gear = type === "switch" && to ? [{ run: () => clickSection(to), from: room - 1, to: room + 2 }] : [];
+      const gear = type === "switch" && to ? [{ run: () => clickSection(to), from: room - 1, to: room + 2 }] : type === "action" && remove ? buttonsOf(one, room + 1) : [];
       all.push(...optionRows(one, room - Bun.stringWidth(lead), isChosen).map((text, line) => one.key ? under({ text: `${lead}${text}`, hits: line ? [] : gear }, room + 2, { run: () => clickRow(one.key) }) : `${lead}${text}`));
       if (isChosen) end = all.length;
       if (isChosen && end <= height && one === rows.find(({ key }) => key)) start = 0; // with what is said above it
@@ -458,7 +474,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
   }
 
   /** @returns {import("./hits.js").Row[]} the screen, with exactly that many rows */
-  function rows(columns, height, done) {
+  function rows(columns, height, done, link) {
     const seen = look();
     const isNarrow = columns < NARROW;
     const isMenu = isNarrow && state.settings.focus === "sections" && !dialog; // nothing else fits
@@ -466,7 +482,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     const room = width - 2;
 
     const title = ["Settings", ...(isMenu ? [] : [seen.above?.title, seen.section?.title, ...seen.path.map((one) => one.title)])].filter(Boolean).map(oneLine).join(" › ");
-    const said = state.notice ? words(oneLine(state.notice), columns - 2, 31) : [done ? ` ${paint(32, clean(done))}` : ""];
+    const said = link ? words(link, columns - 2, 90) : state.notice ? words(oneLine(state.notice), columns - 2, 31) : [done ? ` ${paint(32, clean(done))}` : ""];
     const foot = [...said, ...keysRows(keysText(seen), columns - 1)];
     const size = Math.max(1, height - foot.length - 2);
     const side = isNarrow && !isMenu ? [] : sectionRows(seen, isMenu ? columns - 2 : SECTIONS - 3, size, isMenu);

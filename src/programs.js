@@ -3,7 +3,7 @@
  * One has all the included plugins, and each plugin of the folder of the data has its own, away from the keys of the others. The gateway
  * imports none of them.
  *
- * A request is POST /<plugin>/<function> with { input, who, gateway } in JSON, and the answer is what the function returns, or { error, fatal, badAccount }.
+ * A request is POST /<plugin>/<function> with { input, file, who, gateway } in JSON, where `file` is the code of the plugin, and the answer is what the function returns, or { error, fatal, badAccount }.
  * DELETE / with the pass in that header, or closing the request, stops the function, whose answer still counts: its `who.signal` ends with either,
  * and its `who.signal.stopped` only with the DELETE, so what has to go on while the gateway is closed can tell them apart. A program opens with the first request, and again with the next one if it died: that is an error
  * that can pass, so the bot asks again. An answer that is a stream of events is passed on as it comes, and its request goes on until it ends.
@@ -16,14 +16,16 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "./client.js";
-import { isOff, needsKey, ownOf } from "./config.js";
+import { isAlways, isOff, needsKey, ownOf } from "./config.js";
 import { COMBINATION, RESERVED } from "./keys.js";
-import { allows } from "./roles.js";
+import { allows, leastOf } from "./roles.js";
 import { Fatal } from "./db.js";
 import { answer } from "./server.js";
+import { checkUserName } from "./username.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|plugins|drafts|encryption|reset$|username$|code$)/; // what no plugin can ask for, whatever its "uses" says
+export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|plugins|drafts|encryption|reset$|restart$|username$|code$|owner$)/; // what no plugin can ask for, whatever its "uses" says
+const FIXED = /^GET \/(agents|channels(\/:channel)?)$|^\S+ \/(config|errors|events|health|messages|name|paths|settings)\b|^login\//; // what it can ask for, but not replace: with it a person gets in, reads, writes and takes a plugin away
 const HEARING = ["message/before", "message/offer"]; // all that one can ask for while it hears what a person wrote
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
@@ -42,24 +44,34 @@ function askedBy(guri, { tool, work, channel, starter }) {
   };
 }
 
-/** What a plugin has to take away what it keeps of channels, and of people and agents that are gone. */
-export const RESET = /^[^/ ]+\/reset$/;
+/** Whether no plugin can say a path of the core again, not even its `by`. */
+export const isFixed = (guri, path) => Object.hasOwn(guri.core, path) && (NEVER.test(path) || FIXED.test(path));
+const told = new Set(); // the paths are read again with each look at the settings
+
+const secretsOf = ({ plugin, secrets = [], key }) => [...[secrets].flat().map((name) => ({ plugin, name })), ...(key ? [{ plugin, name: key.env ?? "", key: key.name }] : [])];
 
 /**
  * Puts in `paths`, which has the ones of the core, what the plugins do. Their functions run in their programs.
  * @param {import("./guri.js").Guri} guri
- * @returns the variables of the environment that only a plugin can read, with its plugin, also of the ones that are off
+ * @returns the variables of the environment that only a plugin can read, with its plugin, also of the ones that are off or left out
  */
 export function pluginPaths(guri, paths) {
   const config = guri.opened ?? guri.config;
   const hidden = [];
-  for (const { path, plugin, function: name, when, ...facts } of guri.plugins.paths()) {
+  function add({ path, plugin, function: name, when, ...facts }) {
     const { key } = facts;
+    const [, agent] = path.match(/^agent\/([^/]+)\/ask$/) ?? [];
+    if (agent && !guri.agent(agent) && !guri.exists(agent)) checkUserName(guri, agent); // or guri would not open
     const other = key && hidden.find((one) => one.plugin !== plugin && (one.key === key.name || (key.env && one.name === key.env)));
+    if (other && guri.plugins.isOwn(other.plugin)) guri.plugins.leave(other.plugin, new Error(`the plugin ${plugin} asks for its key too`)); // nobody says whose it is
     if (other) throw new Fatal(`${path}, of the plugin ${plugin}, asks for a key of the plugin ${other.plugin}`);
-    hidden.push(...(facts.secrets ?? []).map((name) => ({ plugin, name })), ...(key ? [{ plugin, name: key.env ?? "", key: key.name }] : []));
-    // What a plugin kept while it was on has to go also when it is off: somebody new could get the name of who is gone.
-    if (!RESET.test(path) && (isOff(plugin, config) || (when && !ownOf(when, config)))) continue;
+    hidden.push(...secretsOf({ plugin, ...facts }));
+    if (isFixed(guri, path)) { // without an error, which would leave the gateway closed, and after its secrets, which are still its own
+      if (!told.has(`${plugin} ${path}`)) console.error(`the plugin ${plugin} cannot replace ${path}, so guri goes on with its own`);
+      told.add(`${plugin} ${path}`);
+      return;
+    }
+    if (!isAlways(path) && (isOff(plugin, config) || (when && !ownOf(when, config)))) return;
     const before = paths.get(path);
     if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
     const { view, plus, shortcut, by, kind, paths: asked } = { ...before, ...facts };
@@ -72,7 +84,13 @@ export function pluginPaths(guri, paths) {
     if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
     paths.set(path, { ...before, ...facts, ...(key && !needsKey({ plugin, when, key }, config) ? { key: undefined } : {}), path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
   }
-  return hidden;
+  for (const one of guri.plugins.paths()) {
+    try { add(one); } catch (error) {
+      guri.plugins.leave(one.plugin, error);
+      break; // guri.js reads them again
+    }
+  }
+  return [...hidden, ...guri.plugins.leftPaths().flatMap(secretsOf)];
 }
 
 /** @param {import("./guri.js").Guri} guri */
@@ -88,6 +106,8 @@ export function createPrograms(guri) {
     const pass = passes.get(token);
     if (!pass) throw new Fatal("only a plugin can ask here, while it does something", 403);
     const { one } = pass;
+    // Not for the session of a screen: what a person began there goes on after they close it. A new session can have the id of one that was closed.
+    if (pass.who.screen?.outside && !guri.sql("SELECT 1 FROM sessions WHERE id = ? AND created = ?", pass.who.screen.id, pass.who.screen.created).length) throw new Fatal("that session was logged out", 401);
     const who = { ...pass.who, plugin: one.plugin, pass: token };
     const { path, plugin, replaces } = found;
     if (who.heard && !HEARING.includes(path)) throw new Fatal(`while it hears a message, the plugin ${one.plugin} can only ask for ${HEARING.join(" and ")}`, 403);
@@ -98,6 +118,7 @@ export function createPrograms(guri) {
     // One that it replaced is not its own, or it would reach any path only by replacing it. One without a method was asked for by guri.
     const has = plugin === one.plugin && !replaces;
     const may = before ? can || !path.includes(" ") : can && one.uses.includes(path);
+    if (!can && one.uses.includes(path) && !NEVER.test(path) && leastOf(by)) throw new Fatal(`only ${leastOf(by)} can do that`, 403);
     if (!has && (!may || NEVER.test(path))) throw new Fatal(`the plugin ${one.plugin} cannot ask for ${path}${!before && can && !NEVER.test(path) ? ': write it in "uses", in the "about" of its plugin.json' : ""}`, 403);
     return { who, run: who.heard ? guri.core[path].run : run }; // one that replaced it would get what was said
   }
@@ -177,7 +198,7 @@ export function createPrograms(guri) {
       const { removed: last, since } = guri.sessions.accessOf(starter ?? person);
       const holder = (starter ?? person) && guri.holderOf(starter ?? person);
       const removed = "removed" in more ? more.removed : last; // what somebody began before they were removed never goes on as who has their name now
-      const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id } }; // never its token
+      const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id, created: screen.created, outside: screen.outside } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, holder, removed, signal } });
       const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
       let lasts = false; // an answer that is a stream of events keeps its pass while it is read
@@ -200,7 +221,7 @@ export function createPrograms(guri) {
       try {
         const response = await fetch(`http://guri/${one.plugin}/${one.function}`, {
           unix, signal: ended.signal, method: "POST", headers: { authorization: `Bearer ${token}`, pass },
-          body: JSON.stringify({ input, who: { ...who, ...facts, holder, removed, out: since === Infinity || undefined, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
+          body: JSON.stringify({ input, file: guri.plugins.fileOf(one.plugin), who: { ...who, ...facts, holder, removed, out: since === Infinity || undefined, ...askedBy(guri, { tool, work: more.work, channel, starter }) }, gateway: { unix: gateway ??= open(), token: pass } }),
           redirect: "manual", // it is for the browser
           timeout: false, // Bun cuts at five minutes by default, and a model can say nothing for longer
         }).catch(stopped);
@@ -229,11 +250,10 @@ export function createPrograms(guri) {
 
 /**
  * What a program does.
- * @param {import("./plugins.js").Plugins} plugins
  * @param {string} unix the file, which nobody else is using
  * @returns {{ unix: string, token: string }} what the gateway needs to ask. Nothing else can have the token
  */
-export function servePlugins(plugins, unix) {
+export function servePlugins(unix) {
   const token = crypto.randomUUID();
   const running = new Map(); // what stops each request, by its pass
   rmSync(unix, { force: true });
@@ -254,9 +274,9 @@ export function servePlugins(plugins, unix) {
         const stopped = new AbortController();
         running.set(pass, stopped); // before any await, or a stop that comes meanwhile is lost
         try {
-          const { [name]: run } = await plugins.load(plugin);
+          const { input, file, who, gateway } = await request.json();
+          const { [name]: run } = await import(file);
           if (typeof run !== "function") throw new Fatal(`the plugin ${plugin} does not export ${name}`);
-          const { input, who, gateway } = await request.json();
           stopped.signal.throwIfAborted();
           const call = (path, more, token = gateway.token) => Object.assign(connect(gateway), { token }).call(path.includes(" ") ? path : `POST /${path}`, more);
           const output = await run(input, { ...who, signal: Object.assign(AbortSignal.any([request.signal, stopped.signal]), { stopped: stopped.signal }), call });
