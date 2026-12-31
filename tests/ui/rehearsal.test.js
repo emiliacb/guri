@@ -3,7 +3,7 @@ import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { copyFileSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
-import { ROOT, createGateway } from "../setup.js";
+import { LEAST_OF_WUI, ROOT, createGateway } from "../setup.js";
 
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; // as browser.js
 setDefaultTimeout(180_000);
@@ -16,7 +16,7 @@ symlinkSync(CHROME, join(bin, "google-chrome-stable"));
 function pageWith(file, change) {
   const folder = join(newFolder(), "wui");
   mkdirSync(folder);
-  for (const one of ["plugin.json", "wui.js"]) copyFileSync(join(ROOT, "plugins", "wui", one), join(folder, one));
+  for (const one of LEAST_OF_WUI) copyFileSync(join(ROOT, "plugins", "wui", one), join(folder, one));
   if (file) writeFileSync(join(folder, file), change(readFileSync(join(ROOT, "plugins", "wui", file), "utf8")));
   return folder;
 }

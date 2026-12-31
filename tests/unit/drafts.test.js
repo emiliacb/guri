@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, 
 import { join } from "node:path";
 import { QUIET, isSaid } from "../../src/asks.js";
 import { NEVER } from "../../src/programs.js";
-import { ROOT, client, createData, createGateway, lastRead, provider, say } from "../setup.js";
+import { LEAST_OF_WUI, ROOT, client, createData, createGateway, lastRead, provider, say } from "../setup.js";
 
 const dir = createData();
 const guri = createGateway(dir);
@@ -198,7 +198,7 @@ test("a draft of wui has only the files that it changes, and the others are the 
   };
   expect(await write({ "thread.css": { old: ".system { font-size: 14px; }", new: ".system { font-size: 18px; }" } }, true)).toContain("Saved. When it is ready");
   expect(await write({ "page.css": { old: "font: 14px/1.5 ", new: "font: 15px/1.5 " } })).toContain("Saved. When it is ready"); // not in the draft yet
-  expect(readdirSync(join(dir, "drafts", "wui")).sort()).toEqual(["page.css", "plugin.json", "thread.css", "wui.js"]);
+  expect(readdirSync(join(dir, "drafts", "wui")).sort()).toEqual([...LEAST_OF_WUI, "page.css", "thread.css"].sort());
   await use("wui");
   const page = async (file) => (await fetch(`${guri.url}/plugins/wui/${file}`)).text();
   expect(await page("thread.css")).toContain(".system { font-size: 18px; }");
@@ -211,7 +211,7 @@ test("a draft of wui has only the files that it changes, and the others are the 
   // By hand with less files than the one in use: what it does not have is of guri, before and after the yes.
   const mine = join(dir, "drafts", "wui");
   mkdirSync(mine);
-  for (const file of ["plugin.json", "wui.js"]) cpSync(join(included, file), join(mine, file));
+  for (const file of LEAST_OF_WUI) cpSync(join(included, file), join(mine, file));
   provider.answers = [[["call", { path: "GET /drafts/:name/files", input: JSON.stringify({ name: "wui", path: "sidebar.css" }) }]], "done"];
   await say(guri, "@guri read it");
   expect(lastRead()).not.toContain("/* mine */");

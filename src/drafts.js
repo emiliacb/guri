@@ -27,6 +27,14 @@ function filesOf(folder) {
   return lstatSync(folder).isDirectory() ? readdirSync(folder).sort().flatMap((name) => filesOf(join(folder, name))) : [folder];
 }
 
+/** A file with the ones that it needs to load: the program of a page is not looked for in the one of guri, as its files are. @returns {Set<string>} */
+function withImports(file, found = new Set()) {
+  if (found.has(file)) return found;
+  found.add(file);
+  for (const { path } of new Bun.Transpiler({ loader: "js" }).scanImports(readFileSync(file, "utf8"))) if (path.startsWith(".")) withImports(join(dirname(file), path), found);
+  return found;
+}
+
 /** It changes with any file, so a yes is only for what the owner was looking at. */
 function versionOf(folder) {
   const hash = new Bun.CryptoHasher("sha256");
@@ -238,7 +246,7 @@ export function draftsPaths(guri) {
         const texts = Object.entries(files).map(([path, given]) => [path, changed(plugins.foldersOf(name, from), path, given)]);
         if (from !== draft) {
           if (existsSync(draft)) renameSync(draft, older(draft));
-          const least = plugins.isOver(name) && !plugins.isOwn(name) && ["", "plugin.json", `${name}.js`].map((file) => join(from, file));
+          const least = plugins.isOver(name) && !plugins.isOwn(name) && [from, join(from, "plugin.json"), ...withImports(join(from, `${name}.js`))];
           cpSync(from, draft, { recursive: true, filter: (file) => !least || least.includes(file) });
         }
         for (const [path, text] of texts) {
