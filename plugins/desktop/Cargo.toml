@@ -17,6 +17,7 @@ rune-notify = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a3
 [package.metadata.rune.bundle]
 name = "guri"
 id = "guri.desktop"
+copyright = "guri"
 resources = ["../../dist/guri-full:guri"]
 
 # Without a workspace of its own cargo looks for one in the folders above.
