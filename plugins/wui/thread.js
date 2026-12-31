@@ -59,7 +59,7 @@ function updateMessage(node, message, { again: follows, asks, opened, picked, ta
   hide(offered, !offer);
   if (offer && isNew(node, "offer", offer)) {
     const act = (key, title) => Object.assign(button("offer", "offer-act", title), { key });
-    offered.replaceChildren(...(offer.settings ? [act("o", offer.text)] : offer.file ? [element("span", "", offer.text), element("span", "offer-acts", act("o", offer.file))] : offer.channel ? [Object.assign(button("offer", "offer-go", icon("arrow-right", { size: 13 }), element("span", "", offer.text)), { key: "o" })] : [element("span", "", offer.text), ...(offer.isOpen ? [element("span", "offer-acts", act("a", "Add"), act("d", "Dismiss"))] : [])]));
+    offered.replaceChildren(...(offer.settings ? [act("o", offer.text)] : offer.file ? [element("span", "", offer.text), element("span", "offer-acts", act("o", offer.file))] : offer.channel ? [Object.assign(button("offer", "offer-go", icon("arrow-right", { size: 13 }), element("span", "", offer.text)), { key: "o" })] : [element("span", "", offer.text), ...(offer.acts ? [element("span", "offer-acts", act("a", offer.acts[0]), act("d", offer.acts[1]))] : [])]));
   }
   const isLinked = !child && text?.includes("[[") && pagesPath(app);
   const pages = isLinked ? pagesOf(app) : undefined;

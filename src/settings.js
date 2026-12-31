@@ -13,13 +13,14 @@ import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
 import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, colorsOf, setAgent, setColors, setDefaults, setKeys, setName, setOwn, setPlugin, setUrl, sidebarsOf, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
-import { foldersOf, takeAway, useFolder } from "./drafts.js";
+import { foldersOf, refuseDraft, takeAway, useFolder } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
 import { nameOf } from "./named.js";
 import { overview } from "./overview.js";
 import { PARTS, PRESETS, isPalette } from "./palette.js";
 import { declaredGroups, missingKeys, pluginSettingsPaths } from "./plugin-settings.js";
+import { accepted } from "./refusing.js";
 import { resetOption } from "./reset.js";
 import { restartOption } from "./restart.js";
 import { newCode, newKey } from "./sealed.js";
@@ -28,6 +29,7 @@ import { allows } from "./roles.js";
 import { placeTitle, seenBy } from "./rows.js";
 import { action, change, choice, color, colorChoices, colorHelp, ending, list, MINE, option, ownNote, palette, secret, text, withNow, write } from "./setting.js";
 import { memberSections, team } from "./team.js";
+import { REFUSES } from "./thread.js";
 import { shownName, userName } from "./who.js";
 
 const PLUGIN_MS = 3_000; // what a plugin can take to say its options
@@ -53,7 +55,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  *   - picture: the one of `who`, and its `value` only says whether there is one. The `change` takes the bytes of an image in base64, and without it the picture is only seen.
  *   - secret: the `value` only says whether there is one. The `fields` are what to write, `command` what to run before to get it, and `remove` how to take it away.
  *   - keys: a combination, like main+k or alt+up, which is pressed. `main` is the main key that the person has, and an empty one goes back to the usual one. A `pair` is another option of keys in the same row.
- *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away. With `copy`, the command that its help has, it also has a button that copies it.
+ *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away. With `copy`, the command that its help has, it also has a button that copies it. With `here`, the name of a program of guri that does the same by itself, the window has a switch for it, if its computer has that program. With `remove` it has another button, for the other answer.
  *   - map: a picture of the computers: `middle`, the one of the gateway, and `around`, the others. Each box has a `name`, a `title`, its `state`, whether it is `off`, its `load`, parts of a whole with what each one is, and `agents`, each with a `title` and its `load`.
  *     A click opens a box, which then also says `about` it and the `help` of each agent, shows the ones that are `asleep`, and has its `options`.
  *   - list: `items`, each one with its own `options`, and `at`, when it was used, in milliseconds. One with `to`, the name of a section, has none and goes there.
@@ -87,7 +89,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
 /** @typedef {{ name: string, title: string, help: string, part?: string, under?: string, icon?: string, groups: Group[] }} Section `part` is the title that it shares in the menu with the ones next to it, and one without it is not there. An option of the one that it is `under` goes to it, and then the way back is that one */
 
 /** The facts of each type, so what a plugin says cannot bring anything else to a screen. */
-const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices"], color: ["choices", "who"], switch: ["confirm", "now", "opens"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger", "copy"], list: ["items"] };
+const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices"], color: ["choices", "who"], switch: ["confirm", "now", "opens"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger", "copy", "here"], list: ["items"] };
 
 function profile(guri, { person }) {
   const { fullname, color: value, picture, profile: about } = guri.agent(person);
@@ -255,10 +257,12 @@ function hostSwitches(guri) {
 }
 
 async function plugins(guri, who, _isWanted, views) {
-  const from = (parent, is, label, path) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem }) => problem
-    ? text(`${is}.${name}`, title, `It cannot be used: ${problem}`, { value: folder })
-    : action(`${is}.${name}`, title, help, { label, confirm: asks, folder: `It is in ${folder}.`, change: change(path, { name, version }) }));
-  const drafts = from(guri.plugins.drafts, "draft", "Use it", "PUT /drafts/:name");
+  const from = (parent, is, label, path, refuse) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem }) => {
+    const [remove, wrong, where] = [refuse?.(name), `It cannot be used: ${problem}`, `It is in ${folder}.`];
+    if (!problem) return action(`${is}.${name}`, title, help, { label, confirm: asks, folder: where, change: change(path, { name, version }), remove });
+    return remove ? action(`${is}.${name}`, title, wrong, { ...remove, folder: where, danger: true }) : text(`${is}.${name}`, title, wrong, { value: folder });
+  });
+  const drafts = from(guri.plugins.drafts, "draft", "Use it", "PUT /drafts/:name", (name) => ({ label: "Refuse", confirm: REFUSES, change: change("DELETE /drafts/:name", { name }) }));
   const used = from(guri.plugins.used, "used", "Go back to it", "POST /plugins/:name/back");
   const had = await Promise.all(pluginsOf(guri).map(async (plugin) => {
     const { name, on } = plugin;
@@ -445,7 +449,15 @@ export const settingsPaths = (guri, ways) => ({
   },
   "PUT /drafts/:name": {
     by: "owner", params: ["name", "version"], help: "say yes to a plugin that waits in the folder drafts, with the version that GET /settings gave, so its code runs. It never does without this",
-    run: ({ name, version }, who) => useFolder(guri, guri.plugins.drafts, name, version, who),
+    async run({ name, version }, who) {
+      const text = await useFolder(guri, guri.plugins.drafts, name, version, who);
+      accepted(guri, name);
+      return text;
+    },
+  },
+  "DELETE /drafts/:name": {
+    by: "owner", params: ["name"], help: "say no to a plugin that waits in the folder drafts. Its files are deleted, and the agent that made it is told not to propose it again",
+    run: ({ name }) => refuseDraft(guri, name),
   },
   "POST /plugins/:name/back": {
     by: "owner", params: ["name", "version"], help: "go back to the plugin of the folder used, which is the one from before or one that was taken away, with the version that GET /settings gave. The one of now takes its place there",
