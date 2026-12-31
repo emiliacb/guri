@@ -34,6 +34,7 @@ De la conversación del 31/12/2026. Cada una se hace por separado; si necesita o
 37. [ ] Que haya una sola propuesta pendiente por plugin: la nueva reemplaza a la anterior. Hoy se juntan varias, y "Use" queda para siempre aunque responda que ya está prendido.
 38. [ ] Poder rechazar la propuesta de un plugin.
 39. [ ] Poder transferir la propiedad del workspace a otro usuario.
+40. [ ] Que guri exponga un servidor MCP, para que otra IA, como Claude, se conecte y hable con sus agentes o les dé tareas sin correr nada en su máquina.
 
 ## Descartadas
 
