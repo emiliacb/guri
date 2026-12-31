@@ -82,17 +82,25 @@ function watchGateway() {
   let checking = false;
   let again = false; // the code changed while the last change was checked
   let changes = 0;
+  let input; // of the last one
+  let without; // the plugins of the folder of the data that it was opened without, with why
+  let failure; // what the one that ended said
 
   /** Without an `input` it asks for no key: who opened it again can be far from its terminal, and it would wait there. */
-  function open(input, ...more) {
-    opened = Date.now();
-    gateway = Bun.spawn([...SELF, "run-gateway", "--dir", dir, ...more], { stdio: [input, "inherit", "inherit"], ipc: check, onExit: (_, code) => ended(code) });
+  function open(from, left = {}, more = []) {
+    [opened, input, without, failure] = [Date.now(), from, left, "guri ended while it opened with it"];
+    gateway = Bun.spawn([...SELF, "run-gateway", "--dir", dir, ...more], {
+      stdio: [input, "inherit", "inherit"], env: { ...process.env, GURI_WITHOUT: JSON.stringify(without) }, onExit: (_, code) => ended(code),
+      ipc: (said) => { if (said === "check") void check(); else failure = said.failed; },
+    });
   }
 
   function ended(code) {
     gateway = undefined;
+    const own = existsSync(plugins[0]) ? readdirSync(plugins[0]) : [];
     if (code === ASKED) open("ignore");
     else if (code === CHANGED || (code && Date.now() - opened > STEADY_MS)) open("inherit");
+    else if (code && own.length && !Object.keys(without).length) open(input, Object.fromEntries(own.map((name) => [name, failure]))); // one of them can be why
     else if (!code || !changes) process.exit(code ?? 0);
     else console.error("The gateway cannot open. It tries again when the code changes.");
   }
@@ -106,7 +114,7 @@ function watchGateway() {
     const [code, error] = await Promise.all([exited, new Response(stderr).text()]);
     checking = false;
     if (again) return check();
-    if (code) console.error(error.trim());
+    if (error) console.error(error.trim());
     if (gateway) gateway.send(code ? { failed: error.trim().split(/^guri: /m).at(-1) || `it ended with code ${code}` } : {});
     else if (!code) open("inherit");
   }
@@ -136,7 +144,7 @@ function watchGateway() {
   }
   for (const signal of ["SIGTERM", "SIGHUP"]) process.on(signal, () => gateway ? gateway.kill() : process.exit(0));
   process.on("SIGINT", () => { if (!gateway) process.exit(0); }); // a terminal sends it to the gateway too, and this one ends after it
-  open("inherit", ...(key ? ["--key"] : []));
+  open("inherit", {}, key ? ["--key"] : []);
 }
 
 async function main() {
@@ -144,7 +152,7 @@ async function main() {
   if (command === "gateway") return watchGateway();
 
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(0)); // so what a bot was running ends too
-  if (command === "run-gateway") return runGateway();
+  if (command === "run-gateway") return runGateway().catch((error) => { process.send?.({ failed: error.message }); throw error; });
   if (command === "run-plugins") return runPlugins();
   const { openUi, tryOut, messagesKey } = await import("./gateway.js");
   if (command !== "check") return openUi(command, dir, command === "join" ? file : url);

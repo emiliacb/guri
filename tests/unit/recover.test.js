@@ -2,7 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { openUi, tellLeft, tryOut } from "../../src/gateway.js";
+import { openUi, tellLeft } from "../../src/gateway.js";
 import { serve } from "../../src/server.js";
 import { PASSWORD, ROOT, addPlugin, client, close, createData, createGateway, createGuri, newPort, say, turnOffMachine, until } from "../setup.js";
 
@@ -15,17 +15,15 @@ const optionOf = async (person, name) => (await plugins(person)).flatMap(({ opti
 
 test("guri opens without the plugins that are wrong and with the rest, and the owner is told and can take them away", async () => {
   const dir = createData();
-  close(createGuri(dir)); // terminal is a channel
   addPlugin(dir, "good", READ, { "GET /good": read });
   addPlugin(dir, "signs", READ, { "agent/system/ask": { ...read, secrets: ["SIGNS_SECRET"] } });
-  addPlugin(dir, "taken", READ, { "agent/Terminal/ask": read });
   addPlugin(dir, "listed", READ, { about: { needs: "address" }, "GET /listed": read });
   addPlugin(dir, "torn", READ, {});
   writeFileSync(join(dir, "plugins", "torn", "plugin.json"), "{");
   addPlugin(dir, "board", READ, { "GET /tasks": { view: "x" }, "GET /broken": "read" }); // it has the name of an included one
   const guri = createGateway(dir);
   closing.push(() => guri.close());
-  expect(Object.keys(guri.plugins.without).sort()).toEqual(["board", "listed", "signs", "taken", "torn"]);
+  expect(Object.keys(guri.plugins.without).sort()).toEqual(["board", "listed", "signs", "torn"]);
   expect(guri.plugins.without.signs).toContain("system is how guri signs");
   expect(guri.secrets(({ plugin }) => plugin === "signs")).toEqual(["SIGNS_SECRET"]); // nobody else reads it
   expect(guri.plugins.folderOf("board")).toBe(join(ROOT, "plugins", "board"));
@@ -151,13 +149,6 @@ test("a screen of the folder of the data that does not load leaves its place to 
     await openUi("wui", dir);
     expect(await (await fetch(`http://${process.env.GURI_LISTEN}`)).text()).toContain("/plugins/wui/page.js");
   } finally { delete process.env.GURI_LISTEN; }
-});
-
-test("the check passes without a plugin that would be left out", async () => {
-  const dir = createData();
-  close(createGuri(dir));
-  addPlugin(dir, "signs", READ, { "agent/system/ask": read });
-  await tryOut(dir);
 });
 
 /** The whole command, whose gateway a plugin can end. */

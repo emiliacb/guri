@@ -79,7 +79,7 @@ test("it does not close if it could not open again, and says why", async () => {
   expect([guri.stopped, restarts]).toEqual([false, 0]);
 });
 
-test("the check says which plugin is wrong", async () => {
+test("the check says which plugin is wrong, and passes without one that is left out", async () => {
   await open();
   const wrong = async (code, manifest) => {
     addPlugin(guri.dir, "zed", code, manifest);
@@ -88,8 +88,12 @@ test("the check says which plugin is wrong", async () => {
     return said;
   };
   const answers = { function: "ask", help: "answers", models: ["zed"] };
-  expect(await wrong("export const ask = () => {};", { "agent/system/ask": answers })).toStartWith("the agent system, of the plugin zed: ");
   expect(await wrong("export const ask = (;", { "provider/zed/ask": answers })).toStartWith("the plugin zed: ");
   expect(await wrong("throw new Error('no moon'); export const ask = () => {};", { "provider/zed/ask": answers })).toBe("the plugin zed: no moon");
-  expect(await wrong("export const ask = () => {};", { "provider/zed/ask": {} })).toStartWith("plugin.json of zed: ");
+  const said = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(await wrong("export const ask = () => {};", { "agent/system/ask": answers })).toBe("");
+    expect(await wrong("export const ask = () => {};", { "provider/zed/ask": {} })).toBe("");
+    expect(said.mock.calls.map(([text]) => text)).toEqual([expect.stringContaining("guri opens without the plugin zed: system is"), expect.stringContaining("guri opens without the plugin zed: plugin.json of zed")]);
+  } finally { said.mockRestore(); }
 });

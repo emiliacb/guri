@@ -170,7 +170,7 @@ export class Guri extends Db {
     if (!this.agent(BOT) && model) this.saveAgent({ name: BOT, model: model.name, password: null });
     for (const { agent, name, path } of this.models) {
       if (!agent || this.agent(agent) || this.exists(agent)) continue;
-      try { this.saveAgent({ name: agent, model: name, password: null }); } catch ({ message }) { throw new Fatal(`the agent ${agent}, of the plugin ${this.paths.get(path).plugin}: ${message}`); }
+      this.saveAgent({ name: agent, model: name, password: null });
       this.sql("UPDATE agents SET color = ? WHERE name = ?", Bun.color(this.paths.get(path).color ?? "", "hex"), agent);
       this.saveConfig(this.config = { ...this.config, defaults: { ...this.config.defaults, bots: [...this.setting("bots", "/"), agent] } });
     }

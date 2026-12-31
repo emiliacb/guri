@@ -177,7 +177,7 @@ export async function answer(guri, request, enter, isSafe = false) {
     const wanted = `${request.method} ${url.pathname}`;
     const [route, match] = guri.routes.map(([route, path]) => [path, route.exec(wanted)]).find(([, match]) => match) ?? [];
     let found = guri.paths.get(route ?? wanted.replace("POST /", ""));
-    while (isSafe && found && guri.plugins.isOwn(found.plugin)) found = found.before;
+    while (isSafe && found?.plugin && guri.plugins.isOwn(found.plugin)) found = found.before;
     if (!found) throw new Fatal(`there is no ${wanted}`, 404);
     const { who, run = found.run } = enter(request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1], found);
     const params = Object.fromEntries(Object.entries(match?.groups ?? {}).filter(([, value]) => value !== ":").map(([name, value]) => [name, decoded(value)]));

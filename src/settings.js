@@ -11,7 +11,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
-import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, colorsOf, setAgent, setColors, setDefaults, setKeys, setName, setOwn, setPlugin, setUrl, sidebarsOf, waitingOf } from "./config.js";
+import { DEFAULTS, OF_AGENTS, isOff, keysOf, pluginsOf, colorsOf, setAgent, setColors, setDefaults, setKeys, setName, setOwn, setPlugin, setUrl, sidebarsOf, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { foldersOf, takeAway, useFolder } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
@@ -253,16 +253,22 @@ async function plugins(guri, who, _isWanted, views) {
     : action(`${is}.${name}`, title, help, { label, confirm: asks, folder: `It is in ${folder}.`, change: change(path, { name, version }) }));
   const drafts = from(guri.plugins.drafts, "draft", "Use it", "PUT /drafts/:name");
   const used = from(guri.plugins.used, "used", "Go back to it", "POST /plugins/:name/back");
-  const had = await Promise.all(pluginsOf(guri).map(async (plugin) => {
+  const all = pluginsOf(guri);
+  const left = Object.entries(guri.plugins.without).map(([name, why]) => ending(`left.${name}`, name, why, "Take it away", keptText(guri, name), change("DELETE /plugins/:name", { name })));
+  const had = await Promise.all(all.map(async (plugin) => {
     const { name, title, on, running, loses, help } = plugin;
     const missing = on ? [] : [...plugin.missing, ...await missingKeys(guri, name)];
     const to = views.find((view) => view.name === viewOf(name))?.name;
     const needs = missing.length ? `${guri.can(who, "owner") ? "It needs" : `Only @${guri.owner()} can set it up. It needs`} ${missing.join(", ")}` : undefined;
     const now = running === on ? undefined : running;
-    return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
+    return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs, confirm: !on ? undefined : isCopy(guri, name) ? keptText(guri, name) : loses.join(" ") || undefined, change: change("PUT /plugins/:name", { name }, "on") });
   }));
-  return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: had }, { title: "Used before", options: used }];
+  return [{ title: "guri opened without these", options: left }, { title: "Waiting for your yes", options: drafts }, { title: left.length || drafts.length ? "The ones that guri has" : undefined, options: had }, { title: "Used before", options: used }];
 }
+
+/** Whether it is used in the place of one that comes with guri. */
+const isCopy = ({ plugins }, name) => plugins.isOwn(name) && plugins.isIncluded(name);
+const keptText = ({ plugins }, name) => `${plugins.isIncluded(name) ? `The ${name} that comes with guri is used again. This one` : "It"} is kept in Used before, in Plugins.`;
 
 const viewOf = (plugin) => `plugins/${plugin}`;
 
@@ -275,7 +281,7 @@ async function pluginViews(guri, who, wanted) {
     const [mine, everybody] = [true, false].map((isTheirs) => given.filter(({ by }) => allows("member", by) === isTheirs));
     const named = (groups, whose) => groups.map((group, i) => mine.length && everybody.length && !i ? { ...group, title: group.title ?? whose } : group);
     const taking = guri.plugins.isOwn(name) && ending(`own.${name}`, "Made for this guri", `It is in ${guri.plugins.folderOf(name)}`, "Take it away",
-      guri.plugins.isIncluded(name) ? `The ${name} that comes with guri is used again. This one is kept in Used before.` : ["It is kept in Used before, in Plugins.", ...loses].join(" "), change("DELETE /plugins/:name", { name }));
+      [keptText(guri, name), ...(isCopy(guri, name) ? [] : loses)].join(" "), change("DELETE /plugins/:name", { name }));
     return {
       name: viewOf(name), title, help, part: on && (given.length || declared.length) ? "Plugins" : undefined, under: guri.can(who, "admin") ? "plugins" : undefined, icon: [...guri.paths.values()].find(({ plugin, view, icon }) => plugin === name && view && icon)?.icon ?? "plug",
       groups: withOptions(guri, who, [...declared, ...named(mine, "Only for you"), ...named(everybody, "For everybody"), { options: [taking] }]),
@@ -434,8 +440,8 @@ export const settingsPaths = (guri, ways) => ({
   },
   "config/save": { by: "plugin", params: ["name?", "values"], help: "change what config.json has for a plugin, in `plugins`. An empty value is taken away", run: ({ name, values }, { plugin = name }) => setOwn(guri, plugin, values) },
   "PUT /plugins/:name": {
-    by: "admin", params: ["name", "on"], help: "turn a plugin on or off. What config.json has for it stays, and most of them change when the gateway opens again",
-    run: ({ name, on }) => setPlugin(guri, name, on),
+    by: "admin", params: ["name", "on"], help: "turn a plugin on or off. One that is used in the place of one that comes with guri goes to the folder used, and the one of guri is back. What config.json has for it stays, and most of them change when the gateway opens again",
+    run: ({ name, on }) => on === false && isCopy(guri, name) && !isOff(name, guri.config) ? takeAway(guri, name) : setPlugin(guri, name, on),
   },
   "PUT /drafts/:name": {
     by: "owner", params: ["name", "version"], help: "say yes to a plugin that waits in the folder drafts, with the version that GET /settings gave, so its code runs. It never does without this",
