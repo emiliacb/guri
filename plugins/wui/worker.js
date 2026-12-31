@@ -23,7 +23,7 @@ const page = () => new Response(`<!doctype html>
 <main>
   <h1>${problemAt(nameFor(location.origin), { away: true, offline: isOffline(location.origin) })}</h1>
   <p>It opens by itself when it is back.</p>
-  <button autofocus>Retry</button>
+  <button>Retry</button>
 </main>
 <script>
   const again = () => location.reload();
