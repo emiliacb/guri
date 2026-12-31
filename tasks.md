@@ -28,6 +28,16 @@ Un servicio gratis aparte del gateway, que se duerme sin uso y que el gateway de
 - [ ] Decidir cómo se separan las personas y los agentes: un servicio por persona, nono adentro, o las dos cosas
 - [ ] Probar si alcanza: 0,1 CPU, 512 MB, cerca de un minuto para despertar y 750 horas por mes entre todos los servicios gratis
 
+### Que la web funcione como PWA
+
+Hoy la web se adapta al celular, pero no tiene manifest ni service worker. Los avisos los crea la página abierta (`plugins/wui/notify.js`).
+
+- [ ] Que se pueda instalar en el celular y en la computadora: manifest, íconos y ventana propia
+- [ ] Permitir el manifest en la Content-Security-Policy del gateway, que hoy lo bloquea
+- [ ] Que los avisos lleguen con la app cerrada, con push y un service worker
+- [ ] Que al abrirla sin conexión o con el gateway caído lo diga, en vez de mostrar el error del navegador
+- [ ] Probarla en un iPhone y un Android reales
+
 ## Propuesto, sin decidir
 
 ### Sumar computadoras desde el menú, sin editar el JSON
