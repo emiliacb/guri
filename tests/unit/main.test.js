@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
 import { connect } from "../../src/client.js";
@@ -87,6 +87,20 @@ test("what a plugin does on its own starts with the yes of the owner, and ends w
   await until(isBeating, "it beats", 10_000);
   await until(() => enter().then(() => screen.call("DELETE /plugins/:name", { name: "beat" })).then(() => true, () => false), "it is taken away", 10_000); // the gateway can still be opening
   await until(async () => !await isBeating() && !await isBeating(), "it ends", 10_000);
+}, 40_000);
+
+test("the owner restarts only the gateway, and not if it could not open again", async () => {
+  await enter();
+  const pid = (command) => Bun.spawnSync(["pgrep", "-f", `${main} ${command} --dir ${dir}`]).stdout.toString().trim();
+  const before = pid("run-gateway");
+  addPlugin(dir, "zed", "export const ask = () => {};", { "zed/ui/open": { function: "ask", help: "a screen, so the gateway does not open again on its own" }, "agent/system/ask": { function: "ask", help: "answers", models: ["zed"] } });
+  await expect(screen.call("POST /restart")).rejects.toThrow("the agent system, of the plugin zed: system is how guri signs");
+  expect(pid("run-gateway")).toBe(before);
+  rmSync(join(dir, "plugins", "zed"), { recursive: true });
+  await screen.call("POST /restart");
+  await until(() => { const now = pid("run-gateway"); return now && now !== before; }, "another process", 10_000);
+  await enter();
+  expect(gateway.exitCode).toBe(null);
 }, 40_000);
 
 test("closing it closes both processes, and the program of the plugins ends after them", async () => {
