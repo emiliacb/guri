@@ -16,7 +16,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "./client.js";
-import { isOff, needsKey, ownOf } from "./config.js";
+import { RESET, isOff, needsKey, ownOf } from "./config.js";
 import { COMBINATION, RESERVED } from "./keys.js";
 import { allows } from "./roles.js";
 import { Fatal } from "./db.js";
@@ -41,9 +41,6 @@ function askedBy(guri, { tool, work, channel, starter }) {
     alone: guri.chats.placesOf(channel).every((path) => guri.pair(path) && path.split("/").slice(0, 2).includes(starter)),
   };
 }
-
-/** What a plugin has to take away what it keeps of channels, and of people and agents that are gone. */
-export const RESET = /^[^/ ]+\/reset$/;
 
 /**
  * Puts in `paths`, which has the ones of the core, what the plugins do. Their functions run in their programs.

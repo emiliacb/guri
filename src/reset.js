@@ -4,10 +4,9 @@
  */
 import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { writeConfig, writeWhole } from "./config.js";
+import { RESET, writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { BOT } from "./guri.js";
-import { RESET } from "./programs.js";
 
 const FOLDERS = ["images", "workspace"];
 export const ANSWER_MS = 500; // for the answer to leave before the gateway closes
