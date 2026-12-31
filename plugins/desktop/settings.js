@@ -30,7 +30,7 @@ const CONTROLS = {
   picture: ({ change, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), change && small("Change", ["set", "picture", at])],
   secret: ({ value, remove }, at) => [remove && small(remove.label, ["set", "remove", at]), small(value ? "Change" : "Connect", ["set", "secret", at])],
   keys: ({ keys, pair }, at) => [small(keys, ["set", "wait", at]), pair && small(pair.keys, ["set", "wait", pair.at])],
-  action: ({ label, danger, copy }, at) => [copy && small("Copy", ["set", "copy", at]), small(label, ["set", "action", at], danger ? "bad" : "text")],
+  action: ({ label, danger, copy, remove }, at) => [copy && small("Copy", ["set", "copy", at]), remove && small(remove.label, ["set", "remove", at]), small(label, ["set", "action", at], danger ? "bad" : "text")],
 };
 
 /** It takes its whole box, with what it says in one line. */

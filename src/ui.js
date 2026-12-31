@@ -222,7 +222,7 @@ export function createApp(where, { state, quit }) {
       const started = new Map([...rows.channel.values()].filter(({ source }) => messages.has(source)).map((row) => [row.source, row]));
       return [...messages.values()].sort((a, b) => a.id - b.id)
         .filter(({ content }) => (!content.child || (rows.channel.has(content.child) && !messages.has(rows.channel.get(content.child).source)))) // a thread is seen in its message
-        .map((message) => signed(app, message)).map((message) => ({ ...message, ...(!app.can("member") && message.author !== state.person && { locked: true }), thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child), ...(!app.can("member") && !message.content.offer?.answer && { offer: undefined }) } })); // who cannot answer it is not asked
+        .map((message) => signed(app, message)).map((message) => ({ ...message, ...(!app.can("member") && message.author !== state.person && { locked: true }), thread: started.get(message.id), color: colorOf(message.author), waiting: waiting.has(message.id), content: { ...message.content, child: rows.channel.get(message.content.child), ...(!app.can("member") && !message.content.offer?.answer && { offer: undefined }), ...(!app.can("owner") && { draft: undefined }) } })); // who cannot answer it is not asked
     });
   }
 

@@ -130,9 +130,9 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
   }
 
   /** Runs it after a yes, if there is something to ask. What takes something away starts in the no. */
-  function sure({ title, confirm, folder, label, danger }, run) {
+  function sure({ title, confirm, folder, label, danger, more = [] }, run) {
     if (!confirm) return run();
-    ask({ type: "choose", title, text: confirm, folder, at: danger ? 1 : 0, choices: [{ title: label, danger, run: () => { if (dialog.isWhole) run(); } }, { title: "Cancel", run: () => { dialog = undefined; } }] });
+    ask({ type: "choose", title, text: confirm, folder, at: danger ? 1 : 0, choices: [{ title: label, danger, run: () => { if (dialog.isWhole) run(); } }, ...more, { title: "Cancel", run: () => { dialog = undefined; } }] });
   }
 
   /** Asks for the fields, one after the other, and gives what was written by its name, with what to ask again if it is wrong. */
@@ -203,7 +203,8 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     } else if (option.opens) clickSection(option.to);
     else if (type === "switch") sure({ ...option, label: value ? "Turn it off" : "Turn it on", danger: true }, () => save(!value));
     else if (type === "action") {
-      const run = (given, back) => sure(option, () => save(given, back));
+      const more = remove && [{ title: remove.label, danger: true, run: () => sure({ title, ...remove, danger: true }, () => send(option, remove.change, {})) }];
+      const run = (given, back) => sure({ ...option, more }, () => save(given, back));
       if (option.fields?.length) fill(option, option.fields, run);
       else run({});
     } else if (type === "picture" && change) {
@@ -306,12 +307,12 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
   // How it looks
 
   /** What an option has, in a few words. */
-  function valueOf({ type, value, now, kind, choices, own, label, danger, to, pair, who }) {
+  function valueOf({ type, value, now, kind, choices, own, label, danger, to, pair, who, remove }) {
     if (type === "switch") return `${now !== undefined ? paint(33, value ? "◐ not on yet" : "◐ not off yet") : value ? paint(32, "● on") : paint(90, "○ off")}${to ? " ›" : ""}`;
     if (type === "secret") return value ? paint(32, "● set") : paint(90, "○ not set");
     if (type === "picture") return value ? "its own" : "the little animal";
     if (type === "keys") return [value, pair?.value].filter(Boolean).map(shortcuts.textOf).join("  ");
-    if (type === "action") return paint(danger ? 31 : 36, `[${oneLine(label)}]`);
+    if (type === "action") return `${paint(danger ? 31 : 36, `[${oneLine(label)}]`)}${remove ? ` ${paint(31, `[${remove.label}]`)}` : ""}`;
     if (type === "choice" || type === "color") {
       const found = choices.find((one) => one.value === value);
       return found ? `${who ? `${tint(value, `${shownName(app, who)}  ●`)} ` : ""}${oneLine(found.title)}` : paint(90, "none");
