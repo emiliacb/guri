@@ -202,7 +202,7 @@ test("no plugin turns itself on or off, or answers an offer, and it offers only 
   expect(answers).toEqual([expect.stringContaining("cannot ask for"), expect.stringContaining("cannot ask for"), expect.stringContaining("only a plugin that hears"), expect.stringContaining("only a plugin that hears")]);
 });
 
-test("nobody waits for what hears, and what it throws is not written anywhere", async () => {
+test("nobody waits for what hears, and what it says when it fails is not written anywhere", async () => {
   const { emilia } = await enter();
   const lines = [];
   console.error = (...line) => lines.push(line.join(" "));
@@ -213,7 +213,8 @@ test("nobody waits for what hears, and what it throws is not written anywhere", 
   expect(guri.find("c.path = 'guri/emilia' AND m.content ->> '$.text' = 'ok'").length).toBe(1);
   resolve();
   while (!lines.length) await Bun.sleep(1);
-  expect(lines).toEqual(["message/ears/heard failed"]);
+  expect(lines.join()).toStartWith("message/ears/heard: Error\nat ");
+  expect(lines.join()).not.toContain("SECRET");
 });
 
 test("an offer is only of a message of that conversation, for somebody who is there, once, and never a path", async () => {

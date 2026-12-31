@@ -16,11 +16,13 @@
 import { join } from "node:path";
 import { readJson, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
+import { saidOf } from "./errors.js";
 import { fold, isPath, readPlace } from "./places.js";
 import { placeTitle } from "./rows.js";
 import { nameOf } from "./stickers.js";
 
 const CODE_MS = 10 * 60_000;
+const MOST_GIVEN = 10; // times that a service gives a message that cannot be taken: some 15 minutes, with the waits of listen()
 const CODE_TRIES = 5; // wrong ones, from anybody
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
 const CODE = /^guri-[0-9a-z]{5}-[0-9a-z]{5}\b/i;
@@ -56,6 +58,8 @@ export class Bridges {
   codes = new Map();
   /** @type {Map<number, { channel: number, stop: AbortController }>} by message, the ones that show that a bot is on it */
   typing = new Map();
+  /** @type {Map<string, number>} how many times each message that could not be taken was given */
+  given = new Map();
   /** @type {AbortSignal | undefined} it is there once the bridges are open */
   signal;
 
@@ -101,7 +105,10 @@ export class Bridges {
       if (this.signal.aborted) return;
       if (Date.now() - began > STEADY_MS) tries = 0;
       const wait = waitOf(tries++, error);
-      if (!wait) return this.guri.onNotice(undefined, `${name} is off until the gateway opens again: ${error.message}`);
+      if (!wait) {
+        this.guri.errors.down(`bridge/${name}/open`, error);
+        return this.guri.onNotice(undefined, `${name} is off until the gateway opens again: ${error.message}`);
+      }
       this.guri.onNotice(undefined, `${name} failed, trying again in ${wait / 1_000} s: ${error.message}`);
       await this.pause(wait);
     }
@@ -335,7 +342,23 @@ export const bridgesPaths = (guri) => ({
     by: "plugin", params: ["bridge", "from", "id?", "name?", "text?", "images?", "sticker?", "place?", "to?", "refuse?"], help: "giving guri what people write from another service",
     async run({ bridge, ...message }, { plugin, signal }) {
       if (!guri.bridges.names().includes(bridge) || guri.plugins.ownerOf(`bridge/${bridge}/open`) !== plugin) throw new Fatal(`the plugin ${plugin} does not open the bridge ${bridge}`, 403);
-      await guri.bridges.receive(bridge, message, signal);
+      try { await guri.bridges.receive(bridge, message, signal); } catch (error) {
+        if (error.stopped || signal?.aborted || guri.stopped) throw error;
+        // Whoever wrote it is told, and the ones after it arrive. If that cannot be done, the service gives it again, but not without end.
+        const { from, to = from, place, id, text } = message;
+        const { person } = guri.bridges.linkOf(bridge, String(from)) ?? {};
+        guri.errors.note(error, { path: "bridge/receive", plugin, who: { person } });
+        const isTold = person && await guri.call(`bridge/${bridge}/send`, { to, place, text: `Nobody got this message: ${saidOf(error)}` }).then(() => true, () => false);
+        const { given } = guri.bridges;
+        const key = JSON.stringify([bridge, from, id ?? text]);
+        const times = (given.get(key) ?? 0) + 1;
+        if (!isTold && times < MOST_GIVEN) {
+          given.set(key, times);
+          throw error;
+        }
+        given.delete(key);
+        if (!isTold) guri.errors.tellOwner(`A message from ${bridge} could not be taken after ${MOST_GIVEN} times, so nobody got it. The error is in the settings, in Errors`);
+      }
       return {};
     },
   },

@@ -5,6 +5,7 @@
 import { randomBytes } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
 import { join } from "node:path";
+import { Fatal } from "guri";
 import { placeOf } from "./owners.js";
 
 const ALL = 2 * 2 ** 30; // of one person: an agent must not fill the disk of the gateway
@@ -57,7 +58,7 @@ export function folderOf(who, from = placeOf(who)) {
       let size = 0;
       try {
         for await (const bytes of parts) {
-          if (used() + bytes.length > ALL) throw Object.assign(new Error(`the files shared with a person cannot pass ${ALL / 2 ** 30} GB. They can stop sharing some first, in the Files tab`), { status: 400 });
+          if (used() + bytes.length > ALL) throw new Fatal(`the files shared with a person cannot pass ${ALL / 2 ** 30} GB. They can stop sharing some first, in the Files tab`, 400);
           writeWhole(file, bytes);
           size += bytes.length;
         }

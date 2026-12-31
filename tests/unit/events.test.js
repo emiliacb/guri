@@ -181,3 +181,15 @@ test("a screen that missed too much to be told starts from now, and knows it", a
   expect([far.of("hello")[0].last, textsOf(far)]).toEqual([guri.lastId(), []]);
   expect([near.of("hello")[0].last, textsOf(near).filter((text) => text === "old").length]).toEqual([before + 1, 1000]);
 });
+
+test("what a browser was told of while its page was closed does not notify again when it opens", async () => {
+  const screen = await listen("emilia");
+  const last = guri.lastId();
+  screen.stop();
+  for (const text of ["@emilia one", "@emilia two"]) guri.send(text, { channel: "terminal", author: "ana" });
+  guri.sql("UPDATE sessions SET push = ? WHERE id = (SELECT max(id) FROM sessions)", JSON.stringify({ ui: "wui", to: {}, told: last + 1 }));
+  screen.events.length = 0;
+  await screen.listen(last);
+  await until(() => screen.of("ready").length);
+  expect(screen.of("message").filter(({ id }) => id > last).map(({ notify }) => notify)).toEqual([undefined, "mention"]);
+});

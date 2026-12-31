@@ -6,6 +6,7 @@ import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, re
 import { join } from "node:path";
 import { RESET, writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
+import { forgetErrors } from "./errors.js";
 import { BOT } from "./guri.js";
 import { needOpens, reopen } from "./restart.js";
 
@@ -27,7 +28,7 @@ function sync(path) {
 /** The ones that other services keep, which only their owner can delete. */
 function machinesOf(guri) {
   const counts = Object.entries(Object.groupBy(guri.machines, ({ host }) => host)).map(([host, all]) => `${all.length} in ${guri.hosts.titleOf(host)}`);
-  return counts.length ? ` Machines that stay, for you to delete there: ${counts.join(", ")}.` : "";
+  return counts.length ? ` Machines in other services, look there for the ones that stay: ${counts.join(", ")}.` : "";
 }
 
 /** The option of the settings. */
@@ -36,7 +37,7 @@ export function resetOption(guri) {
   return {
     name: "reset", type: "action", title: "Start from zero", label: "Start from zero", danger: true,
     help: "Goes: channels, messages, wiki pages, routines, private conversations, stickers, the other people, and the agents that somebody made. Stays: you, with your password and accounts, the settings, the statuses, the plugins with their keys, and the agents that come with guri",
-    confirm: `A copy of the database, the pictures and the files of the agents stays in ${copyOf(guri.dir)}. What is in other services is not deleted.${machinesOf(guri)}`,
+    confirm: `A copy of the database, the pictures and the files of the agents stays in ${copyOf(guri.dir)}.${machinesOf(guri)}`,
     fields: [{ name: "name", title: `Write ${owner} to confirm`, type: "write" }],
     change: { path: "POST /reset", input: {} },
   };
@@ -100,6 +101,7 @@ function wipe(guri, owner, agents, copy) {
     mkdirSync(guri.images, { recursive: true });
     copyFileSync(join(copy, "images", picture), join(guri.images, picture));
   }
+  forgetErrors(dir);
   if (links) writeWhole(guri.bridges.path, JSON.stringify({ links, sent: {} }, null, 2), 0o600);
 }
 

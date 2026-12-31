@@ -241,7 +241,7 @@ export function pluginsOf(guri) {
     const bots = guri.agents().filter(({ model }) => model && models.includes(model)).map((agent) => `@${agent.name}`);
     const hosts = guri.hosts.all().filter((host) => mine.some(({ path }) => path === `host/${host.name}/run`));
     const isUnused = hosts.length > 0 && hosts.every(({ people }) => people?.length === 0);
-    const replaced = mine.filter(({ path }) => Object.hasOwn(guri.core, path) && !isAlways(path)).map(({ path }) => path);
+    const replaced = mine.filter(({ path }) => Object.hasOwn(guri.core, path) && !isAlways(path) && guri.paths.get(path)?.plugin === name).map(({ path }) => path);
     return {
       name, title, help, whens, on: isOn(config),
       // The gateway has nothing of a screen that is only a program of its own.
@@ -249,7 +249,7 @@ export function pluginsOf(guri) {
       missing: needs.filter((field) => !whens.some((when) => [ownOf(when, config)?.[field] ?? []].flat().join(""))),
       keys: [...new Set(mine.flatMap((path) => needsKey(path, config) && !guri.keys[path.key.name] ? path.key.title : []))],
       loses: [
-        ...screens.map(({ path, browser }) => `${browser ? "The page in the browser and guri" : "guri"} ${path.split("/")[0]} will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.${name}" in config.json.`),
+        ...screens.map(({ path, browser }) => browser ? 'The page in the browser will not open anymore. The port stays open for /safe, where you can turn it on again. To close it too, write "web": false in "server" of config.json.' : `guri ${path.split("/")[0]} will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.${name}" in config.json.`),
         ...(bots.length ? [`${bots.join(", ")} will not answer.`] : []),
         ...(mine.some(({ path }) => /^bridge\/[^/]+\/open$/.test(path)) ? ["What people write from there will not arrive."] : []),
         ...(isUnused ? [] : loses ? [loses] : replaced.length ? [`Without it guri does ${replaced.join(", ")} its own way.`] : []),

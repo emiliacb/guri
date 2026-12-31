@@ -142,10 +142,9 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
     about: { title: "Peek", help: "Looks", uses: ["GET /channels", "GET /messages", "GET /paths", "POST /invites", "agent/wake"] },
     "POST /peek": { function: "peek", help: "asks", by: "member", params: ["path", "input?"] },
     "peek/own": { function: "own", help: "says who asked" },
-    "GET /health": "peek",
-    "PUT /plugins/:name": { function: "before", by: "member" }, // only of the owner without this
+    "GET /statuses": "peek",
+    "PATCH /agents/:name/config": { function: "before", by: "member" }, // only of an admin without this
     "agent/place": "before",
-    "DELETE /agents/:name/password": "before",
   });
   const guri = createGateway(dir);
   guris.push(guri);
@@ -160,13 +159,12 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
   for (const [path, why] of [["GET /agents", unsaid], ["secret/read", unsaid], ["program/run", unsaid], ["agent/wake", ""], ["POST /invites", ""]]) await expect(peek(emilia, path, { name: "x" })).rejects.toMatchObject({ status: 403, message: `the plugin peek cannot ask for ${path}${why}` });
   const { signal, ...who } = await peek(ana, "peek/own");
   expect(who).toEqual({ person: "ana", holder: "ana", dir, owner: "emilia", url: guri.url, origins: guri.origins, address: "this computer", screen: { id: expect.any(Number), created: expect.any(Number) } });
-  expect(await emilia.ask("GET /health?path=GET%20%2Fhealth")).toEqual({ ok: true }); // the one that it replaced
+  expect(await emilia.ask("GET /statuses?path=GET%20%2Fstatuses")).toEqual(guri.statuses()); // the one that it replaced
   // Replacing a path does not give what it did to who could not have it.
   const denied = { status: 403 };
   const input = { name: "nobody", on: true };
-  await expect(ana.ask("PUT /plugins/:name", { ...input, again: "PUT /plugins/:name" })).rejects.toMatchObject(denied);
-  for (const again of ["PUT /plugins/:name", "agent/place", "DELETE /agents/:name/password"]) await expect(peek(ana, again, { ...input, again })).rejects.toMatchObject(denied);
-  await expect(emilia.ask("DELETE /agents/:name/password", { ...input, again: "DELETE /agents/:name/password" })).rejects.toMatchObject(denied);
+  await expect(ana.ask("PATCH /agents/:name/config", { ...input, again: "PATCH /agents/:name/config" })).rejects.toMatchObject(denied);
+  for (const again of ["PATCH /agents/:name/config", "agent/place"]) await expect(peek(ana, again, { ...input, again })).rejects.toMatchObject(denied);
   await expect(globalThis.callOfPeek("GET /channels")).rejects.toMatchObject({ status: 403 });
 
   const unix = join(dir, readdirSync(dir).find((name) => name.startsWith("plugins-")));
@@ -232,7 +230,8 @@ test("a plugin never gets the key or the way to log in of another one, also if i
 
   for (const key of [{ ...far, env: "OTHER" }, { ...far, name: "other" }]) {
     addPlugin(dir, "near", "", { about: { uses: [] }, "near/ask": { function: "ask", help: "asks", key } });
-    expect(() => guri.readPaths()).toThrow("of the plugin near, asks for a key of the plugin far");
+    guri.readPaths();
+    expect(guri.plugins.without).toEqual({ far: "the plugin near asks for its key too", near: "near/ask, of the plugin near, asks for a key of the plugin far" });
   }
 });
 
@@ -271,10 +270,11 @@ test("a bridge gives each message once, whenever its program dies, and only for 
   guri.stopping.resolve();
 }, 25_000);
 
-test("what a plugin does on its own runs again when its program dies or cannot open, and not when it fails", async () => {
+test("what a plugin does on its own runs again when it breaks, when its program dies or cannot open, and not when it says that it cannot", async () => {
   const dir = createData();
-  const code = (what) => `import { appendFileSync, readFileSync } from "node:fs"; export function open(_, { dir }) { appendFileSync(dir + "/ran", "${what}"); if (readFileSync(dir + "/ran", "utf8").match(/${what}/g).length < 3) { ${what === "a" ? "process.kill(process.pid, 'SIGKILL')" : "throw new Error('no')"}; } }`;
-  for (const [name, what] of [["dies", "a"], ["fails", "b"]]) addPlugin(dir, name, code(what), { about: { uses: [] }, [`service/${name}/open`]: { function: "open", help: "is for the tests" } });
+  // Each one ends twice, and the third time it works.
+  const code = (what, ends) => `import { appendFileSync, readFileSync } from "node:fs"; export async function open(_, { dir }) { appendFileSync(dir + "/ran", "${what}"); if (readFileSync(dir + "/ran", "utf8").match(/${what}/g).length < 3) { ${ends} } }`;
+  for (const [name, what, ends] of [["dies", "a", "process.kill(process.pid, 'SIGKILL')"], ["fails", "b", "await new Promise(() => setTimeout(() => { throw new Error('nobody catches it'); }))"], ["refuses", "c", "throw Object.assign(new Error('no'), { fatal: true })"]]) addPlugin(dir, name, code(what, ends), { about: { uses: [] }, [`service/${name}/open`]: { function: "open", help: "is for the tests" } });
   const guri = new Guri(dir);
   guris.push(guri);
   const ran = () => existsSync(join(dir, "ran")) ? [...readFileSync(join(dir, "ran"), "utf8")].sort().join("") : "";
@@ -288,10 +288,11 @@ test("what a plugin does on its own runs again when its program dies or cannot o
   });
   const waits = hurry(guri);
   openServices(guri);
-  await until(() => ran() === "aaab", "it ran", 15_000);
+  await until(() => ran() === "aaabbbc", "it ran", 15_000);
   await Bun.sleep(500); // longer than a wait: what runs again would be here
   spy.mockRestore();
-  expect([ran(), failed, waits.slice(0, 2)]).toEqual(["aaab", true, [1_000, 2_000]]);
+  expect([ran(), failed, waits.toSorted((a, b) => a - b).slice(0, 4)]).toEqual(["aaabbbc", true, [1_000, 1_000, 2_000, 2_000]]);
+  expect([...guri.errors.broken]).toEqual(["refuses"]);
 }, 20_000);
 
 test("an answer that takes longer than Bun waits arrives", async () => {
@@ -349,8 +350,9 @@ test("a plugin without uses runs in its own program and can ask for nothing, and
   expect([pid === process.pid, given.includes("guri"), given.includes("before")]).toEqual([false, false, false]);
   await expect(run("ask")).rejects.toThrow('the plugin alone cannot ask for GET /channels: write it in "uses", in the "about" of its plugin.json');
   await expect(run("fail")).rejects.toThrow("it broke");
-  await expect(run("crash")).rejects.toThrow("the program of the plugin alone stopped in the middle");
-  const again = (await until(() => run("facts").catch(() => false))).pid;  expect(again).not.toBe(pid);
+  await expect(run("crash", { bot: "guri" })).rejects.toThrow("it broke later"); // nobody catches it, and only who asked for it gets it
+  expect(guri.errors.all()[0]).toMatchObject({ path: "alone/crash", plugin: "alone", agent: "guri", count: 1 });
+  expect((await run("facts")).pid).toBe(pid);
 
   const stop = new AbortController();
   const hung = run("hang", { signal: stop.signal }).catch((error) => error.message);
@@ -359,7 +361,7 @@ test("a plugin without uses runs in its own program and can ask for nothing, and
   expect((await guri.call("GET /channels", {}, { person: "emilia" })).length).toBeGreaterThan(0);
   guri.programs.forget("alone");
   expect(await hung).toBe("the program of the plugin alone stopped in the middle");
-  await until(() => !isAlive(again));
+  await until(() => !isAlive(pid));
 }, 15_000);
 
 test("a draft whose code never ends loading goes back, and leaves no program behind", async () => {

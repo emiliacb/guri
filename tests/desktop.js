@@ -108,7 +108,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
           else window.hear(said);
         };
       }
-      desktop.stop = await open({ ...where, image: () => desktop.image, saveDownload: async (file) => { desktop.downloaded = file; return `~/Downloads/${file.name}`; }, goOut, state: desktop.state, saved: desktop.saved, programs: desktop.programs, save: (changes) => Object.assign(desktop.saved, changes), workspaces: createWorkspaces(guri.dir, secrets, "desktop"), start, build: () => desktop.build?.(), leave() {} });
+      desktop.stop = await open({ ...where, image: () => desktop.image, saveDownload: async (file) => { desktop.downloaded = file; return `~/Downloads/${file.name}`; }, goOut, state: desktop.state, saved: desktop.saved, programs: desktop.programs, save: (changes) => Object.assign(desktop.saved, changes), workspaces: createWorkspaces(guri.dir, secrets, "desktop"), start, build: () => desktop.build?.(), reopen: () => desktop.reopen?.(), leave: (code) => desktop.left?.(code) });
     },
     async login(password = PASSWORD, name = "emilia") {
       desktop.focus() === "name" && await desktop.write(name);

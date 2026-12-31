@@ -149,6 +149,7 @@ export function peoplePaths(guri) {
         if (name === who.person) throw new Fatal("you are the owner already", 409);
         if (!guri.agent(name).password) throw new Fatal(`${userName(name)} cannot log in, so nobody would be the owner`, 409);
         guri.people.handOver(name);
+        guri.errors.forget("all"); // the engine of a browser can write there what the one of before was reading
         return `${userName(name)} is the owner now, and you are an admin.`;
       },
     },

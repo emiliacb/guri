@@ -1,4 +1,6 @@
 {
   "about": { "title": "Browser", "help": "The page of guri in a browser", "fields": ["listen", "url", "proxies"] },
-  "wui/ui/open": { "function": "open", "browser": "page.html", "help": "opens the browser UI on a server apart, and returns what closes it" }
+  "wui/ui/open": { "function": "open", "browser": "page.html", "help": "opens the browser UI on a server apart, and returns what closes it" },
+  "wui/ui/key": { "function": "key", "help": "gives the key that a browser needs to be told while it is closed" },
+  "wui/ui/tell": { "function": "tell", "help": "tells a browser that is closed that there is something new" }
 }

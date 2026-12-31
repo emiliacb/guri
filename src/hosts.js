@@ -6,7 +6,7 @@
  * never goes to another one by itself. One that is not there anymore is as if the message said none.
  */
 import { Fatal, opens } from "./db.js";
-import { heardPath, programsOf, underOf } from "./outside.js";
+import { heardPath, nonoPath, programsOf, underOf } from "./outside.js";
 import { readMachines } from "./rows.js";
 
 const NAME = /^host\/([^/]+)\/run$/;
@@ -237,13 +237,15 @@ export function hostsPaths(guri) {
     clearTimeout(one.timer);
     one.timer = setTimeout(async () => {
       if (guri.stopped) return;
-      const { done, failed, stop } = await beforeStop(one, who);
       const host = (what, input) => guri.paths.get(`host/${who.host}/${what}`)?.run(input, who);
-      // With nothing done before, the host stops it when it always does.
-      if (!stop) {
+      try {
+        const { done, failed, stop } = await beforeStop(one, who);
+        // With nothing done before, the host stops it when it always does.
+        if (stop && (done || failed)) await host("stop", {});
+        if (stop) return;
         await host("stay", { seconds: again });
-        stopLater(one, who, again, again);
-      } else if (done || failed) await host("stop", {});
+      } catch (error) { guri.errors.note(error, { who }); }
+      stopLater(one, who, again, again); // also after a failure: a computer that stays on is paid for
     }, seconds * 1_000).unref();
   }
   const isMember = ({ starter, person }) => guri.can({ person: starter ?? person }, "member");
@@ -301,6 +303,7 @@ export function hostsPaths(guri) {
     } },
     "agent/heard": heardPath,
     "agent/programs": { by: "plugin", help: "the programs that a machine has to have for the agents that are one, as their plugins say them", run: () => programsOf(guri) },
+    "agent/nono": nonoPath(guri),
     "agent/working": { by: "plugin", help: "the agents that are in a turn, each with its channel", run: () => [...guri.turns.values()].map(({ bot, work }) => ({ bot, channel: work.channel })) },
     "agent/place": {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",

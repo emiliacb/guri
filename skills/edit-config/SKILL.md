@@ -26,7 +26,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 | `server.listen` | The address and the port of the gateway, `"127.0.0.1:4821"` if it serves the web. `GURI_LISTEN` goes over it |
 | `server.url` | The address that people open, if it is another one, or a list. `GURI_URL` goes over it |
 | `server.proxies` | The addresses of the servers in front that it believes about who asks, `[]` |
-| `server.web` | `false` leaves the web out of the gateway |
+| `server.web` | `false` leaves the web out of the gateway, and closes its port, also for `/safe` |
 
 ## defaults and channels
 
@@ -36,7 +36,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 |---|---|
 | `defaults.bots` | The agents that read the channel, `["guri"]`. The first one attends the commands that name nobody |
 | `defaults.private` | `true` if nobody else can join, not even who is in the channel above, until who made it or an admin who is in it adds them. `false` |
-| `defaults.host` | Where the agents run their commands when nobody chooses another place, like `machine`, which is the Linux machine in the computer of the gateway, or `boat`. Without it, or if it cannot be used, the best one that works now |
+| `defaults.host` | Where the agents run their commands when nobody chooses another place, like `machine`, which is the Linux machine in the computer of the gateway, `boat` or `render`. Without it, or if it cannot be used, the best one that works now |
 | `defaults.in_machine` | `"agent"`: all of an agent runs in its machine, which starts with the message, if the place has one for each agent. `"commands"`: always only its commands. A channel can have its own |
 | `defaults.effort` | How much the agents think: `low`, `medium`, `high`, `xhigh` or `max`. `"medium"` |
 | `defaults.max_steps` | The most that an agent can do for one answer, 100 |
@@ -75,7 +75,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## plugins
 
-What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: blood-browser, boat, email, google, oauth-google, own-bucket, sentry, telegram and whatsapp. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
+What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. When the owner turns off in the settings a copy of a plugin that comes with guri, the copy goes away and the included one is used again. Some are off until they are here, even as `{}`: blood-browser, boat, email, google, oauth-google, own-bucket, render, sentry, telegram and whatsapp. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
 
 | Field | What it is |
 |---|---|
@@ -87,7 +87,6 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.files.bucket`, `plugins.files.access_key_id` | The name of the bucket, and the id of its key. They are needed |
 | `plugins.files.region` | The region of the bucket, if its S3 asks for one |
 | `plugins.files.pause` | `false` to let the programs run while a copy is read. `true` |
-| `plugins.files.seconds` | How long after a command the copy is made, 60, and 600 at most |
 | `plugins.own-bucket.program` | Garage, which has the bucket in the computer of the gateway: `"garage"`, or its path |
 | `plugins.own-bucket.port` | Where it answers, 3900, only there. It also takes the next one |
 | `plugins.own-bucket.url` | An https address where the computers of the agents reach it |
@@ -104,6 +103,8 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.oauth-google.client_id` | The client of Google Cloud to log in. Its settings write it |
 | `plugins.oauth-google.domain` | Only the accounts of that Google Workspace can log in, or a list |
 | `plugins.oauth-google.url` | The address, or a list, of a web of guri on a server apart |
+| `plugins.render.workspace` | The ID of the workspace of Render, if the key reaches more than one. Its settings write it |
+| `plugins.render.url` | The address of the API of Render |
 | `plugins.telegram.url` | The address of the API of Telegram |
 | `plugins.whatsapp.phone_id` | The id of the number, which is not the number. It is needed |
 | `plugins.whatsapp.port` | Where Meta reaches it, 4822 |

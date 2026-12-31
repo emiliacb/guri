@@ -9,6 +9,7 @@ import { canOf, oneLine } from "./asks.js";
 import { pluginsOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { pieceOf } from "./guides.js";
+import { isFixed } from "./programs.js";
 import { propose, refused } from "./refusing.js";
 
 const NAME = /^[a-z0-9_-]+$/;
@@ -16,7 +17,7 @@ const OPENS = /^(bridge|service)\/|^agent\/[^/]+\/ask$/; // what only starts whe
 
 /** @returns {string[]} */
 function filesOf(folder) {
-  if (lstatSync(folder).isSymbolicLink()) throw new Error("it has a link to another place, whose files could change after your yes");
+  if (lstatSync(folder).isSymbolicLink()) throw new Fatal("it has a link to another place, whose files could change after your yes");
   return lstatSync(folder).isDirectory() ? readdirSync(folder).sort().flatMap((name) => filesOf(join(folder, name))) : [folder];
 }
 
@@ -41,16 +42,19 @@ export function foldersOf(guri, parent) {
     const folder = join(parent, name);
     try {
       const version = versionOf(folder);
-      if (!existsSync(join(folder, `${name}.js`))) throw new Error(`it has no ${name}.js`);
+      if (!existsSync(join(folder, `${name}.js`))) throw new Fatal(`it has no ${name}.js`);
       const { about, ...paths } = JSON.parse(readFileSync(join(folder, "plugin.json"), "utf8"));
       const does = Object.keys(paths);
-      if (!does.length) throw new Error("its plugin.json has no paths");
+      if (!does.length) throw new Fatal("its plugin.json has no paths");
+      const fixed = does.filter((path) => isFixed(guri, path) || (path.startsWith("POST /") && Object.hasOwn(guri.core, path.slice(6))));
+      if (fixed.length) throw new Fatal(`it replaces ${fixed.join(", ")}, which no plugin can`);
       const others = does.filter((path) => (guri.paths.get(path)?.plugin ?? name) !== name || Object.hasOwn(guri.core, path));
       const takes = does.map((path) => paths[path]?.channel).find(Boolean);
       const can = canOf(guri, about?.uses ?? [], does);
       const changes = [
         others.length && `It takes the place of ${others.join(", ")}.`,
         takes && `It takes the channel #${oneLine(takes)}, and what is inside it.`,
+        does.some((path) => paths[path]?.browser) && "It changes the page of the browser. If that does not work after, open /safe at the same address: from there you can turn it off.",
         plugins.has(name) && (plugins.isOwn(name) ? `The ${name} that you have now is kept in Used before.` : `It is used in place of the ${name} that comes with guri, until you take it away.`),
       ].filter(Boolean);
       return {
@@ -103,21 +107,19 @@ export async function useFolder(guri, parent, name, version, who) {
   const aside = older(used);
   const moves = [...(folder === used || existsSync(own) ? keeping(used, own, aside) : []), [folder === used ? aside : folder, own]];
   const waited = waitsFor(guri, name);
-  const same = (one) => { if (versionOf(one) !== version) throw new Error("it changed since you looked at it. Look at it again"); };
+  const before = Object.keys(plugins.without);
+  const same = (one) => { if (versionOf(one) !== version) throw new Fatal("it changed since you looked at it. Look at it again"); };
   busy.add(name);
   await moving(guri, name, moves, (exported) => {
     guri.people.needOwner(who);
     same(own);
     guri.readPaths();
+    const [, wrong] = Object.entries(plugins.without).find(([one]) => one === name || !before.includes(one)) ?? []; // guri would open without it, or without another one
+    if (wrong) throw new Fatal(wrong);
     for (const { path, plugin, function: run } of plugins.paths()) {
       if (plugin !== name) continue;
-      if (run && !exported.includes(run)) throw new Error(`${path} needs ${run}, and it does not export it`);
-      const [, agent] = path.match(/^agent\/([^/]+)\/ask$/) ?? [];
-      if (agent && !NAME.test(agent)) throw new Error(`${path}: the name of an agent can only have lowercase letters, numbers, - and _`); // guri would not open again
+      if (run && !exported.includes(run)) throw new Fatal(`${path} needs ${run}, and it does not export it`);
     }
-    const { title, help } = pluginsOf(guri).find((one) => one.name === name); // the settings need it, and it throws with what they cannot read
-    if (!Array.isArray(plugins.about(name).fields ?? [])) throw new Error("the fields of its about have to be a list");
-    if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
   }, () => (same(folder), guri.programs.check(name, join(folder, `${name}.js`)))).finally(() => busy.delete(name));
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
   if (!on) return `${title} is there, but off. Turn it on here.`;
@@ -137,7 +139,7 @@ export function refuseDraft(guri, name) {
 /** Takes away one of the folder of the data. The included one with its name, if there is one, is used again. */
 export async function takeAway(guri, name) {
   const { plugins } = guri;
-  if (!plugins.isOwn(name)) throw new Fatal(plugins.has(name) ? `${name} comes with guri, so it can only be turned off` : `there is no plugin called ${name}`, plugins.has(name) ? 409 : 404);
+  if (!plugins.isOwn(name) && !Object.hasOwn(plugins.without, name)) throw new Fatal(plugins.has(name) ? `${name} comes with guri, so it can only be turned off` : `there is no plugin called ${name}`, plugins.has(name) ? 409 : 404);
   const waited = waitsFor(guri, name);
   await moving(guri, name, keeping(join(plugins.used, name), join(plugins.own, name)), () => {});
   return `${name} is not used anymore${waited ? ", but what it does on its own only ends when the gateway opens again" : ""}. It is kept in Used before.`;

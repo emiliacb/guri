@@ -28,6 +28,8 @@ const filesIn = (guri, folder, names) => [
  */
 export const underOf = (guri) => ["/bin/sh", "-c", `${CLEAN}; d=$(mktemp -d /var/tmp/guri-run-XXXXXX) || exit 1; trap 'rm -rf "$d"' EXIT; ${filesIn(guri, '"$d"', ["under.js", "nono.js"]).join(" && ")} && node "$d/under.js" "$d" "$@"`, "sh"];
 
+export const nonoPath = ({ plugins }) => ({ by: "plugin", help: "the code of src/nono.js, for a machine that a plugin makes", run: () => ({ code: readFileSync(join(plugins.root, "src", "nono.js"), "utf8") }) });
+
 /**
  * What the agents that are programs need in a machine for Linux on arm64, as `program` of their paths says: the `name` that it gets, the `path` of its file in the .tgz
  * of `url`, with its `sha256`, and the `size` and the `sha512` of all of it.

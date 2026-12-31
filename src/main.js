@@ -34,16 +34,25 @@ const RELOAD_MS = 300; // without more changes in the code
 const SELF = [process.execPath, ...(PACKED ? [] : [import.meta.path])];
 const STEADY_MS = 10_000; // one that ends before was broken from the start, and opening it again would be useless
 
-const { values: { dir: folder, key, help, url, gateway: opens }, positionals: [command, file] } = parseArgs({
+const { values: { dir: folder, key, help, url, died, gateway: opens }, positionals: [command, file] } = parseArgs({
   allowPositionals: true,
-  options: { help: { type: "boolean" }, key: { type: "boolean" }, gateway: { type: "boolean" } /* of the app, own-gateway.js */, url: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
+  options: { help: { type: "boolean" }, key: { type: "boolean" }, gateway: { type: "boolean" } /* of the app, own-gateway.js */, url: { type: "string" }, died: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
 });
 const dir = resolve(folder);
 
+/** What nobody catches ends nothing: closing would cut everything else that is on its way. */
+function onUncaught(note) {
+  for (const event of ["uncaughtException", "unhandledRejection"]) process.on(event, note);
+}
+
 /** The gateway, in the process that has all of guri. */
 async function runGateway() {
-  const [{ Guri }, { openGateway, messagesKey }] = await Promise.all([import("./guri.js"), import("./gateway.js")]);
+  const [{ Guri }, { openGateway, messagesKey }, { errorOf, own }] = await Promise.all([import("./guri.js"), import("./gateway.js"), import("./errors.js")]);
   const guri = new Guri(dir, await messagesKey(dir));
+  const note = (path, message, stack = "") => guri.errors.note(own(errorOf({ name: "Error", message, stack })), { path });
+
+  onUncaught((error) => guri.errors.note(error));
+  if (died) note("the gateway", `the gateway ended with ${died}, and it is open again${died === "SIGKILL" ? ". The computer does that when it has no memory left" : ""}`);
 
   process.on("disconnect", () => process.exit(0)); // the one that watches is not there anymore
   guri.restart = () => process.exit(ASKED);
@@ -55,13 +64,16 @@ async function runGateway() {
     }
     return asked.promise;
   };
-  process.on("message", async ({ failed }) => {
+  process.on("message", async ({ failed, stack }) => {
     if (asked) {
       asked.resolve(failed);
       asked = undefined;
       return;
     }
-    if (failed) return guri.onNotice(undefined, `the new code does not work, so the one before goes on: ${failed}`);
+    if (failed) {
+      note("the new code", `the new code does not work: ${failed}`, stack);
+      return guri.onNotice(undefined, `the new code does not work, so the one before goes on: ${failed}`);
+    }
     await guri.stop();
     process.exit(CHANGED);
   });
@@ -71,8 +83,9 @@ async function runGateway() {
 /** The plugins, in a program that the gateway opens, as programs.js says. */
 async function runPlugins() {
   process.on("disconnect", () => process.exit(0)); // the gateway is not there anymore
-  const [{ Plugins }, { servePlugins }] = await Promise.all([import("./plugins.js"), import("./programs.js")]);
-  process.send(servePlugins(new Plugins(dir), join(dir, file)));
+  const [{ servePlugins, asking }, { wired }] = await Promise.all([import("./programs.js"), import("./errors.js")]);
+  onUncaught((error) => { if (!asking.getStore()?.(error)) process.send({ failed: wired(error) }); });
+  process.send(servePlugins(join(dir, file)));
 }
 
 /** Opens the gateway in another process, and again each time that the code changes, or that it asks for it. */
@@ -88,14 +101,15 @@ function watchGateway() {
   /** Without an `input` it asks for no key: who opened it again can be far from its terminal, and it would wait there. */
   function open(input, ...more) {
     opened = Date.now();
-    gateway = Bun.spawn([...SELF, "run-gateway", "--dir", dir, ...more], { stdio: [input, "inherit", "inherit"], ipc: check, onExit: (_, code) => ended(code) });
+    gateway = Bun.spawn([...SELF, "run-gateway", "--dir", dir, ...more], { stdio: [input, "inherit", "inherit"], ipc: check, onExit: (_, code, signal) => ended(code, signal) });
   }
 
-  function ended(code) {
+  function ended(code, signal) {
     gateway = undefined;
     if (code === ASKED) open("ignore");
-    else if (code === CHANGED || (code && Date.now() - opened > STEADY_MS)) open("inherit");
-    else if (!code || !changes) process.exit(code ?? 0);
+    else if (code === CHANGED) open("inherit");
+    else if (code !== 0 && Date.now() - opened > STEADY_MS) open("inherit", "--died", String(signal ?? code)); // one that was killed has no code
+    else if (code === 0 || !changes) process.exit(code ?? 1);
     else console.error("The gateway cannot open. It tries again when the code changes.");
   }
 
@@ -108,8 +122,8 @@ function watchGateway() {
     const [code, error] = await Promise.all([exited, new Response(stderr).text()]);
     checking = false;
     if (again) return check();
-    if (code) console.error(error.trim());
-    if (gateway) gateway.send(code ? { failed: (error.trim().match(/^guri: ([^]+)/m)?.[1] ?? error.trim().split("\n").at(-1)) || `it ended with code ${code}` } : {});
+    if (error) console.error(error.trim()); // also which plugins are left out
+    if (gateway) gateway.send(code ? { failed: (error.trim().match(/^guri: ([^]+)/m)?.[1] ?? error.trim().split("\n").at(-1)) || `it ended with code ${code}`, stack: error } : {});
     else if (!code) open("inherit");
   }
 
@@ -155,7 +169,9 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((error) => {
-  console.error(`guri: ${error.message}`);
+main().catch(async (error) => {
+  if (["check", "run-gateway"].includes(command) && error.constructor.name !== "Fatal") console.error(error.stack);
+  if (command === "run-gateway" && error.constructor.name !== "Fatal") await import("./errors.js").then(({ keep, own }) => keep(dir, own(error), { path: "the gateway" })).catch(() => {}); // the next one that opens shows it
+  console.error(`guri: ${error.message}`); // the last line, which the one that watches tells the screens
   process.exit(1);
 });

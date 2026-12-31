@@ -15,7 +15,7 @@ const INDEX = join(STATE, "index.json");
 const OUT = join(STATE, "tmp"); // the parts of a copy, sealed
 const IN = join(STATE, "in"); // the ones that the gateway hands over, when this computer cannot reach the bucket
 /** Logins and caches, only at the top of the home. */
-const LEFT = [".guri-files", ".cache", ".ssh", ".aws", ".netrc", ".npmrc", ".git-credentials", ".config/gh", ".docker", ".claude", ".bash_history", ".zsh_history", ".python_history", ".node_repl_history"];
+const LEFT = [".guri-files", ".cache", ".npm", ".bun/install/cache", ".cargo/registry", "go/pkg/mod", ".local/share/pnpm/store", ".ssh", ".aws", ".netrc", ".npmrc", ".git-credentials", ".config/gh", ".docker", ".claude", ".bash_history", ".zsh_history", ".python_history", ".node_repl_history"];
 const NAMED = 3; // files that the notice of a return names
 const STOPPED_AT_MOST = 20; // seconds, after which the programs go on by themselves
 
@@ -364,17 +364,20 @@ async function back({ record, skel }) {
 const SECRET = /(^|\/)(\.|id_(rsa|ed25519|ecdsa|dsa)|credentials|secrets?\.|auth\.json$|service[-_]?account)|\.env\.|\.(env|pem|key|p12|pfx|jks|keystore|ppk)$/i;
 const TYPES = { html: "text/html", txt: "text/plain", md: "text/plain", csv: "text/csv", json: "application/json", pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", mp4: "video/mp4" };
 
+/** What whoever asked reads, and is not a failure. */
+const refused = (text) => Object.assign(new Error(text), { fatal: true });
+
 /** A file of the home that can be shared. The name that was asked for and the one that it leads to are both looked at. */
 function wanted(path, limit) {
   const full = resolve(path.replace(/^~(?=\/|$)/, HOME));
   let real;
-  try { real = fs.realpathSync(full); } catch { throw new Error("there is no file with that name"); }
+  try { real = fs.realpathSync(full); } catch { throw refused("there is no file with that name"); }
   const home = fs.realpathSync(HOME);
-  if (!real.startsWith(`${home}/`)) throw new Error("only a file of the home can be shared");
-  if ([full, real.slice(home.length)].some((one) => SECRET.test(one))) throw new Error("that file is not shared: it can hold a key or a login");
+  if (!real.startsWith(`${home}/`)) throw refused("only a file of the home can be shared");
+  if ([full, real.slice(home.length)].some((one) => SECRET.test(one))) throw refused("that file is not shared: it can hold a key or a login");
   const stat = fs.statSync(real);
-  if (!stat.isFile()) throw new Error("that is not a file");
-  if (stat.size > limit) throw new Error(`a file of more than ${limit / 2 ** 20} MB is not shared`);
+  if (!stat.isFile()) throw refused("that is not a file");
+  if (stat.size > limit) throw refused(`a file of more than ${limit / 2 ** 20} MB is not shared`);
   return { real, size: stat.size };
 }
 
@@ -396,6 +399,6 @@ void (async () => {
   let said = "";
   for await (const chunk of process.stdin) said += chunk;
   const input = JSON.parse(said);
-  const answer = await { copy, take, leave, wants, hand, back, read, share }[input.what](input).catch((error) => ({ error: error.message }));
+  const answer = await { copy, take, leave, wants, hand, back, read, share }[input.what](input).catch((error) => ({ error: error.message, fatal: error.fatal }));
   process.stdout.write(JSON.stringify(answer));
 })();
