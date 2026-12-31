@@ -4,7 +4,7 @@
  */
 import { Database } from "bun:sqlite";
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, watch, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
@@ -409,6 +409,8 @@ function savedIn(path) {
  */
 export async function openUi(name, dir, url, secrets = Bun.secrets) {
   if (url && !isSafe(url)) throw new Fatal(`${url} ${UNSAFE}, and use that address`);
+  // As a browser has it, for client.js: whether there is a network besides the one inside this computer. An address with a scope only reaches the next one.
+  Object.defineProperty(navigator, "onLine", { configurable: true, get: () => Object.values(networkInterfaces()).flat().some(({ internal, scopeid }) => !internal && !scopeid) });
   const plugins = new Plugins(dir);
   const config = readJson(join(dir, "config.json"));
   /** An image as POST /images takes it: reduced here when this computer can, and whole if not, for the gateway to do it. */

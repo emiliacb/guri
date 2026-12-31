@@ -122,8 +122,8 @@ export function createApp(where, { state, quit }) {
       Object.assign(thread, { isWhole: false, isCut: false }); // whether nothing is above what it has, and whether something is below
       const newer = [...messages].filter(([id]) => id > (found.at(-1)?.id ?? 0) && !old.includes(id)); // came meanwhile
       thread.messages = new Map([...found.filter(({ id }) => !taken.has(id)).map((message) => [message.id, message]), ...newer]); // another Map, so what was asked for before is not added to it
-    }, ({ message, status }) => {
-      if (!status && thread.arrived) { // the gateway went away again: what it had stays, and it is asked for once more
+    }, ({ message, away }) => {
+      if (away && thread.arrived) { // the gateway went away again: what it had stays, and it is asked for once more
         thread.stale = true;
         return true;
       }
@@ -471,7 +471,7 @@ export function createApp(where, { state, quit }) {
       return other;
     },
     call: gateway.call,
-    now: gateway.now,
+    now: gateway.now, isOffline: gateway.isOffline,
     download: gateway.download,
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, how) => follow(await visit(place, how), how?.stays),

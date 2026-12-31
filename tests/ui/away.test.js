@@ -20,7 +20,7 @@ test("the window keeps what it has while there is no gateway, offers to retry, a
   await desktop.sees("terminal");
   await guri.close();
   await desktop.sees("Connecting again…");
-  await desktop.sees("This computer does not answer");
+  await desktop.sees("guri on this computer does not answer");
   await desktop.sees("terminal");
   await desktop.write("half a message");
   await desktop.key("enter");

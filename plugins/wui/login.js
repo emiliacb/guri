@@ -10,12 +10,20 @@ function labeled(label, input) {
   return element("ui-field", "", element("ui-field-label", "", label), element("ui-input", "", Object.assign(input, { required: true })));
 }
 
-/** Says that the gateway does not answer, until the person asks for it again. */
-function away(door, name) {
-  const retry = Object.assign(element("button", "button primary", "Retry"), { type: "button" });
-  door.replaceChildren(element("div", "", element("h1", "", problemAt(name, { away: true })), element("ui-button", "", retry)));
-  retry.focus();
-  return new Promise((done) => { retry.onclick = done; });
+const AGAIN_MS = 3_000; // as worker.js
+
+/** Says that the gateway does not answer, until it is time to try again or the person asks for it. */
+function away(door, text) {
+  if (!door.querySelector(".retry")) {
+    const retry = Object.assign(element("button", "button primary retry", "Retry"), { type: "button" });
+    door.replaceChildren(element("div", "", element("h1"), element("p", "", "It opens by itself when it is back."), element("ui-button", "", retry)));
+    retry.focus();
+  }
+  door.querySelector("h1").textContent = text;
+  return new Promise((done) => {
+    door.querySelector(".retry").onclick = done;
+    setTimeout(done, AGAIN_MS);
+  });
 }
 
 /** Gets in with the session that this tab kept, which only a 401 ends: a proxy can answer another thing while its gateway starts. @param {() => string} nameOf the gateway @returns {Promise<boolean>} whether it goes on */
@@ -26,7 +34,7 @@ export async function enter(door, app, token, nameOf) {
       return true;
     } catch (error) {
       if (error.status === 401) return false;
-      await away(door, nameOf());
+      await away(door, problemAt(nameOf(), { ...error, away: true }));
     }
   }
 }
