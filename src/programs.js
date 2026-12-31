@@ -18,12 +18,12 @@ import { join } from "node:path";
 import { connect } from "./client.js";
 import { isOff, needsKey, ownOf } from "./config.js";
 import { COMBINATION, RESERVED } from "./keys.js";
-import { allows } from "./roles.js";
+import { allows, leastOf } from "./roles.js";
 import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|plugins|drafts|encryption|reset$|restart$|username$|code$)/; // what no plugin can ask for, whatever its "uses" says
+export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|plugins|drafts|encryption|reset$|restart$|username$|code$|owner$)/; // what no plugin can ask for, whatever its "uses" says
 const HEARING = ["message/before", "message/offer"]; // all that one can ask for while it hears what a person wrote
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
@@ -88,8 +88,8 @@ export function createPrograms(guri) {
     const pass = passes.get(token);
     if (!pass) throw new Fatal("only a plugin can ask here, while it does something", 403);
     const { one } = pass;
-    // Not for the session of a screen: what a person began there goes on after they close it.
-    if (pass.who.screen?.outside && !guri.sql("SELECT 1 FROM sessions WHERE id = ?", pass.who.screen.id).length) throw new Fatal("that session was logged out", 401);
+    // Not for the session of a screen: what a person began there goes on after they close it. A new session can have the id of one that was closed.
+    if (pass.who.screen?.outside && !guri.sql("SELECT 1 FROM sessions WHERE id = ? AND created = ?", pass.who.screen.id, pass.who.screen.created).length) throw new Fatal("that session was logged out", 401);
     const who = { ...pass.who, plugin: one.plugin, pass: token };
     const { path, plugin, replaces } = found;
     if (who.heard && !HEARING.includes(path)) throw new Fatal(`while it hears a message, the plugin ${one.plugin} can only ask for ${HEARING.join(" and ")}`, 403);
@@ -100,6 +100,7 @@ export function createPrograms(guri) {
     // One that it replaced is not its own, or it would reach any path only by replacing it. One without a method was asked for by guri.
     const has = plugin === one.plugin && !replaces;
     const may = before ? can || !path.includes(" ") : can && one.uses.includes(path);
+    if (!can && one.uses.includes(path) && !NEVER.test(path) && leastOf(by)) throw new Fatal(`only ${leastOf(by)} can do that`, 403);
     if (!has && (!may || NEVER.test(path))) throw new Fatal(`the plugin ${one.plugin} cannot ask for ${path}${!before && can && !NEVER.test(path) ? ': write it in "uses", in the "about" of its plugin.json' : ""}`, 403);
     return { who, run: who.heard ? guri.core[path].run : run }; // one that replaced it would get what was said
   }
@@ -179,7 +180,7 @@ export function createPrograms(guri) {
       const { removed: last, since } = guri.sessions.accessOf(starter ?? person);
       const holder = (starter ?? person) && guri.holderOf(starter ?? person);
       const removed = "removed" in more ? more.removed : last; // what somebody began before they were removed never goes on as who has their name now
-      const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id, outside: screen.outside } }; // never its token
+      const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id, created: screen.created, outside: screen.outside } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, holder, removed, signal } });
       const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
       let lasts = false; // an answer that is a stream of events keeps its pass while it is read

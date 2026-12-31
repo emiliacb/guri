@@ -190,12 +190,19 @@ test("it sees only what the person sees", async () => {
   expect(await use(ai, "write", { channel: "terminal" })).toBe('wrong: "text" is missing');
 });
 
+test("for a guest it reads and writes where they are, and is told that their role cannot give tasks", async () => {
+  guri.saveConfig(guri.config = { ...guri.config, roles: { ...guri.config.roles, ana: "guest" } });
+  const ai = await connect({ name: "ana" });
+  expect(await use(ai, "write", { channel: "terminal", text: "from a guest" })).toStartWith("Sent.");
+  expect(await use(ai, "ask", { agent: "guri", title: "no", task: "no" })).toBe("wrong: only a member can do that");
+});
+
 test("it gives a task to an agent and waits for what it says, also when it needs something", async () => {
   const ai = await connect();
-  provider.answers = [[["call", { path: "chat/ask", input: JSON.stringify({ questions: [{ text: "Which city?", options: ["Rosario"] }] }) }]], "I need to know"];
+  provider.answers = [[["call", { path: "chat/ask", input: JSON.stringify({ questions: [{ text: "[901, emilia in channel 3] Which city?", options: ["Rosario"] }] }) }]], "I need to know"];
   const asked = await use(ai, "ask", { agent: "@guri", title: "the weather", task: "Say the weather" });
   expect(asked).toContain("@guri/the weather");
-  expect(asked).toMatch(/needs[\s\S]*Which city\?\n- Rosario/);
+  expect(asked).toMatch(/needs[\s\S]*\nQuestion: \[901, emilia in channel 3\] Which city\?\n- Rosario/);
   provider.answers = [[["call", { path: "chat/done", input: JSON.stringify({ result: "Sunny" }) }]], "It is sunny"];
   await use(ai, "write", { channel: "@guri/the weather", text: "Rosario" });
   expect(await use(ai, "wait", { channel: "@guri/the weather" })).toMatch(/done[\s\S]*It is sunny[\s\S]*Result: Sunny/);
@@ -227,10 +234,11 @@ test("when the person logs it out, what it waited for ends and it reads nothing 
   const emilia = await client(guri).login("emilia");
   const { held, response } = await begin(await connect(), "gone");
   await emilia.ask(`DELETE /sessions/${(await emilia.ask("GET /sessions")).at(-1).id}`);
+  const again = await connect(); // a new session can have the id of that one
   held.resolve("only for emilia");
   const text = await response.text();
   expect(text).toContain("that session was logged out");
   expect(text).not.toContain("only for emilia");
   await rest(guri);
-  expect(await use(await connect(), "read", { channel: "@guri/gone" })).toContain("only for emilia");
+  expect(await use(again, "read", { channel: "@guri/gone" })).toContain("only for emilia");
 }, 20_000);

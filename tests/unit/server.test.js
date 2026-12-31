@@ -42,7 +42,7 @@ test("each path of the core says who can reach it", () => {
   expect(core).toEqual([
     "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest",
     "POST /invites/read | anyone", "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "login/grant | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
-    "PUT /agents/:name/role | admin", "DELETE /agents/:name/password | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
+    "PUT /agents/:name/role | admin", "PUT /owner | owner", "DELETE /agents/:name/password | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
     "pass/keep | plugin", "view/refresh | plugin", "path/call | guest bot call", "GET /messages | guest bot read", "GET /preview | guest", "GET /search | guest",
     "POST /messages | guest bot", "PATCH /messages/:id | guest bot", "GET /messages/:id/log | guest bot", "DELETE /messages/:id | guest", "DELETE /channels/:channel/turn | guest bot", "POST /images | guest",
     "GET /images/:name | guest", "GET /stickers | guest bot", "POST /stickers | guest", "DELETE /stickers/:name | guest", "message/before | plugin", "message/offer | plugin bot", "PUT /messages/:id/offer | member", "PUT /channels/:channel/hearers/:plugin | guest", "GET /agents | guest", "POST /agents | admin bot agent",
@@ -76,6 +76,7 @@ const ROUTES = {
   "PUT /agents/nobody/password": [{ password: "long enough", code: "not-a-code" }, 403, 403, 403],
   "POST /invites": [undefined, 401, 403, 200],
   "PUT /agents/nobody/role": [{ role: "guest" }, 401, 403, 404],
+  "PUT /owner": [{ name: "nobody", password: PASSWORD }, 401, 403, 404],
   "DELETE /agents/nobody/password": [undefined, 401, 403, 404],
   "GET /events": [undefined, 401, 200, 200],
   "PUT /screens/999999": [{ channel: "terminal", message: 1 }, 401, 404, 404],

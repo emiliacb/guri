@@ -36,7 +36,7 @@ async function wait({ channel }, { call, gone }) {
   }
   const { state = "quiet", result, needs } = row.progress ?? {};
   const messages = await call("GET /messages", { channel: row.id });
-  const questions = needs?.questions.map(({ text, options = [] }) => [text, ...options.map(({ title }) => `- ${title}`)].map(indented).join("\n")) ?? [];
+  const questions = needs?.questions.map(({ text, options = [] }) => [`Question: ${text}`, ...options.map(({ title }) => `- ${title}`)].map(indented).join("\n")) ?? [];
   return [`${row.name}, channel ${row.id}: ${state}`, textOf(messages.slice(messages.findLastIndex(({ person }) => person) + 1)), result && `Result: ${indented(result)}`, questions.length && `It needs an answer. Ask the person, and use write in this channel:\n${questions.join("\n")}`].filter(Boolean).join("\n\n");
 }
 

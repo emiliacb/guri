@@ -158,7 +158,7 @@
  * @property {boolean} [wrote] a person just wrote something that the turn answers, and it is not only what a bot or a routine asked
  * @property {number | null} [channel] where the turn is
  * @property {Work} [work] the turn of the command or the tool
- * @property {{ id: number, person: string, token: string, only?: string, outside?: string }} [screen] the session of the request
+ * @property {{ id: number, created: number, person: string, token: string, only?: string, outside?: string }} [screen] the session of the request
  * @property {string} [address] where the request comes from
  * @property {number} [heard] the message that a plugin hears now, in the name of who wrote it
  * @property {AbortSignal} [signal] it is aborted when somebody stops the turn. What takes long should end then, because nobody waits for it anymore
