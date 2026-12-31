@@ -41,7 +41,7 @@ beforeAll(async () => {
   export const answer = async ({ messages }) => {
     if (JSON.stringify(messages.at(-1)).includes("tool_result")) return { content: [{ type: "text", text: "changed it" }], stop: "end_turn" };
     writeFileSync(path, readFileSync(path, "utf8").replace("this list", "the list of a bot"));
-    await Bun.sleep(2_000);
+    await Bun.sleep(6_000); // more than the check of the new code lasts
     return { content: [{ type: "tool_use", id: "call_1", name: "call", input: { path: "GET /channels" } }], stop: "tool_use" };
   };`, { "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"] } });
   close(createGuri(dir));
