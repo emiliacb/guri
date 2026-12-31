@@ -89,17 +89,18 @@ test("what a plugin does on its own starts with the yes of the owner, and ends w
   await until(async () => !await isBeating() && !await isBeating(), "it ends", 10_000);
 }, 40_000);
 
+const pid = () => Bun.spawnSync(["pgrep", "-f", `${main} run-gateway --dir ${dir}`]).stdout.toString().trim();
+
 test("one that is killed opens again, and says it", async () => {
   await enter();
-  await Bun.sleep(10_500); // before that it would be one that was broken from the start
-  Bun.spawnSync(["pkill", "-9", "-f", `${main} run-gateway`]);
+  for (let before; before !== pid(); await Bun.sleep(10_500)) before = pid(); // one that ends sooner was broken from the start, and the change of the last test can still open another
+  process.kill(Number(pid()), "SIGKILL");
   await until(() => existsSync(join(dir, "errors.json")) && readFileSync(join(dir, "errors.json"), "utf8").includes("ended with SIGKILL"), "another one", 20_000);
   await enter();
 }, 60_000);
 
 test("the owner restarts only the gateway, and not if it could not open again", async () => {
   await enter();
-  const pid = () => Bun.spawnSync(["pgrep", "-f", `${main} run-gateway --dir ${dir}`]).stdout.toString().trim();
   let before = pid();
   const isAnother = () => until(() => { const now = pid(); return now && now !== before; }, "another process", 20_000);
   await screen.call("POST /restart");
