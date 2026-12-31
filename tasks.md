@@ -20,10 +20,14 @@ La computadora del gateway se usa solo si ahí se puede crear una VM o un conten
 - [ ] Decidir qué se usa en cada caso: VM, Docker, o Docker solo cuando no hay VM
 - [ ] Comprobar qué permite Render
 
-#### La misma VM de la Mac, en Linux
+#### Una VM con Firecracker, en Linux y Windows
 
-- [ ] Crear la VM en Linux con KVM, en la máquina del gateway o en otra conectada con `guri join`
+Firecracker crea la VM en Linux, y en Windows 11 dentro de WSL2. La Mac sigue con la herramienta de Apple, que ya funciona. Se eligió porque está hecho para correr código ajeno, prende rápido y gasta poco.
+
+- [ ] Crear la VM en Linux con Firecracker, en la máquina del gateway o en otra conectada con `guri join`
+- [ ] Preparar el kernel y el sistema que arranca Firecracker, que no usa el disco de la Mac tal como está
 - [ ] Soportar x86 además de ARM
+- [ ] Probarlo en Windows 11 dentro de WSL2, que todavía no se comprobó, y explicar cómo instalarlo ahí
 - [ ] Probar que un agente no puede leer lo de otro, ni los datos y las keys de guri
 
 La restricción está en `plugins/machine/linux.js`, en `lacks()`. Lo que corre dentro de la VM de la Mac (`plugins/machine/guest`) ya es Linux; falta ver cuánto se puede reusar.
