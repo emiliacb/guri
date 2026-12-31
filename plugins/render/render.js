@@ -62,7 +62,7 @@ export const list = (_, { dir }) => [...computers.values()].flatMap(({ who, stat
 });
 
 /** host/render/status */
-export const status = () => ({ places: [{ facts: ["a free service for each person, with 512 MB", "it sleeps after 15 min without commands, and loses its files", "all of them share 750 hours a month"], to: "plugins/render" }] });
+export const status = () => ({ places: [{ facts: ["a free service for each person, with 512 MB", "it sleeps after 15 min without commands, and loses its files, unless a plugin copies them", "all of them share 750 hours a month"], to: "plugins/render" }] });
 
 /** Forgets services and deletes them. Also with the plugin off, when there is no key and all stay. @returns {Promise<string | undefined>} which ones stayed */
 async function takeAway(isGone, who) {
@@ -88,8 +88,8 @@ export async function reset(_, who) {
 
 /** host/render/place */
 export const place = () => ({
-  text: "Your commands run in a small Linux container in Render, Debian on x86_64, in $HOME/workspace: leave your files there. Your home is only for you, this channel and the person who asks. It is slow, with a tenth of a processor and 512 MB for all the agents of that person, so do nothing heavy. You have no sudo: install what you need in your home. Node, Python, git and compilers are there, and the internet. When nothing runs for 15 minutes it sleeps and all your files are lost, so what matters has to go somewhere else before you end, like a git remote or your answer. The next command wakes it up, which takes a minute or more. The other agents of that person see the arguments of your programs with ps: give a secret in the environment or in a file, never as an argument.",
-  commands: "in $HOME/workspace, in a small computer in Render that loses its files when it sleeps",
+  text: "Your commands run in a small Linux container in Render, Debian on x86_64, in $HOME/workspace: leave your files there. Your home is only for you, this channel and the person who asks. It is slow, with a tenth of a processor and 512 MB for all the agents of that person, so do nothing heavy. You have no sudo: install what you need in your home. Node, Python, git and compilers are there, and the internet. When nothing runs for 15 minutes it sleeps and its disk is emptied. Unless you read here that your home is copied, what matters has to go somewhere else before you end, like a git remote or your answer. The next command wakes it up, which takes a minute or more. The other agents of that person see the arguments of your programs with ps: give a secret in the environment or in a file, never as an argument.",
+  commands: "in $HOME/workspace, in a small computer in Render whose disk is emptied when it sleeps",
 });
 
 export { clear };
