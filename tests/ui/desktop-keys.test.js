@@ -96,6 +96,19 @@ test("the field has no caret while the arrows are in the left sidebar", async ()
   await until(() => !away());
 });
 
+test("/ in the sidebar goes to a channel by how its name starts, and is only written in the text", async () => {
+  expect(await key("/")).toBe(false);
+  await key("left");
+  await key("/");
+  await until(() => focus() === "find");
+  await write("al");
+  await key("enter");
+  await isOn("#alpha");
+  expect(text("draft")).toBe("");
+  await press("#beta");
+  await isOn("#beta");
+});
+
 test("Ctrl+O opens the options of the channel", async () => {
   await key("ctrl+o");
   await sees("Notify me of");
