@@ -24,7 +24,7 @@ export async function askApi({ seconds, ...input }, { signal } = {}) {
 
 /** The request of a step, which can also leave from the machine of an agent: it has the key in a header. */
 export function requestApi({ key, model, system, messages, tools, effort, maxTokens }) {
-  if (!key) throw new Fatal("the Claude API key is missing. Open the gateway again with --key");
+  if (!key) throw new Fatal("the Claude API key is missing. Open the gateway again with --key, or with it in ANTHROPIC_API_KEY");
   return {
     url: API_URL,
     headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": API_VERSION, "anthropic-beta": API_BETAS },
@@ -49,7 +49,7 @@ export function responseApi({ status, body }) {
   const ok = status >= 200 && status < 300;
   if (ok && content) return { content, stop };
 
-  if (status === 401) throw new Fatal("Claude rejected the key. Open the gateway again with --key to change it");
+  if (status === 401) throw new Fatal("Claude rejected the key. Open the gateway again with --key to change it, or with another one in ANTHROPIC_API_KEY");
   const passing = error?.details?.error_code !== "enforced_spend_limit_reached" && (ok || status >= 500 || [408, 409, 429].includes(status));
   throw Object.assign(new (passing ? Error : Fatal)(`Claude answered ${status}: ${cut(error?.message ?? "something I do not understand", 300)}`), { crowded: passing && status === 429 });
 }
