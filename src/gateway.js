@@ -400,6 +400,29 @@ function savedIn(path) {
   };
 }
 
+/** Finds, checks and loads the function that opens a program, which a plugin does in <name>/ui/open. */
+async function programOf(plugins, config, name) {
+  const page = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`);
+  if (!page) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
+  if (isOff(page.plugin, config)) throw new Error(`${page.plugin} is off. Turn it on in the settings of another screen, or take "enabled": false out of "plugins.${page.plugin}" in config.json`);
+  const { [page.function]: open } = await plugins.load(page.plugin);
+  if (typeof open !== "function") throw new Error(`${name}/ui/open needs ${page.function}, and the plugin ${page.plugin} does not export it`);
+  return { page, open };
+}
+
+/** The programs that a screen can have open beside it. A gateway says their name, so only the ones that say `here` in this computer are opened. */
+export function programsHere(plugins, config) {
+  const find = (name) => plugins.paths().findLast(({ path, plugin }) => path === `${name}/ui/open` && !isOff(plugin, config))?.here;
+  return {
+    find,
+    async open(name, how) {
+      if (!find(name)) throw new Error(`${name} cannot be opened from a screen`);
+      const { open } = await programOf(plugins, config, name);
+      return open({ ...how, plugins });
+    },
+  };
+}
+
 /**
  * Opens a UI, and again each time that a plugin or what the screens share changes.
  * @param {string} name the one of the path <name>/ui/open, which a plugin does
@@ -415,15 +438,11 @@ export async function openUi(name, dir, url, secrets = Bun.secrets) {
   const image = (path) => (path && (!Bun.which("sips") || !statSync(path).size) ? readFileSync(path) : reduce(path)).toString("base64");
   const workspaces = createWorkspaces(dir, secrets, name);
   // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, state: {}, ...savedIn(join(dir, `${name}.json`)) };
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, programs: programsHere(plugins, config), state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
 
   async function prepare() {
-    const page = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`);
-    if (!page) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
-    if (isOff(page.plugin, config)) throw new Error(`${page.plugin} is off. Turn it on in the settings of another screen, or take "enabled": false out of "plugins.${page.plugin}" in config.json`);
-    const { [page.function]: open } = await plugins.load(page.plugin);
-    if (typeof open !== "function") throw new Error(`${name}/ui/open needs ${page.function}, and the plugin ${page.plugin} does not export it`);
+    const { page, open } = await programOf(plugins, config, name);
     return () => open({ ...host, page });
   }
 

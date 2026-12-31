@@ -24,5 +24,5 @@
   "POST /computers": { "function": "joinComputer", "by": "anyone", "params": ["code", "name"], "help": "a computer enters with a code", "when": "computers" },
   "POST /computers/stream": { "function": "stream", "by": "anyone", "params": ["token", "open", "jobs", "machines", "load?"], "help": "what a computer has to do, as it comes", "when": "computers" },
   "POST /computers/results": { "function": "results", "by": "anyone", "params": ["token", "events", "machines", "load?"], "help": "what a computer did", "when": "computers" },
-  "join/ui/open": { "function": "openComputer", "help": "lets the agents of a gateway run commands in this computer, each one in its folder", "when": "computers" }
+  "join/ui/open": { "function": "openComputer", "here": { "title": "Use this computer", "help": "Your agents can run commands in it while this window is open, in a Linux machine apart that is downloaded the first time" }, "help": "lets the agents of a gateway run commands in this computer, each one in its folder", "when": "computers" }
 }

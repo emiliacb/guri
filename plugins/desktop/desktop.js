@@ -5,6 +5,7 @@ import { createChat } from "./chat.js";
 import { wear } from "./colors.js";
 import { CORNER, col, row, text } from "./elements.js";
 import { SEARCH } from "./finder.js";
+import { createHere } from "./here.js";
 import { ICONS } from "./icons.js";
 import { doorTree } from "./login.js";
 import { SPEAKS, buildProgram, startWindow } from "./window.js";
@@ -15,7 +16,7 @@ const AGAIN_MS = 30_000; // for a workspace that did not answer
 /**
  * @param {object} host what openUi() gives, and what the tests change: the window and what to do when it closes
  */
-export async function open({ url, unix, plugins, image, saveDownload, goOut, saved, save, workspaces, state: kept, start = startWindow, build = buildProgram, leave = () => process.exit(0) }) {
+export async function open({ url, unix, plugins, image, saveDownload, goOut, saved, save, workspaces, programs, state: kept, start = startWindow, build = buildProgram, leave = () => process.exit(0) }) {
   if (kept.updating || (kept.window && kept.window.speaks !== SPEAKS && !await update())) return () => {};
   const window = kept.window ??= start({ root: plugins?.root });
   kept.open ??= new Map(); // by address, each workspace that was opened: its `app`, what its door needs, and what was half written in it
@@ -56,6 +57,17 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   const find = (address) => workspaces.list().find((one) => one.address === address);
   const nameOf = (address) => find(address)?.name ?? nameFor(address);
 
+  const beside = createHere({ programs, saved, save, onChange: changed, callOf: (address) => (path, input) => kept.open.get(address).app.call(path, input), onEnd(address, said) {
+    const { app } = kept.open.get(address) ?? {};
+    if (app) app.state.notice = said;
+    changed();
+  } });
+  /** The person has to log in there. */
+  const putOut = (address) => {
+    kept.out.add(address);
+    beside.leave(address);
+  };
+
   /** The workspaces as the menu shows them. */
   const own = {
     list: () => workspaces.list().map((one) => {
@@ -63,6 +75,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
       return { ...one, isFront: one.address === kept.address, isAway: Boolean(app?.link) || kept.away.has(one.address), isOut: kept.out.has(one.address), ...(app?.news() ?? { isNew: false, named: 0 }) };
     }),
     name: () => nameOf(kept.address),
+    here: (name) => whereOf(kept.address).unix ? undefined : beside.option(kept.address, name), // the one of this computer has it already
     go, add: addWorkspace, leave: leaveWorkspace,
     move(address, step) {
       workspaces.move(address, step);
@@ -104,7 +117,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   kept.quit = async (address) => {
     await workspaces.session(address).forget();
     kept.open.delete(address);
-    kept.out.add(address);
+    putOut(address);
     if (address !== kept.address || guest) return changed();
     leaveChat();
     window.forget("name", "password", "draft");
@@ -151,6 +164,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     if (address === kept.address) await go(workspaces.list().find((one) => one.address !== address)?.address);
     await kept.joining.get(address);
     if (address === kept.address) return; // there is no other one, or the person came back
+    beside.leave(address);
     const { app } = kept.open.get(address) ?? {};
     kept.open.delete(address);
     app?.quit();
@@ -194,15 +208,17 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
       kept.open.set(address, one);
       kept.away.delete(address);
       const token = await session.read();
-      if (token) await one.app.login({ token });
-      kept.out[token ? "delete" : "add"](address);
+      if (!token) return putOut(address);
+      await one.app.login({ token });
+      kept.out.delete(address);
+      beside.resume(address);
     } catch (error) {
       if (error.status !== 401) {
         kept.away.add(address);
         throw Object.assign(error, { away: true });
       }
       await session.forget();
-      kept.out.add(address);
+      putOut(address);
       throw error;
     }
   }
@@ -362,6 +378,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   wear(window, saved?.colors);
   window.send({ icons: ICONS });
   for (const address of kept.open.keys()) if (address !== kept.address) putApart(address); // the functions of before are of other code
+  for (const [address, { app }] of kept.open) if (app.state.token) beside.resume(address);
   listenAll(); // before the one in front, which can take its time
   await comeBack();
   const again = setInterval(listenAll, AGAIN_MS);
@@ -369,6 +386,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   return () => {
     trying.abort();
     clearInterval(again);
+    beside.stop();
     chat?.close();
     window.onSay = () => {};
   };
