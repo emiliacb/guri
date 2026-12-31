@@ -418,8 +418,9 @@ function openChat(app) {
     const isHome = !full && !view && channel === null;
     chat.classList.toggle("home", isHome);
     greeting.hidden = !isHome;
-    away.hidden = !app.link;
-    away.firstChild.textContent = linkText(app, workspaces.name());
+    const lost = linkText(app, workspaces.name());
+    away.hidden = !lost;
+    away.firstChild.textContent = lost;
     away.lastChild.hidden = app.link !== "lost";
     const { left, right } = sidebars;
     let seen = {}; // the sides
@@ -445,7 +446,7 @@ function openChat(app) {
       "the stickers": stickers.update,
       "the places": places.update,
       "a dialog": dialogs.update,
-      "the notices": () => toasts.update(Boolean(app.link || navigation.small()?.place)),
+      "the notices": () => toasts.update(Boolean(lost || navigation.small()?.place)),
       "this page": () => full?.update(of),
       "the pictures": () => paintAvatars(app),
       "the colors": () => { if (app.me().name) wear(colorsIn(app), app.me().colors); },
@@ -533,6 +534,7 @@ function openChat(app) {
 }
 
 followKeyboard();
+navigator.serviceWorker?.register("/plugins/wui/worker.js", { type: "module", scope: "/" }).catch(() => {}); // a browser that cannot run it says itself that there is no connection
 document.addEventListener("touchstart", () => {}, { passive: true }); // without one, Safari on a phone does not apply :active
 const app = createApp({}, { state: saved, quit });
 addEventListener("error", ({ error }) => { if (error) app.failed("the page", error); });

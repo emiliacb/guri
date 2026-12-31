@@ -20,7 +20,7 @@ test("the window keeps what it has while there is no gateway, offers to retry, a
   await desktop.sees("terminal");
   await guri.close();
   await desktop.sees("Connecting again…");
-  await desktop.sees("This computer does not answer");
+  await desktop.sees("guri on this computer does not answer");
   await desktop.sees("terminal");
   await desktop.write("half a message");
   await desktop.key("enter");
@@ -32,6 +32,29 @@ test("the window keeps what it has while there is no gateway, offers to retry, a
   await desktop.press("Retry");
   await until(() => !desktop.shown().includes("does not answer"), () => desktop.shown());
   expect(desktop.text("draft")).toBe("half a message");
+  desktop.stop();
+  await guri.close();
+}, 20_000);
+
+test("the window says at once that the network went, and stops saying it when it is back", async () => {
+  const guri = createGateway();
+  using proxy = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, async fetch(request) {
+    const { pathname, search } = new URL(request.url);
+    return fetch(guri.url + pathname + search, { method: request.method, headers: { ...Object.fromEntries(request.headers), host: new URL(guri.url).host }, body: request.method === "GET" ? undefined : await request.text(), decompress: false });
+  } });
+  const desktop = createDesktop(guri);
+  await desktop.open({ url: `http://guri.localhost:${proxy.port}` }); // it is this computer, but its name does not say so
+  await desktop.login();
+  await desktop.sees("terminal");
+  let onLine = false;
+  Object.defineProperty(navigator, "onLine", { configurable: true, get: () => onLine });
+  try {
+    dispatchEvent(new Event("offline"));
+    await desktop.sees("You have no internet connection");
+    onLine = true;
+    dispatchEvent(new Event("online"));
+    await until(() => !desktop.shown().includes("internet"), () => desktop.shown());
+  } finally { delete navigator.onLine; }
   desktop.stop();
   await guri.close();
 }, 20_000);

@@ -93,7 +93,7 @@ async function moving(guri, name, moves, check, first) {
 const busy = new Set(); // the drafts with a yes that is being done
 
 /** The yes of the owner, for the `version` that they saw. */
-export async function useDraft(guri, name, version) {
+export async function useDraft(guri, name, version, who) {
   const { plugins } = guri;
   if (!NAME.test(name) || !existsSync(join(plugins.drafts, name))) throw new Fatal(`there is no draft called ${name}`, 404);
   const [draft, own, aside] = [join(plugins.drafts, name), join(plugins.own, name), join(plugins.drafts, `.${name}`)];
@@ -102,6 +102,7 @@ export async function useDraft(guri, name, version) {
   const same = (folder) => { if (versionOf(folder) !== version) throw new Fatal("it changed since you looked at it. Look at it again"); };
   busy.add(draft);
   await moving(guri, name, existsSync(own) ? [[own, aside], [draft, own], [aside, draft]] : [[draft, own]], (exported) => {
+    guri.people.needOwner(who);
     same(own);
     guri.readPaths();
     for (const { path, plugin, function: run } of plugins.paths()) {

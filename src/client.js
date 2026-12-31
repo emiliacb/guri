@@ -50,10 +50,13 @@ export function tellApart(list) {
     return { ...one, name: `${one.name} ${nameFor(one.address) === HERE ? port : host}`.trim() };
   });
 }
-/** What a person reads when something failed there. */
-export const problemAt = (name, error) => error.away ? `${name} does not answer` : error.message;
+/** Whether there is no network to reach an address with. The gateway of this same computer needs none. */
+export const isOffline = (address) => navigator.onLine === false && nameFor(address) !== HERE;
+const OFFLINE = "You have no internet connection";
+/** What a person reads when something failed there. A screen that waits for it to work marks any error as `away`, and what the gateway did answer is still said. */
+export const problemAt = (name, error) => error.offline ? OFFLINE : error.away && !error.answered ? `${name.replace(HERE, "guri on this computer")} does not answer` : error.message;
 /** What a screen says while its gateway does not answer. When `app.link` is "lost" it offers app.retry(). @param {string} name the one of the gateway */
-export const linkText = ({ link }, name) => ({ again: "Connecting again…", lost: problemAt(name, { away: true }) })[link] ?? "";
+export const linkText = ({ link, isOffline }, name) => isOffline() ? OFFLINE : ({ again: "Connecting again…", lost: problemAt(name, { away: true }) })[link] ?? "";
 export const UNSAFE = "goes without https, so anybody on the way could read the passwords. Put a server with https in front, like Caddy or tailscale serve";
 
 /**
@@ -63,6 +66,7 @@ export const UNSAFE = "goes without https, so anybody on the way could read the 
 export function connect({ unix, url = unix ? "http://guri" : "", failed = console.error } = {}) {
   let stream; // what stops the one that is open
   let ahead = 0; // milliseconds that the clock of this screen goes before the one of the gateway
+  const isCut = () => isOffline(unix ?? (url || location.origin));
 
   /** Without `timeout`, because Bun cuts at five minutes and a program that a plugin asks for can take more. */
   async function request(method, path, body, more = {}) {
@@ -71,14 +75,15 @@ export function connect({ unix, url = unix ? "http://guri" : "", failed = consol
     } catch (error) {
       // On another computer nothing here says why: a name that does not exist, or a certificate that is not trusted.
       const why = url && !unix ? `could not reach the gateway at ${url}: ${error.message}` : "the gateway is not running. Open it in another terminal: guri gateway";
-      throw Object.assign(new Error(method === "POST" && path === "/messages" ? "the gateway did not answer. Check if your last message arrived" : why), { away: true });
+      throw Object.assign(new Error(method === "POST" && path === "/messages" ? "the gateway did not answer. Check if your last message arrived" : why), { away: true, offline: isCut() });
     }
   }
   /** Throws what the gateway says that went wrong, with its `status`. */
   async function checked(response) {
     if (response.ok) return response;
-    const { error, ...more } = await response.json().catch(() => ({ error: `the gateway answered ${response.status}` }));
-    throw Object.assign(new Error(error), { ...more, status: response.status });
+    const { status } = response;
+    const { error, ...more } = await response.json().catch(() => ({}));
+    throw Object.assign(new Error(error ?? `the gateway answered ${status}`), { ...more, status, answered: Boolean(error), away: !error && status >= 500 }); // without the words of guri it is a proxy whose gateway is not there
   }
 
   const gateway = {
@@ -153,6 +158,7 @@ export function connect({ unix, url = unix ? "http://guri" : "", failed = consol
     },
     /** The time in the gateway, to compare with the ones that it gives. */
     now: () => Date.now() - ahead,
+    isOffline: isCut,
     close: () => stream?.abort(),
   };
   return gateway;

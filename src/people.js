@@ -1,15 +1,17 @@
 /**
  * The people, and what each one can do here: guri.can() is the only check of a role, for a request, a /command, a tool of a bot and a plugin.
- * The role of a person is in `roles` of config.json, and who is not there is a member. The owner is who opened guri for the first time, and nothing changes that.
+ * The role of a person is in `roles` of config.json, and who is not there is a member. The owner is who opened guri for the first time, until they give it to another person.
  *
  * Nobody gives a role that is not below their own, nor touches somebody who is not below them. So nobody raises themselves, and the owner is never left out.
  */
 import { setRole } from "./config.js";
 import { Fatal } from "./db.js";
+import { BOT } from "./guri.js";
 import { nameOf } from "./named.js";
 import { ROLES, allows, isOver } from "./roles.js";
 import { readMachines } from "./rows.js";
 import { askedIn } from "./turns.js";
+import { userName } from "./who.js";
 
 /** @param {import("./guri.js").Guri} guri */
 export function createPeople(guri) {
@@ -58,6 +60,23 @@ export function createPeople(guri) {
     roleOf, givenTo, check, isUnder, leaves, stopFor, checkEdit, isGuest,
     /** @param {import("./guri.js").Who} who for a bot, it is the role of the person behind its turn, read now: a turn can last longer than a role */
     can: ({ tool, starter, person }, by) => allows(roleOf(tool ? starter ?? person : person), by, tool),
+    /** For after a wait: there can be another owner since the path was asked for. */
+    needOwner({ person }) { if (person !== guri.owner()) throw new Fatal("you are not the owner anymore", 409); },
+    /** The owner gives guri to another person, and is an admin from then on. All of it or nothing. */
+    handOver(name) {
+      const owner = guri.owner();
+      guri.db.transaction(() => {
+        guri.sql("DELETE FROM invites"); // one of the owner could give another password to who is over them now
+        guri.change("agents", name, owner, { owner: false }, { owner: true }, () => {});
+        guri.change("agents", owner, owner, { owner: true }, { owner: false }, () => setRole(guri, owner, "admin"));
+      })();
+      guri.sealing = undefined;
+      stopFor(owner, owner);
+      guri.sessions.onClose([owner, name].flatMap((one) => guri.sessions.list(one).map(({ id }) => id)));
+      guri.onSettings();
+      const code = guri.sealed && !guri.locks.rowOf(name).gate ? " Get a recovery code in your profile: until then, the one that opens the messages if this computer is lost is the one of an owner before you." : "";
+      guri.dispatch({ channel: guri.channelId(guri.pathOf(`@${BOT}`, name)), author: BOT, content: { text: `${userName(owner)} made you the owner of this guri. You choose now where the agents run and which plugins they use, and only you can give it to somebody else. What a plugin kept with the password of ${userName(owner)} did not come with it: connect it again in the settings.${code}`, system: true, sent: true } });
+    },
     /** Whether every guest who reads a channel reads another one too: what an agent says in the first can come from the second. */
     guestsRead: (place, path) => Object.keys(guri.config.roles ?? {}).filter(isGuest).every((name) => !guri.isIn(name, place) || guri.isIn(name, path)),
 
@@ -94,11 +113,15 @@ export function peoplePaths(guri) {
       async run({ name: written, role }, who) {
         const { person } = who;
         const name = written ? nameOf(written) : undefined; // or null would be somebody called null
-        guri.people.check(person, name, role ?? (guri.agent(name) ? undefined : "member"));
-        // A new password opens what is theirs, like their private conversations.
-        if ((guri.agent(name)?.password || guri.agent(name)?.salt) && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can give a new password to somebody who had one`, 403);
+        const check = () => {
+          guri.people.check(person, name, role ?? (guri.agent(name) ? undefined : "member"));
+          // A new password opens what is theirs, like their private conversations.
+          if ((guri.agent(name)?.password || guri.agent(name)?.salt) && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can give a new password to somebody who had one`, 403);
+        };
+        check();
         const agent = guri.agent(name);
         if (role && agent && !agent.model) await give(name, role, who); // first: who stops being an admin ends every invitation
+        check(); // there can be another owner since then
         const { code, expires } = guri.sessions.invite(name, role);
         if (role && name && !agent) await give(name, role, who);
         const link = guri.url && `${guri.url}/#invite=${code}`;
@@ -114,6 +137,20 @@ export function peoplePaths(guri) {
         guri.people.check(who.person, name, role);
         await give(name, role, who);
         return `${name}: ${role}`;
+      },
+    },
+    "PUT /owner": {
+      by: "owner", params: ["name", "password"], help: "make another person who can log in the owner of this guri. You are an admin from then on, and only they can give it back. Your accounts, your keys and your private conversations stay yours. password is yours",
+      async run({ name: written, password }, who) {
+        const name = personOf(written);
+        await guri.sessions.verify(who.person, password, who);
+        guri.people.needOwner(who);
+        if (guri.stopped) throw new Fatal("the gateway is closing", 409); // a start from zero goes on with the owner that it had
+        if (name === who.person) throw new Fatal("you are the owner already", 409);
+        if (!guri.agent(name).password) throw new Fatal(`${userName(name)} cannot log in, so nobody would be the owner`, 409);
+        guri.people.handOver(name);
+        guri.errors.forget("all"); // the engine of a browser can write there what the one of before was reading
+        return `${userName(name)} is the owner now, and you are an admin.`;
       },
     },
     "DELETE /agents/:name/password": {
