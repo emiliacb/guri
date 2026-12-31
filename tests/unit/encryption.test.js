@@ -1,6 +1,6 @@
 /** The messages encrypted in a whole guri: how the owner turns it on, and that everything goes on after, also when the gateway opens again. */
 import { afterAll, expect, setSystemTime, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { keyByCode, keyNameOf } from "../../src/gateway.js";
 import { PASSWORD, ask, attendRoutines, client, close, createData, createGateway, lastRead, say, settle } from "../setup.js";
@@ -347,4 +347,18 @@ test("the owner turns it off without losing anything, and the gateway opens with
   expect(await options(emilia)).toContainEqual(expect.objectContaining({ name: "encryption.state", value: "Off" }));
   guri.send("one more thing", { channel: "@ana", author: "emilia" });
   expect(outside()).toContain("one more thing");
+});
+
+test("without a keychain the owner is told to keep the key, and gets it again, until a gateway opens with it", async () => {
+  rmSync(copy);
+  guri.keepKey = async () => false;
+  const { copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
+  const { copy: given } = await emilia.ask("PUT /encryption", { code });
+  expect((await options(emilia)).find(({ name }) => name === "encryption.key")).toMatchObject({ help: expect.stringContaining("GURI_KEY"), note: expect.stringContaining("does not open again") });
+  expect((await emilia.ask("POST /encryption/key", { password: PASSWORD })).copy).toBe(given);
+  await expect(emilia.ask("POST /encryption/key", { password: "wrong" })).rejects.toMatchObject({ status: 401 });
+  key = Buffer.from(given, "base64");
+  reopen();
+  expect((await options(emilia)).map(({ name }) => name)).toEqual(["encryption.state", "encryption.stop"]);
+  await expect(emilia.ask("POST /encryption/key", { password: PASSWORD })).rejects.toMatchObject({ status: 409 });
 });
