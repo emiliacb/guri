@@ -15,6 +15,7 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
 import { need } from "./guri.js";
+import { pushesOf } from "./pushes.js";
 import { allows, leastOf } from "./roles.js";
 import { seenBy } from "./rows.js";
 import { PORT, json, listen, serveWeb } from "./web.js";
@@ -81,7 +82,9 @@ export function createScreens(guri) {
         stream.sent[event] = texts;
       }
       for (const { id, channel } of old) if (id <= stream.last && seen.reads(channel)) send(stream, "message", seen.messages("m.id = ?", id)[0] ?? { id, channel, gone: true });
-      for (const message of seen.messages("m.id > ?", stream.last)) send(stream, "message", { ...message, notify: guri.attention.tell(stream.person, message.id) }, message.id);
+      const news = seen.messages("m.id > ?", stream.last);
+      const { told = 0 } = news.length ? pushesOf(guri).find(({ id }) => id === stream.session) ?? {} : {}; // it was told of those while it was closed
+      for (const message of news) send(stream, "message", { ...message, notify: message.id > told ? guri.attention.tell(stream.person, message.id) : undefined }, message.id);
       stream.last = guri.lastId();
     }
   }
@@ -143,6 +146,7 @@ export function createScreens(guri) {
      */
     screens: (person, from) => [...streams].filter((stream) => stream.person === person).map((stream) => ({
       looking: stream.looking,
+      session: stream.session,
       join: (to) => send(stream, "move", { from, to }),
       quit: () => send(stream, "quit", { from }),
     })),
