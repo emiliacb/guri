@@ -10,7 +10,7 @@ import { isFixed } from "../../src/programs.js";
 import { SOCKET } from "../../src/server.js";
 import { createApp } from "../../src/ui.js";
 import { serveWeb } from "../../src/web.js";
-import { PASSWORD, ROOT, addPlugin, client, createData, createGateway, newPort } from "../setup.js";
+import { PASSWORD, ROOT, addPlugin, client, createData, createGateway, newPort, until } from "../setup.js";
 
 const dir = createData();
 const code = 'export const no = () => { throw new Error("door closed"); };';
@@ -90,6 +90,9 @@ test("a part of a screen that throws leaves the others, and is told once", async
   expect(changes).toBe(0);
   for (let i = 0; i < 3; i++) expect(app.part("the header", breaks("bad"))).toBeUndefined();
   expect([app.state.notice, changes]).toEqual(["Something broke in the header: bad", 1]);
+  const reports = () => guri.errors.all().filter(({ path }) => /^(the door|the header|a message)$/.test(path)).map(({ path, name, text, agent, screen, count }) => [path, name, text, agent, Boolean(screen), count]);
+  await until(() => reports().length === 2);
+  expect(reports().sort()).toEqual([["a message", "TypeError", "bad", "emilia", true, 1], ["the header", "TypeError", "bad", "emilia", true, 1]]); // the owner has them too
   await app.quit();
 });
 
