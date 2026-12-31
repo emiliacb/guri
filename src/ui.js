@@ -84,6 +84,7 @@ export function createApp(where, { state, quit }) {
   let wake = () => {}; // ends the wait before the next one
   let going; // the message that is on its way
   let moves = 0; // how many of them changed the channel
+  const failures = new Set(); // what was told of the parts of the screen
 
   const memo = (key, make) => made.has(key) ? made.get(key) : made.set(key, make()).get(key);
   const sorted = (name) => memo(name, () => [...rows[name].values()].sort((a, b) => a.order - b.order));
@@ -433,6 +434,21 @@ export function createApp(where, { state, quit }) {
       return gateway.call("DELETE /sessions/:id", { id: "current" }).catch(() => {}).then(quit);
     },
     onChange: () => {},
+    /** Draws one part of the screen, so the others go on if it throws. Then it gives what `instead` does, or nothing, and the person reads why. */
+    part(where, draw, instead) {
+      try { return draw(); } catch (error) {
+        app.failed(where, error, !instead);
+        return instead?.();
+      }
+    },
+    /** Says once each thing that broke in a part of the screen: to the owner, and to the person unless they see something else in its place. What the gateway refuses is not one. */
+    failed(where, error, says = true) {
+      const message = String(error);
+      if (!gateway.token || error?.status || error?.away || failures.has(`${where} ${message}`)) return;
+      failures.add(`${where} ${message}`);
+      gateway.call("POST /errors", { where, message, stack: error?.stack }).catch(() => {});
+      if (says) tell(`Something broke in ${where}: ${error?.message ?? message}`);
+    },
     onReconnect: () => {},
     /** Gets the `text` and the `quoted` of a message that send() gave back, when it is known that it had arrived. */
     onArrived: () => {},
