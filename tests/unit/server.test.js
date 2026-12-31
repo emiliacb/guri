@@ -185,6 +185,14 @@ const ROUTES = {
   "POST /mcp/servers/nothing/tools/echo": [undefined, 401, 404, 404],
   "GET /mcp/login/not-a-login": [undefined, 410, 410, 410],
   "GET /mcp/callback": [undefined, 410, 410, 410],
+  "POST /mcp": [{ id: 1, method: "ping" }, 401, 200, 200],
+  "GET /mcp": [undefined, 405, 405, 405],
+  "GET /mcp/address": [undefined, 401, 200, 200],
+  "GET /.well-known/oauth-protected-resource/mcp": [undefined, 200, 200, 200],
+  "GET /.well-known/oauth-authorization-server": [undefined, 200, 200, 200],
+  "GET /mcp/authorize": [undefined, 400, 400, 400],
+  "POST /mcp/authorize": [{}, 400, 400, 400],
+  "POST /mcp/token": [{}, 400, 400, 400],
   "GET /logins/google/setup": [undefined, 401, 403, 200],
   "GET /logins/google/setup/client": [undefined, 401, 403, 200],
   "PUT /logins/google/client": [{ id: "" }, 401, 403, 200],
@@ -221,7 +229,7 @@ test("every route answers each one what they can do", async () => {
       got[request].push(response.status);
       await response.body.cancel();
       if (response.status !== expected[i]) continue;
-      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : expected[i] === 410 || request === "GET /github/installed" ? "text/html" : "application/json");
+      expect(response.headers.get("content-type"), request).toStartWith(request === "GET /events" && i ? "text/event-stream" : expected[i] === 410 || request === "GET /github/installed" || request.endsWith(" /mcp/authorize") ? "text/html" : "application/json");
     }
   }
   expect(got).toEqual(Object.fromEntries(Object.entries(ROUTES).map(([request, [, ...expected]]) => [request, expected])));
@@ -229,7 +237,7 @@ test("every route answers each one what they can do", async () => {
 });
 
 test("nothing answers without the password", async () => {
-  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /name", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback"]);
+  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /name", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback", "GET /mcp", "GET /.well-known/oauth-protected-resource/mcp", "GET /.well-known/oauth-authorization-server", "GET /mcp/authorize", "POST /mcp/authorize", "POST /mcp/token"]);
   expect((await nobody.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has

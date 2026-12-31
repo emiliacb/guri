@@ -70,4 +70,4 @@ export function answer({ id, method, params = {} }, { call }) {
 }
 
 /** GET /mcp */
-export const noStream = () => new Response(null, { status: 405, headers: { allow: "POST" } });
+export const noStream = () => { throw new Fatal("only POST /mcp", 405); };
