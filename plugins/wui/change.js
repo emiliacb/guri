@@ -82,9 +82,12 @@ export function createChanges({ panel, say, copy, shortcuts, tries }) {
       pressed.replaceChildren("Copied");
       setTimeout(() => pressed.replaceChildren("Copy"), 2_000);
     },
-    async action(option) {
+    async action(option, pressed) {
       if (option.fields?.length) return formDialog(option, { copy, save: (given) => send(option, option.change, given) });
-      if (!option.confirm || await sureDialog(option)) await save(option, option.change, {});
+      if (option.confirm && !await sureDialog(option)) return;
+      pressed.ariaDisabled = "true"; // some take a while
+      await save(option, option.change, {});
+      pressed.ariaDisabled = null;
     },
     picture: (option) => Object.assign(files, { option }).click(),
     secret: (option) => formDialog({ ...option, label: "Save" }, { copy, save: (given) => send(option, option.change, given) }),
