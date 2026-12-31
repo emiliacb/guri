@@ -1,6 +1,7 @@
 /** How a message is drawn, with the prompt that the person has in their shell. */
 import { execFile } from "node:child_process";
 import { NOWHERE, answeredIn, answersOf, arrowOf, editedBy, loadingText, offerOf, quotedText, writtenBy } from "guri/ui";
+import { lineRow } from "./line.js";
 import { rowOf, under } from "./hits.js";
 import { HANG, SOFT, codeRows, markdownRows, paint, wrap } from "./markdown.js";
 import { clean, short, tint } from "./text.js";
@@ -130,6 +131,14 @@ const chooser = (value, style, run, none, field, opens = true) => {
   if (field) return { text: fill(idle, `${field}${arrowOf(true)}`, `${field}${paint(36, arrowOf(true))} `), keeps: true, run() {} };
   const text = `${value || none}${opens ? ` ${arrowOf(false)}` : ""}`;
   return { text: value ? fill(idle, style ? paint(style, text) : text, paint(style || 36, `${text} `)) : fill(nowhere, text, paint(90, `${text} `)), run };
+};
+
+/** The small field in the place of a name, if it is over that one. */
+export const fieldOver = (small, line) => (over, most, sign = "") => {
+  if (small?.over !== over) return undefined;
+  const before = /^([@#]|$)/.test(line.text) ? "" : sign; // one that is written takes its place
+  const columns = Math.min(most - before.length, Bun.stringWidth(line.text || small.hint)) + 1; // the last one is of the cursor, where the space before the arrow is
+  return paint(36, before) + paint(small.missing ? "4;31" : 39, lineRow(line, columns, small.hint));
 };
 
 /**

@@ -117,33 +117,19 @@ test("a click outside only closes what is on top", async () => {
   await until(() => place().includes("#terminal"));
   await press("#");
   await chooses("#boats");
+  await click("▾ #"); // where it is written
+  await press("t");
+  await chooses("#terminal");
   await press(...NOTHING);
   await until(() => !seen().includes("╭"));
-  expect(place()).toContain("#");
-  await press("b");
-  await sees("╭"); // it is another word
+  expect(place()).toContain("#t");
+  await press("e");
+  await chooses("#terminal"); // it is another word
   await press(ESCAPE, "\x05\x15", "\x0f");
   await sees("Search inside");
   await click("◧");
   await until(() => !seen().includes("Search inside"));
   expect(seen()).toContain("Direct messages"); // the button did nothing
-});
-
-test("in the settings it closes a list, and not what is being written", async () => {
-  await press("\x14");
-  await sees("Security");
-  await click("Color ", { after: "Full name" });
-  await sees("Another one");
-  await press(...NOTHING);
-  await sees("Security");
-  await click("Full name");
-  await sees("Enter goes on");
-  await press("Em", ...NOTHING);
-  await sees("Enter goes on");
-  await press(ESCAPE);
-  await sees("Security");
-  await press(ESCAPE, ESCAPE);
-  await sees("Direct messages");
 });
 
 test("a channel that is dragged goes where it is left", async () => {

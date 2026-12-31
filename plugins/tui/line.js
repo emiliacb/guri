@@ -1,4 +1,5 @@
 /** The small fields: one line that is edited in the place of a name, while the input keeps what was written in it. */
+import { stepped } from "guri/ui";
 import { inked } from "./colors.js";
 
 const segmenter = new Intl.Segmenter();
@@ -37,6 +38,11 @@ export function typeIn(line, typed, long = false) {
   if (!added) return line;
   return selected ? { text: added, at: added.length } : { text: before + added + after, at: at + added.length };
 }
+
+/** The part of a written time that the arrows move: the one of the cursor, and at its end the day. */
+const partAt = (at) => at <= 4 ? "FullYear" : at <= 7 ? "Month" : at <= 10 || at >= 16 ? "Date" : at <= 13 ? "Hours" : "Minutes";
+/** The line of a time, with that part one more or less. */
+export const moveTime = ({ text, at }, by) => ({ text: stepped(text, partAt(at), by), at });
 
 /** The rows of a long text, cut between words, by where each one starts and ends in it. */
 function rowsOf(text, width) {

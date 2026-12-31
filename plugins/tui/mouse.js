@@ -10,7 +10,7 @@ const DOUBLE_MS = 500; // between two clicks
  */
 export function createMouse({ selection, drag, redraw, widenTo, save, asked, scroll, screen, width, before, inSettings, outside }) {
   let pressed; // what the mouse is on, until it lets it go
-  let ends = false; // whether the other button only closed something, so letting it go opens nothing
+  let ends = false; // whether the other button only closed something or ended a drag, so letting it go opens nothing
   let edge; // the sidebar whose edge the mouse has
   let still = 0; // when an edge was let go without moving it
   let tall; // the part whose end the mouse has
@@ -33,7 +33,8 @@ export function createMouse({ selection, drag, redraw, widenTo, save, asked, scr
   /** Ends what is dragged. What the button does until it is let go is for nothing. @returns {boolean} whether there was something */
   function cancel() {
     if (!drag.cancel()) return false;
-    pressed = tall = undefined;
+    pressed = { run() {} };
+    tall = undefined;
     return true;
   }
 
@@ -45,11 +46,12 @@ export function createMouse({ selection, drag, redraw, widenTo, save, asked, scr
       const at = { row: Math.max(0, Math.min(row - 1, shown.rows.length - 1)), column: column - 1 };
       if (edge && (button === 32 || released)) return pull(at.column, released);
       const isDown = (button === 0 || button === 2) && !released;
-      if (isDown && outside(hitAt(shown.hits, at, "run"), isOnSide(at))) {
+      if (button === 2 && cancel()) ends = true;
+      else if (isDown && outside(hitAt(shown.hits, at, "run"), isOnSide(at))) {
         ends = button === 2;
         return redraw();
       }
-      if (button === 2 && released) {
+      else if (button === 2 && released) {
         if (!ends) hitAt(shown.hits, at, "menu")?.menu();
         ends = false;
       }

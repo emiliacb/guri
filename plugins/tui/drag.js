@@ -122,7 +122,6 @@ export function createDrag({ navigation }) {
     says: () => now?.says ?? "",
     /** The part that is taken, with what targetOf() says of where it is now. */
     part: () => now?.part?.(),
-    isOpen: () => Boolean(now),
     /** How many rows a part has while its end is dragged. */
     rowsOf: (id) => now?.tall === id ? now.rows : undefined,
     cancel: () => end(true),

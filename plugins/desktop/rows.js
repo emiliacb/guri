@@ -33,7 +33,7 @@ const tail = (item, side) => row({ minw: item.more ? 48 : 24, h: 24 },
     item.more && turn(item.id, item.unfolded)));
 
 /** A field to write a name, in the place of the row that gets it. */
-const namingRow = ({ naming, depth = 0 }) => row({ key: "naming row", h: ROW, pl: depth ? SIDE + depth * STEP + LEAD : 2, pr: 2, wide: true }, smallField("naming", naming, ["name"], ["unname"]));
+const namingRow = ({ naming, depth = 0 }) => row({ key: "naming row", h: ROW, pl: depth ? SIDE + depth * STEP + LEAD : 2, pr: 2, wide: true }, smallField("naming", naming, ["name"], ["leave"]));
 
 function leadOf(app, item) {
   const { icon: own, depth, name } = item;

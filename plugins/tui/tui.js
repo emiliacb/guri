@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline";
 import { PassThrough, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import { MODES, colorsIn, createNavigation, createRetitle, besideText, linkText, shownName, stepped, widthsOf, withoutSpaces } from "guri/ui";
+import { MODES, colorsIn, createNavigation, createRetitle, besideText, linkText, shownName, widthsOf, withoutSpaces } from "guri/ui";
 import { alertOf } from "./alert.js";
 import { dataRows, moveField, scrollBeside } from "./beside.js";
 import { areasAt, centerRows, followPage, panelRows, roomOf, toggleTitles } from "./center.js";
@@ -15,10 +15,9 @@ import { headerRow } from "./header.js";
 import { hintsRow } from "./hints.js";
 import { hitsOf, rowOf, textOf } from "./hits.js";
 import { attachImages, imagePath, makeSticker } from "./images.js";
-import { createLayers } from "./layers.js";
-import { NEWLINE, lineOf, lineRow, moveIn, typeIn } from "./line.js";
+import { NEWLINE, lineOf, lineRow, moveIn, moveTime, typeIn } from "./line.js";
 import { paint, wrap } from "./markdown.js";
-import { choosersOf, loading, messageRows, pinnedRows, quoteRow, startRows, tokenLabel } from "./message.js";
+import { choosersOf, fieldOver, loading, messageRows, pinnedRows, quoteRow, startRows, tokenLabel } from "./message.js";
 import { createMouse } from "./mouse.js";
 import { openWorkspaces } from "./open.js";
 import { nameOf } from "./pressed.js";
@@ -161,7 +160,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
 
   const { mouse, wheel, cancel } = createMouse({
     selection, drag, redraw, widenTo, save, asked, scroll,
-    screen: () => shown, width: () => stdout.columns || 80, before: (where) => where === "column" ? taken("left") : 0, inSettings: () => settings.isOpen(), outside: (...pressed) => layers.outside(...pressed),
+    screen: () => shown, width: () => stdout.columns || 80, before: (where) => where === "column" ? taken("left") : 0, inSettings: () => settings.isOpen(), outside,
   });
 
   function followSmall() {
@@ -171,18 +170,16 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     [small, turn] = [next, next?.turn];
   }
 
-  /** The part of a written time that the arrows move: the one of the cursor, and at its end the day. */
-  const partAt = (at) => at <= 4 ? "FullYear" : at <= 7 ? "Month" : at <= 10 || at >= 16 ? "Date" : at <= 13 ? "Hours" : "Minutes";
-
   /** What is typed while a small field is open. */
   function typeSmall(part) {
     const key = nameOf(part);
     if (small.long && (key === "up" || key === "down")) line = moveField(center, line, key === "up" ? -1 : 1);
-    else if (small.time && (key === "up" || key === "down")) line = { text: stepped(line.text, partAt(line.at), key === "up" ? 1 : -1), at: line.at };
+    else if (small.time && (key === "up" || key === "down")) line = moveTime(line, key === "up" ? 1 : -1);
     else if (key === "up" || key === "down") navigation.type(line.text, key === "up" ? -1 : 1);
     else if ((part === "\x7f" || part === "\b") && !line.text && small.pieces?.length) navigation.drop();
     else if (key === "enter") navigation.finish(line.text);
     else if (key === "tab") navigation.complete();
+    else if (key === "escape") navigation.leave();
     else if (key.includes("+") && navigation.shortcuts.read(key)) navigation.press(key);
     else {
       line = typeIn(line, part, small.long);
@@ -222,14 +219,25 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
 
   /** Whether the side that has the keys is only seen while it has them. */
   const isPassing = () => focusedSide() === "column" ? !state.isNarrow && Boolean(state.hidesColumn) : Boolean(focusedSide()) && !isBeside(focusedSide());
-  const layers = createLayers({ drag, cancel, settings, navigation, rail, written: () => line.text, isPassing, redraw });
+
+  /** A click outside closes what is on top. @returns {boolean} whether it only does that, and nothing of what is under it */
+  function outside(hit, isOnSide) {
+    if (settings.isOpen() || hit?.keeps) return false;
+    const hasList = navigation.drawer().items.length > 0;
+    if (!small && isOnSide && !hasList && !navigation.parts.carried()) return false;
+    const ends = !hit?.writes && (hasList || (!small && isPassing()));
+    if (small?.title) navigation.finish(line.text); // it keeps another name
+    navigation[small ? "leave" : hit?.writes ? "close" : "outside"]();
+    return ends;
+  }
+
   const sideWays = createSideWays({ app, navigation, drag, places, settings, redraw, line: () => line });
 
   /** What a click on the name of a key does. */
   function press(key) {
-    if (key === "escape") layers.escape();
-    else if (small && key === "enter") typeSmall("\r");
-    else if (!navigation.press(key) && key === "enter") keys.write("\r");
+    const typed = { enter: "\r", escape: "\x1b" }[key];
+    if (small && typed) typeSmall(typed);
+    else if (!navigation.press(key) && typed) keys.write(typed);
   }
 
   /** An arrow up or down goes to another row of what is written. From the first one and the last one it goes to what was sent before, but not while a message is written again. */
@@ -275,12 +283,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const computer = app.computer();
     const field = small?.place && !small.over && lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint);
     const pieces = pieceRows(small?.pieces ?? [], width, (at) => { navigation.drop(at); redraw(); });
-    const choosers = asking || field ? [] : choosersOf(app.titleOf(state.channel ?? state.to), !view && computer?.host && navigation.computer(), width, navigation, (over, most, sign = "") => {
-      if (small?.over !== over) return undefined;
-      const before = /^([@#]|$)/.test(line.text) ? "" : sign; // one that is written takes its place
-      const columns = Math.min(most - before.length, Bun.stringWidth(line.text || small.hint)) + 1; // the last one is of the cursor, where the space before the arrow is
-      return paint(36, before) + paint(small.missing ? "4;31" : 39, lineRow(line, columns, small.hint));
-    });
+    const choosers = asking || field ? [] : choosersOf(app.titleOf(state.channel ?? state.to), !view && computer?.host && navigation.computer(), width, navigation, fieldOver(small, line));
     const label = choosers.length ? textOf(rowOf(...choosers)) : asking ? tokenLabel() : `${field}  `;
     const of = `${view?.path} ${state.channel}`;
     if (places.center.of !== of) places.center = { of, tree: places.center.tree }; // each one opens at its start
@@ -369,7 +372,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     });
     const body = [header, ...over, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || !choosers.length ? row : rowOf(...choosers, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);
-    const hits = [...presses, ...hitsOf(body, 0, left)];
+    const hits = [...presses, { top: rows.length - size, bottom: rows.length, from: left, to: left + width, writes: true, run() {} }, ...hitsOf(body, 0, left)];
 
     const sides = [];
     if (hasColumn) {
@@ -477,7 +480,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
         pasted = undefined;
       } else if (pasted !== undefined) pasted += part;
       else if (part === "\r" && !sends) continue;
-      else if (nameOf(part) === "escape") layers.escape();
       else if (part && part !== "\x03" && settings.isOpen() && !(navigation.shortcuts.read(nameOf(part)) === "ctrl+k" && settings.close())) settings.press(nameOf(part), part); // Ctrl+C closes the screen
       else if (part && small && part !== "\x03") typeSmall(part);
       else if (part === " " && navigation.asking() && !navigation.asking().heading) continue;
@@ -488,7 +490,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
           const shortcut = navigation.shortcuts.read(key);
           if ((shortcut === undefined && rail.goTo(key)) || (rail.hasKeys() && rail.press(shortcut ?? key))) redraw();
           else if (key === "ctrl+r" && app.link) app.retry();
-          else if (key === "ctrl+z" && undo.run()) redraw();
+          else if ((key === "escape" && cancel()) || (key === "ctrl+z" && undo.run())) redraw();
           else if (small) typeSmall(one);
           else if (!navigation.press(key)) type(key, one);
         }

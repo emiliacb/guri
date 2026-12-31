@@ -511,7 +511,10 @@ function openChat(app) {
     else if (page.hidden) leave();
     else pages[address.at().name].escape();
   });
-  field.addEventListener("input", leave); // who writes wants to see it
+  field.addEventListener("input", () => {
+    navigation.press("typed"); // not every keyboard of a phone says its keys
+    leave(); // who writes wants to see it
+  });
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); }); // a phone closes an app that is not seen without a pagehide
   app.onReconnect = () => reloadIfOld(app);
