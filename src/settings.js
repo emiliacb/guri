@@ -362,7 +362,7 @@ function checked(guri, { person }, plugin, option) {
   if (type === "secret" && !option.fields?.length) throw new Error(`${name}: it has no fields`);
   if (type === "list") facts.items = (option.items ?? []).map((item) => ({ name: String(item.name), title: String(item.title), help: item.help, color: item.color, at: item.at, options: (item.options ?? []).map((one) => checked(guri, { person }, `${plugin}.${name}.${item.name}`, one)) }));
   if (remove) facts.remove = { label: String(remove.label), confirm: remove.confirm, change: reach(remove.change) };
-  return { name: `${plugin}.${name}`, title: String(title), type, help, note, value: type === "secret" ? Boolean(value) : value, ...facts, ...(["text", "list"].includes(type) ? {} : { change: reach(change) }) };
+  return { name: `${plugin}.${name}`, title: String(title), type, help: help && String(help), note: note && String(note), value: type === "secret" ? Boolean(value) : value, ...facts, ...(["text", "list"].includes(type) ? {} : { change: reach(change) }) };
 }
 
 /** The options that the plugins add to a section, to an `agent`, or to the one of a `plugin`, a group for each path. What is wrong with one is said in its place. */
