@@ -57,6 +57,15 @@ Un servicio gratis aparte del gateway, que se duerme sin uso y que el gateway de
 
 Precios al 31/12/2026: US$5 por mes solo para guri (1 GB), y US$41 para que los agentes corran en el mismo servidor (VX1, 2 CPU, 4 GB, con disco). Esto último necesita antes la VM en Linux. Un servidor apagado se sigue cobrando.
 
+### Usar TUI SDK como referencia para la terminal
+
+Antes de hacer algo en la terminal de guri, mirar cómo lo resuelve [TUI SDK](https://tui-sdk.dev), de Vercel Labs, y copiar esa forma. No se suma como dependencia: es experimental, pide Node y habría que reescribir el dibujo de `plugins/tui`.
+
+- [ ] Dejar la regla escrita donde la lean los agentes que trabajan en el repo
+- [ ] Separar por casos el código de arrastrar (`plugins/tui/drag.js`), que hoy mezcla filas, tarjetas, favoritos y partes
+- [ ] Que Escape y el clic afuera cierren siempre lo que está más arriba, con una sola regla
+- [ ] Saltar a un canal escribiendo cómo empieza su nombre, sin chocar con los atajos de una letra
+
 ### Que la web funcione como PWA
 
 Hoy la web se adapta al celular, pero no tiene manifest ni service worker. Los avisos los crea la página abierta (`plugins/wui/notify.js`).
