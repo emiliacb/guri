@@ -7,6 +7,7 @@ const touch = matchMedia("(pointer: coarse)");
 export function followKeyboard() {
   const root = document.documentElement;
   const { style } = root;
+  let shown; // the field with the keys and the height, or a finger could not scroll away from it
   const fit = () => {
     const { height, scale } = visualViewport;
     const isBigger = scale > 1.01;
@@ -18,7 +19,9 @@ export function followKeyboard() {
     style.setProperty("--height", covers ? `${height}px` : "");
     style.setProperty("--low", covers ? "0px" : "");
     if (covers) scrollTo(0, 0);
-    if ((covers || isLow) && document.activeElement.matches("input, textarea:not(#field)")) document.activeElement.scrollIntoView({ block: "center" });
+    const { activeElement: field } = document;
+    if ((covers || isLow) && field.matches("input, textarea:not(#field)") && (shown?.field !== field || shown.height !== height)) field.scrollIntoView({ block: "center" });
+    shown = { field, height };
   };
   for (const event of ["resize", "scroll"]) visualViewport.addEventListener(event, fit);
 }
