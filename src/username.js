@@ -11,10 +11,9 @@ import { writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { nameOf } from "./named.js";
 import { fold } from "./places.js";
-import { ANSWER_MS } from "./reset.js";
+import { reopen } from "./restart.js";
 import { userName } from "./who.js";
 
-const STEPS_MS = 10_000; // for the steps on their way to end. One that does not is done again when the gateway opens
 const orderOf = (dir) => join(dir, "renaming.json");
 const PEOPLE = [(config) => config.roles, (config) => config.talks, (config) => config.sidebars, (config) => config.colors, (config) => config.shortcuts?.people];
 
@@ -127,7 +126,7 @@ export const usernamePaths = (guri) => ({
       if (name === person) throw new Fatal(`you are ${userName(name)} already`, 409);
       checkUserName(guri, name);
       writeWhole(orderOf(guri.dir), JSON.stringify({ from: person, to: name }), 0o600);
-      void Promise.all([Promise.race([guri.stop(), Bun.sleep(STEPS_MS)]), Bun.sleep(ANSWER_MS)]).then(() => guri.restart());
+      reopen(guri);
       return { text: `You are ${userName(name)} as soon as guri opens again, in a moment.` };
     },
   },

@@ -255,7 +255,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     followSmall();
     const columns = stdout.columns || 80;
     if (settings.isOpen()) {
-      const rows = settings.rows(columns, tall(), navigation.done());
+      const rows = settings.rows(columns, tall(), navigation.done(), linkText(app, rail.name()));
       shown = { rows: rows.map(textOf), hits: hitsOf(rows), messages: [], texts: [], sides: [], left: 0, cursor: "" };
       return show();
     }
