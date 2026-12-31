@@ -319,7 +319,11 @@ test("the code that opens the key of the gateway is the one of who was the owner
   expect(opens((await emilia.ask("POST /code", { password: PASSWORD })).copy)).toBe(false);
   expect(opens(hers)).toBe(true);
   await current.ask("PUT /owner", { name: "emilia", password: "a fourth password" });
+  expect(guri.find("c.path = 'guri/emilia'").at(-1).content.text).toContain("the one of an owner before you");
   expect(opens((await emilia.ask("POST /code", { password: PASSWORD })).copy)).toBe(true);
+  guri.people.handOver("ana");
+  guri.people.handOver("emilia"); // whose code still opens it
+  expect(guri.find("c.path = 'guri/emilia'").at(-1).content.text).not.toContain("recovery code");
 });
 
 test("the owner turns it off without losing anything, and the gateway opens without the key", async () => {

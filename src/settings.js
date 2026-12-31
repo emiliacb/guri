@@ -433,7 +433,7 @@ export const settingsPaths = (guri, ways) => ({
   },
   "PUT /drafts/:name": {
     by: "owner", params: ["name", "version"], help: "say yes to a plugin that waits in the folder drafts, with the version that GET /settings gave, so its code runs. It never does without this",
-    run: ({ name, version }) => useDraft(guri, name, version),
+    run: ({ name, version }, who) => useDraft(guri, name, version, who),
   },
   "DELETE /plugins/:name": {
     by: "owner", params: ["name"], help: "stop using a plugin of the folder of the data. It goes back to the folder drafts",
@@ -451,6 +451,7 @@ export const settingsPaths = (guri, ways) => ({
     async run({ password }, who) {
       if (guri.sealed) throw new Fatal("the messages are encrypted already", 409);
       await guri.sessions.verify(who.person, password, who);
+      guri.people.needOwner(who);
       guri.sealing = newCode();
       guri.onSettings();
       return { text: `Write this code down outside this computer, and then write it again in Encrypt now: ${guri.sealing}`, copy: guri.sealing };
@@ -480,6 +481,7 @@ export const settingsPaths = (guri, ways) => ({
     async run({ password }, who) {
       if (!guri.sealed) throw new Fatal("the messages are not encrypted", 409);
       await guri.sessions.verify(who.person, password, who);
+      guri.people.needOwner(who);
       revert(guri);
       const dropped = await guri.dropKey();
       guri.onSettings();
