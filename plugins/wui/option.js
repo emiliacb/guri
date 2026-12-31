@@ -112,7 +112,7 @@ const CONTROLS = {
   picture: ({ change, remove }) => [...(remove ? [press("remove", remove.label)] : []), ...(change ? [press("picture", "Change")] : [])],
   secret: ({ value, remove }) => [...(remove ? [press("remove", remove.label)] : []), press("secret", value ? "Change" : "Connect")],
   keys: (option) => [option, option.pair].filter(Boolean).map((one) => Object.assign(press("keys", one.keys), { option: one, title: "Change these keys" })),
-  action: ({ label, danger, copy }) => [...(copy ? [press("copy", "Copy")] : []), press("action", label, danger ? "takes" : "")],
+  action: ({ label, danger, copy, remove }) => [...(copy ? [press("copy", "Copy")] : []), ...(remove ? [press("remove", remove.label)] : []), press("action", label, danger ? "takes" : "")],
 };
 
 /** @param {Node[]} lead what goes before its title */
