@@ -389,6 +389,9 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     else if (said.act?.[0] === "login") void login(said.act[1]);
     else if (said.act?.[0] === "focus") window.send({ focus: said.act[1] });
   };
+  const onFail = (error) => chat ? here().app.failed("the window", error) : showDoor({ problem: error?.message ?? String(error) }); // of a click, a timer or a promise
+  window.onFail = onFail;
+  for (const event of FAILS) process.on(event, onFail);
   window.look = undefined; // code that is loaded again can have other names of colors
   wear(window, saved?.colors);
   window.send({ icons: ICONS });
@@ -397,9 +400,6 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   listenAll(); // before the one in front, which can take its time
   await comeBack();
   const again = setInterval(listenAll, AGAIN_MS);
-  const onFail = (error) => chat ? here().app.failed("the window", error) : showDoor({ problem: error?.message ?? String(error) }); // of a click, a timer or a promise
-  window.onFail = onFail;
-  for (const event of FAILS) process.on(event, onFail);
   if (kept.fell instanceof Error) {
     onFail(kept.fell);
     kept.fell = true;

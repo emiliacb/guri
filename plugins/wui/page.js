@@ -5,6 +5,7 @@ import { paintAvatars } from "./avatar.js";
 import { wear } from "./palette.js";
 import { createBeside } from "./beside.js";
 import { createCenterPage } from "./center.js";
+import { copy, followCodes } from "./copy.js";
 import { createComposer } from "./composer.js";
 import { createDialogs } from "./dialog.js";
 import "./drag.js";
@@ -53,23 +54,6 @@ const saved = JSON.parse(sessionStorage.getItem("guri") ?? (installed.matches &&
 const touch = matchMedia("(pointer: coarse)");
 const HIDES_COLUMN = "guri.hides-column"; // apart from the session, as the hidden sidebars
 
-async function copy(text) {
-  if (navigator.clipboard) return navigator.clipboard.writeText(text);
-  // Over http from another computer there is no clipboard, and only a selected text can be copied.
-  const had = document.activeElement;
-  const selection = getSelection();
-  const ranges = Array.from({ length: selection.rangeCount }, (_, i) => selection.getRangeAt(i));
-  const holder = Object.assign(element("textarea", "unseen-text"), { value: text, readOnly: true });
-  (had && had !== document.body ? had.parentElement : document.body).append(holder); // inside of the dialog that has the keys, or they cannot leave it
-  holder.focus({ preventScroll: true });
-  holder.setSelectionRange(0, text.length);
-  const done = document.execCommand("copy");
-  holder.remove();
-  had?.focus({ preventScroll: true });
-  selection.removeAllRanges();
-  for (const range of ranges) selection.addRange(range);
-  if (!done) throw new Error("the browser did not let it");
-}
 let leaving = false;
 
 function keep(state) {
@@ -293,20 +277,7 @@ function openChat(app) {
     return false;
   });
 
-  const said = Object.assign(element("div", "unseen-text"), { role: "status" });
-  document.body.append(said);
-  addEventListener("click", async (event) => {
-    const node = event.composedPath()[0].closest?.(".copy-code"); // also in the shadow of what a field shows of another page
-    if (!node || !await copied(node.code)) return;
-    node.replaceChildren(icon("check"));
-    said.textContent = "Copied";
-    clearTimeout(node.timer);
-    node.timer = setTimeout(() => {
-      node.replaceChildren(icon("copy"));
-      said.textContent = "";
-    }, 2_000);
-  });
-
+  followCodes(copied);
   const address = createAddress(redraw);
   const following = createFollowing({ app, navigation, address });
   const beside = createBeside(document.getElementById("beside"), navigation, redraw);
@@ -414,7 +385,7 @@ function openChat(app) {
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
     channel = state.channel;
-    const view = full ? undefined : app.part("the center", navigation.center.shown);
+    const view = full ? undefined : navigation.center.shown();
     const covers = Boolean(view) && navigation.center.covers();
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
     chat.classList.toggle("paged", covers);

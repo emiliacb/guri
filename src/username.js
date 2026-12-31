@@ -11,7 +11,7 @@ import { writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { nameOf } from "./named.js";
 import { fold } from "./places.js";
-import { reopen } from "./restart.js";
+import { needOpens, reopen } from "./restart.js";
 import { userName } from "./who.js";
 
 const orderOf = (dir) => join(dir, "renaming.json");
@@ -120,11 +120,12 @@ export function finishRenaming(db, dir) {
 export const usernamePaths = (guri) => ({
   "PUT /username": {
     by: "guest", params: ["name"], texts: ["name"], help: "change your user name. What you wrote, your mentions, your private conversations, your sessions and your settings follow it, and who gets the old one gets nothing of yours. The gateway opens again to do it",
-    run({ name: written }, { person }) {
-      if (guri.stopped) throw new Fatal("the gateway is closing", 409);
+    async run({ name: written }, { person }) {
       const name = nameOf(written);
       if (name === person) throw new Fatal(`you are ${userName(name)} already`, 409);
       checkUserName(guri, name);
+      await needOpens(guri, person);
+      if (guri.stopped) throw new Fatal("the gateway is closing", 409); // two that asked at once waited for the same check
       writeWhole(orderOf(guri.dir), JSON.stringify({ from: person, to: name }), 0o600);
       reopen(guri);
       return { text: `You are ${userName(name)} as soon as guri opens again, in a moment.` };

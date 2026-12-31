@@ -60,15 +60,15 @@ export function pluginPaths(guri, paths) {
   const config = guri.opened ?? guri.config;
   const hidden = [];
   for (const { path, plugin, function: name, when, ...facts } of guri.plugins.paths()) {
-    if (isFixed(guri, path)) { // without an error, which would leave the gateway closed
-      if (!told.has(`${plugin} ${path}`)) console.error(`the plugin ${plugin} cannot replace ${path}, so guri goes on with its own`);
-      told.add(`${plugin} ${path}`);
-      continue;
-    }
     const { key } = facts;
     const other = key && hidden.find((one) => one.plugin !== plugin && (one.key === key.name || (key.env && one.name === key.env)));
     if (other) throw new Fatal(`${path}, of the plugin ${plugin}, asks for a key of the plugin ${other.plugin}`);
     hidden.push(...(facts.secrets ?? []).map((name) => ({ plugin, name })), ...(key ? [{ plugin, name: key.env ?? "", key: key.name }] : []));
+    if (isFixed(guri, path)) { // without an error, which would leave the gateway closed, and after its secrets, which are still its own
+      if (!told.has(`${plugin} ${path}`)) console.error(`the plugin ${plugin} cannot replace ${path}, so guri goes on with its own`);
+      told.add(`${plugin} ${path}`);
+      continue;
+    }
     if (!isAlways(path) && (isOff(plugin, config) || (when && !ownOf(when, config)))) continue;
     const before = paths.get(path);
     if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
