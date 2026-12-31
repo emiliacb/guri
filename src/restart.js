@@ -27,19 +27,26 @@ async function typedOnly(guri) {
   return typed.filter((_, i) => !kept[i]);
 }
 
-async function restart(guri) {
+/** Throws if another gateway could not open now, before anything changes. Only the owner reads why. */
+export async function needOpens(guri, person) {
   const closing = () => { if (guri.stopped) throw new Fatal("the gateway is closing", 409); };
+  const refuse = (why) => { throw new Fatal(`nothing changed, because ${person === guri.owner() ? why : "guri would not open again. Tell its owner"}`, 409); };
   closing();
+  if (guri.unkept) refuse("guri would not open again: its messages are encrypted, and this computer has no keychain for their key. Get it in Settings, Encryption, and put it in GURI_KEY, in the environment of the server");
   const [lost] = await typedOnly(guri);
-  if (lost) throw new Fatal(`nothing was restarted, because the ${lost.title} was only typed in the terminal and would be lost. Open the gateway again there${lost.env ? `, with it in ${lost.env}` : ""}`, 409);
+  if (lost) refuse(`the ${lost.title} was only typed in the terminal and would be lost. Open the gateway again there${lost.env ? `, with it in ${lost.env}` : ""}`);
   const wrong = await guri.check();
-  if (wrong) throw new Fatal(`nothing was restarted, because guri would not open again: ${wrong}`, 409);
+  if (wrong) refuse(`guri would not open again: ${wrong}`);
   closing(); // somebody else can have asked meanwhile
+}
+
+async function restart(guri, person) {
+  await needOpens(guri, person);
   reopen(guri);
   return { text: "guri opens again in a moment" };
 }
 
 /** @param {import("./guri.js").Guri} guri */
 export const restartPaths = (guri) => ({
-  "POST /restart": { by: "owner", help: "open the gateway again, if a check with a copy of the data says that it can. It answers before it closes, and GET /health answers when it is back", run: () => restart(guri) },
+  "POST /restart": { by: "owner", help: "open the gateway again, if a check with a copy of the data says that it can. It answers before it closes, and GET /health answers when it is back", run: (_, { person }) => restart(guri, person) },
 });

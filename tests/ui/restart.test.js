@@ -84,7 +84,7 @@ test("in the page, which is not loaded again", async () => {
   await shot("asks");
   await click(".dialog button", "Restart");
   await shot("checks");
-  await inPage("nothing was restarted, because guri would not open again: the plugin zed: no moon");
+  await inPage("nothing changed, because guri would not open again: the plugin zed: no moon");
   await shot("wrong");
   expect([guri.stopped, restarts]).toEqual([false, 0]);
 

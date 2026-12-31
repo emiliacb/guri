@@ -325,6 +325,7 @@ const advanced = (guri, who) => [
 function encryption(guri) {
   const copy = join(guri.dir, COPY);
   if (guri.sealed) return [{ options: [text("encryption.state", "The messages are encrypted", "Whoever gets the file of the database, or a copy of it, cannot read what they say", { value: "On", note: existsSync(copy) ? `The copy from before is still in clear, in ${copy}` : undefined }),
+    guri.unkept && action("encryption.key", "The key of the messages", "This computer has no keychain. Put the key in GURI_KEY, in the environment of the server", { note: "Without it guri does not open again, also after a new version or a restart of the server", label: "Get the key", fields: [MINE], change: change("POST /encryption/key") }),
     action("encryption.stop", "Leave them in clear again", "No message is lost. The recovery codes of everybody stop working. If a channel is closed, nothing changes until one of its people logs in", { label: "Decrypt", danger: true, confirm: "Whoever gets the folder of the data, or a copy of it, reads all of the messages again, also the ones of the channels where you are not", fields: [MINE], change: change("DELETE /encryption") }),
   ] }];
   return [{ options: [
@@ -498,10 +499,21 @@ export const settingsPaths = (guri, ways) => ({
         guri.locks.code(person, { code: guri.sealing });
       });
       const kept = await guri.keepKey(key); // after: if it fails in between, the code of the owner opens the copy of the key that their row has
+      guri.unkept = !kept;
       guri.sealing = undefined;
       guri.onSettings();
       const where = kept ? "Its key is in the keychain of this computer" : `This computer has no keychain: before the gateway opens again, put this key in GURI_KEY, in its environment, or it will not open: ${key.toString("base64")}`;
       return { text: `The messages are encrypted. The copy from before is in clear, in ${copy}: take it somewhere safe, or delete it. ${where}`, copy: kept ? undefined : key.toString("base64") };
+    },
+  },
+  "POST /encryption/key": {
+    by: "owner", params: ["password"], help: "get the key of the messages, while there is no keychain that has it and guri does not open again without it",
+    async run({ password }, who) {
+      if (!guri.unkept) throw new Fatal("the key of the messages is kept already", 409);
+      await guri.sessions.verify(who.person, password, who);
+      guri.people.needOwner(who);
+      const key = guri.locks.key.toString("base64");
+      return { text: `Put this key in GURI_KEY, in the environment of the server: ${key}`, copy: key };
     },
   },
   "DELETE /encryption": {
@@ -511,6 +523,7 @@ export const settingsPaths = (guri, ways) => ({
       await guri.sessions.verify(who.person, password, who);
       guri.people.needOwner(who);
       revert(guri);
+      guri.unkept = false;
       const dropped = await guri.dropKey();
       guri.onSettings();
       guri.onChange();
