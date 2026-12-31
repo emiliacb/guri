@@ -98,6 +98,8 @@ test("a page is used without a browser that opens, and the owner reads what was 
   chmodSync(join(bin, "google-chrome-stable"), 0o755);
   expect((await optionOf("wui")).confirm).toEndWith("uses it only if it can be read by day and by night.");
   expect(await use("wui")).toBe("Browser is on. How it looks was not checked, because the browser of this computer did not open.");
+  const { sections: [{ groups }] } = await emilia.ask("GET /settings?section=plugins");
+  expect(groups.flatMap(({ options }) => options).find((one) => one.name === "plugin.wui").note).toContain("did not open"); // the page opens again, and the answer is gone
   writeFileSync(join(bin, "google-chrome-stable"), "#!/bin/sh\nexec sleep 100\n");
   await copy(".two {}");
   expect(await use("wui")).toContain("did not open");

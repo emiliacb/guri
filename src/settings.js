@@ -13,7 +13,7 @@ import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
 import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, colorsOf, setAgent, setColors, setDefaults, setKeys, setName, setOwn, setPlugin, setUrl, sidebarsOf, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
-import { foldersOf, takeAway, useFolder } from "./drafts.js";
+import { foldersOf, takeAway, unseen, useFolder } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
 import { nameOf } from "./named.js";
@@ -247,7 +247,7 @@ function sidebars(guri, { person }) {
 
 async function plugins(guri, who, _isWanted, views) {
   const from = (parent, is, label, path) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem, trying, why }) => problem || trying
-    ? text(`${is}.${name}`, title, trying ? "guri is trying it. This can take a minute" : `It cannot be used: ${problem}`, { value: folder })
+    ? text(`${is}.${name}`, title, trying ? "guri is trying it. This can take a minute" : `It cannot be used: ${problem}`, { value: trying ? undefined : folder })
     : action(`${is}.${name}`, title, why ? `It was not used: ${why}` : help, { label, confirm: asks, folder: `It is in ${folder}.`, change: change(path, { name, version }) }));
   const drafts = from(guri.plugins.drafts, "draft", "Use it", "PUT /drafts/:name");
   const used = from(guri.plugins.used, "used", "Go back to it", "POST /plugins/:name/back");
@@ -257,7 +257,7 @@ async function plugins(guri, who, _isWanted, views) {
     const to = views.find((view) => view.name === viewOf(name))?.name;
     const needs = missing.length ? `${guri.can(who, "owner") ? "It needs" : `Only @${guri.owner()} can set it up. It needs`} ${missing.join(", ")}` : undefined;
     const now = running === on ? undefined : running;
-    return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
+    return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs ?? (unseen.get(name) || undefined), confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
   }));
   return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: had }, { title: "Used before", options: used }];
 }

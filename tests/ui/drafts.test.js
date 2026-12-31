@@ -54,6 +54,7 @@ test("in the page", async () => {
   await page.click(".setting button", "Take it away");
   await page.click(".dialog button", "Take it away");
   await until(() => existsSync(used) && !existsSync(own), "it is kept");
+  await until(() => page.value('document.body.textContent.includes("Go back to it")'), "the page opens again", TRIED);
   await page.has("button", "Go back to it");
   expect(await page.value('document.body.textContent.includes("Waiting for your yes")')).toBe(false);
   await page.click("button", "Go back to it");
@@ -66,7 +67,7 @@ test("in the page", async () => {
 
 test("in the terminal, which has to be tall enough to read all of it", async () => {
   await terminal.press("/settings plugins\r");
-  await terminal.sees("[Use it]");
+  await until(() => terminal.shown().includes("[Use it]"), "the settings", TRIED);
   await terminal.screen.terminal.resize(80, 12);
   await terminal.press("\r");
   await terminal.sees("make the terminal taller");
