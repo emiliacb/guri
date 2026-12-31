@@ -8,7 +8,7 @@ import { openBoat, turnOn } from "../boat.js";
 import { addPlugin, chatWith, client, close, createData, createGateway, createGuri, lastRead, provider, settle, until } from "../setup.js";
 
 const ran = globalThis.ranForTests = [];
-const FAR = `export const run = ({ command }, { person, starter, bot }) => { globalThis.ranForTests.push([bot, starter ?? person, command.at(-1).split("\\n").at(-1)].join(" ")); if (globalThis.farFails) throw new Error("far is closed"); return { output: "from far", errors: "", code: 0 }; };
+const FAR = `export const run = ({ env }, { person, starter, bot }) => { globalThis.ranForTests.push([bot, starter ?? person, env.GURI_COMMAND].join(" ")); if (globalThis.farFails) throw new Error("far is closed"); return { output: "from far", errors: "", code: 0 }; };
   export const place = () => ({ text: "Your commands run far away.", commands: "far away" });
   export const people = () => ["emilia", "ana"];`;
 const FACTS = { "host/far/run": { function: "run", title: "Far server", help: "run it far", when: "far" }, "host/far/place": { function: "place", help: "how far is", when: "far" } };
