@@ -8,7 +8,17 @@ De la conversación del 31/12/2026 sobre desplegar guri y empezar a usarlo. Ning
 
 Hoy los comandos de los agentes solo corren en una Mac con Apple Silicon o en `boat`, que es pago. En Render, sin ninguna de las dos, los agentes conversan pero no ejecutan nada.
 
-Son dos tareas, y ninguna reemplaza a la otra.
+Son tres tareas, y ninguna reemplaza a la otra.
+
+#### Detectar si la máquina puede aislar a los agentes
+
+La computadora del gateway se usa solo si ahí se puede crear una VM o un contenedor. Si no se puede, como quizás pase en Render, queda desactivada.
+
+- [ ] Detectarlo probando si funciona, y no por el sistema operativo como hace hoy `lacks()`
+- [ ] Aplicar lo mismo a las máquinas que se suman con `guri join`
+- [ ] Mostrar en Ajustes → Computers si está desactivada y por qué
+- [ ] Decidir qué se usa en cada caso: VM, Docker, o Docker solo cuando no hay VM
+- [ ] Comprobar qué permite Render
 
 #### La misma VM de la Mac, en Linux
 
