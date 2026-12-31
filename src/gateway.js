@@ -476,7 +476,7 @@ export async function openUi(name, dir, url, secrets = Bun.secrets) {
       return () => open({ ...host, page });
     } catch (error) {
       const plugin = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`)?.plugin;
-      if (!isFirst || isOff(plugin, config) || !plugins.isOwn(plugin) || !plugins.isIncluded(plugin)) throw error;
+      if (!isFirst || !plugin || isOff(plugin, config) || !plugins.isOwn(plugin) || !plugins.isIncluded(plugin)) throw error;
       console.error(`The ${plugin} of ${plugins.own} does not open, so this is the one that comes with guri: ${error.message}`);
       plugins.leave(plugin, error);
       return prepare(isFirst);
