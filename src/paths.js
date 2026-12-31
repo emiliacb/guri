@@ -170,7 +170,7 @@ export function createPaths(guri) {
         const names = under ? [] : ["@name  go to your private conversation with that agent", "#channel  go to a channel, or create it if there is none. With spaces, #terminal/'new trip'", "For everything else, like statuses, profiles or colors, ask an agent in your own words"];
         return {
           text: (tool ? chosen.map(({ path, by = "code", slash, params = [], help }) => `${path} (${by}${slash ? `, /${slash}` : ""}) {${params.join(", ")}}: ${help}`) : [...names, ...commands]).join("\n"),
-          paths: chosen.map(({ run, ...facts }) => ({ params: [], ...facts })),
+          paths: chosen.map(({ run, before, ...facts }) => ({ params: [], ...facts })),
         };
       },
     },

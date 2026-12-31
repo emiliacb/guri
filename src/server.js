@@ -168,13 +168,15 @@ async function inputOf(request, url, params) {
  * @param {Request} request
  * @param {(token: string | undefined, found: import("./guri.js").Path) => { who: import("./guri.js").Who, run?: Function }} enter who asks with
  *   that token, and what to run if it is not the path. It throws if they cannot reach it
+ * @param {boolean} [isSafe] nothing of the plugins of the folder of the data answers: what one replaced does it
  */
-export async function answer(guri, request, enter) {
+export async function answer(guri, request, enter, isSafe = false) {
   try {
     const url = new URL(request.url);
     const wanted = `${request.method} ${url.pathname}`;
     const [route, match] = guri.routes.map(([route, path]) => [path, route.exec(wanted)]).find(([, match]) => match) ?? [];
-    const found = guri.paths.get(route ?? wanted.replace("POST /", ""));
+    let found = guri.paths.get(route ?? wanted.replace("POST /", ""));
+    while (isSafe && found && guri.plugins.isOwn(found.plugin)) found = found.before;
     if (!found) throw new Fatal(`there is no ${wanted}`, 404);
     const { who, run = found.run } = enter(request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1], found);
     const params = Object.fromEntries(Object.entries(match?.groups ?? {}).filter(([, value]) => value !== ":").map(([name, value]) => [name, decoded(value)]));
@@ -197,7 +199,7 @@ export function serve(guri) {
   const beat = setInterval(guri.beat, BEAT_MS);
 
   /** With the token of a session, or without one, who is nobody. */
-  const reply = (request, address) => answer(guri, request, (token, { path, by = "" }) => {
+  const reply = (request, address, isSafe) => answer(guri, request, (token, { path, by = "" }) => {
     if (!path.includes(" ")) throw new Fatal(`there is no POST /${path}`, 404);
     const screen = token && guri.sessions.find(token);
     if (token && !screen) throw new Fatal("Log in again.", 401);
@@ -206,8 +208,7 @@ export function serve(guri) {
     if (!can && !person) throw new Fatal("Log in first.", 401);
     if (!can) throw allows("owner", by) ? new Fatal(`only ${leastOf(by)} can do that`, 403) : new Fatal(`there is no ${path}`, 404);
     return { who: { person, screen, address } };
-  });
-
+  }, isSafe);
 
   const socket = join(guri.dir, SOCKET);
   rmSync(socket, { force: true });
@@ -217,12 +218,14 @@ export function serve(guri) {
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
 
-  const page = guri.config.server?.web === false ? undefined : [...guri.paths.values()].find(({ browser }) => browser);
-  const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? (page && `127.0.0.1:${PORT}`);
+  const hasWeb = guri.config.server?.web !== false;
+  const page = hasWeb ? [...guri.paths.values()].find(({ browser }) => browser) : undefined;
+  const safe = hasWeb ? guri.plugins.builtIn() : undefined;
+  const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? ((page ?? safe) && `127.0.0.1:${PORT}`);
   /** While another program has the port, it goes on without it and tries again, or the page would not answer until the next time it is opened. */
   function listenOnPort(waited) {
     try {
-      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: reply, proxies });
+      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, safe, api: reply, proxies });
       Object.assign(guri, { url: web.url, origins: web.origins });
       stops[2] = web.stop;
       if (waited) console.log(`The gateway listens on ${address} now.`);

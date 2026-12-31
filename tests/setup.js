@@ -151,7 +151,7 @@ export function openGuri(dir, key) {
   const guri = new Guri(dir, key);
   guris.set(dir, guri);
   let program;
-  guri.programs.open = async () => program ??= servePlugins(guri.plugins, join(dir, `${newPort()}.sock`));
+  guri.programs.open = async () => program ??= servePlugins(join(dir, `${newPort()}.sock`));
   // A program of its own would read the files again.
   guri.programs.forget = (name) => {
     for (const path of Object.keys(require.cache)) if (path.includes(`/plugins/${name}/`) && path.startsWith(realpathSync(dir))) delete require.cache[path];

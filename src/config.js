@@ -242,7 +242,7 @@ export function pluginsOf(guri) {
       missing: needs.filter((field) => !whens.some((when) => [ownOf(when, config)?.[field] ?? []].flat().join(""))),
       keys: [...new Set(mine.flatMap((path) => needsKey(path, config) && !guri.keys[path.key.name] ? path.key.title : []))],
       loses: [
-        ...screens.map(({ path, browser }) => `${browser ? "The page in the browser and guri" : "guri"} ${path.split("/")[0]} will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.${name}" in config.json.`),
+        ...screens.map(({ path, browser }) => browser ? "The page in the browser will not open anymore. To turn it on again, open /safe at its address, or another screen." : `guri ${path.split("/")[0]} will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.${name}" in config.json.`),
         ...(bots.length ? [`${bots.join(", ")} will not answer.`] : []),
         ...(mine.some(({ path }) => /^bridge\/[^/]+\/open$/.test(path)) ? ["What people write from there will not arrive."] : []),
         ...(loses ? [loses] : replaced.length ? [`Without it guri does ${replaced.join(", ")} its own way.`] : []),

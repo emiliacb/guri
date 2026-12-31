@@ -198,6 +198,18 @@ export async function startWork(guri, most = ROOMS_MS) {
   guri.pump();
 }
 
+/** Says something to the owner in their conversation with guri, and in the terminal. */
+function tellOwner(guri, text) {
+  console.error(text);
+  if (guri.owner()) guri.attention.fail(text, { channel: guri.channelId(guri.pathOf(`@${BOT}`, guri.owner())), author: BOT });
+}
+
+/** Says to the owner which plugins of the folder of the data are not used. */
+export function tellLeft(guri) {
+  const left = Object.entries(guri.plugins.without).map(([name, why]) => `${name} (${why})`);
+  if (left.length) tellOwner(guri, `guri opened without these plugins, and with all the rest: ${left.join(", ")}. Take them away or change them in the settings, in Plugins`);
+}
+
 /**
  * Says to the owner that this data was open before in another folder: if that one is still there, two guris do the same work. chat.db has
  * the mark of its folder, which goes with a copy, and the mark is made of lock.db, which is never the same file in another folder. One that is only moved in its disk keeps it.
@@ -211,8 +223,7 @@ export function tellCopied(guri) {
   if (before === mark) return false;
   if (before) {
     const text = `This guri opened with a copy of data that was in another folder or computer, now in ${resolve(guri.dir)}. If the other one is open too, both do your routines and answer in the services that you linked, and what is said in one is not in the other. Leave only one open`;
-    console.error(text);
-    if (guri.owner()) guri.attention.fail(text, { channel: guri.channelId(guri.pathOf(`@${BOT}`, guri.owner())), author: BOT });
+    tellOwner(guri, text);
   }
   guri.db.exec(`PRAGMA application_id = ${mark}`); // after it was said, so closing in the middle says it again
   return Boolean(before);
@@ -242,6 +253,7 @@ export async function openGateway(guri, changeKey) {
   if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");
   guri.opened = guri.config;
   tellCopied(guri);
+  tellLeft(guri);
   // Or a message that arrives before it is known what cannot be used would be told that it can.
   await Promise.race([guri.hosts.readPeople().catch(console.error), Bun.sleep(ROOMS_MS)]);
   serve(guri);
@@ -256,7 +268,7 @@ export async function openGateway(guri, changeKey) {
   }
   const unknown = unknownIn(guri.config, guri);
   if (unknown.length) console.log(`config.json has names that nothing uses now: ${unknown.join(", ")}`);
-  console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}` : ""}`);
+  console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}. If a plugin breaks that page, open ${guri.url}/safe` : ""}`);
   return guri;
 }
 
@@ -276,9 +288,10 @@ export async function tryOut(dir, key) {
       real.close();
     }
     const guri = new Guri(copy, key);
+    for (const [name, why] of Object.entries(guri.plugins.without)) console.error(`guri opens without the plugin ${name}: ${why}`);
     const person = `check-${Date.now()}`;
     for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
-      const file = join(guri.plugins.folderOf(plugin), `${plugin}.js`);
+      const file = guri.plugins.fileOf(plugin);
       if (run && !(await guri.programs.check(plugin, file)).includes(run)) throw new Error(`the plugin ${plugin} does not export ${run}`);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
@@ -418,17 +431,25 @@ export async function openUi(name, dir, url, secrets = Bun.secrets) {
   const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
 
-  async function prepare() {
+  /** The first time, one of the folder of the data that does not load leaves its place to the included one. Then what was open stays. */
+  async function prepare(isFirst) {
     const page = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`);
     if (!page) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
     if (isOff(page.plugin, config)) throw new Error(`${page.plugin} is off. Turn it on in the settings of another screen, or take "enabled": false out of "plugins.${page.plugin}" in config.json`);
-    const { [page.function]: open } = await plugins.load(page.plugin);
-    if (typeof open !== "function") throw new Error(`${name}/ui/open needs ${page.function}, and the plugin ${page.plugin} does not export it`);
-    return () => open({ ...host, page });
+    try {
+      const { [page.function]: open } = await plugins.load(page.plugin);
+      if (typeof open !== "function") throw new Error(`${name}/ui/open needs ${page.function}, and the plugin ${page.plugin} does not export it`);
+      return () => open({ ...host, page });
+    } catch (error) {
+      if (!isFirst || !plugins.isOwn(page.plugin) || !plugins.isIncluded(page.plugin)) throw error;
+      console.error(`The ${page.plugin} of ${plugins.own} does not open, so this is the one that comes with guri: ${error.message}`);
+      plugins.leave(page.plugin, error);
+      return prepare(isFirst);
+    }
   }
 
   if (url || !workspaces.front()) await connect(host).call("GET /health"); // one that is away does not stop the others
-  let open = await prepare();
+  let open = await prepare(true);
   let stop = await open();
 
   async function reload() {

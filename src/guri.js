@@ -184,9 +184,15 @@ export class Guri extends Db {
    * keeps what it does not say of itself, like who can reach it.
    */
   readPaths() {
-    const paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
-
-    this.hidden = pluginPaths(this, paths);
+    const { plugins } = this;
+    let paths;
+    let left;
+    plugins.without = { ...plugins.failed };
+    do { // again without the ones that were wrong
+      left = Object.keys(plugins.without).length;
+      paths = new Map(Object.entries(this.core).map(([path, one]) => [path, Object.assign(one, { path })]));
+      this.hidden = pluginPaths(this, paths);
+    } while (Object.keys(plugins.without).length > left);
     /** @type {Map<string, Path & { path: string, plugin?: string, function?: string, [fact: string]: any }>} */
     this.paths = paths;
     /** @type {[RegExp, string][]} what a request has to look like to be each path that is a route */

@@ -33,7 +33,7 @@ export async function open({ url, unix, settings, page, plugins, serveWeb, state
   const wanted = process.env.GURI_LISTEN ?? settings.listen;
   for (let port = PORT; ; port++) {
     try {
-      const web = serveWeb({ listen: wanted ?? `127.0.0.1:${port}`, url: process.env.GURI_URL ?? settings.url, plugins, page, api: pass, proxies: () => settings.proxies ?? [] });
+      const web = serveWeb({ listen: wanted ?? `127.0.0.1:${port}`, url: process.env.GURI_URL ?? settings.url, plugins, page, safe: plugins.builtIn(), api: pass, proxies: () => settings.proxies ?? [] });
       if (state.url !== web.url) console.log(`Open ${web.url} in your browser. Leave this open.`);
       state.url = web.url;
       return web.stop;
