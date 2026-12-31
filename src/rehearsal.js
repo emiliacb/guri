@@ -85,7 +85,7 @@ export async function run(guri, name, person, password) {
   const exported = await guri.programs.check(name, join(guri.plugins.folderOf(name), `${name}.js`));
   for (const { path, function: does } of pathsOf(guri, name)) if (does && !exported.includes(does)) throw new Error(`${path} needs ${does}, and it does not export it`);
   const { sections } = await guri.call("GET /settings", {}, { person: guri.owner() });
-  const wrong = sections.flatMap(({ groups }) => groups).flatMap(({ options }) => options).find((one) => one.name.startsWith(`${name}.`) && one.name.endsWith(".wrong"));
+  const wrong = sections.flatMap(({ groups }) => groups).flatMap(({ options }) => options).find((one) => one.name.endsWith(".wrong") && [`${name}.`, `own.${name}.`].some((mine) => one.name.startsWith(mine)));
   if (wrong) throw new Error(`its options cannot be shown: ${wrong.value}`);
   const paths = pathsOf(guri, name);
   return paths.some(({ browser }) => browser) ? drawPage(guri, person, password) : looksOf(paths);

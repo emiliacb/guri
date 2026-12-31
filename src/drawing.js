@@ -72,6 +72,9 @@ export async function drawPage(guri, person, password) {
   const failed = "How it looks was not checked, because the browser of this computer did not open.";
   let view;
   try { view = new Bun.WebView({ width: 1200, height: 800, backend: { type: "chrome", path }, console: (type, ...parts) => { if (type === "error") said.push(parts.map((one) => one?.description ?? one).join(" ")); } }); } catch { return failed; } // with its path it is never the one that the person has open
+  // The page goes on after an error in a part of it, and tells it here.
+  guri.core["POST /errors"] = { by: "guest", params: ["where", "message", "stack?"], run({ where, message, stack = "" }) { said.push(`${where}: ${stack.includes(message) ? stack : `${message}\n${stack}`}`); } };
+  guri.readPaths();
   const fine = () => { if (said.length) throw new Error(`the page fails: ${said.join("\n")}`); };
   const until = async (check, problem) => {
     while (!await check()) {

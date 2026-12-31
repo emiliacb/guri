@@ -157,6 +157,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`guri: ${error.message}${command === "check" && file ? `\n${error.stack?.match(/^ +at .*/gm)?.join("\n") ?? ""}` : ""}`);
+  console.error(`guri: ${error.message}${command === "check" && file ? `\n${error.stack?.replace(error.message, "").match(/^ +at .*/gm)?.join("\n") ?? ""}` : ""}`);
   process.exit(1);
 });
