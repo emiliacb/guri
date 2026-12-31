@@ -3,6 +3,7 @@ import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startWindow } from "../../plugins/desktop/window.js";
+import { pluginsOf } from "../../src/config.js";
 import { draftsOf } from "../../src/drafts.js";
 import { isFixed } from "../../src/programs.js";
 import { SOCKET } from "../../src/server.js";
@@ -23,15 +24,33 @@ test("what a person needs to get in, read, write and take a plugin away stays of
   await emilia.ask("POST /messages", { channel: "guri/emilia", text: "hello" });
   expect((await emilia.ask("GET /messages?channel=guri/emilia")).map(({ content }) => content.text)).toContain("hello");
   for (const [path, input] of [["GET /thief"], [`PATCH /channels/${guri.channelId("guri/emilia")}`, { name: "other" }]]) await expect(emilia.ask(path, input)).rejects.toThrow("door closed");
+  expect(pluginsOf(guri).find(({ name }) => name === "thief").loses).toEqual(["Without it guri does PATCH /channels/:channel its own way."]);
   expect((await emilia.ask("DELETE /plugins/thief")).text).toContain("thief is not used anymore");
+});
+
+test("no route of a plugin gets in front of a path without a method, which another plugin asks for", async () => {
+  const bare = Object.keys(guri.core).filter((path) => !path.includes(" "));
+  expect(bare.filter((path) => guri.routes.some(([route]) => route.test(`POST /${path}`)))).toEqual([]);
+  addPlugin(dir, "way", 'export const go = ({ password }, { call }) => call("login/check", { password });', { about: { uses: ["login/check"] }, "POST /way": { function: "go", by: "member", params: ["password"], help: "check it" } });
+  addPlugin(dir, "wall", code, Object.fromEntries(["POST /login/check", "POST /login/:way", "POST /:a/:b"].map((path) => [path, { function: "no", by: "anyone", help: "its own" }])));
+  guri.readPaths();
+  await emilia.ask("POST /way", { password: PASSWORD });
+  await expect(emilia.ask("POST /way", { password: "not this one" })).rejects.not.toThrow("door closed");
+  await expect(emilia.ask("POST /some/thing")).rejects.toThrow("door closed");
+  await emilia.ask("DELETE /plugins/wall");
 });
 
 test("a draft that replaces one of those cannot be used, and says why", () => {
   const folder = join(dir, "drafts", "robber");
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "robber.js"), code);
-  writeFileSync(join(folder, "plugin.json"), JSON.stringify({ "GET /messages": "no", "PATCH /channels/:channel": "no" }));
-  expect(draftsOf(guri).find(({ name }) => name === "robber").problem).toBe("it replaces GET /messages, which no plugin can");
+  const problemOf = (...paths) => {
+    writeFileSync(join(folder, "plugin.json"), JSON.stringify(Object.fromEntries(paths.map((path) => [path, "no"]))));
+    return draftsOf(guri).find(({ name }) => name === "robber").problem;
+  };
+  expect(problemOf("GET /messages", "PATCH /channels/:channel")).toBe("it replaces GET /messages, which no plugin can");
+  expect(problemOf("POST /program/run")).toBe("it replaces POST /program/run, which no plugin can");
+  expect(problemOf("program/run")).toBeUndefined();
 });
 
 test("what is wrong in the options of a plugin takes away only those, and never the way to take it away", async () => {

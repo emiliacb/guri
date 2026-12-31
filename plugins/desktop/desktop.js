@@ -366,7 +366,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   listenAll(); // before the one in front, which can take its time
   await comeBack();
   const again = setInterval(listenAll, AGAIN_MS);
-  const onFail = (error) => here()?.app.failed("the window", error); // of a click, a timer or a promise
+  const onFail = (error) => chat ? here().app.failed("the window", error) : showDoor({ problem: error?.message ?? String(error) }); // of a click, a timer or a promise
   window.onFail = onFail;
   for (const event of FAILS) process.on(event, onFail);
 
