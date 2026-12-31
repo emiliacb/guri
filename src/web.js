@@ -59,7 +59,9 @@ export function listen(where, answer, proxies = () => []) {
 function filesOf(plugins, { plugin, browser }) {
   const files = new Map(SHARED.map((name) => [`/${name}`, join(plugins.root, "src", name)]));
   for (const name of plugins.names()) {
-    for (const folder of plugins.foldersOf(name).reverse()) for (const glob of ["*.{html,css,js,png,webmanifest}", "icons/*.svg"]) for (const file of new Bun.Glob(glob).scanSync(folder)) files.set(`/plugins/${name}/${file}`, join(folder, file));
+    try {
+      for (const folder of plugins.foldersOf(name).reverse()) for (const glob of ["*.{html,css,js,png,webmanifest}", "icons/*.svg"]) for (const file of new Bun.Glob(glob).scanSync(folder)) files.set(`/plugins/${name}/${file}`, join(folder, file));
+    } catch {} // it was moved meanwhile, and the page is still there
   }
   return files.set("/", files.get(`/plugins/${plugin}/${browser}`));
 }

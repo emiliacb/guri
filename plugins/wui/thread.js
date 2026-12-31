@@ -75,7 +75,7 @@ function drawPlain(node, message) {
   node.message = message;
   const who = node.querySelector(".who");
   if (!who.textContent) who.textContent = message.called;
-  node.querySelector(".text").textContent = message.content.text;
+  node.querySelector(".text").innerText = message.content.text; // with its line breaks
 }
 
 /**
@@ -194,8 +194,8 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
         if (type === "gap") node.style.height = `${height}px`;
         if (message) {
           drawPart(app, "a message", () => {
-            updateMessage(node, message, howOf(block), app, previews);
             updateEdits(node.querySelector(".edits"), message, app);
+            updateMessage(node, message, howOf(block), app, previews);
           }, () => drawPlain(node, message));
         }
         const called = type === "reply" && shownName(app, doing.bot);

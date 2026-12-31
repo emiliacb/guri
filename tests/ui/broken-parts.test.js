@@ -98,6 +98,7 @@ test("the terminal goes on after a message, a sidebar or a key that fails", asyn
 test("and the window, also when all of it fails", async () => {
   await window.open();
   await window.login();
+  await window.isHome();
   await window.write("#sales");
   await window.key("enter");
   await window.sees("**BAD** <b>two</b>");
