@@ -7,7 +7,7 @@ function layersWith(open, { items = [], title = false, isPassing = false } = {})
   const does = (name, answer) => () => { did.push(name); return answer; };
   const is = (name) => () => open.includes(name);
   const layers = createLayers({
-    drag: { isOpen: is("drag") }, cancel: does("cancel", true), written: () => "boats", isPassing: () => isPassing,
+    drag: { isOpen: is("drag") }, cancel: does("cancel", true), written: () => "boats", isPassing: () => isPassing, redraw() {},
     settings: { isOpen: is("settings"), press: does("settings"), outside: does("settings outside") },
     navigation: { small: () => open.includes("small") ? { title } : undefined, leave: does("leave"), finish: does("finish"), press: does("press"), outside: does("outside"), drawer: () => ({ items }), parts: { carried: () => undefined } },
     rail: { hasKeys: is("rail"), leave: does("rail") },

@@ -1,9 +1,9 @@
 /** What closes with Escape and with a click outside. Only what is on top hears them, as in createDismiss() of TUI SDK. */
 
 /**
- * @param {{ drag: any, cancel: () => boolean, settings: any, navigation: any, rail: any, written: () => string, isPassing: () => boolean }} options `cancel` leaves what is dragged, `written` is the text of the small field, and `isPassing` whether what has the keys is a sidebar that is only seen while it has them
+ * @param {{ drag: any, cancel: () => boolean, settings: any, navigation: any, rail: any, written: () => string, isPassing: () => boolean, redraw: () => void }} options `cancel` leaves what is dragged, `written` is the text of the small field, and `isPassing` whether what has the keys is a sidebar that is only seen while it has them
  */
-export function createLayers({ drag, cancel, settings, navigation, rail, written, isPassing }) {
+export function createLayers({ drag, cancel, settings, navigation, rail, written, isPassing, redraw }) {
   const hasList = () => navigation.drawer().items.length > 0;
 
   /** From the top one to what is always open. `has` says whether what the mouse pressed is in it, and `outside` whether the click only closes it, and does not go on to what is under it. */
@@ -26,7 +26,10 @@ export function createLayers({ drag, cancel, settings, navigation, rail, written
   const top = () => layers.find(({ isOpen }) => isOpen());
 
   return {
-    escape: () => top().escape(),
+    escape() {
+      top().escape();
+      redraw();
+    },
     /** @param {{ keeps?: boolean } | undefined} hit what the mouse pressed @param {boolean} isOnSide whether it is in a sidebar @returns {boolean} whether the click ends there */
     outside: (hit, isOnSide) => !top().has(hit, isOnSide) && Boolean(top().outside()),
   };

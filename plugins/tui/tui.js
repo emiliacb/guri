@@ -222,7 +222,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
 
   /** Whether the side that has the keys is only seen while it has them. */
   const isPassing = () => focusedSide() === "column" ? !state.isNarrow && Boolean(state.hidesColumn) : Boolean(focusedSide()) && !isBeside(focusedSide());
-  const layers = createLayers({ drag, cancel, settings, navigation, rail, written: () => line.text, isPassing });
+  const layers = createLayers({ drag, cancel, settings, navigation, rail, written: () => line.text, isPassing, redraw });
   const sideWays = createSideWays({ app, navigation, drag, places, settings, redraw, line: () => line });
 
   /** What a click on the name of a key does. */
@@ -230,7 +230,6 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     if (key === "escape") layers.escape();
     else if (small && key === "enter") typeSmall("\r");
     else if (!navigation.press(key) && key === "enter") keys.write("\r");
-    redraw();
   }
 
   /** An arrow up or down goes to another row of what is written. From the first one and the last one it goes to what was sent before, but not while a message is written again. */
@@ -478,10 +477,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
         pasted = undefined;
       } else if (pasted !== undefined) pasted += part;
       else if (part === "\r" && !sends) continue;
-      else if (nameOf(part) === "escape") {
-        layers.escape();
-        redraw();
-      }
+      else if (nameOf(part) === "escape") layers.escape();
       else if (part && part !== "\x03" && settings.isOpen() && !(navigation.shortcuts.read(nameOf(part)) === "ctrl+k" && settings.close())) settings.press(nameOf(part), part); // Ctrl+C closes the screen
       else if (part && small && part !== "\x03") typeSmall(part);
       else if (part === " " && navigation.asking() && !navigation.asking().heading) continue;
