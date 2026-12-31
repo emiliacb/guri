@@ -245,6 +245,15 @@ function sidebars(guri, { person }) {
   ];
 }
 
+const switchOf = ({ name, title, help, on, running, loses }, facts) => option("switch")(`plugin.${name}`, title, help, { value: on, now: running === on ? undefined : running, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on"), ...facts });
+
+/** The plugins with a place for the agents, to turn them on or off next to the map. One that asks for something first is only in the section of the plugins, which has the way to it. */
+function hostSwitches(guri) {
+  const places = new Set(guri.plugins.paths().filter(({ path }) => /^host\/[^/]+\/run$/.test(path)).map(({ plugin }) => plugin));
+  const all = pluginsOf(guri).filter(({ name, on, missing, keys }) => places.has(name) && (on || !(missing.length || keys.length)));
+  return [{ title: "Where the agents can run", options: all.map((plugin) => switchOf(plugin, { name: `machines.plugin.${plugin.name}`, note: waitingOf(plugin) })) }];
+}
+
 async function plugins(guri, who, _isWanted, views) {
   const from = (parent, is, label, path) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem }) => problem
     ? text(`${is}.${name}`, title, `It cannot be used: ${problem}`, { value: folder })
@@ -252,12 +261,11 @@ async function plugins(guri, who, _isWanted, views) {
   const drafts = from(guri.plugins.drafts, "draft", "Use it", "PUT /drafts/:name");
   const used = from(guri.plugins.used, "used", "Go back to it", "POST /plugins/:name/back");
   const had = await Promise.all(pluginsOf(guri).map(async (plugin) => {
-    const { name, title, on, running, loses, help } = plugin;
+    const { name, on } = plugin;
     const missing = on ? [] : [...plugin.missing, ...await missingKeys(guri, name)];
     const to = views.find((view) => view.name === viewOf(name))?.name;
     const needs = missing.length ? `${guri.can(who, "owner") ? "It needs" : `Only @${guri.owner()} can set it up. It needs`} ${missing.join(", ")}` : undefined;
-    const now = running === on ? undefined : running;
-    return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
+    return switchOf(plugin, { to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs });
   }));
   return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: had }, { title: "Used before", options: used }];
 }
@@ -332,7 +340,7 @@ const SECTIONS = [
   { name: "shortcuts", title: "Shortcuts", help: "The same in all your screens. Choose one to change its keys", part: "You", groups: shortcuts },
   { name: "colors", title: "Colors", help: "The same in all your screens, by day and by night", part: "You", by: "guest", groups: colors },
   { name: "sidebars", title: "Sidebars", help: "Where each part is, the same in all your screens", part: "You", by: "guest", groups: sidebars },
-  { name: "machines", title: "Computers", help: "Where the agents run, and how loaded their computers are", part: "This guri", by: "member", live: 5_000, groups: overview },
+  { name: "machines", title: "Computers", help: "Where the agents run, and how loaded their computers are", part: "This guri", by: "member", live: 5_000, groups: overview, last: hostSwitches },
   { name: "team", title: "Team", help: "The agents and the people who are here", part: "This guri", by: "member", groups: team },
   { name: "plugins", title: "Plugins", help: "What guri has besides its core", part: "This guri", by: "admin", groups: plugins },
   { name: "advanced", title: "Advanced", help: "How the commands of all the agents run, and how to start over", part: "This guri", by: "admin", groups: advanced },

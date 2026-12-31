@@ -25,14 +25,6 @@ afterAll(() => {
   nono.close();
 });
 
-function openGateway() {
-  const guri = createGateway();
-  guri.config.plugins = { computers: {} };
-  guri.saveConfig(guri.config);
-  guri.readPaths();
-  return guri;
-}
-
 function end(guri) {
   guri.close();
   close(guri);
@@ -61,7 +53,7 @@ const homesOf = (computer) => existsSync(join(placeOf(computer), "homes")) ? rea
 const isRunning = (text) => Bun.spawnSync(["pgrep", "-f", text]).stdout.toString() !== "";
 
 test("a computer that cannot keep the agents apart says so, and does not join", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const { openComputer } = await guri.plugins.load("machine");
   const { platform } = process;
   Object.defineProperty(process, "platform", { value: "linux" });
@@ -72,7 +64,7 @@ test("a computer that cannot keep the agents apart says so, and does not join", 
 });
 
 on("a code adds a computer once, only for who asked for it, and it needs https", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const code = await codeOf(guri);
   const { openComputer } = await guri.plugins.load("machine");
   await expect(openComputer({ url: "http://guri.example.com", plugins: { own: newFolder() } })).rejects.toThrow("https");
@@ -97,7 +89,7 @@ on("a code adds a computer once, only for who asked for it, and it needs https",
 });
 
 test("wrong codes do not end the one that there is, and what a computer says of its agents is checked", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const code = await codeOf(guri);
   for (let i = 0; i < 10; i++) await expect(guri.call("POST /computers", { code: "00000-00000", name: "x" })).rejects.toThrow("not valid");
   const { token } = await guri.call("POST /computers", { code, name: "x" });
@@ -113,7 +105,7 @@ test("wrong codes do not end the one that there is, and what a computer says of 
 });
 
 on("an answer that is too big for the gateway in bytes fails alone, and what comes after it arrives", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const computer = await connect(guri, await codeOf(guri));
   const command = ["/bin/bash", "-c", "yes € | tr -d '\\n' | head -c 18000000"]; // 6 million characters
   await expect(guri.call("program/run", { command, seconds: 20, maxChars: 7_000_000 }, at(guri))).rejects.toThrow("it said more at once than the gateway takes");
@@ -123,7 +115,7 @@ on("an answer that is too big for the gateway in bytes fails alone, and what com
 }, 20_000);
 
 on("the commands of who added it run there, each agent in its folder, and what guides them stays in the gateway", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const computer = await connect(guri, await codeOf(guri));
   expect(await runs(guri, "echo kept > note; cat note")).toBe("kept");
   expect(await runs(guri, "ls", "guri", "guri/emilia")).toBe("(no output)");
@@ -147,7 +139,7 @@ on("the commands of who added it run there, each agent in its folder, and what g
 }, 20_000);
 
 on("the variables of a command are only inside of nono", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const computer = await connect(guri, await codeOf(guri));
   const env = { BASH_ENV: join(computer.folder, "evil"), WORD: "it's \"$HOME\" `x`\nend" };
   await Bun.write(env.BASH_ENV, 'echo "$BASH_ENV ${GURI_WRAPPED:-outside}" >> "$HOME/../../seen"');
@@ -160,7 +152,7 @@ on("the variables of a command are only inside of nono", async () => {
 }, 20_000);
 
 on("the same computer has other folders for who gets the name of a person who was removed", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const hers = (command) => runs(guri, command, "guri", "terminal", "ana");
   guri.editPassword("ana", "a password", "emilia");
   const before = await connect(guri, await codeOf(guri, "ana"), { person: "ana" });
@@ -177,7 +169,7 @@ on("the same computer has other folders for who gets the name of a person who wa
 }, 20_000);
 
 on("a person who loses their access loses their computer, and what runs there ends at once", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const computer = await connect(guri, await codeOf(guri, "ana"), { person: "ana" });
   const late = `sleep 74.${process.pid}`;
   const running = runs(guri, late, "guri", "terminal", "ana").catch(({ message }) => message);
@@ -210,7 +202,7 @@ async function openCable(guri) {
 }
 
 on("when the connection is cut a command goes on, runs once, and what it said arrives", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const cable = await openCable(guri);
   const computer = await connect(guri, await codeOf(guri), { unix: cable.path });
   const ran = runs(guri, "echo x >> times; sleep 2; cat times");
@@ -225,7 +217,7 @@ on("when the connection is cut a command goes on, runs once, and what it said ar
 }, 20_000);
 
 on("what is asked for while a computer is away waits for it, and it comes back without a code", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const computer = await connect(guri, await codeOf(guri));
   expect(await runs(guri, "echo kept > note")).toBe("(no output)");
   await until(async () => JSON.stringify(await guri.call("GET /settings", {}, { person: "emilia" })).includes("guri in "), "it is under the computer");
@@ -241,15 +233,15 @@ on("what is asked for while a computer is away waits for it, and it comes back w
 }, 20_000);
 
 test("turning the plugin off and on brings back only what there was", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const own = () => JSON.parse(readFileSync(join(guri.dir, "config.json"), "utf8")).plugins;
-  for (const on of [false, true]) await guri.call("PUT /plugins/:name", { name: "machine", on }, { person: "emilia" });
-  expect(own()).toEqual({ computers: {} });
+  for (const on of [false, true]) await guri.call("PUT /plugins/:name", { name: "computers", on }, { person: "emilia" });
+  expect(own()).toBeUndefined();
   end(guri);
 });
 
 on("guri join asks for the code in the terminal, says its name and how loaded it is, and is away when it closes", async () => {
-  const guri = openGateway();
+  const guri = createGateway();
   const program = Bun.spawn([process.execPath, join(import.meta.dir, "../../src/main.js"), "join", guri.url, "--dir", newFolder()], { stdin: new Blob([`${await codeOf(guri)}\n`]), stdout: "pipe", stderr: "inherit" });
   await until(async () => await helps(guri) === "Connected", "it is there", 8_000);
   const { nameHere } = await guri.plugins.load("machine");
