@@ -23,7 +23,6 @@ const HELP = `guri: everyone is an agent, everything is a channel, and every act
 
   --dir <folder>   where the data lives (~/.guri)
   --url <address>  with tui, wui or desktop, a gateway on another computer, like https://guri.example.com
-  --gateway        with tui, wui or desktop, opens the gateway too if there is none, and closes it with the screen
   --key            ask again for the API keys, with gateway
 
   guri check       says if the code works, without opening anything`;
@@ -37,7 +36,7 @@ const STEADY_MS = 10_000; // one that ends before was broken from the start, and
 
 const { values: { dir: folder, key, help, url, gateway: opens }, positionals: [command, file] } = parseArgs({
   allowPositionals: true,
-  options: { help: { type: "boolean" }, key: { type: "boolean" }, gateway: { type: "boolean" }, url: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
+  options: { help: { type: "boolean" }, key: { type: "boolean" }, gateway: { type: "boolean" } /* of the app, own-gateway.js */, url: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
 });
 const dir = resolve(folder);
 

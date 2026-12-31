@@ -444,7 +444,7 @@ function followNetwork() {
  * @param {string} dir
  * @param {string} [url] of a gateway on another computer, like https://guri.example.com. Without it, the one of this folder, by its file
  * @param {typeof Bun.secrets} [secrets] where the sessions of the screens are kept
- * @param {boolean} [opens] the gateway of this folder too, unless the person was in another one the last time
+ * @param {boolean} [opens] the gateway of this folder too, unless the person only has others
  */
 export async function openUi(name, dir, url, secrets = Bun.secrets, opens = false) {
   if (url && !isSafe(url)) throw new Fatal(`${url} ${UNSAFE}, and use that address`);
@@ -463,10 +463,10 @@ export async function openUi(name, dir, url, secrets = Bun.secrets, opens = fals
     return () => open({ ...host, page });
   }
 
-  const front = workspaces.front();
+  const kept = workspaces.list();
   // Without a terminal nobody reads why it did not open, so the screen is there and says that it does not answer.
-  if (opens && !url && [undefined, host.unix].includes(front?.address)) host.code = await openOwn(dir).catch(({ message }) => console.error(message));
-  else if (url || !front) await connect(host).call("GET /health"); // one that is away does not stop the others
+  if (opens && !url && (!kept.length || kept.some(({ address }) => address === host.unix))) host.code = await openOwn(dir).catch(({ message }) => console.error(message));
+  else if (url || !workspaces.front()) await connect(host).call("GET /health"); // one that is away does not stop the others
   let open = await prepare();
   let stop = await open();
   delete host.code; // it is only good once

@@ -1,6 +1,6 @@
 /** The window as an app: it opens guri, and speaks with it by its stdin and its stdout. */
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "../../src/client.js";
 import { newFolder } from "../folders.js";
@@ -48,13 +48,19 @@ test("the app uses the gateway that is open, and leaves it open", async () => {
   guri.close();
 });
 
-test("the app does not open one for who was in a server the last time", async () => {
+test("the app opens the one of here for who has it and was in a server the last time, and not for who only has a server", async () => {
   const dir = newFolder();
+  turnOffMachine(dir);
   const address = `http://127.0.0.1:${newPort()}`;
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "workspaces.json"), JSON.stringify({ list: [{ name: "Office", address }], front: { desktop: address } }));
+  const keep = (list) => writeFileSync(join(dir, "workspaces.json"), JSON.stringify({ list, front: { desktop: address } }));
+  keep([{ name: "Office", address }]);
   const app = openApp(dir);
   await app.sees("Office does not answer");
   expect(await isOpen(dir)).toBe(false);
   await app.close();
+  keep([{ name: "Office", address }, { name: "Home", address: join(dir, "guri.sock") }]);
+  const again = openApp(dir);
+  await again.sees("Office does not answer");
+  expect(await isOpen(dir)).toBe(true);
+  await again.close();
 });

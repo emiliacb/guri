@@ -11,7 +11,7 @@ const isScreen = () => process.stdin.isTTY && process.stdout.isTTY;
  * @param {Function} openScreen draws one of them
  * @returns {Promise<() => void>} closes the screen
  */
-export async function openWorkspaces({ url, unix, image, saveDownload, goOut, openTerminal, workspaces, code, state, saved, save }, openScreen) {
+export async function openWorkspaces({ url, unix, image, saveDownload, goOut, openTerminal, workspaces, state, saved, save }, openScreen) {
   const ready = (app, address) => Object.assign(app, { onName: (name) => workspaces.named(address, name), goOut: (path, input, on) => goOut(app.call, path, input, on) });
   state.open ??= new Map(); // by address, each workspace where the person is in: its `app`
   state.address ??= unix ? workspaces.front()?.address ?? unix : url;
@@ -180,7 +180,7 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
   async function enterFirst() {
     for (;;) {
       const { address } = state;
-      try { return await enter(address, code && { code }); } catch (error) {
+      try { return await enter(address); } catch (error) {
         if (!error.away || address === unix || (!unix && !isScreen())) throw error;
         const name = nameOf(address);
         if (!unix) {
