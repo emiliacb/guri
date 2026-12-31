@@ -13,9 +13,6 @@ afterAll(async () => {
 });
 
 test("one who is not the owner sees their computers around a gateway that says nothing of it", async () => {
-  guri.config.plugins = { computers: {} };
-  guri.saveConfig(guri.config);
-  guri.readPaths();
   const { code: invited } = guri.sessions.invite("ana");
   await guri.sessions.setPassword("ana", { name: "ana", password: "another password", code: invited }, {});
   const { code } = await guri.call("POST /computers/codes", {}, { person: "ana" });
@@ -56,6 +53,7 @@ test("a box is opened in the window with a click, and in the terminal with Enter
   const disconnects = () => desktop.nodes().some(({ label }) => label === "Disconnect");
   await desktop.open();
   await desktop.login();
+  await desktop.isHome();
   await desktop.hear({ act: ["settings"] });
   await desktop.hear({ act: ["set", "section", "machines"] });
   await desktop.sees("ana-laptop of ana");

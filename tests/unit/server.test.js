@@ -50,7 +50,7 @@ test("each path of the core says who can reach it", () => {
     "bridge/receive | plugin", "later/list | plugin", "later/save | plugin", "later/stop | plugin", "later/change | plugin", "later/again | plugin",
     "own/read | plugin", "own/open | plugin", "own/keep | plugin", "own/put | plugin", "own/move | plugin", "own/drop | plugin", "own/delete | plugin", "own/mark | plugin", "own/verify | plugin", "attached/put | plugin", "attached/list | plugin", "attached/read | plugin", "attached/asked | plugin", "attached/own | plugin", "attached/drop | plugin", "model/offered | plugin", "chat/read | plugin",
     "chat/summary | plugin", "PUT /agents/:name/away | member bot", "agent/forget | member bot /clear clear", "agent/compact | member bot /compact compact", "agent/model | admin bot model", "agent/color | bot color",
-    "GET /config | admin bot config", "PATCH /sidebars | guest", "PUT /sidebars | guest", "PATCH /favorites | guest bot", "PATCH /plugins/:name/config | owner", "PUT /plugins/:name/keys/:key | owner", "DELETE /plugins/:name/keys/:key | owner", "GET /settings | guest /settings", "PATCH /config | admin", "PATCH /agents/:name/config | admin", "GET /name | anyone", "PUT /name | admin", "PUT /url | owner", "PUT /keys | guest", "PUT /colors | guest",
+    "GET /config | admin bot config", "PATCH /sidebars | guest", "PUT /sidebars | guest", "PATCH /favorites | guest bot", "PATCH /plugins/:name/config | owner", "PUT /plugins/:name/keys/:key | owner", "DELETE /plugins/:name/keys/:key | owner", "GET /settings | guest /settings", "PATCH /config | admin", "PATCH /agents/:name/config | admin", "GET /name | anyone", "PUT /name | admin", "PUT /url | owner", "PUT /keys | guest", "PUT /colors | guest bot",
     "config/save | plugin", "PUT /plugins/:name | admin", "PUT /drafts/:name | owner", "POST /plugins/:name/back | owner", "DELETE /plugins/:name | owner", "POST /links | member", "POST /encryption | owner",
     "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "POST /reset | owner", "POST /restart | owner", "PUT /username | guest",
     "GET /guides | bot", "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot", "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot",
@@ -155,6 +155,12 @@ const ROUTES = {
   "PUT /board/filters": [{ needs: true }, 401, 200, 200],
   "GET /board/settings": [undefined, 401, 403, 200],
   "PATCH /board/settings": [{ summaries: "sonnet" }, 401, 403, 200],
+  "GET /computers": [undefined, 401, 200, 200],
+  "POST /computers/codes": [undefined, 401, 200, 200],
+  "DELETE /computers/nothing": [undefined, 401, 404, 404],
+  "POST /computers": [{ code: "not-a-code", name: "x" }, 403, 403, 403],
+  "POST /computers/stream": [{ token: "x", open: "a", jobs: [], machines: [] }, 401, 401, 401],
+  "POST /computers/results": [{ token: "x", events: [], machines: [] }, 401, 401, 401],
   "GET /files": [undefined, 401, 200, 200],
   "GET /files/tree": [undefined, 401, 200, 200],
   "POST /files/folders": [{}, 401, 400, 400],
@@ -241,7 +247,7 @@ test("every route answers each one what they can do", async () => {
 });
 
 test("nothing answers without the password", async () => {
-  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /name", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback", "GET /mcp", "GET /.well-known/oauth-protected-resource/mcp", "GET /.well-known/oauth-authorization-server", "GET /mcp/authorize", "POST /mcp/authorize", "POST /mcp/token"]);
+  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /name", "POST /computers", "POST /computers/stream", "POST /computers/results", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback", "GET /mcp", "GET /.well-known/oauth-protected-resource/mcp", "GET /.well-known/oauth-authorization-server", "GET /mcp/authorize", "POST /mcp/authorize", "POST /mcp/token"]);
   expect((await nobody.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has
