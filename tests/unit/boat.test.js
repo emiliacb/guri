@@ -200,7 +200,7 @@ test("a command whose connection is cut is ended there, so it does not run next 
   const guri = createOn();
   await wake(guri);
   const command = `sleep 78.${process.pid}`;
-  boat.drop = (sent) => sent.includes(command) && !sent.includes("ps -ewwo");
+  boat.drop = (_, env) => env?.GURI_COMMAND === command;
   await expect(runs(guri, command)).rejects.toThrow("Boat cut the connection");
   await until(() => !Bun.spawnSync(["pgrep", "-f", `^${command}`]).stdout.toString(), "it ends");
   close(guri);

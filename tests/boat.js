@@ -96,7 +96,7 @@ export function openBoat({ key = "boat_test", startMs = 0 } = {}) {
 
     void (async () => {
       write({ type: "started", commandId: "cmd_1" });
-      const dropped = server.drop?.(command); // the connection is cut, and the command goes on
+      const dropped = server.drop?.(command, env); // the connection is cut, and the command goes on
       const proc = start(box, command, env, { stdin: stdin === undefined ? "ignore" : new Blob([stdin]), timeout: timeoutSeconds * 1_000 });
       if (dropped) return void sleep(300).then(() => writer.close().catch(() => {})); // after it started
       const pass = async (type) => { for await (const chunk of proc[type].pipeThrough(new TextDecoderStream())) write({ type, data: chunk }); };

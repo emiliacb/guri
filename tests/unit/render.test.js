@@ -179,6 +179,13 @@ test("starting from zero deletes the services, and says which ones stayed", asyn
   render.fail = () => undefined;
   expect(await runs(guri, "echo hi")).toBe("hi");
   expect(render.services).toHaveLength(3);
+  // With the plugin off there is no key: they are forgotten and named.
+  guri.config.plugins = {};
+  guri.saveConfig(guri.config);
+  guri.readPaths();
+  await expect(reset()).rejects.toThrow(render.services[2].body.name);
+  expect(saved().services).toEqual({});
+  expect(render.services[2].gone).toBeUndefined();
 });
 
 test("without its setting the plugin does nothing, and without the key nobody can choose it", async () => {
