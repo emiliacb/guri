@@ -20,6 +20,7 @@ function draft(name, says, paths = { [`GET /${name}`]: { function: "read", by: "
 }
 const optionOf = async (name) => (await emilia.ask("GET /settings?section=plugins")).sections[0].groups.flatMap(({ options }) => options).find((one) => one.name === name);
 const use = async (name) => emilia.ask(`PUT /drafts/${name}`, { version: (await optionOf(`draft.${name}`)).change.input.version });
+const back = async (name) => emilia.ask(`POST /plugins/${name}/back`, { version: (await optionOf(`used.${name}`)).change.input.version });
 const drafts = () => readdirSync(join(dir, "drafts")).sort();
 
 test("a draft does not run until the owner says yes, and then it can be taken away", async () => {
@@ -40,13 +41,43 @@ test("a draft does not run until the owner says yes, and then it can be taken aw
   expect(await emilia.ask("GET /weather")).toEqual({ says: "sunny" });
   await use("weather");
   expect(await emilia.ask("GET /weather")).toEqual({ says: "rainy" });
-  await use("weather"); // the one of before was waiting
-  expect(await emilia.ask("GET /weather")).toEqual({ says: "sunny" });
+  expect(drafts()).toEqual([]);
 
   expect((await emilia.ask("DELETE /plugins/weather")).text).toContain("is not used anymore");
   await expect(emilia.ask("GET /weather")).rejects.toMatchObject({ status: 404 });
-  expect(drafts()).toHaveLength(2);
+  expect(drafts()).toEqual([]);
   expect(await optionOf("own.weather")).toBeUndefined();
+});
+
+test("with the yes nothing waits, and going back to the one from before is another thing", async () => {
+  const says = async () => (await emilia.ask("GET /tide")).says;
+  for (const one of ["first", "second", "third"]) {
+    draft("tide", one);
+    const { version } = (await optionOf("draft.tide")).change.input;
+    await use("tide");
+    expect(await says()).toBe(one);
+    expect(await optionOf("draft.tide")).toBeUndefined();
+    await expect(emilia.ask("PUT /drafts/tide", { version })).rejects.toMatchObject({ status: 404 });
+  }
+  expect(await optionOf("used.tide")).toMatchObject({ label: "Go back to it", confirm: expect.stringContaining("is kept in Used before") });
+  draft("tide", "fourth"); // it waits while the others change
+  await back("tide");
+  expect(await says()).toBe("second");
+  await back("tide");
+  expect(await says()).toBe("third");
+  await emilia.ask("DELETE /plugins/tide");
+  await back("tide");
+  expect(await says()).toBe("third");
+  expect(drafts()).toEqual(["tide"]);
+  await use("tide");
+
+  const { version } = (await optionOf("used.tide")).change.input;
+  writeFileSync(join(dir, "used", "tide", "plugin.json"), JSON.stringify({ "GET /tide": { function: "missing", by: "member", help: "x" } }));
+  await expect(emilia.ask("POST /plugins/tide/back", { version })).rejects.toMatchObject({ status: 409 });
+  await expect(back("tide")).rejects.toThrow("needs missing");
+  expect(await says()).toBe("fourth");
+  expect(readFileSync(join(dir, "used", "tide", "plugin.json"), "utf8")).toContain("missing");
+  await expect(emilia.ask("POST /plugins/nothing/back", { version })).rejects.toMatchObject({ status: 404 });
 });
 
 test("a yes is only for what the owner saw, and one that does not work changes nothing", async () => {
@@ -94,7 +125,8 @@ test("only the owner says yes, and never a bot", async () => {
   const { version } = (await optionOf("draft.lamp")).change.input;
   await expect(ana.ask("PUT /drafts/lamp", { version })).rejects.toMatchObject({ status: 403 });
   await expect(ana.ask("DELETE /plugins/coin")).rejects.toMatchObject({ status: 403 });
-  for (const [path, input] of [["PUT /drafts/:name", { name: "lamp", version }], ["DELETE /plugins/:name", { name: "coin" }]]) {
+  await expect(ana.ask("POST /plugins/tide/back", { version })).rejects.toMatchObject({ status: 403 });
+  for (const [path, input] of [["PUT /drafts/:name", { name: "lamp", version }], ["DELETE /plugins/:name", { name: "coin" }], ["POST /plugins/:name/back", { name: "tide", version }]]) {
     provider.answers = [[["call", { path, input: JSON.stringify(input) }]], "done"];
     await say(guri, "@guri do it");
     expect(lastRead()).toContain("path can be");
