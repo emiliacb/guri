@@ -1,4 +1,4 @@
-/** The service worker: what the browser shows when the page is opened and guri cannot be reached. It keeps no copy of the app, nor anything of a person. */
+/** The service worker: what the browser shows when the page is opened and guri cannot be reached, and the notifications. It keeps no copy of the app, nor anything of a person. */
 import { isOffline, nameFor, problemAt } from "/client.js";
 import { paletteOf } from "/palette.js";
 
@@ -37,4 +37,21 @@ onfetch = (event) => {
   // Only the page of guri: the ones that a plugin gives say themselves what went wrong, also with a 502.
   if (event.request.mode !== "navigate" || new URL(event.request.url).pathname !== "/") return;
   event.respondWith(fetch(event.request).then((response) => response.status >= 500 ? page() : response, page));
+};
+
+/** It always shows it, or Safari would take the permission away. */
+onpush = (event) => {
+  const { title, ...notice } = event.data.json();
+  event.waitUntil(registration.showNotification(title, notice));
+};
+/** Of the ones of the page too. It goes there in a page that is open, or in a new one. */
+onnotificationclick = (event) => {
+  const { address } = event.notification.data;
+  event.notification.close();
+  event.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then((all) => {
+    const open = all.find(({ url }) => new URL(url).pathname === "/");
+    if (!open) return clients.openWindow(address ? `/#/${address}` : "/");
+    open.postMessage({ address });
+    return open.focus();
+  }));
 };

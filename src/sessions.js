@@ -9,7 +9,7 @@ import { Fatal } from "./db.js";
 import { emptyState, reduce } from "./turns.js";
 import { seal, unseal } from "./vault.js";
 
-const SESSION_MS = 30 * 24 * 3_600_000; // without being used
+export const SESSION_MS = 30 * 24 * 3_600_000; // without being used
 const INVITE_MS = 24 * 3_600_000;
 const USED_MS = 60_000; // how often a session that is being used says so in the database
 const MAX_WAIT_MS = 30_000; // of a session, after many wrong passwords
