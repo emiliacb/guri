@@ -415,6 +415,29 @@ function savedIn(path) {
   };
 }
 
+/** Finds, checks and loads the function that opens a program, which a plugin does in <name>/ui/open. */
+async function programOf(plugins, config, name) {
+  const page = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`);
+  if (!page) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
+  if (isOff(page.plugin, config)) throw new Error(`${page.plugin} is off. Turn it on in the settings of another screen, or take "enabled": false out of "plugins.${page.plugin}" in config.json`);
+  const { [page.function]: open } = await plugins.load(page.plugin);
+  if (typeof open !== "function") throw new Error(`${name}/ui/open needs ${page.function}, and the plugin ${page.plugin} does not export it`);
+  return { page, open };
+}
+
+/** The programs that a screen can have open beside it. A gateway says their name, so only the ones that say `here` in this computer are opened. */
+export function programsHere(plugins, config) {
+  const find = (name) => plugins.paths().findLast(({ path, plugin }) => path === `${name}/ui/open` && !isOff(plugin, config))?.here;
+  return {
+    find,
+    async open(name, how) {
+      if (!find(name)) throw new Error(`${name} cannot be opened from a screen`);
+      const { open } = await programOf(plugins, config, name);
+      return open({ ...how, plugins });
+    },
+  };
+}
+
 /** Says as a browser does, for client.js and ui.js, whether there is a network besides the one inside this computer. An address with a scope only reaches the next one. */
 function followNetwork() {
   const look = () => Object.values(networkInterfaces()).flat().some(({ internal, scopeid }) => !internal && !scopeid);
@@ -443,22 +466,19 @@ export async function openUi(name, dir, url, secrets = Bun.secrets) {
   const image = (path) => (path && (!Bun.which("sips") || !statSync(path).size) ? readFileSync(path) : reduce(path)).toString("base64");
   const workspaces = createWorkspaces(dir, secrets, name);
   // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, state: {}, ...savedIn(join(dir, `${name}.json`)) };
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, programs: programsHere(plugins, config), state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
 
   /** The first time, one of the folder of the data that does not load leaves its place to the included one. Then what was open stays. */
   async function prepare(isFirst) {
-    const page = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`);
-    if (!page) throw new Error(`there is no UI called ${name}: no plugin does ${name}/ui/open`);
-    if (isOff(page.plugin, config)) throw new Error(`${page.plugin} is off. Turn it on in the settings of another screen, or take "enabled": false out of "plugins.${page.plugin}" in config.json`);
     try {
-      const { [page.function]: open } = await plugins.load(page.plugin);
-      if (typeof open !== "function") throw new Error(`${name}/ui/open needs ${page.function}, and the plugin ${page.plugin} does not export it`);
+      const { page, open } = await programOf(plugins, config, name);
       return () => open({ ...host, page });
     } catch (error) {
-      if (!isFirst || !plugins.isOwn(page.plugin) || !plugins.isIncluded(page.plugin)) throw error;
-      console.error(`The ${page.plugin} of ${plugins.own} does not open, so this is the one that comes with guri: ${error.message}`);
-      plugins.leave(page.plugin, error);
+      const plugin = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`)?.plugin;
+      if (!isFirst || isOff(plugin, config) || !plugins.isOwn(plugin) || !plugins.isIncluded(plugin)) throw error;
+      console.error(`The ${plugin} of ${plugins.own} does not open, so this is the one that comes with guri: ${error.message}`);
+      plugins.leave(plugin, error);
       return prepare(isFirst);
     }
   }

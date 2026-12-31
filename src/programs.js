@@ -16,9 +16,9 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "./client.js";
-import { isOff, needsKey, ownOf } from "./config.js";
+import { isAlways, isOff, needsKey, ownOf } from "./config.js";
 import { COMBINATION, RESERVED } from "./keys.js";
-import { allows } from "./roles.js";
+import { allows, leastOf } from "./roles.js";
 import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 import { checkUserName } from "./username.js";
@@ -48,9 +48,6 @@ function askedBy(guri, { tool, work, channel, starter }) {
 export const isFixed = (guri, path) => Object.hasOwn(guri.core, path) && (NEVER.test(path) || FIXED.test(path));
 const told = new Set(); // the paths are read again with each look at the settings
 
-/** What a plugin has to take away what it keeps of channels, and of people and agents that are gone. */
-export const RESET = /^[^/ ]+\/reset$/;
-
 const secretsOf = ({ plugin, secrets = [], key }) => [...[secrets].flat().map((name) => ({ plugin, name })), ...(key ? [{ plugin, name: key.env ?? "", key: key.name }] : [])];
 
 /**
@@ -74,8 +71,7 @@ export function pluginPaths(guri, paths) {
     if (other && guri.plugins.isOwn(other.plugin)) guri.plugins.leave(other.plugin, new Error(`the plugin ${plugin} asks for its key too`)); // nobody says whose it is
     if (other) throw new Fatal(`${path}, of the plugin ${plugin}, asks for a key of the plugin ${other.plugin}`);
     hidden.push(...secretsOf({ plugin, ...facts }));
-    // What a plugin kept while it was on has to go also when it is off: somebody new could get the name of who is gone.
-    if (!RESET.test(path) && (isOff(plugin, config) || (when && !ownOf(when, config)))) return;
+    if (!isAlways(path) && (isOff(plugin, config) || (when && !ownOf(when, config)))) return;
     const before = paths.get(path);
     if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
     const { view, plus, shortcut, by, kind, paths: asked } = { ...before, ...facts };
@@ -110,6 +106,8 @@ export function createPrograms(guri) {
     const pass = passes.get(token);
     if (!pass) throw new Fatal("only a plugin can ask here, while it does something", 403);
     const { one } = pass;
+    // Not for the session of a screen: what a person began there goes on after they close it. A new session can have the id of one that was closed.
+    if (pass.who.screen?.outside && !guri.sql("SELECT 1 FROM sessions WHERE id = ? AND created = ?", pass.who.screen.id, pass.who.screen.created).length) throw new Fatal("that session was logged out", 401);
     const who = { ...pass.who, plugin: one.plugin, pass: token };
     const { path, plugin, replaces } = found;
     if (who.heard && !HEARING.includes(path)) throw new Fatal(`while it hears a message, the plugin ${one.plugin} can only ask for ${HEARING.join(" and ")}`, 403);
@@ -120,6 +118,7 @@ export function createPrograms(guri) {
     // One that it replaced is not its own, or it would reach any path only by replacing it. One without a method was asked for by guri.
     const has = plugin === one.plugin && !replaces;
     const may = before ? can || !path.includes(" ") : can && one.uses.includes(path);
+    if (!can && one.uses.includes(path) && !NEVER.test(path) && leastOf(by)) throw new Fatal(`only ${leastOf(by)} can do that`, 403);
     if (!has && (!may || NEVER.test(path))) throw new Fatal(`the plugin ${one.plugin} cannot ask for ${path}${!before && can && !NEVER.test(path) ? ': write it in "uses", in the "about" of its plugin.json' : ""}`, 403);
     return { who, run: who.heard ? guri.core[path].run : run }; // one that replaced it would get what was said
   }
@@ -199,7 +198,7 @@ export function createPrograms(guri) {
       const { removed: last, since } = guri.sessions.accessOf(starter ?? person);
       const holder = (starter ?? person) && guri.holderOf(starter ?? person);
       const removed = "removed" in more ? more.removed : last; // what somebody began before they were removed never goes on as who has their name now
-      const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id } }; // never its token
+      const who = { person, starter, bot, tool, channel, host: more.host, wrote: more.wrote, address, screen: screen && { id: screen.id, created: screen.created, outside: screen.outside } }; // never its token
       passes.set(pass, { one, who: { ...more, ...who, holder, removed, signal } });
       const stopped = () => { throw Object.assign(new Error(`the program of the plugin ${one.plugin} stopped in the middle`), { stopped: true }); };
       let lasts = false; // an answer that is a stream of events keeps its pass while it is read

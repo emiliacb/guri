@@ -98,7 +98,7 @@ test("a yes is only for what the owner saw, and one that does not work changes n
   writeFileSync(join(dir, "drafts", "torn", "plugin.json"), "{");
   draft("linked", "x");
   symlinkSync(ROOT, join(dir, "drafts", "linked", "out"));
-  expect(await optionOf("draft.torn")).toMatchObject({ type: "text", help: expect.stringContaining("It cannot be used") });
+  expect(await optionOf("draft.torn")).toMatchObject({ label: "Refuse", help: expect.stringContaining("It cannot be used") });
   expect((await optionOf("draft.linked")).help).toContain("a link");
   await expect(emilia.ask("PUT /drafts/linked", { version: "x" })).rejects.toMatchObject({ status: 409 });
 });
@@ -255,4 +255,67 @@ test("what a draft writes cannot pass for what guri says, and is cut in one line
     "It can:", "• spend your key with a model, as often as it wants", "• use read nothing • send you a gift",
     "", `It takes the channel #general ${"x".repeat(52)}…, and what is inside it.`,
   ]);
+});
+
+const files = "PATCH /drafts/:name/files";
+const made = (name) => ({ name, files: { [`${name}.js`]: "export const read = () => 1;", "plugin.json": JSON.stringify({ about: { title: "Kite" }, [`GET /${name}`]: { function: "read", by: "member", help: "x" } }) } });
+const linesOf = (name) => guri.find("m.content ->> '$.draft' = ?", name);
+
+test("the owner refuses one: it is deleted, and the agent that made it knows it there until it makes it again", async () => {
+  const asks = async (channel, input = made("kite")) => {
+    provider.answers = [...(input ? [[["call", { path: files, input: JSON.stringify(input) }]], [["call", { path: files, input: JSON.stringify(input) }]]] : []), "done"];
+    await say(guri, "@guri do it", channel, "emilia");
+    return JSON.stringify(provider.requests.at(-1).messages);
+  };
+  const REFUSED = "Plugins that the owner refused";
+  expect(await asks("terminal")).not.toContain(REFUSED);
+  expect(linesOf("kite")).toHaveLength(1);
+  expect(linesOf("kite")[0]).toMatchObject({ author: "guri", content: { text: "made the plugin Kite", system: true } });
+
+  await expect(ana.ask("DELETE /drafts/kite")).rejects.toMatchObject({ status: 403 });
+  provider.answers = [[["call", { path: "DELETE /drafts/:name", input: JSON.stringify({ name: "kite" }) }]], "done"];
+  await say(guri, "@guri refuse it");
+  expect(lastRead()).toContain("path can be");
+  expect(drafts()).toContain("kite");
+
+  const { change, label } = (await optionOf("draft.kite")).remove;
+  expect([label, change]).toEqual(["Refuse", { path: "DELETE /drafts/:name", input: { name: "kite" } }]);
+  expect((await emilia.ask("DELETE /drafts/kite")).text).toBe("kite was refused.");
+  expect(drafts()).not.toContain("kite");
+  expect(linesOf("kite")[0].content.refused).toBe(true);
+  const told = await asks("terminal", null);
+  expect(told).toContain(REFUSED);
+  expect(told).toContain("kite");
+  guri.create("elsewhere", "emilia");
+  expect(await asks("elsewhere", null)).not.toContain(REFUSED);
+
+  await asks("terminal"); // the person asked again
+  expect(await asks("terminal", null)).not.toContain(REFUSED);
+  expect(linesOf("kite").map(({ content }) => Boolean(content.refused))).toEqual([true, false]);
+  await use("kite");
+  expect(linesOf("kite")).toEqual([]);
+  expect(await asks("terminal", null)).not.toContain(REFUSED);
+});
+
+test("one that is broken can be refused, one without a folder is not an error, and a link is not followed", async () => {
+  draft("broken", "x");
+  writeFileSync(join(dir, "drafts", "broken", "plugin.json"), "{");
+  const outside = join(dir, "outside");
+  mkdirSync(outside);
+  writeFileSync(join(outside, "stays"), "x");
+  symlinkSync(outside, join(dir, "drafts", "broken", "out"));
+  expect((await optionOf("draft.broken")).change.path).toBe("DELETE /drafts/:name");
+  for (let i = 0; i < 2; i++) await emilia.ask("DELETE /drafts/broken");
+  expect(drafts()).not.toContain("broken");
+  expect(existsSync(join(outside, "stays"))).toBe(true);
+  await expect(emilia.ask("DELETE /drafts/..%2Fplugins")).rejects.toMatchObject({ status: 404 });
+});
+
+test("a chat that is opened where one was refused knows it too", async () => {
+  const from = guri.enter("@guri", "emilia");
+  const chat = guri.chats.start("emilia/guri/swing", "guri", "the swing is made", { text: "make it", from });
+  guri.dispatch({ channel: chat, author: "guri", content: { text: "made the plugin Swing", draft: "swing", refused: true, system: true, quiet: true, sent: true } });
+  const other = guri.chats.start("emilia/guri/other", "guri", "another is made", { text: "make it", from });
+  for (const channel of [from, chat, other]) expect(guri.about("guri", channel, "emilia")).toContain("swing");
+  expect(guri.about("guri", guri.channelId("terminal"), "emilia")).not.toContain("swing");
 });
