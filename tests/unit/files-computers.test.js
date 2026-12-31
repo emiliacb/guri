@@ -66,7 +66,7 @@ test("a command that is cut is copied after all the same", async () => {
     return { text: "pass" };
   };
   bucket = openBucket();
-  await expect(run({ command: ["true"] }, { dir: "cut", bot: "guri", channel: 1, person: "emilia", host: "there", settings: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, seconds: 600 }, call })).rejects.toThrow("cut");
+  await expect(run({ command: ["true"] }, { dir: "cut", bot: "guri", channel: 1, person: "emilia", host: "there", settings: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, seconds: 60 }, call })).rejects.toThrow("cut");
   expect(asked).toEqual(["program/run", "pass/keep"]);
 });
 
@@ -80,8 +80,7 @@ test("who gets the name of a person who was removed gets nothing of their copies
   guri.editPassword("ana", "another password", "emilia");
   expect(await hers("cat note other 2>&1")).not.toMatch(/private|late/);
   await hers("echo new > mine");
-  await until(() => records() > 1);
-  await Bun.sleep(600);
+  await until(() => records() === 3); // two of before, with the late one
   const { home } = boat.boxes.at(-1);
   rmSync(home, { recursive: true });
   mkdirSync(join(home, "workspace"), { recursive: true });
@@ -103,7 +102,7 @@ test("while the bucket does not answer nothing runs in a new computer that has c
   await until(() => records() === 1);
   bucket.fail = { kind: "500" };
   expect(await runs("cat note")).toBe("hello"); // one that is already open goes on
-  await Bun.sleep(300);
+  await until(() => told.length, "its last copy fails", 10_000);
   loseDisk();
   told.length = 0;
   for (let tries = 0; tries < 2; tries++) await expect(runs("echo new > note")).rejects.toThrow("the files of your computer are not back yet");

@@ -78,6 +78,7 @@ test("a new computer gets the files of the one before, whole, and only what chan
   chmodSync(join(first.home, "workspace/run.sh"), 0o755);
   symlinkSync("notes", join(first.home, "workspace/link"));
   first.put(".ssh/id", "a login");
+  first.put(".npm/_cacache/one", "made again");
   first.put("workspace/app/package.json", "{}");
   first.put("workspace/app/node_modules/one/index.js", "made again");
   await first.copy(who);
@@ -92,7 +93,7 @@ test("a new computer gets the files of the one before, whole, and only what chan
   expect([other.read("workspace/notes"), other.read("workspace/run.sh"), other.read("workspace/.env")]).toEqual([long, "echo again", "TOKEN=hidden-value"]);
   expect(statSync(join(other.home, "workspace/run.sh")).mode & 0o777).toBe(0o755);
   expect(readlinkSync(join(other.home, "workspace/link"))).toBe("notes");
-  expect([existsSync(join(other.home, ".ssh")), existsSync(join(other.home, "workspace/app/node_modules"))]).toEqual([false, false]);
+  expect([".ssh", ".npm", "workspace/app/node_modules"].map((path) => existsSync(join(other.home, path)))).toEqual([false, false, false]);
 
   const stored = [...bucket.objects.entries()].map(([name, { bytes }]) => name + bytes.toString("latin1")).join();
   expect(stored).not.toContain("hidden-value");
