@@ -10,7 +10,7 @@ export function createFoot({ app, notices, mine, openMenu, settings, close }) {
   let face = avatar(app, app.state.person, "medium");
   const me = Object.assign(button("me", "me", face, name, arrow(15)), { ariaHasPopup: "menu" });
   me.addEventListener("click", () => openMenu("", [
-    ...[notices.options()].filter((group) => group.length),
+    ...notices.options(),
     ...mine(),
     [{ title: "Log out", image: "log-out", run: app.quit }],
   ], me, { side: "top", from: me, look: "mine", close }));

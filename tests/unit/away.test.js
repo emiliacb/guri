@@ -455,11 +455,16 @@ test("a browser is of who is in it: it follows its person to another session, an
   await later(guri, 60);
   expect(boxes()).toEqual([]);
 
-  expect(await ana.put("b")).toBe(false);
+  expect(await ana.put("b")).toBe(false); // an old tab that loads again
+  expect(await old.isOn()).toBe(true);
+  expect(await ana.put("b", { login: true })).toBe(false);
   expect([await old.isOn(), await ana.isOn()]).toEqual([false, false]);
   await old.put("b", { press: true });
   expect(await ana.put("b", { press: true })).toBe(true);
   expect(await old.isOn()).toBe(false);
+  await old.put("c", { press: true });
+  expect(await old.put("b")).toBe(false); // it has one of its own, and that one is of ana
+  expect([await ana.isOn(), await old.isOn()]).toEqual([true, true]);
 });
 
 test("what no browser can be is refused, and nothing is saved", async () => {

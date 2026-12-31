@@ -78,14 +78,14 @@ export function createNotices(app) {
     });
   }
 
-  /** What this browser has goes on if it is of who is in now. It is said before another one is made, or nobody would know the new one. */
-  async function goOn() {
+  /** What this browser has goes on if it is of who is in now, and ends if somebody else just logged in: an old tab ends nothing. It is said before another one is made, or nobody would know the new one. */
+  async function goOn(login) {
     if (notifyState() !== "on") return;
     const pushes = await manager();
     const had = await pushes.getSubscription();
     if (had) {
-      await say(had);
-      if (!isOn) return had.unsubscribe();
+      await say(had, { login });
+      if (!isOn) return login && had.unsubscribe();
     }
     const { key, on } = await app.call(`GET ${PUSH}`, { ui: UI });
     if (!on) return;
@@ -97,7 +97,7 @@ export function createNotices(app) {
     if (notifyState() !== "on") return;
     const tray = await navigator.serviceWorker.ready;
     await tray.showNotification(title, noticeOf({ name: app.placeName(channel), channel, message, text: phone.matches ? undefined : text })); // a phone shows it locked
-    const to = isOn && await tray.pushManager.getSubscription();
+    const to = await tray.pushManager.getSubscription();
     if (to) await say(to, { message });
   }
 
@@ -113,12 +113,12 @@ export function createNotices(app) {
   return {
     clear() { timer ??= setTimeout(quietly(clear), CLEAR_MS); },
     goOn: quietly(goOn),
-    /** The option of the menu, or nothing where the person cannot do anything. */
+    /** The group of the menu with its option, or none where the person cannot do anything. */
     options() {
       const state = notifyState();
       const title = "Notify me when guri is closed";
-      if (state === "install") return [{ title, image: "bell", run: () => tell("Add guri to the Home Screen first: Share, Add to Home Screen. Then turn this on there") }];
-      return ["on", "ask"].includes(state) ? [{ title, checked: isOn, run: () => { turn().catch(({ message }) => tell(message)); } }] : [];
+      if (state === "install") return [[{ title, image: "bell", run: () => tell("Add guri to the Home Screen first: Share, Add to Home Screen. Then turn this on there") }]];
+      return ["on", "ask"].includes(state) ? [[{ title, checked: isOn, run: () => { turn().catch(({ message }) => tell(message)); } }]] : [];
     },
   };
 }

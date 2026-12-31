@@ -4,7 +4,7 @@
  * schema.sql says of `push`, so it ends with it. away.js decides who is told, when and of what.
  *
  * It is of the browser and the row is of a login, so the same one can come back in another session: of the same person it moves there, and
- * of anybody else it ends.
+ * it ends when anybody else logs in there.
  */
 import { Fatal } from "./db.js";
 import { SESSION_MS } from "./sessions.js";
@@ -26,7 +26,7 @@ export function passPush(guri, to, message) {
 export const endPush = (guri, to) => withIt(guri, to).forEach(({ id }) => save(guri, id, null));
 
 /** @returns {Promise<boolean>} whether that session is told from now on */
-async function put(guri, { ui, to, press, message }, { person, screen: { id } }) {
+async function put(guri, { ui, to, press, login, message }, { person, screen: { id } }) {
   if (!to) {
     save(guri, id, null);
     return false;
@@ -34,8 +34,8 @@ async function put(guri, { ui, to, press, message }, { person, screen: { id } })
   if (JSON.stringify(to).length > MAX_TO) throw new Fatal("that is too long to be where a browser is told", 400);
   if ((await guri.call(`${ui}/ui/tell`, { to })).gone) throw new Fatal("guri does not know the push service of this browser: it notifies you only while it is open", 400);
   const had = withIt(guri, to);
-  const mine = had.find((one) => one.person === person) ?? (message === undefined && pushesOf(guri).find((one) => one.id === id));
-  if (!press && !mine && message !== undefined) return false; // an old tab of somebody else does not end the one of who is in now
+  if (!press && !login && had.some((one) => one.person !== person)) return false; // an old tab does not end the one of who is in now
+  const mine = had[0]?.person === person ? had[0] : pushesOf(guri).find((one) => one.id === id);
   for (const one of had) if (one.id !== id) save(guri, one.id, null);
   if (!press && !mine) return false;
   const last = guri.lastId();
@@ -56,7 +56,7 @@ export function pushPaths(guri) {
       },
     },
     "PUT /sessions/current/push": {
-      by: "guest", params: ["ui", "to?", "press?", "message?"], help: "say where this session is told while its screen is closed. With press it begins now. Without it, only what this person had turned on goes on, and with message they were already told up to that one. Without to it ends",
+      by: "guest", params: ["ui", "to?", "press?", "login?", "message?"], help: "say where this session is told while its screen is closed. With press it begins now. Without it, only what this person had turned on goes on. With login they just logged in there, so what anybody else had turned on there ends. With message they were already told up to that one. Without to it ends",
       async run(input, who) {
         check(input.ui);
         return { on: await put(guri, input, who) };

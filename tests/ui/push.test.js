@@ -201,6 +201,68 @@ test("whoever logs in after is not told of the one before, nor is that one told 
   await logOut();
 });
 
+/** Another tab that is open at the same time, with a session that it kept. */
+async function openBeside(kept) {
+  const { targetId } = await whole.cdp("Target.createTarget", { url: "about:blank", browserContextId: browser.context, newWindow: true });
+  const { cdp, close } = await connect(`ws://${new URL(chrome.url).host}/devtools/page/${targetId}`);
+  const has = async (expression) => (await cdp("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result?.value;
+  const isIn = () => until(() => has('Boolean(document.querySelector(".home"))'), "the chat of the other tab", 15_000);
+  await cdp("Page.enable");
+  await cdp("Page.addScriptToEvaluateOnNewDocument", { source: `if (!sessionStorage.getItem("guri")) sessionStorage.setItem("guri", ${JSON.stringify(kept)}); ${FALSE_PUSHES}` });
+  await cdp("Page.navigate", { url: HERE });
+  await isIn();
+  return {
+    async loadAgain() {
+      await cdp("Page.reload");
+      await Bun.sleep(300);
+      await isIn();
+    },
+    async end() {
+      close();
+      await whole.cdp("Target.closeTarget", { targetId });
+    },
+  };
+}
+
+test("an old tab of somebody else that connects or loads again leaves on the one of who is in now", async () => {
+  await browser.login("ana");
+  await press();
+  await until(() => pushes().some((one) => one.startsWith("ana")), "it is saved");
+  const [{ id }] = guri.sql("SELECT id FROM sessions WHERE agent = 'ana' AND push IS NOT NULL");
+  const old = await openBeside(await leave());
+  await openTab({ name: "emilia" });
+  await until(async () => await inBrowser() === null, "the one of ana ended");
+  await press();
+  await until(() => pushes().some((one) => one.startsWith("emilia")), "it is saved");
+  const now = [pushes(), await inBrowser()];
+  expect(guri.screens("ana").map(({ session }) => session)).toEqual([id]);
+  guri.sessions.onClose([id]); // its connection is cut
+  await until(() => !guri.screens("ana").length, "it is out");
+  await until(() => guri.screens("ana").length, "it is back", 15_000);
+  await Bun.sleep(1_000);
+  expect([pushes(), await inBrowser()]).toEqual(now);
+  await old.loadAgain();
+  await Bun.sleep(1_000);
+  expect([pushes(), await inBrowser(), await isOn()]).toEqual([...now, true]);
+  await old.end();
+  await logOut();
+});
+
+test("a tab that was open before the press also says what it showed", async () => {
+  await browser.login("emilia");
+  const kept = await leave();
+  const old = await openBeside(kept);
+  await openTab({ name: "emilia" });
+  await press();
+  await until(() => pushes().some((one) => one.startsWith("emilia")), "it is saved");
+  await leave();
+  const { id } = write("@emilia in the old one");
+  await until(() => guri.sql("SELECT push FROM sessions WHERE push IS NOT NULL").some(({ push }) => JSON.parse(push).told === id), "the gateway knows it");
+  await old.end();
+  await openTab({ name: "emilia" });
+  await logOut();
+});
+
 test("with another key of the gateway it goes on in a new tab, with another address", async () => {
   guri.sql("UPDATE sessions SET push = NULL");
   await browser.login("emilia");

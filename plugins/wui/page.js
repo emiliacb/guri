@@ -511,11 +511,8 @@ function openChat(app) {
   field.addEventListener("input", leave); // who writes wants to see it
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); }); // a phone closes an app that is not seen without a pagehide
-  app.onReconnect = () => {
-    notices.goOn();
-    return reloadIfOld(app);
-  };
-  notices.goOn();
+  app.onReconnect = () => reloadIfOld(app);
+  notices.goOn(!known);
   app.onChange = () => {
     notices.clear();
     redraw();
