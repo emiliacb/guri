@@ -35,6 +35,19 @@ test("an operator becomes a piece, the words are marked, and Backspace takes it 
   await key("escape");
 });
 
+test("a click outside closes the words that fit until something is typed, and the field keeps the keys", async () => {
+  const has = (key) => desktop.nodes().some((node) => node.key === key);
+  await write("#sa");
+  await until(() => has("words"));
+  await desktop.hear({ act: desktop.nodes().find((node) => node.key === "away").rest });
+  await until(() => !has("words"));
+  expect([has("away"), desktop.focus()]).toEqual([false, "draft"]);
+  await write("l");
+  await until(() => has("words"));
+  await desktop.hear({ typed: "draft", text: "", before: 0, n: 90 });
+  await until(() => !has("words"));
+});
+
 test("the button and the field say Search, and what is not found says so and can be created", async () => {
   const button = () => desktop.nodes().find((node) => node.key === "search");
   expect(button().label).toBe("Search…");

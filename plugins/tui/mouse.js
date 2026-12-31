@@ -5,12 +5,12 @@ const WHEEL_ROWS = 3;
 const DOUBLE_MS = 500; // between two clicks
 
 /**
- * @param {{ selection: any, drag: any, navigation: any, redraw: () => void, widenTo: (where: string, wanted: number) => void, save: (changes: any) => void, asked: any,
- *   scroll: (rows: number) => void, screen: () => any, width: () => number, before: (where: string) => number, inSettings: () => boolean, small: () => any, leave: () => void }} options `screen` is the last one that was drawn, `asked` the widths of the sidebars and of the column, and `before` how many columns are at the left of what has that edge
+ * @param {{ selection: any, drag: any, redraw: () => void, widenTo: (where: string, wanted: number) => void, save: (changes: any) => void, asked: any,
+ *   scroll: (rows: number) => void, screen: () => any, width: () => number, before: (where: string) => number, inSettings: () => boolean, outside: (hit: any, isOnSide: boolean) => boolean }} options `screen` is the last one that was drawn, `asked` the widths of the sidebars and of the column, and `before` how many columns are at the left of what has that edge
  */
-export function createMouse({ selection, drag, navigation, redraw, widenTo, save, asked, scroll, screen, width, before, inSettings, small, leave }) {
+export function createMouse({ selection, drag, redraw, widenTo, save, asked, scroll, screen, width, before, inSettings, outside }) {
   let pressed; // what the mouse is on, until it lets it go
-  let ends = false; // whether the other button only ended a drag, so letting it go opens nothing
+  let ends = false; // whether the other button only closed something or ended a drag, so letting it go opens nothing
   let edge; // the sidebar whose edge the mouse has
   let still = 0; // when an edge was let go without moving it
   let tall; // the part whose end the mouse has
@@ -46,8 +46,11 @@ export function createMouse({ selection, drag, navigation, redraw, widenTo, save
       const at = { row: Math.max(0, Math.min(row - 1, shown.rows.length - 1)), column: column - 1 };
       if (edge && (button === 32 || released)) return pull(at.column, released);
       const isDown = (button === 0 || button === 2) && !released;
-      if (isDown && navigation.parts.carried() && !drag.part() && !hitAt(shown.hits, at, "run")?.keeps) navigation.close();
       if (button === 2 && cancel()) ends = true;
+      else if (isDown && outside(hitAt(shown.hits, at, "run"), isOnSide(at))) {
+        ends = button === 2;
+        return redraw();
+      }
       else if (button === 2 && released) {
         if (!ends) hitAt(shown.hits, at, "menu")?.menu();
         ends = false;
@@ -58,7 +61,6 @@ export function createMouse({ selection, drag, navigation, redraw, widenTo, save
         tall = hitAt(shown.hits, at, "tall")?.tall;
         from = at.row;
         edge = hitAt(shown.hits, at, "edge")?.edge;
-        if (small() && !pressed?.keeps) leave();
         if (!isOnSide(at) && !pressed?.drag) selection.begin(point);
       } else if (selection.isDragged() && (button === 32 || released)) {
         selection.move(point);
@@ -69,7 +71,6 @@ export function createMouse({ selection, drag, navigation, redraw, widenTo, save
         const moved = selection.end(screen());
         if (drag.drop()) pressed = undefined;
         else if (!moved && pressed) pressed.run();
-        else if (!moved && (!isOnSide(at) || navigation.drawer().items.length)) navigation.close();
         pressed = tall = undefined;
       }
       redraw();

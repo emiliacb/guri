@@ -71,8 +71,8 @@ async function runGateway() {
 /** The plugins, in a program that the gateway opens, as programs.js says. */
 async function runPlugins() {
   process.on("disconnect", () => process.exit(0)); // the gateway is not there anymore
-  const [{ Plugins }, { servePlugins }] = await Promise.all([import("./plugins.js"), import("./programs.js")]);
-  process.send(servePlugins(new Plugins(dir), join(dir, file)));
+  const { servePlugins } = await import("./programs.js");
+  process.send(servePlugins(join(dir, file)));
 }
 
 /** Opens the gateway in another process, and again each time that the code changes, or that it asks for it. */
@@ -108,7 +108,7 @@ function watchGateway() {
     const [code, error] = await Promise.all([exited, new Response(stderr).text()]);
     checking = false;
     if (again) return check();
-    if (code) console.error(error.trim());
+    if (error) console.error(error.trim()); // also which plugins are left out
     if (gateway) gateway.send(code ? { failed: (error.trim().match(/^guri: ([^]+)/m)?.[1] ?? error.trim().split("\n").at(-1)) || `it ended with code ${code}` } : {});
     else if (!code) open("inherit");
   }
