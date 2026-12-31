@@ -58,9 +58,9 @@ export const UNSAFE = "goes without https, so anybody on the way could read the 
 
 /**
  * A gateway, as a screen or a script reaches it: the other end of server.js.
- * @param {{ url?: string, unix?: string }} [where] its address, which is the one of this page if there is none, or its file when it is on this computer
+ * @param {{ url?: string, unix?: string, failed?: (where: string, error: any) => void }} [where] its address, which is the one of this page if there is none, or its file when it is on this computer, and what a screen does with an error of its own while it hears
  */
-export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
+export function connect({ unix, url = unix ? "http://guri" : "", failed = console.error } = {}) {
   let stream; // what stops the one that is open
   let ahead = 0; // milliseconds that the clock of this screen goes before the one of the gateway
 
@@ -84,8 +84,6 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
   const gateway = {
     /** @type {string | undefined} the one of the session, which POST /sessions gives and goes in every request after it. Never in an address */
     token: undefined,
-    /** What a screen does with an error of its own while it hears the gateway. @type {(where: string, error: any) => void} */
-    failed: (where, error) => console.error(where, error),
     /**
      * @param {string} route like "PATCH /channels/:channel". What it names with a colon is taken from the input
      * @param {Record<string, any>} [input] the rest goes in the address of a GET, and in the body of the others
@@ -146,7 +144,7 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
               const row = join(event, JSON.parse(data));
               if (event === "hello") ahead = Date.now() - row.now;
               onEvent(event, row, id && Number(id));
-            } catch (error) { gateway.failed("an event of the gateway", error); }
+            } catch (error) { failed("an event of the gateway", error); }
           }
         }
         clearTimeout(silent);

@@ -156,9 +156,9 @@ export function createPrograms(guri) {
       const name = `check of ${plugin}`;
       try {
         const { unix, token } = await me.open(plugin, name);
-        const response = await fetch(`http://guri/?${new URLSearchParams({ file })}`, { unix, headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5_000) }).catch(() => { throw new Error("its code did not end loading"); });
+        const response = await fetch(`http://guri/?${new URLSearchParams({ file })}`, { unix, headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5_000) }).catch(() => { throw new Fatal("its code did not end loading"); });
         const output = await response.json();
-        if (!response.ok) throw new Error(output.error);
+        if (!response.ok) throw new Fatal(output.error);
         return output;
       } finally { me.forget(name); }
     },

@@ -108,6 +108,7 @@ export const COMBINATION = /^(main|ctrl|cmd|alt)\+(shift\+)?(up|down|left|right|
 /** What no plugin can take: copy, paste, cut, undo, redo and select all, and what a terminal reads as another key or closes with. */
 export const RESERVED = /^(main|ctrl|cmd)\+((shift\+)?[cdhijmvxyz]|a)$/;
 const KEPT = { "ctrl+c": "closes the terminal", "ctrl+d": "closes the terminal", "ctrl+h": "is Backspace in a terminal", "ctrl+i": "is Tab in a terminal", "ctrl+j": "starts a new line in a terminal", "ctrl+m": "is Enter in a terminal" };
+const refused = (text) => Object.assign(new Error(text), { fatal: true }); // what whoever asked reads, and is not a failure
 
 /**
  * What a person has after changing one, or what is wrong with it. Without `keys` it goes back to the usual one, and without a name all of them do.
@@ -118,10 +119,10 @@ export function changed(mine, name, keys) {
   if (name === undefined) return {};
   const { [name]: _, ...others } = mine;
   const shortcut = SHORTCUTS.find((one) => one.name === name);
-  if (!shortcut && name !== "main") throw new Error(`there is no shortcut called ${name}`);
+  if (!shortcut && name !== "main") throw refused(`there is no shortcut called ${name}`);
   if (!keys || keys === shortcut?.keys) return checked(others);
-  if (!shortcut && !Object.hasOwn(MAINS, keys)) throw new Error(`the main key can be ${Object.keys(MAINS).join(", ")}`);
-  if (shortcut && !COMBINATION.test(keys)) throw new Error("a shortcut is a letter, a number, a sign, an arrow or Tab with the main key, Ctrl, Cmd or Option. Alone they are to write and to move");
+  if (!shortcut && !Object.hasOwn(MAINS, keys)) throw refused(`the main key can be ${Object.keys(MAINS).join(", ")}`);
+  if (shortcut && !COMBINATION.test(keys)) throw refused("a shortcut is a letter, a number, a sign, an arrow or Tab with the main key, Ctrl, Cmd or Option. Alone they are to write and to move");
   return checked({ ...others, [name]: keys });
 }
 
@@ -132,10 +133,10 @@ function checked(mine) {
     for (const one of SHORTCUTS) {
       const { name, keys: usual } = one;
       const keys = (mine[name] ?? usual).replace("main", main);
-      if (KEPT[keys]) throw new Error(`${textOf(keys)} ${KEPT[keys]}`);
+      if (KEPT[keys]) throw refused(`${textOf(keys)} ${KEPT[keys]}`);
       if (seen.has(keys)) {
         const { does, terminal } = mine[name] ? seen.get(keys) : one;
-        throw new Error(terminal ? `those keys are already of a shortcut of the terminal, the one that ${does}. Choose others, or change that one first in the settings of a terminal` : `those keys are already of the one that ${does}`);
+        throw refused(terminal ? `those keys are already of a shortcut of the terminal, the one that ${does}. Choose others, or change that one first in the settings of a terminal` : `those keys are already of the one that ${does}`);
       }
       seen.set(keys, one);
     }

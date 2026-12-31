@@ -235,6 +235,12 @@ test("the binaries carry what they say", async () => {
 
   expect(run("guri-full", "check")).toBe(""); // the program of its plugins opens
 
+  // An error of the core says a line of its code, not of the binary.
+  const torn = newFolder();
+  writeFileSync(join(torn, "chat.db"), "this is not a database, but words that are as long as the head of one, which is a hundred bytes long, and more");
+  Bun.spawnSync([join(folder, "dist", "guri-core"), "run-gateway", "--dir", torn], { cwd: tmpdir() });
+  expect(JSON.parse(readFileSync(join(torn, "errors.json"), "utf8")).errors[0].trace).toMatch(/\(src\/db\.js:\d+:\d+\)/);
+
   // The core does not use these, so they could have been left out.
   const code = `import { Fatal } from "guri";
     export async function start() {

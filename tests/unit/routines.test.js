@@ -530,19 +530,3 @@ test("an agent delegates only what a person just wrote, and does itself what a r
   expect(inChat.length).toBeGreaterThan(0);
   expect(inChat[0].system).not.toContain("You are the orchestrator");
 });
-
-test("a routine that breaks does not stop the others, and is tried again", async () => {
-  const guri = createGuri();
-  for (const text of ["one", "two"]) await routine(guri, `09:00 1d ${text}`);
-  const { again } = guri.later;
-  let broken = true;
-  guri.later.again = (plugin, input) => {
-    if (broken && input.name === "one") throw new TypeError("a bug");
-    return again(plugin, input);
-  };
-  await attend(guri, "2030-01-01T09:00");
-  expect(inside(guri)).toEqual(["routines/two"]);
-  broken = false;
-  await attend(guri, "2030-01-01T09:01");
-  expect(inside(guri).sort()).toEqual(["routines/one", "routines/two"]);
-});

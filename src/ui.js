@@ -63,7 +63,7 @@ const KEPT = 20; // channels whose messages are not asked for again
  * @param {{ state: Record<string, any>, quit: () => void }} options `state` is what the UI keeps when it is loaded again
  */
 export function createApp(where, { state, quit }) {
-  const gateway = connect(where);
+  const gateway = connect({ ...where, failed: (name, error) => app.failed(name, error) });
   const rows = { channel: new Map(), agent: new Map(), work: new Map(), view: new Map() }; // what the gateway said last, by id
   const threads = new Map(); // by channel, its messages by id, and `loaded`, which ends when the ones that were there arrived
   const taken = new Set(); // the messages that were deleted, which an answer on its way can still bring
@@ -608,6 +608,5 @@ export function createApp(where, { state, quit }) {
       return turn = turn.then(() => submit(text, channel, before, quoted, host, once));
     },
   };
-  gateway.failed = app.failed;
   return app;
 }

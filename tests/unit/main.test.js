@@ -89,6 +89,14 @@ test("what a plugin does on its own starts with the yes of the owner, and ends w
   await until(async () => !await isBeating() && !await isBeating(), "it ends", 10_000);
 }, 40_000);
 
+test("one that is killed opens again, and says it", async () => {
+  await enter();
+  await Bun.sleep(10_500); // before that it would be one that was broken from the start
+  Bun.spawnSync(["pkill", "-9", "-f", `${main} run-gateway`]);
+  await until(() => existsSync(join(dir, "errors.json")) && readFileSync(join(dir, "errors.json"), "utf8").includes("ended with SIGKILL"), "another one", 20_000);
+  await enter();
+}, 60_000);
+
 test("closing it closes both processes, and the program of the plugins ends after them", async () => {
   const alive = (command = "") => Bun.spawnSync(["pgrep", "-f", main + command]).stdout.toString();
   gateway.kill();

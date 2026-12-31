@@ -26,6 +26,9 @@ const VALUE = /"|: | in /; // what comes before a value that the engine writes. 
 const REPORTS = 10; // of a person, in a minute
 const MINUTE = 60_000;
 
+/** Whether it is an answer to who asked. The screens share code that cannot import Fatal, and says it with `fatal`. */
+export const isExpected = (error) => error instanceof Fatal || Boolean(error?.fatal);
+
 /** An error as it goes to another program, also if what was thrown is not one. */
 export function wired(thrown, cause = thrown?.cause) {
   const error = thrown?.errors?.find?.(({ position }) => position) ?? (thrown instanceof Error ? thrown : new Error(String(thrown)));
@@ -111,7 +114,7 @@ export function createErrors(guri) {
      */
     note(error, { who = {}, ...from } = {}) {
       try {
-        if (error instanceof Fatal || error?.kept || error?.crowded || error?.badAccount || who.signal?.aborted || guri.stopped) return error;
+        if (isExpected(error) || error?.kept || error?.crowded || error?.badAccount || who.signal?.aborted || guri.stopped) return error;
         const isNew = keep(guri.dir, error, { ...from, agent: who.bot ?? who.person });
         if (error instanceof Error) error.kept = true;
         if (isNew) guri.onSettings(); // not each time, or the settings of a plugin that fail would be asked for again without end

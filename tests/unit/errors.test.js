@@ -49,13 +49,13 @@ const failed = (who, route) => who.raw(route).then(async (response) => ({ status
 
 test("a bug of a plugin is a 500 in plain words, and is kept with where it was", async () => {
   expect(await failed(ana, "GET /odd/bug?words=hola+amiga")).toEqual({ status: 500, error: "Something broke here, and not because of you. The owner has it in the settings, in Errors", kept: true });
-  expect(await emilia.ask("GET /errors")).toEqual([{ id: 1, at: expect.any(Number), count: 1, name: "TypeError", text: "undefined is not an object (evaluating 'chat.title')", line: expect.stringMatching(/^export const bug = .*;$/), trace: expect.stringMatching(/^at bug \(plugins\/odd\/odd\.js:2:\d+\)/), path: "GET /odd/bug", plugin: "odd", agent: "ana" }]);
+  expect(await emilia.ask("GET /errors")).toEqual([{ id: 1, at: expect.any(Number), count: 1, name: "TypeError", text: "undefined is not an object (evaluating 'words.gone.title')", line: expect.stringMatching(/^export const bug = .*;$/), trace: expect.stringMatching(/^at bug \(plugins\/odd\/odd\.js:2:\d+\)/), path: "GET /odd/bug", plugin: "odd", agent: "ana" }]);
 });
 
 test("what people wrote is not in it, with what the engine says until where it writes a value", async () => {
   for (const name of ["bug", "said", "called", "parsed", "zone", "named", "wraps"]) for (const who of [ana, emilia]) await failed(who, `GET /odd/${name}?words=hola+amiga`);
   expect(kept().map(({ name, text, count }) => [name, text, count]).reverse()).toEqual([
-    ["TypeError", "undefined is not an object (evaluating 'chat.title')", 2], ["Error 403", "", 2], ["TypeError", "it is not a function. (In 'it()', 'it' is", 2],
+    ["TypeError", "undefined is not an object (evaluating 'words.gone.title')", 2], ["Error 403", "", 2], ["TypeError", "words is not a function. (In 'words()', 'words' is", 2],
     ["SyntaxError", "", 2], ["RangeError", "invalid time zone", 2], ["Error", "", 2], ["Error", "", 2],
   ]);
   expect(readFileSync(file, "utf8")).not.toMatch(/hola|amiga/);

@@ -84,3 +84,24 @@ test("a screen gets the mark of a failure with its message and in the row of the
   guri.attention.see("emilia", guri.channelId("terminal"), guri.lastId());
   expect([row("emilia").failed, row("ana").failed]).toEqual([0, 1]);
 });
+
+test("a routine that breaks is kept, does not stop the others, and is tried again", async () => {
+  const guri = createGuri();
+  for (const text of ["one", "two"]) await addRoutine(guri, { first: "2030-01-01T09:00", text });
+  const { again } = guri.later;
+  let broken = true;
+  guri.later.again = (plugin, input) => {
+    if (broken && input.name === "one") throw new TypeError("a bug");
+    return again(plugin, input);
+  };
+  const attend = async (text) => {
+    setSystemTime(new Date(`${text}Z`));
+    await attendRoutines(guri);
+    await settle(guri);
+    return guri.channels().filter((path) => path.startsWith("routines/")).sort();
+  };
+  expect(await attend("2030-01-01T09:00")).toEqual(["routines/two"]);
+  expect(guri.errors.all()).toMatchObject([{ path: "later/again", text: "a bug" }]);
+  broken = false;
+  expect(await attend("2030-01-01T09:01")).toEqual(["routines/one", "routines/two"]);
+});

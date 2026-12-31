@@ -16,7 +16,7 @@ const OPENS = /^(bridge|service)\/|^agent\/[^/]+\/ask$/; // what only starts whe
 
 /** @returns {string[]} */
 function filesOf(folder) {
-  if (lstatSync(folder).isSymbolicLink()) throw new Error("it has a link to another place, whose files could change after your yes");
+  if (lstatSync(folder).isSymbolicLink()) throw new Fatal("it has a link to another place, whose files could change after your yes");
   return lstatSync(folder).isDirectory() ? readdirSync(folder).sort().flatMap((name) => filesOf(join(folder, name))) : [folder];
 }
 
@@ -40,12 +40,12 @@ export function draftsOf(guri) {
     const folder = join(plugins.drafts, name);
     try {
       const version = versionOf(folder);
-      if (!existsSync(join(folder, `${name}.js`))) throw new Error(`it has no ${name}.js`);
+      if (!existsSync(join(folder, `${name}.js`))) throw new Fatal(`it has no ${name}.js`);
       const { about, ...paths } = JSON.parse(readFileSync(join(folder, "plugin.json"), "utf8"));
       const does = Object.keys(paths);
-      if (!does.length) throw new Error("its plugin.json has no paths");
+      if (!does.length) throw new Fatal("its plugin.json has no paths");
       const fixed = does.filter((path) => isFixed(guri, path) || (path.startsWith("POST /") && Object.hasOwn(guri.core, path.slice(6))));
-      if (fixed.length) throw new Error(`it replaces ${fixed.join(", ")}, which no plugin can`);
+      if (fixed.length) throw new Fatal(`it replaces ${fixed.join(", ")}, which no plugin can`);
       const others = does.filter((path) => (guri.paths.get(path)?.plugin ?? name) !== name || Object.hasOwn(guri.core, path));
       const takes = does.map((path) => paths[path]?.channel).find(Boolean);
       const can = canOf(guri, about?.uses ?? [], does);
@@ -99,20 +99,20 @@ export async function useDraft(guri, name, version) {
   const [draft, own, aside] = [join(plugins.drafts, name), join(plugins.own, name), join(plugins.drafts, `.${name}`)];
   if (busy.has(draft)) throw new Fatal(`${name} has a yes already, which is being done`, 409);
   const waited = waitsFor(guri, name);
-  const same = (folder) => { if (versionOf(folder) !== version) throw new Error("it changed since you looked at it. Look at it again"); };
+  const same = (folder) => { if (versionOf(folder) !== version) throw new Fatal("it changed since you looked at it. Look at it again"); };
   busy.add(draft);
   await moving(guri, name, existsSync(own) ? [[own, aside], [draft, own], [aside, draft]] : [[draft, own]], (exported) => {
     same(own);
     guri.readPaths();
     for (const { path, plugin, function: run } of plugins.paths()) {
       if (plugin !== name) continue;
-      if (run && !exported.includes(run)) throw new Error(`${path} needs ${run}, and it does not export it`);
+      if (run && !exported.includes(run)) throw new Fatal(`${path} needs ${run}, and it does not export it`);
       const [, agent] = path.match(/^agent\/([^/]+)\/ask$/) ?? [];
-      if (agent && !NAME.test(agent)) throw new Error(`${path}: the name of an agent can only have lowercase letters, numbers, - and _`); // guri would not open again
+      if (agent && !NAME.test(agent)) throw new Fatal(`${path}: the name of an agent can only have lowercase letters, numbers, - and _`); // guri would not open again
     }
     const { title, help } = pluginsOf(guri).find((one) => one.name === name); // the settings need it, and it throws with what they cannot read
-    if (!Array.isArray(plugins.about(name).fields ?? [])) throw new Error("the fields of its about have to be a list");
-    if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
+    if (!Array.isArray(plugins.about(name).fields ?? [])) throw new Fatal("the fields of its about have to be a list");
+    if (typeof title !== "string" || typeof help !== "string") throw new Fatal("the title and the help of its about have to be texts");
   }, () => (same(draft), guri.programs.check(name, join(draft, `${name}.js`)))).finally(() => busy.delete(draft));
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
   if (!on) return `${title} is there, but off. Turn it on here.`;

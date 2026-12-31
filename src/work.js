@@ -463,7 +463,7 @@ export function createWork(guri) {
       const last = Array.isArray(input) && i === params.length - 1; // it gets all the words that are left
       const value = String((last ? input.slice(i).join(" ") : input[i] ?? input[key]) ?? "");
       if (value) args[key] = value;
-      else if (key === param) throw new Error(`"${key}" is missing`);
+      else if (key === param) throw new Fatal(`"${key}" is missing`);
     }
     return args;
   }
@@ -480,7 +480,7 @@ export function createWork(guri) {
     const found = guri.usable(who).find((one) => (who.tool ? one.as : one.slash) === name);
     const { params = [] } = by === "bot" ? { ...found, ...found?.tool } : found ?? {};
     try {
-      if (!found) throw new Error(by === "person" ? `/${name} does not exist. Look in /settings, ask an agent for it in your own words, or write /help to see the commands` : `"${name}" does not exist`);
+      if (!found) throw new Fatal(by === "person" ? `/${name} does not exist. Look in /settings, ask an agent for it in your own words, or write /help to see the commands` : `"${name}" does not exist`);
       const result = await found.run(inputOf(params, input), who);
       const { text = JSON.stringify(result) ?? "Done.", start, join, quit, end } = typeof result === "string" ? { text: result } : result ?? {};
       // Always a text: a message of a bot without one does not end its turn.

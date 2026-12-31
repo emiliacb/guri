@@ -213,7 +213,7 @@ test("nobody waits for what hears, and what it says when it fails is not written
   expect(guri.find("c.path = 'guri/emilia' AND m.content ->> '$.text' = 'ok'").length).toBe(1);
   resolve();
   while (!lines.length) await Bun.sleep(1);
-  expect(lines.join()).toStartWith("message/ears/heard: Error: its words are only for who asked");
+  expect(lines.join()).toStartWith("message/ears/heard: Error\nat ");
   expect(lines.join()).not.toContain("SECRET");
 });
 

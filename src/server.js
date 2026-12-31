@@ -14,7 +14,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
-import { saidOf } from "./errors.js";
+import { isExpected, saidOf } from "./errors.js";
 import { need } from "./guri.js";
 import { allows, leastOf } from "./roles.js";
 import { seenBy } from "./rows.js";
@@ -198,7 +198,7 @@ export async function answer(guri, request, enter) {
 /** The answer to who asked for what failed. What nobody expected is kept for the owner, and is a 500. */
 function refused(guri, error, asked) {
   guri.errors.note(error, asked);
-  const isFatal = error instanceof Fatal;
+  const isFatal = isExpected(error);
   return json({ error: asked.who?.tool ? error.message : saidOf(error), kept: error.kept, account: error.account, needs: error.needs, join: error.join, badAccount: error.badAccount, fatal: isFatal || undefined }, error.status ?? (isFatal ? 400 : 500));
 }
 

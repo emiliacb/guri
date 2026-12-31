@@ -279,7 +279,7 @@ export async function tryOut(dir, key) {
     const person = `check-${Date.now()}`;
     for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
       const file = join(guri.plugins.folderOf(plugin), `${plugin}.js`);
-      if (run && !(await guri.programs.check(plugin, file)).includes(run)) throw new Error(`the plugin ${plugin} does not export ${run}`);
+      if (run && !(await guri.programs.check(plugin, file)).includes(run)) throw new Fatal(`the plugin ${plugin} does not export ${run}`);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
     guri.config = { ...guri.config, server: { ...guri.config.server, web: false, listen: undefined } }; // only its file: the port is of the gateway that is running
@@ -304,7 +304,7 @@ export async function tryOut(dir, key) {
  */
 function runSync(command) {
   const { success, stdout, stderr } = Bun.spawnSync(command, { timeout: 10_000 });
-  if (!success) throw new Error(cut(stderr.toString().trim(), 200) || `${command[0]} failed`);
+  if (!success) throw new Fatal(cut(stderr.toString().trim(), 200) || `${command[0]} failed`);
   return stdout.toString();
 }
 
@@ -320,17 +320,17 @@ function reduce(path, given) {
   const source = path ?? copied;
 
   try {
-    if (!Bun.which("sips")) throw new Error(path || given ? "this computer cannot reduce an image: send a JPEG that is not large" : "there is no image in the clipboard");
+    if (!Bun.which("sips")) throw new Fatal(path || given ? "this computer cannot reduce an image: send a JPEG that is not large" : "there is no image in the clipboard");
     if (given) writeFileSync(copied, given, { mode: 0o600 });
     else if (!path) {
       try {
         runSync(["osascript", "-e", "set picture to the clipboard as «class PNGf»", "-e", `set f to open for access POSIX file "${copied}" with write permission`, "-e", "write picture to f", "-e", "close access f"]);
       } catch {
-        throw new Error("there is no image in the clipboard");
+        throw new Fatal("there is no image in the clipboard");
       }
     }
     const sides = [...runSync(["sips", "-g", "pixelWidth", "-g", "pixelHeight", source]).matchAll(/pixel\w+: (\d+)/g)].map((match) => Number(match[1]));
-    if (sides.length < 2) throw new Error("that file is not an image");
+    if (sides.length < 2) throw new Fatal("that file is not an image");
     const resize = Math.max(...sides) > IMAGE_SIDE ? ["-Z", String(IMAGE_SIDE)] : []; // -Z would also enlarge
     runSync(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "85", ...resize, source, "--out", reduced]);
     return readFileSync(reduced);

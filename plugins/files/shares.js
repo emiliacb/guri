@@ -3,7 +3,7 @@
  * The bytes go to the bucket if there is one that people can reach, and if not to the folder of the data, always under who asked. A folder is a channel of each person,
  * with a message for each file that they moved there.
  */
-import { fold } from "guri";
+import { Fatal, fold } from "guri";
 import { shownName } from "guri/ui";
 import { bucketFor, inMachine } from "./files.js";
 import { folderOf } from "./folder.js";
@@ -12,7 +12,7 @@ import { placeOf } from "./owners.js";
 const ROOT = "shared-files"; // the channel of its view in plugin.json
 const MOST = 100 * 2 ** 20;
 const PART = 2 * 2 ** 20; // what comes from the computer each time
-const refused = (text, status = 400) => Object.assign(new Error(text), { status });
+const refused = (text, status = 400) => new Fatal(text, status);
 const NOT_SHARED = ".env files and logins are not shared";
 const IN_BUCKET = `Anyone who has a link can read the file, and a link lasts 1 hour. ${NOT_SHARED}`;
 const missing = () => refused("there is no file with that id", 404);
