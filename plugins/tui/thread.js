@@ -3,7 +3,7 @@ import { createDrawn, cutOf, offerOf, pagesOf, pagesPath, threadOf } from "guri/
 import { linkRows, markLinks } from "./center.js";
 import { textOf } from "./hits.js";
 import { paint } from "./markdown.js";
-import { actsText, messageRows, nameIn, openedRows, opening } from "./message.js";
+import { actsText, messageRows, nameIn, openedRows, opening, plainRows } from "./message.js";
 import { safe } from "./text.js";
 
 const PINNED = 4; // rows that the last question can have over the conversation
@@ -62,7 +62,7 @@ export function threadRows(items, width, { app, picked, chosenId, titleOf, follo
   const codes = []; // and their codes
   const shown = []; // where the ones with a preview are
   let split = 0; // where the reply on its way goes
-  for (const item of items) {
+  function add(item) {
     const { type, message, again } = item;
     if (type === "reply") split = rows.length;
     else if (type === "cleared") rows.push("", paint(90, "~".repeat(width)));
@@ -88,6 +88,13 @@ export function threadRows(items, width, { app, picked, chosenId, titleOf, follo
       const called = nameIn(message.called, width);
       if (message.content.text) written.push({ id: `message ${id}`, author: message.author, called, named: Bun.stripANSI(textOf(rows[start])).indexOf(called), quote, start: start + (quote ? 1 : 0), end: rows.length, thread: message.thread?.id, edited: Boolean(message.edited), offer: offer && { ...offer, rows: own.offered, at: offer.acts && Bun.stringWidth(Bun.stripANSI(textOf(rows.at(-1)))) - actsText(offer.acts).length }, text: safe(message.content.text) });
     }
+  }
+  for (const item of items) {
+    const { length } = rows;
+    app.part("a message", () => add(item), () => {
+      rows.length = length;
+      if (item.message) rows.push(...plainRows(item.message, width));
+    });
   }
   return { rows, asked, opened, written, codes, shown, split };
 }
