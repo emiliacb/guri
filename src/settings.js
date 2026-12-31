@@ -13,7 +13,7 @@ import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
 import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, colorsOf, setAgent, setColors, setDefaults, setKeys, setName, setOwn, setPlugin, setUrl, sidebarsOf, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
-import { foldersOf, refuseDraft, takeAway, unseen, useFolder } from "./drafts.js";
+import { foldersOf, refuseDraft, takeAway, useFolder } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
 import { nameOf } from "./named.js";
@@ -270,7 +270,7 @@ async function plugins(guri, who, _isWanted, views) {
     const missing = on ? [] : [...plugin.missing, ...await missingKeys(guri, name)];
     const to = views.find((view) => view.name === viewOf(name))?.name;
     const needs = missing.length ? `${guri.can(who, "owner") ? "It needs" : `Only @${guri.owner()} can set it up. It needs`} ${missing.join(", ")}` : undefined;
-    return switchOf(plugin, { to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs ?? (unseen.get(name) || undefined) });
+    return switchOf(plugin, { to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs });
   }));
   return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: had }, { title: "Used before", options: used }];
 }

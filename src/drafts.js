@@ -38,7 +38,6 @@ function versionOf(folder) {
 }
 
 const busy = new Map(); // the folder of each plugin with a yes that is being done
-export const unseen = new Map(); // what was not checked of each plugin that is used: the page opens again with the new one, and loses the answer
 const failed = new Map(); // why the last try of each folder failed, for the version that it had
 const whyOf = (folder, version) => failed.get(folder)?.version === version ? failed.get(folder) : undefined;
 let last; // the try that is going on, because each one takes a browser and a copy of the messages
@@ -155,15 +154,15 @@ export async function useFolder(guri, parent, name, version, who) {
   const waited = waitsFor(guri, name);
   busy.set(name, folder);
   guri.onSettings();
+  let unseen;
   await moving(guri, name, moves, async () => {
-    const found = await tried(guri, folder, true, version);
+    unseen = await tried(guri, folder, true, version);
     guri.people.needOwner(who); // meanwhile
     if (versionOf(folder) !== version) throw new Error(CHANGED);
-    unseen.set(name, found);
   });
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
-  if (!on) return [`${title} is there, but off. Turn it on here.`, unseen.get(name)].filter(Boolean).join(" ");
-  return [`${title} is on.`, unseen.get(name), keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, (waited || waitsFor(guri, name)) && "Part of it changes only when the gateway opens again."].filter(Boolean).join(" ");
+  if (!on) return [`${title} is there, but off. Turn it on here.`, unseen].filter(Boolean).join(" ");
+  return [`${title} is on.`, unseen, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, (waited || waitsFor(guri, name)) && "Part of it changes only when the gateway opens again."].filter(Boolean).join(" ");
 }
 
 /** The no of the owner: its files are deleted. It is not an error if they are gone, because a line of the chat can still wait for it. */
@@ -182,7 +181,6 @@ export async function takeAway(guri, name) {
   if (!plugins.isOwn(name)) throw new Fatal(plugins.has(name) ? `${name} comes with guri, so it can only be turned off` : `there is no plugin called ${name}`, plugins.has(name) ? 409 : 404);
   const waited = waitsFor(guri, name);
   await moving(guri, name, keeping(join(plugins.used, name), join(plugins.own, name)));
-  unseen.delete(name);
   return `${name} is not used anymore${waited ? ", but what it does on its own only ends when the gateway opens again" : ""}. It is kept in Used before.`;
 }
 

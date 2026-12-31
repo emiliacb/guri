@@ -49,7 +49,7 @@ const PLACES = `(() => {
 
 /** How much the lightest and the darkest point of each place of a picture differ: 1 is that nothing is seen there, whatever the reason. */
 const contrasts = (picture, places) => `(async () => {
-  const image = await createImageBitmap(await (await fetch("data:image/png;base64,${picture}")).blob());
+  const image = await createImageBitmap(new Blob([Uint8Array.from(atob("${picture}"), (one) => one.charCodeAt(0))], { type: "image/png" })); // the policy of the page lets no fetch do it
   const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d");
   canvas.drawImage(image, 0, 0);
   const scale = image.width / innerWidth;
@@ -69,7 +69,9 @@ export async function drawPage(guri, person, password) {
   const path = browserHere();
   if (!path) return looksOf([...guri.paths.values()].filter(({ browser }) => browser));
   const said = [];
-  const view = new Bun.WebView({ width: 1200, height: 800, backend: { type: "chrome", path }, console: (type, ...parts) => { if (type === "error") said.push(parts.map((one) => one?.description ?? one).join(" ")); } }); // with its path it is never the one that the person has open
+  const failed = "How it looks was not checked, because the browser of this computer did not open.";
+  let view;
+  try { view = new Bun.WebView({ width: 1200, height: 800, backend: { type: "chrome", path }, console: (type, ...parts) => { if (type === "error") said.push(parts.map((one) => one?.description ?? one).join(" ")); } }); } catch { return failed; } // with its path it is never the one that the person has open
   const fine = () => { if (said.length) throw new Error(`the page fails: ${said.join("\n")}`); };
   const until = async (check, problem) => {
     while (!await check()) {
@@ -79,11 +81,11 @@ export async function drawPage(guri, person, password) {
     }
   };
   try {
-    if (!await Promise.race([view.navigate("about:blank").then(() => true, () => false), Bun.sleep(START_MS)])) return "How it looks was not checked, because the browser of this computer did not open.";
+    if (!await Promise.race([view.navigate("about:blank").then(() => true, () => false), Bun.sleep(START_MS)])) return failed;
     view.addEventListener("Runtime.exceptionThrown", ({ data: { exceptionDetails: { exception, text } } }) => { said.push(exception?.description ?? text); });
     await view.cdp("Runtime.enable");
-    await view.cdp("Page.enable");
-    await view.cdp("Page.setBypassCSP", { enabled: true }); // the policy of the page does not let it read a picture of itself
+    view.addEventListener("Log.entryAdded", ({ data: { entry } }) => { if (entry.source === "security" && entry.level === "error") said.push(entry.text); }); // what the policy of the page stops
+    await view.cdp("Log.enable");
     await view.navigate(guri.url);
     await until(() => view.evaluate('document.activeElement?.matches("input")'), "the page did not ask who the person is");
     for (const text of [person, password]) {

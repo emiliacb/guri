@@ -292,6 +292,7 @@ export async function tryOut(dir, key, plugin, runs) {
       cpSync(plugin, join(copy, "plugins", name), { recursive: true });
     }
     const guri = new Guri(copy, key);
+    guri.pump = () => {}; // the copy has the work that is pending in the real one, and would ask the models and run commands again
     if (name) await read(guri, name);
     if (name && !runs) return;
     const [person, password] = [`check-${Date.now()}`, crypto.randomUUID()];

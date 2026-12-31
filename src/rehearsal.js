@@ -6,16 +6,16 @@ import { existsSync, readFileSync } from "node:fs";
 import { isBuiltin } from "node:module";
 import { dirname, join, relative } from "node:path";
 import vm from "node:vm";
-import { pluginsOf } from "./config.js";
+import { pluginsOf, readJson } from "./config.js";
 import { drawPage, looksOf } from "./drawing.js";
 import { filesOf } from "./web.js";
 
 const context = vm.createContext();
 const pathsOf = ({ plugins }, name) => plugins.paths().filter(({ plugin }) => plugin === name);
 
-/** A file for the engine that will run it, which only says in its trace the line where it stopped. What is not code only has a default. */
+/** A file for the engine that will run it, which only says in its trace the line where it stopped. What is not code has a default, and a .json its names too. */
 function moduleOf(file, name) {
-  if (!file.endsWith(".js")) return new vm.SyntheticModule(["default"], () => {}, { identifier: name, context });
+  if (!/\.m?js$/.test(file)) return new vm.SyntheticModule([...new Set(["default", ...(file.endsWith(".json") ? Object.keys(readJson(file)) : [])])], () => {}, { identifier: name, context });
   try { return new vm.SourceTextModule(readFileSync(file, "utf8"), { identifier: name, context }); } catch (error) {
     const [, line] = error.stack.match(/<parse> \(.*?:(\d+)/) ?? [];
     throw new Error(`${name}${line ? `:${line}` : ""}: ${error.message}`, { cause: error });
@@ -71,10 +71,11 @@ export async function read(guri, name) {
   if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
   pluginsOf(guri);
   const folder = plugins.folderOf(name);
-  for (const file of new Bun.Glob("**/*.js").scanSync(folder)) if (!file.includes("node_modules/")) moduleOf(join(folder, file), file);
+  for (const file of new Bun.Glob("**/*.{js,mjs}").scanSync(folder)) if (!file.includes("node_modules/")) moduleOf(join(folder, file), file);
   const does = [...new Set(pathsOf(guri, name).map((one) => one.function).filter(Boolean))];
   const find = (what, from) => { try { return Bun.resolveSync(what, from ? dirname(from) : folder); } catch {} };
-  if (!existsSync(join(folder, "node_modules"))) await link(folder, `import { ${does.map((one, i) => `${JSON.stringify(one)} as f${i}`).join()} } from "./${name}.js"`, find); // a package can be of the old kind, which only says what it exports when it runs
+  const isOther = existsSync(join(folder, "node_modules")) || [...new Bun.Glob("**/*.{cjs,cts,jsx,mts,ts,tsx}").scanSync(folder)].length; // what only says what it exports when it runs, or that this engine does not read
+  if (!isOther) await link(folder, `import { ${does.map((one, i) => `${JSON.stringify(one)} as f${i}`).join()} } from "./${name}.js"`, find);
   const page = pathsOf(guri, name).find(({ browser }) => browser);
   if (page) await readPage(guri, folder, page);
 }

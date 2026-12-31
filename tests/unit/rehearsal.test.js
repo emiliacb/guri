@@ -3,7 +3,7 @@ import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
-import { PASSWORD, ROOT, client, createGateway, until } from "../setup.js";
+import { PASSWORD, ROOT, addPlugin, client, createData, createGateway, until } from "../setup.js";
 
 setDefaultTimeout(60_000);
 const guri = createGateway();
@@ -62,6 +62,14 @@ test("one that fails when it runs is not used, and the agent gets the trace", as
   expect(readdirSync(guri.plugins.own)).not.toContain("options");
 });
 
+test("one with a .mjs, a .cjs, a .ts or the names of a .json is not refused when it is written", async () => {
+  for (const [name, file, code] of [["modern", "part.mjs", "export const read = () => ({});"], ["old", "part.cjs", "exports.read = () => ({});"], ["typed", "part.ts", "export const read = (): object => ({});"], ["data", "part.json", '{ "read": 1 }']]) {
+    expect(await write(name, { [`${name}.js`]: `import { read as part } from "./${file}"; export const read = () => part;`, [file]: code, "plugin.json": paths(name) }), name).toContain("When it is ready");
+    expect(await use(name), name).toBe(`${name} is on.`);
+  }
+  expect(await write("modern", { "part.mjs": "\nconst a = ;" })).toContain("part.mjs:2: ");
+});
+
 test("a check that something ends never passes, leaves nothing, and the next yes tries again", async () => {
   for (const signal of ["SIGTERM", "SIGKILL"]) {
     const name = signal.toLowerCase();
@@ -98,8 +106,6 @@ test("a page is used without a browser that opens, and the owner reads what was 
   chmodSync(join(bin, "google-chrome-stable"), 0o755);
   expect((await optionOf("wui")).confirm).toEndWith("uses it only if it can be read by day and by night.");
   expect(await use("wui")).toBe("Browser is on. How it looks was not checked, because the browser of this computer did not open.");
-  const { sections: [{ groups }] } = await emilia.ask("GET /settings?section=plugins");
-  expect(groups.flatMap(({ options }) => options).find((one) => one.name === "plugin.wui").note).toContain("did not open"); // the page opens again, and the answer is gone
   writeFileSync(join(bin, "google-chrome-stable"), "#!/bin/sh\nexec sleep 100\n");
   await copy(".two {}");
   expect(await use("wui")).toContain("did not open");
@@ -107,15 +113,22 @@ test("a page is used without a browser that opens, and the owner reads what was 
   await emilia.ask("DELETE /plugins/wui");
 });
 
-test("where the messages are encrypted only the try after the yes has their key", async () => {
-  const sealed = createGateway();
+test("where the messages are encrypted only the try after the yes has their key, and it asks no model for what waits there", async () => {
+  const dir = createData();
+  const asked = join(dir, "asked");
+  addPlugin(dir, "claude", `export const answer = () => { require("node:fs").writeFileSync(${JSON.stringify(asked)}, ""); return { content: [{ type: "text", text: "ok" }], stop: "end_turn" }; };`, { "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"] } });
+  const sealed = createGateway(dir);
+  sealed.pump = () => {}; // the question waits
+  const tide = `await Bun.sleep(2_000); ${good}`; // time to ask
   const me = await client(sealed).login("emilia");
   await me.ask("PUT /encryption", { code: (await me.ask("POST /encryption", { password: PASSWORD })).copy });
   expect(sealed.sealed).toBe(true);
-  const text = (await sealed.call("PATCH /drafts/:name/files", { name: "tide", files: { "tide.js": good, "plugin.json": paths("tide") } }, { person: "emilia" })).text;
+  sealed.send("@guri are you there?", { channel: "terminal", author: "emilia" });
+  const text = (await sealed.call("PATCH /drafts/:name/files", { name: "tide", files: { "tide.js": tide, "plugin.json": paths("tide") } }, { person: "emilia" })).text;
   expect(text).toContain("When it is ready");
   expect(await use("tide", me)).toBe("tide is on.");
-  expect(readFileSync(join(sealed.dir, "plugins", "tide", "tide.js"), "utf8")).toBe(good);
+  expect(readFileSync(join(sealed.dir, "plugins", "tide", "tide.js"), "utf8")).toBe(tide);
+  expect(existsSync(asked)).toBe(false);
   sealed.close();
 });
 

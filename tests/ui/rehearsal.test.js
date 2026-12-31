@@ -46,6 +46,12 @@ test("one that fails when it draws a message says in which file and line", async
   expect(error).toMatch(/guri: the page fails: .*no message today[^]*markdown\.js:\d+/);
 });
 
+test("one with a script inside of the page is not used, because a browser does not run it", async () => {
+  const { code, error } = await check(pageWith("page.html", (before) => before.replace("</body>", "<script>globalThis.mine = true;</script></body>")));
+  expect(code).toBe(1);
+  expect(error).toMatch(/guri: the page fails: .*inline script/);
+});
+
 test("the one of guri passes, whole and with only one file changed", async () => {
   for (const folder of [join(ROOT, "plugins", "wui"), css(".message .text { font-size: 19px; }")]) expect(await check(folder)).toEqual({ code: 0, error: "", out: "This code works.\n" });
 });
