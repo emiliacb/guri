@@ -1,7 +1,7 @@
 /** The team, in the settings: the agents and the people in one view, and a view of each one with all that is theirs. */
 import { OF_AGENTS } from "./config.js";
 import { isOver } from "./roles.js";
-import { action, change, choice, colorChoices, colorHelp, ending, list, ownNote, picture, text, withNow, write } from "./setting.js";
+import { MINE, action, change, choice, colorChoices, colorHelp, ending, list, ownNote, picture, text, withNow, write } from "./setting.js";
 import { shownName, userName } from "./who.js";
 
 const ALONE = "what only they could open stays closed until they use their recovery code, and without one it is lost";
@@ -11,6 +11,11 @@ const RISK = "Whoever is not a guest can make an agent run commands. Invite only
 const titleOf = (role) => role[0].toUpperCase() + role.slice(1);
 const lostBy = (guri) => guri.sealed ? `If they had a password before, ${ALONE}` : undefined;
 const rolesFor = (guri, person) => (person === guri.owner() ? ["admin", "member", "guest"] : ["member", "guest"]).map((value) => ({ value, title: titleOf(value) }));
+/** What the owner loses when another person is. */
+function lostWith(guri, me, name) {
+  const [who, here] = [shownName(guri, name), guri.hosts.all(me).filter(({ owner, missing }) => owner && !missing).map(({ title }) => title).join(", ")];
+  return `You will not choose anymore where agents run or which new plugins are used, nor encrypt the messages, give new passwords or start from zero, and only ${who} can give it back. Your keys, your accounts and your private conversations stay yours, so ${who} has to connect again what a plugin kept with your password${here && `. Your agents stop running programs in ${here}, and the ones of ${who} can read what yours left there`}`;
+}
 const inviting = (input) => change("POST /invites", input);
 
 const seesRole = (guri, who, name) => name === who.person || guri.can(who, "admin");
@@ -79,7 +84,7 @@ function personGroups(guri, who, { name }) {
     { options: [
       pictureOf(`person.${name}`, person, isMine),
       seesRole(guri, who, name) && (canChange ? choice(`person.${name}.role`, "Role", ROLE_HELP[role], { value: role, choices: rolesFor(guri, me), change: change("PUT /agents/:name/role", { name }, "role") })
-      : text(`person.${name}.role`, "Role", role === "owner" ? "Who opened this guri for the first time. They cannot lose their access" : `Only ${role === "admin" ? "the owner" : "an admin"} can change it`, { value: titleOf(role) })),
+      : text(`person.${name}.role`, "Role", role === "owner" ? isMine ? "You have the last word here. To make somebody else the owner, open them in Team" : "They have the last word here, and cannot lose their access" : `Only ${role === "admin" ? "the owner" : "an admin"} can change it`, { value: titleOf(role) })),
       text(`person.${name}.color`, "Color", isMine ? colorHelp(Boolean(person.picture)) : `${person.picture ? "" : "Their little animal, and "}${person.picture ? "Their" : "their"} name in a terminal`, { value: colorOf(color), ...inProfile }),
       text(`person.${name}.about`, isMine ? "About you" : "About them", isMine ? "What the agents and the others know of you" : "What they say of themselves", { kind: "long", value: profile ?? "Nothing yet", ...inProfile }),
     ] },
@@ -89,6 +94,7 @@ function personGroups(guri, who, { name }) {
     ] },
     { title: "Access", options: canChange ? [
       (me === guri.owner() || (!password && !salt)) && action(`person.${name}.invite`, password ? "Give a new password" : "Invite again", password ? "For who lost theirs. With it they lose the accounts that they connected, and their computers are disconnected" : "What they wrote is still there", { label: "Get a link", confirm: role === "guest" ? undefined : [RISK, lostBy(guri)].filter(Boolean).join(". "), change: inviting({ name }) }),
+      password && me === guri.owner() && action(`person.${name}.owner`, "Make them the owner", "They get the last word in this guri, and you become an admin", { label: "Transfer", danger: true, confirm: lostWith(guri, me, name), fields: [MINE], change: change("PUT /owner", { name }) }),
       password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore, and what the agents do for them stops. What they wrote stays", "Remove", `${shownName(guri, name)} loses their access now: their screens close, their computers are disconnected, and what they write from other services does not arrive. Only another invitation of the owner gives it back${guri.sealed ? `, and ${ALONE}` : ""}. Invited again, they do not get back their private conversations or what they added`, change("DELETE /agents/:name/password", { name })),
     ] : [] },
   ];
