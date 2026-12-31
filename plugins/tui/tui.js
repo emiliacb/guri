@@ -146,8 +146,8 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   }
 
   const { mouse, wheel, cancel } = createMouse({
-    selection, drag, navigation, redraw, widenTo, save, asked, scroll,
-    screen: () => shown, width: () => stdout.columns || 80, before: (where) => where === "column" ? taken("left") : 0, inSettings: () => settings.isOpen(), small: () => small, leave: () => { if (small.title) navigation.finish(line.text); navigation.leave(); }, // a click outside keeps another name
+    selection, drag, redraw, widenTo, save, asked, scroll,
+    screen: () => shown, width: () => stdout.columns || 80, before: (where) => where === "column" ? taken("left") : 0, inSettings: () => settings.isOpen(), outside,
   });
 
   function followSmall() {
@@ -189,6 +189,20 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   const hasInput = () => center.hasInput() || Boolean(navigation.asking());
   /** Where what the wheel moves in the center is: the list of the column takes all of it when there is no room for both. */
   const placeOf = (view) => view.kind === "places" && !view.isBeside ? places.column : places.center;
+
+  /** Whether the side that has the keys is only seen while it has them. */
+  const isPassing = () => focusedSide() === "column" ? !state.isNarrow && Boolean(state.hidesColumn) : Boolean(focusedSide()) && !isBeside(focusedSide());
+
+  /** A click outside closes what is on top. @returns {boolean} whether it only does that, and nothing of what is under it */
+  function outside(hit, isOnSide) {
+    if (settings.isOpen() || hit?.keeps) return false;
+    const hasList = navigation.drawer().items.length > 0;
+    if (!small && isOnSide && !hasList && !navigation.parts.carried()) return false;
+    const ends = !hit?.writes && (hasList || (!small && isPassing()));
+    if (small?.title) navigation.finish(line.text); // it keeps another name
+    navigation[small ? "leave" : hit?.writes ? "close" : "outside"]();
+    return ends;
+  }
 
   const sideWays = createSideWays({ app, navigation, drag, places, settings, redraw, line: () => line });
 
@@ -344,7 +358,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     });
     const body = [header, ...over, ...Array(room - visible.length).fill(""), ...visible, rowOf(...status), ...options, ...box.rows.slice(first, first + size).map((row, i) => i || first || !choosers.length ? row : rowOf(...choosers, row.slice(label.length), written ? "" : paint(90, short(navigation.placeholder(), Math.max(1, width - Bun.stringWidth(row) - 1)))))];
     const rows = body.map(textOf);
-    const hits = [...presses, ...hitsOf(body, 0, left)];
+    const hits = [...presses, { top: rows.length - size, bottom: rows.length, from: left, to: left + width, writes: true, run() {} }, ...hitsOf(body, 0, left)];
 
     const sides = [];
     if (hasColumn) {
