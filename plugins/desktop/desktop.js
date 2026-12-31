@@ -50,7 +50,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
 
   const front = ofWorkspace(window, (channel) => ticketOf(kept.address, channel));
   /** Something of the others changed, and the menu of the person can say it. */
-  const changed = () => chat && here().app.onChange();
+  const changed = () => chat && here()?.app.onChange();
   kept.away ??= new Set(); // the ones that did not answer when they were asked last
   kept.out ??= new Set(); // the ones where the person has to log in
   kept.joining ??= new Map(); // by address, the ones that are getting in
