@@ -7,7 +7,7 @@ import { openUi } from "../../src/gateway.js";
 import { serve } from "../../src/server.js";
 import { ROOT, client, createGateway, createGuri, newPort, say, until } from "../setup.js";
 
-const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; media-src http: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; media-src http: https:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64");
 const guri = createGateway();
 const closing = [() => guri.close()];
@@ -51,6 +51,18 @@ test("the gateway gives the page of the UI for the browser, with only its files 
   for (const file of ["/guri.js", "/src/guri.js", "/config.json", "/plugins/wui/plugin.json", "/plugins/wui/sdk/package.json", "/plugins/wui/sdk/build.js", "/plugins/../config.json", "/%2e%2e/config.json"]) expect([file, await status(guri.url + file)]).toEqual([file, 404]);
   const api = await fetch(`${guri.url}/health`);
   expect([await api.json(), api.headers.get("content-security-policy"), api.headers.get("x-content-type-options")]).toEqual([{ ok: true }, CSP, "nosniff"]);
+});
+
+test("the page can be installed as an app, with an icon that is there", async () => {
+  const [, path] = (await (await fetch(guri.url)).text()).match(/rel="manifest" href="([^"]+)"/);
+  const manifest = await fetch(guri.url + path);
+  expect(manifest.headers.get("content-type")).toBe("application/manifest+json");
+  const { icons, start_url } = await manifest.json();
+  expect(new URL(start_url, guri.url + path).pathname).toBe("/");
+  for (const { src, type } of icons) {
+    const icon = await fetch(new URL(src, guri.url + path));
+    expect([icon.status, icon.headers.get("content-type")]).toEqual([200, type]);
+  }
 });
 
 test("the port only answers to its own address, and to nobody for being in a browser", async () => {

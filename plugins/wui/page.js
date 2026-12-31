@@ -47,7 +47,8 @@ import { createWorkspaces } from "./workspaces.js";
 
 const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "answering", "token", "person", "folded", "unfolded", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
-const saved = JSON.parse(sessionStorage.getItem("guri") ?? "{}");
+const isInstalled = matchMedia("(display-mode: standalone)").matches; // then the session lasts after its window closes, and in a tab it ends with it
+const saved = JSON.parse(sessionStorage.getItem("guri") ?? (isInstalled && localStorage.getItem("guri") || "{}"));
 const touch = matchMedia("(pointer: coarse)");
 const HIDES_COLUMN = "guri.hides-column"; // apart from the session, as the hidden sidebars
 
@@ -70,10 +71,15 @@ async function copy(text) {
 }
 let leaving = false;
 
+function keep(state) {
+  for (const store of isInstalled ? [sessionStorage, localStorage] : [sessionStorage]) store.setItem("guri", JSON.stringify(state));
+}
+
 /** A page cannot close its tab, so it goes back to the door. */
 function quit() {
   leaving = true; // what it kept is not saved again
   sessionStorage.clear();
+  if (isInstalled) localStorage.removeItem("guri");
   history.replaceState(null, "", location.pathname); // who logs in next can be another person
   if (!workspaces.goOn()) location.reload();
 }
@@ -81,7 +87,7 @@ function quit() {
 /** The gateway started from zero: the page starts again with only the session. */
 function startOver() {
   leaving = true;
-  sessionStorage.setItem("guri", JSON.stringify({ token: saved.token }));
+  keep({ token: saved.token });
   history.replaceState(null, "", location.pathname);
   location.reload();
 }
@@ -384,7 +390,7 @@ function openChat(app) {
     localStorage.setItem(HIDES_COLUMN, state.hidesColumn ? "1" : "");
     if (leaving) return;
     state.draft = field.value;
-    sessionStorage.setItem("guri", JSON.stringify(Object.fromEntries(KEPT.map((key) => [key, state[key]]))));
+    keep(Object.fromEntries(KEPT.map((key) => [key, state[key]])));
   }
 
   /** The column needs room, and what covers the chat has none. */
@@ -506,6 +512,7 @@ function openChat(app) {
   });
   field.addEventListener("input", leave); // who writes wants to see it
   addEventListener("pagehide", save);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) save(); }); // a phone closes an app that is not seen without a pagehide
   app.onReconnect = () => reloadIfOld(app);
   app.onChange = () => {
     clearRead();
