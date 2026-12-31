@@ -81,7 +81,7 @@ test("in the terminal, which has to be tall enough to read all of it", async () 
   await terminal.sees("Its code runs");
   await terminal.press("\r");
   await until(() => isUsed("2") && !existsSync(draft), "it is used, and does not wait", TRIED);
-  await terminal.sees("What guri has besides its core"); // it opened again, at the start of the list
+  await until(() => terminal.shown().includes("What guri has besides its core"), "the settings", TRIED); // it opened again, at the start of the list
   for (let i = 0; i < 60 && !terminal.shown().includes("[Go back to it]"); i++) await terminal.press(DOWN);
   await terminal.click("[Go back to it]");
   await terminal.sees("Its code runs");
