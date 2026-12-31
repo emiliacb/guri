@@ -9,7 +9,8 @@ import { addPlugin, chatWith, client, close, createData, createGateway, createGu
 
 const ran = globalThis.ranForTests = [];
 const FAR = `export const run = ({ env }, { person, starter, bot }) => { globalThis.ranForTests.push([bot, starter ?? person, env.GURI_COMMAND].join(" ")); if (globalThis.farFails) throw new Error("far is closed"); return { output: "from far", errors: "", code: 0 }; };
-  export const place = () => ({ text: "Your commands run far away.", commands: "far away" });`;
+  export const place = () => ({ text: "Your commands run far away.", commands: "far away" });
+  export const people = () => ["emilia", "ana"];`;
 const FACTS = { "host/far/run": { function: "run", title: "Far server", help: "run it far", when: "far" }, "host/far/place": { function: "place", help: "how far is", when: "far" } };
 
 let guri;
@@ -182,6 +183,15 @@ test("Auto goes where the last tool of an agent of that conversation ran, for th
   expect(autoIn("terminal")).toBe("far");
   await bash("near");
   guri.machines.pop();
+  expect(autoIn("terminal")).toBe("far");
+});
+
+test("Auto takes the computer of a person after the other places, if the agents did not work there", async () => {
+  createBoth({ ...FACTS, "host/far/people": { function: "people", help: "who has one", when: "far" } });
+  guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, in_machine: "commands" } });
+  await guri.hosts.readPeople();
+  expect([autoIn("terminal"), autoIn("terminal", "ana")]).toEqual(["near", "far"]);
+  await bash("far");
   expect(autoIn("terminal")).toBe("far");
 });
 

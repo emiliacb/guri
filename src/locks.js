@@ -137,15 +137,21 @@ export class Locks {
 
   /**
    * What a person keeps outside to open their pair without the password. It is shown once and never kept, and the one before stops
-   * working. The one of the owner also opens the key of the gateway, for when the computer that keeps it is lost.
+   * working. The one of the owner also opens the key of the gateway, for when the computer that keeps it is lost. Until who got
+   * guri from another person has one, the one of that person goes on opening it.
    * @param {{ code?: string, giveUp?: boolean }} [how] with `giveUp` what only the one before opens is lost
    * @returns {string}
    */
   code(person, { code = newCode(), giveUp } = {}) {
     const { id, priv } = this.people.get(person);
     if (!giveUp && this.needsCode(person)) throw new Fatal("use the recovery code that you have first: it still opens what you held before your last password, and a new one would not", 409);
-    const gate = person === this.db.owner() ? seal(codeKey(code), "gateway", text(this.key)) : null;
-    this.db.sql("UPDATE agents SET key = json_remove(json_set(key, '$.rec', ?, '$.gate', ?), '$.was', '$.next') WHERE id = ?", seal(codeKey(code), `pair ${id}`, priv), gate, id);
+    const isOwner = person === this.db.owner();
+    const hasOther = this.db.sql("SELECT 1 FROM agents WHERE id <> ? AND key ->> '$.gate' IS NOT NULL", id).length > 0;
+    const gate = isOwner || !hasOther ? seal(codeKey(code), "gateway", text(this.key)) : null;
+    this.db.db.transaction(() => {
+      this.db.sql("UPDATE agents SET key = json_remove(json_set(key, '$.rec', ?, '$.gate', ?), '$.was', '$.next') WHERE id = ?", seal(codeKey(code), `pair ${id}`, priv), gate, id);
+      if (isOwner) this.db.sql("UPDATE agents SET key = json_remove(key, '$.gate') WHERE id <> ?", id);
+    })();
     return code;
   }
 

@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "guri",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#d8c4bb",
+  "icons": [
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

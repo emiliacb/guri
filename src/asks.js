@@ -24,6 +24,7 @@ const SAYS = [
   ["create, change and delete statuses", "PUT /statuses/:name", "DELETE /statuses/:name"],
   ["read, change and delete what others keep in the bucket of the gateway", "bucket/find"],
   ["keep and remove your accounts and secrets", "secret/save", "PUT /agents/:name/accounts/:model", "DELETE /agents/:name/accounts/:model"],
+  ["let another program act as whoever gives it their password", "login/grant"],
   ["log in with outside accounts, and check your password", "login/link", "login/open", "login/check", "DELETE /logins/:way"],
   ["send notices to the owner", "plugin/notice"],
   ["change what bots remember, their model and colors", "agent/forget", "agent/compact", "agent/model", "agent/color"],

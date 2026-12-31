@@ -8,6 +8,6 @@
   "GET /render/settings": { "function": "settings", "by": "owner", "settings": "plugin", "help": "whether the agents can be kept apart in Render, and the workspace of the services", "when": "render", "key": { "name": "render-api-key", "title": "Render API key", "url": "https://dashboard.render.com/u/settings#api-keys", "env": "RENDER_API_KEY" } },
   "PATCH /render/settings": { "function": "saveSettings", "by": "owner", "params": ["workspace"], "help": "choose the workspace of the services", "when": "render", "key": { "name": "render-api-key", "title": "Render API key", "url": "https://dashboard.render.com/u/settings#api-keys", "env": "RENDER_API_KEY" } },
   "render/clear": { "function": "clear", "params": ["services"], "help": "delete services in Render, and say the ones that stayed", "when": "render", "key": { "name": "render-api-key", "title": "Render API key", "url": "https://dashboard.render.com/u/settings#api-keys", "env": "RENDER_API_KEY" } },
-  "person/removed": { "function": "personRemoved", "when": "render", "key": { "name": "render-api-key", "title": "Render API key", "url": "https://dashboard.render.com/u/settings#api-keys", "env": "RENDER_API_KEY" } },
+  "person/removed": { "function": "personRemoved" },
   "render/reset": { "function": "reset", "help": "forget the services of the people and delete them, when guri starts from zero" }
 }

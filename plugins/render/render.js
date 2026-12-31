@@ -60,23 +60,26 @@ export const list = (_, { dir }) => [...computers.values()].flatMap(({ who, stat
 /** host/render/status */
 export const status = () => ({ places: [{ facts: ["a free service for each person, with 512 MB", "it sleeps after 15 min without commands, and loses its files", "all of them share 750 hours a month"], to: "plugins/render" }] });
 
-const staying = (names) => `these services stay in Render, delete them in its dashboard: ${names.join(", ")}`;
+/** Forgets services and deletes them. Also with the plugin off, when there is no key and all stay. @returns {Promise<string | undefined>} which ones stayed */
+async function takeAway(isGone, who) {
+  for (const [name, one] of computers) if (one.who.dir === who.dir && isGone(one.who.holder)) computers.delete(name);
+  const services = forget(who.dir, isGone);
+  if (!services.length) return;
+  const { stayed } = await who.call("render/clear", { services }).catch(() => ({ stayed: services.map(({ name }) => name) }));
+  return stayed.length ? `these services stay in Render, delete them in its dashboard: ${stayed.join(", ")}` : undefined;
+}
 
 /** person/removed */
 export async function personRemoved({ holder }, who) {
   await who.call("person/removed", { holder });
-  for (const [name, one] of computers) if (one.who.dir === who.dir && one.who.holder === holder) computers.delete(name);
-  const { stayed } = await clear({ services: forget(who.dir, (whose) => whose === holder || whose.startsWith(`${holder}/`)) }, who);
-  if (stayed.length) console.error(staying(stayed));
+  const stayed = await takeAway((whose) => whose === holder || whose.startsWith(`${holder}/`), who);
+  if (stayed) console.error(stayed);
 }
 
-/** render/reset. It runs also with the plugin off, when nothing can be deleted in Render. */
+/** render/reset */
 export async function reset(_, who) {
-  const services = forget(who.dir, () => true);
-  if (!services.length) return;
-  for (const [name, one] of computers) if (one.who.dir === who.dir) computers.delete(name);
-  const { stayed } = await who.call("render/clear", { services }).catch(() => ({ stayed: services.map(({ name }) => name) }));
-  if (stayed.length) throw new Error(staying(stayed));
+  const stayed = await takeAway(() => true, who);
+  if (stayed) throw new Error(stayed);
 }
 
 /** host/render/place */

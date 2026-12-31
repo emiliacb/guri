@@ -47,7 +47,7 @@ import { DEFAULTS, OF_AGENTS, placedSettings, readJson, writeWhole } from "./con
 import { Db, FIELDS, Fatal, need, opens } from "./db.js";
 import { take } from "./taking.js";
 import { Logins } from "./logins.js";
-import { computerKey, computerOf, createHosts } from "./hosts.js";
+import { computerKey, computerOf, createHosts, inLinux } from "./hosts.js";
 import { createPaths } from "./paths.js";
 import { createPeople } from "./people.js";
 import { Plugins } from "./plugins.js";
@@ -382,10 +382,10 @@ export class Guri extends Db {
 
   /**
    * @param {string} text
-   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string, host?: string, once?: number }} from `host` is the one that they chose
+   * @param {{ channel: string | number, author: string, via?: Content["via"], quote?: number, sticker?: string, host?: string, once?: number, outside?: string }} from `host` is the one that they chose
    * @returns {Message}
    */
-  send(text, { channel: target, author, via, quote, sticker, host, once }) {
+  send(text, { channel: target, author, via, quote, sticker, host, once, outside }) {
     this.readConfig(); // it may have been edited by hand
     const channel = this.enter(target, author);
     const path = this.channelPath(channel);
@@ -395,7 +395,7 @@ export class Guri extends Db {
     if (quote) quote = this.quotes.check(quote, channel, author);
     const woken = this.wakes(text, path, author, quote);
     this.needAccounts(author, woken);
-    const message = this.hosts.explain(this.dispatch({ channel, author, content: { text, via, quote, sticker, once, host: this.hosts.choose(host, author, { id: channel, path }) } }), author, host, woken[0]);
+    const message = this.hosts.explain(this.dispatch({ channel, author, content: { text, via, quote, sticker, once, outside, host: this.hosts.choose(host, author, { id: channel, path }) } }), author, host, woken[0]);
     this.pump();
     this.offers.hear(message);
     return message;
@@ -434,4 +434,4 @@ export { both } from "./machines.js";
 export { RELEASE } from "./nono.js";
 export { programsOf, underOf } from "./outside.js";
 export { CLEAN, WORKSPACE, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, computerKey, computerOf, fold, need, readJson, writeWhole };
+export { Fatal, computerKey, computerOf, fold, inLinux, need, readJson, writeWhole };

@@ -1,0 +1,11 @@
+{
+  "about": { "title": "Connect another AI", "help": "Claude, or another AI that uses MCP, talks here as the person who lets it in", "uses": ["login/grant", "GET /channels", "GET /agents", "GET /messages", "POST /messages", "POST /channels"] },
+  "POST /mcp": { "function": "answer", "by": "guest", "params": ["method", "params?", "id?"], "help": "the MCP server of this guri, for another AI" },
+  "GET /mcp": { "function": "noStream", "by": "anyone", "help": "says to an AI that this MCP server never writes first" },
+  "GET /mcp/address": { "function": "address", "by": "guest", "settings": "plugin", "help": "the address that another AI needs to connect" },
+  "GET /.well-known/oauth-protected-resource/mcp": { "function": "resource", "by": "anyone", "help": "tells another AI where to ask for access" },
+  "GET /.well-known/oauth-authorization-server": { "function": "server", "by": "anyone", "help": "tells another AI how to ask for access" },
+  "GET /mcp/authorize": { "function": "authorize", "by": "anyone", "params": ["client_id?", "redirect_uri?", "response_type?", "code_challenge?", "code_challenge_method?", "state?"], "help": "the page where a person lets another AI act as them" },
+  "POST /mcp/authorize": { "function": "allow", "by": "anyone", "params": ["client_id?", "redirect_uri?", "response_type?", "code_challenge?", "code_challenge_method?", "state?", "name?", "password?"], "help": "let another AI act as you, with your password" },
+  "POST /mcp/token": { "function": "token", "by": "anyone", "params": ["grant_type?", "code?", "code_verifier?", "client_id?", "redirect_uri?"], "help": "change the code of that page for the token of the AI" }
+}

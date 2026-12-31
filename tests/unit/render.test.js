@@ -190,7 +190,7 @@ test("starting from zero deletes the services, and says which ones stayed", asyn
 
 test("without its setting the plugin does nothing, and without the key nobody can choose it", async () => {
   guri = createGuri();
-  expect([...guri.paths.values()].filter(({ plugin }) => plugin === "render").map(({ path }) => path)).toEqual(["render/reset"]);
+  expect([...guri.paths.values()].filter(({ plugin }) => plugin === "render").map(({ path }) => path)).toEqual(["person/removed", "render/reset"]);
   close(guri);
   guri = turnOn(render);
   delete guri.keys["render-api-key"];

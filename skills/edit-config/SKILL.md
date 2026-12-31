@@ -71,11 +71,15 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## roles
 
-`roles` has, by person, what they can do: `"admin"`, `"member"` or `"guest"`. Who is not there is a member, any other word is a guest, and the owner is always who opened guri first. Better in Team of the settings, which checks who gives each one, and closes at once what the person cannot do anymore.
+`roles` has, by person, what they can do: `"admin"`, `"member"` or `"guest"`. Who is not there is a member, any other word is a guest, and the owner is not here: it is who opened guri first, or who got it from them in Team. Better in Team of the settings, which checks who gives each one, and closes at once what the person cannot do anymore.
 
 ## plugins
 
+<<<<<<< HEAD
 What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: blood-browser, boat, email, google, oauth-google, own-bucket, render, sentry, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
+=======
+What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: blood-browser, boat, email, google, oauth-google, own-bucket, sentry, telegram and whatsapp. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
+>>>>>>> origin/main
 
 | Field | What it is |
 |---|---|
