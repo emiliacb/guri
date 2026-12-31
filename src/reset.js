@@ -8,9 +8,9 @@ import { writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { BOT } from "./guri.js";
 import { RESET } from "./programs.js";
+import { reopen } from "./restart.js";
 
 const FOLDERS = ["images", "workspace"];
-export const ANSWER_MS = 500; // for the answer to leave before the gateway closes
 
 /** The folder of the next copy. None is written over. */
 function copyOf(dir) {
@@ -109,6 +109,8 @@ async function reset(guri, name, person) {
   if (name !== owner) throw new Fatal(`nothing changed. To start from zero, write ${owner}`, 400);
   if (guri.stopped) throw new Fatal("the gateway is closing", 409);
   if (!guri.models.length) throw new Fatal("nothing changed. Turn on a plugin with models first", 409);
+  // The one that still opens the messages is in the row of who was the owner before, which goes.
+  if (guri.sealed && !guri.locks.rowOf(owner).gate) throw new Fatal("nothing changed. Get a recovery code in your profile first", 409);
 
   const stopped = guri.stop();
   for (const { stop } of guri.turns.values()) stop.abort(person);
@@ -124,7 +126,7 @@ async function reset(guri, name, person) {
     }
     if (failed.length) console.error(`start from zero: ${failed.join(". ")}`);
     return { text: `Started from zero. The copy is in ${copy}.${machinesOf(guri)}${failed.length ? ` A plugin kept what it had: ${failed.join(". ")}` : ""}` };
-  } finally { setTimeout(guri.restart, ANSWER_MS); } // also after a failure: the gateway has stopped
+  } finally { reopen(guri); } // also after a failure: the gateway has stopped
 }
 
 /** @param {import("./guri.js").Guri} guri */

@@ -30,7 +30,9 @@ const HELP = `guri: everyone is an agent, everything is a channel, and every act
 
 const PACKED = typeof FILES !== "undefined"; // inside a binary, where the code cannot change
 const CHANGED = 75; // how the gateway ends when it has to open again
+const ASKED = 76; // the same, when a person asked for it from a screen
 const RELOAD_MS = 300; // without more changes in the code
+const SELF = [process.execPath, ...(PACKED ? [] : [import.meta.path])];
 const STEADY_MS = 10_000; // one that ends before was broken from the start, and opening it again would be useless
 
 const { values: { dir: folder, key, help, url, run }, positionals: [command, file] } = parseArgs({
@@ -45,13 +47,26 @@ async function runGateway() {
   const guri = new Guri(dir, await messagesKey(dir));
 
   process.on("disconnect", () => process.exit(0)); // the one that watches is not there anymore
-  guri.restart = () => process.exit(CHANGED);
-  await openGateway(guri, Boolean(key));
+  guri.restart = () => process.exit(ASKED);
+  let asked; // who waits to know if it can open again
+  guri.check = () => {
+    if (!asked) {
+      asked = Promise.withResolvers();
+      process.send("check"); // the other one has the whole environment, and this one took the keys out of its own
+    }
+    return asked.promise;
+  };
   process.on("message", async ({ failed }) => {
+    if (asked) {
+      asked.resolve(failed);
+      asked = undefined;
+      return;
+    }
     if (failed) return guri.onNotice(undefined, `the new code does not work, so the one before goes on: ${failed}`);
     await guri.stop();
     process.exit(CHANGED);
   });
+  await openGateway(guri, Boolean(key));
 }
 
 /** The plugins, in a program that the gateway opens, as programs.js says. */
@@ -71,33 +86,36 @@ function watchGateway() {
   let again = false; // the code changed while the last change was checked
   let changes = 0;
 
-  function open(...more) {
+  /** Without an `input` it asks for no key: who opened it again can be far from its terminal, and it would wait there. */
+  function open(input, ...more) {
     opened = Date.now();
-    gateway = Bun.spawn([process.execPath, ...(PACKED ? [] : [import.meta.path]), "run-gateway", "--dir", dir, ...more], { stdio: ["inherit", "inherit", "inherit"], ipc() {}, onExit: (_, code) => ended(code) });
+    gateway = Bun.spawn([...SELF, "run-gateway", "--dir", dir, ...more], { stdio: [input, "inherit", "inherit"], ipc: check, onExit: (_, code) => ended(code) });
   }
 
   function ended(code) {
     gateway = undefined;
-    if (code === CHANGED || (code && Date.now() - opened > STEADY_MS)) open();
+    if (code === ASKED) open("ignore");
+    else if (code === CHANGED || (code && Date.now() - opened > STEADY_MS)) open("inherit");
     else if (!code || !changes) process.exit(code ?? 0);
     else console.error("The gateway cannot open. It tries again when the code changes.");
   }
 
+  /** Says to the gateway if another one could open now. Without an error, it closes for that. */
   async function check() {
     again = checking;
     if (checking) return;
     checking = true;
-    const { exited, stderr } = Bun.spawn([process.execPath, import.meta.path, "check", "--dir", dir], { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
+    const { exited, stderr } = Bun.spawn([...SELF, "check", "--dir", dir], { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
     const [code, error] = await Promise.all([exited, new Response(stderr).text()]);
     checking = false;
     if (again) return check();
-    changes++;
     if (code) console.error(error.trim());
-    if (gateway) gateway.send(code ? { failed: error.trim().split("\n").at(-1) } : {});
-    else if (!code) open();
+    if (gateway) gateway.send(code ? { failed: (error.trim().match(/^guri: ([^]+)/m)?.[1] ?? error.trim().split("\n").at(-1)) || `it ended with code ${code}` } : {});
+    else if (!code) open("inherit");
   }
 
   const changed = () => {
+    changes++;
     clearTimeout(timer);
     timer = setTimeout(check, RELOAD_MS);
   };
@@ -121,7 +139,7 @@ function watchGateway() {
   }
   for (const signal of ["SIGTERM", "SIGHUP"]) process.on(signal, () => gateway ? gateway.kill() : process.exit(0));
   process.on("SIGINT", () => { if (!gateway) process.exit(0); }); // a terminal sends it to the gateway too, and this one ends after it
-  open(...(key ? ["--key"] : []));
+  open("inherit", ...(key ? ["--key"] : []));
 }
 
 async function main() {

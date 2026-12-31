@@ -42,7 +42,7 @@ test("each path of the core says who can reach it", () => {
   expect(core).toEqual([
     "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest",
     "POST /invites/read | anyone", "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
-    "PUT /agents/:name/role | admin", "DELETE /agents/:name/password | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
+    "PUT /agents/:name/role | admin", "PUT /owner | owner", "DELETE /agents/:name/password | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
     "pass/keep | plugin", "view/refresh | plugin", "path/call | guest bot call", "GET /messages | guest bot read", "GET /preview | guest", "GET /search | guest",
     "POST /messages | guest bot", "PATCH /messages/:id | guest bot", "GET /messages/:id/log | guest bot", "DELETE /messages/:id | guest", "DELETE /channels/:channel/turn | guest bot", "POST /images | guest",
     "GET /images/:name | guest", "GET /stickers | guest bot", "POST /stickers | guest", "DELETE /stickers/:name | guest", "message/before | plugin", "message/offer | plugin bot", "PUT /messages/:id/offer | member", "PUT /channels/:channel/hearers/:plugin | guest", "GET /agents | guest", "POST /agents | admin bot agent",
@@ -52,7 +52,7 @@ test("each path of the core says who can reach it", () => {
     "chat/summary | plugin", "PUT /agents/:name/away | member bot", "agent/forget | member bot /clear clear", "agent/compact | member bot /compact compact", "agent/model | admin bot model", "agent/color | bot color",
     "GET /config | admin bot config", "PATCH /sidebars | guest", "PUT /sidebars | guest", "PATCH /favorites | guest bot", "PATCH /plugins/:name/config | owner", "PUT /plugins/:name/keys/:key | owner", "DELETE /plugins/:name/keys/:key | owner", "GET /settings | guest /settings", "PATCH /config | admin", "PATCH /agents/:name/config | admin", "GET /name | anyone", "PUT /name | admin", "PUT /url | owner", "PUT /keys | guest", "PUT /colors | guest bot",
     "config/save | plugin", "PUT /plugins/:name | admin", "PUT /drafts/:name | owner", "POST /plugins/:name/back | owner", "DELETE /plugins/:name | owner", "POST /links | member", "POST /encryption | owner",
-    "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "POST /reset | owner", "PUT /username | guest",
+    "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "POST /reset | owner", "POST /restart | owner", "PUT /username | guest",
     "GET /guides | bot", "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot", "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot",
     "chat/ask | bot", "chat/wait | bot", "POST /channels/:channel/answers | member", "POST /channels/:channel/progress | member", "POST /channels/:channel/archive | member bot", "program/run | plugin", "program/turn | plugin",
     "program/note | plugin",
@@ -76,6 +76,7 @@ const ROUTES = {
   "PUT /agents/nobody/password": [{ password: "long enough", code: "not-a-code" }, 403, 403, 403],
   "POST /invites": [undefined, 401, 403, 200],
   "PUT /agents/nobody/role": [{ role: "guest" }, 401, 403, 404],
+  "PUT /owner": [{ name: "nobody", password: PASSWORD }, 401, 403, 404],
   "DELETE /agents/nobody/password": [undefined, 401, 403, 404],
   "GET /events": [undefined, 401, 200, 200],
   "PUT /screens/999999": [{ channel: "terminal", message: 1 }, 401, 404, 404],
@@ -128,6 +129,7 @@ const ROUTES = {
   "PUT /code": [{ code: "0000" }, 401, 409, 409],
   "DELETE /links/nothing": [undefined, 401, 200, 200],
   "POST /reset": [{ name: "nobody" }, 401, 403, 400],
+  "POST /restart": [undefined, 401, 403, 409],
   "PUT /username": [{ name: "two words" }, 401, 400, 400],
   "GET /guides": [undefined, 401, 404, 404],
   "GET /guides/make-plugin": [undefined, 401, 404, 404],
@@ -214,6 +216,7 @@ const ROUTES = {
 test("every route answers each one what they can do", async () => {
   const routeOf = (request) => guri.routes.find(([route]) => route.test(request))?.[1];
   expect(Object.keys(ROUTES).map(routeOf)).toEqual(guri.routes.map(([, path]) => path)); // a new route needs its line here
+  guri.check = async () => "it closes nothing here";
   const got = {};
   for (const [request, [body, ...expected]] of Object.entries(ROUTES)) {
     got[request] = [];

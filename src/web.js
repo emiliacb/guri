@@ -20,6 +20,7 @@ const HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "cache-control": "no-store",
+  "service-worker-allowed": "/", // a worker of the page is in the folder of its plugin, and attends the page at /
 };
 
 /** An answer that is not a file: always JSON, and an error is { error } with its status. */
