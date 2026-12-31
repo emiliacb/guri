@@ -6,7 +6,7 @@
  * never goes to another one by itself. One that is not there anymore is as if the message said none.
  */
 import { Fatal, opens } from "./db.js";
-import { heardPath, programsOf, underOf } from "./outside.js";
+import { heardPath, nonoPath, programsOf, underOf } from "./outside.js";
 import { readMachines } from "./rows.js";
 
 const NAME = /^host\/([^/]+)\/run$/;
@@ -303,6 +303,7 @@ export function hostsPaths(guri) {
     } },
     "agent/heard": heardPath,
     "agent/programs": { by: "plugin", help: "the programs that a machine has to have for the agents that are one, as their plugins say them", run: () => programsOf(guri) },
+    "agent/nono": nonoPath(guri),
     "agent/working": { by: "plugin", help: "the agents that are in a turn, each with its channel", run: () => [...guri.turns.values()].map(({ bot, work }) => ({ bot, channel: work.channel })) },
     "agent/place": {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",

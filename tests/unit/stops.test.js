@@ -90,7 +90,7 @@ test("a computer with a command that runs is not told to stop sooner", async () 
   const { guri, runs } = start();
   await runs("true");
   const running = runs("sleep 1; echo done");
-  await until(() => boat.commands.some(({ command }) => command.includes("sleep 1")));
+  await until(() => boat.commands.some(({ env }) => env?.GURI_COMMAND?.includes("sleep 1")));
   const sent = boat.requests.length;
   await guri.call("host/boat/stay", { seconds: 0.2 }, { ...at(guri), host: "boat" });
   expect(boat.requests.slice(sent).filter(({ method }) => method === "PATCH")).toEqual([]);
