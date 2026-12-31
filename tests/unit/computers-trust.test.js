@@ -1,7 +1,7 @@
 /** What a computer cannot do: stay when its person loses their access, be trusted with what it says, or run for another person. */
 import { expect, setSystemTime, test } from "bun:test";
 import { connect as connectTo } from "../../src/client.js";
-import { PASSWORD, client, close, createGateway } from "../setup.js";
+import { PASSWORD, client, close, createGateway, until } from "../setup.js";
 
 function end(guri) {
   guri.close();
@@ -201,5 +201,32 @@ test("a guest adds no computer, and who becomes one loses theirs", async () => {
   guri.people.give("ana", "guest", "emilia"); // with nothing that tells the plugin
   expect(await refused(guri, again.token)).toEqual([401, 401]);
   await Promise.all([computer.close(), again.close()]);
+  end(guri);
+});
+
+test("the owner turns the computers off where they are, which asks only if there is one, and on again they are back", async () => {
+  const guri = createGateway();
+  guri.opened = guri.config;
+  const optionsOf = async (person) => (await guri.call("GET /settings", { section: "machines" }, { person })).sections[0].groups.flatMap(({ options }) => options);
+  const find = async (name, person = "emilia") => (await optionsOf(person)).find((one) => one.name === name);
+  const turn = async (on) => {
+    await guri.call("PUT /plugins/:name", { name: "computers", on }, { person: "emilia" });
+    guri.opened = guri.config; // the gateway opened again
+    guri.readPaths();
+  };
+  const at = "machines.plugin.computers";
+  expect(await find(at)).toMatchObject({ value: true, confirm: undefined });
+  expect(await find(at, "ana")).toBeUndefined();
+  expect(await find("computers.add", "ana")).toBeDefined();
+
+  const computer = await fake(guri, "ana");
+  await until(async () => (await find(at)).confirm?.includes("disconnected"), "it asks before");
+  await turn(false);
+  expect(await find(at)).toMatchObject({ value: false });
+  expect(await find("computers.add", "ana")).toBeUndefined();
+  expect(await refused(guri, computer.token)).toEqual([404, 404]);
+  await turn(true);
+  expect(await computer.say([])).toBe(200);
+  await computer.close();
   end(guri);
 });

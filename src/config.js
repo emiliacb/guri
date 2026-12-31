@@ -234,6 +234,8 @@ export function pluginsOf(guri) {
     const screens = mine.filter(({ path }) => path.endsWith("/ui/open"));
     const models = mine.flatMap(({ path, models = [path.match(/^agent\/([^/]+)\/ask$/)?.[1]] }) => /^(provider|agent)\/[^/]+\/ask$/.test(path) ? models : []);
     const bots = guri.agents().filter(({ model }) => model && models.includes(model)).map((agent) => `@${agent.name}`);
+    const hosts = guri.hosts.all().filter((host) => mine.some(({ path }) => path === `host/${host.name}/run`));
+    const isUnused = hosts.length > 0 && hosts.every(({ people }) => people?.length === 0);
     const replaced = mine.filter(({ path }) => Object.hasOwn(guri.core, path)).map(({ path }) => path);
     return {
       name, title, help, whens, on: isOn(config),
@@ -245,7 +247,7 @@ export function pluginsOf(guri) {
         ...screens.map(({ path, browser }) => `${browser ? "The page in the browser and guri" : "guri"} ${path.split("/")[0]} will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.${name}" in config.json.`),
         ...(bots.length ? [`${bots.join(", ")} will not answer.`] : []),
         ...(mine.some(({ path }) => /^bridge\/[^/]+\/open$/.test(path)) ? ["What people write from there will not arrive."] : []),
-        ...(loses ? [loses] : replaced.length ? [`Without it guri does ${replaced.join(", ")} its own way.`] : []),
+        ...(isUnused ? [] : loses ? [loses] : replaced.length ? [`Without it guri does ${replaced.join(", ")} its own way.`] : []),
       ],
     };
   });
