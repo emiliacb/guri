@@ -421,3 +421,7 @@ test("the screens know that something changed, and not with each message", async
     seen = count();
   }
 });
+
+test("a plugin that nobody turned on is off, also if it has something to forget when guri starts from zero", async () => {
+  for (const name of ["boat", "whatsapp"]) expect(await option(emilia, `plugin.${name}`)).toMatchObject({ value: false });
+});

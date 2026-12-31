@@ -215,6 +215,9 @@ export const needsKey = ({ plugin, when, key }, config) => Boolean(key && (!key.
 /** Whether config.json turns a plugin off, whatever else it has for it. */
 export const isOff = (plugin, config) => ownOf(plugin, config)?.enabled === false;
 
+/** What a plugin has to take away what it keeps of channels, and of people and agents that are gone. */
+export const RESET = /^[^/ ]+\/reset$/;
+
 /**
  * Every plugin, and what turning it on or off means.
  * @param {import("./guri.js").Guri} guri
@@ -228,7 +231,7 @@ export function pluginsOf(guri) {
   return plugins.names().map((name) => {
     const mine = paths.filter(({ plugin }) => plugin === name);
     const { title, help, needs, loses } = plugins.about(name);
-    const own = mine.filter(({ path }) => !path.endsWith("/ui/open")); // a screen has no "when", because it opens without the gateway
+    const own = mine.filter(({ path }) => !path.endsWith("/ui/open") && !RESET.test(path)); // a screen has no "when", because it opens without the gateway, and what is forgotten is so also while it is off
     const whens = own.every(({ when }) => when) ? [...new Set(own.map(({ when }) => when))] : [];
     const isOn = (from) => !isOff(name, from) && (!whens.length || whens.some((when) => ownOf(when, from)));
     const screens = mine.filter(({ path }) => path.endsWith("/ui/open"));

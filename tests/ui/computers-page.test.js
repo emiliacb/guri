@@ -53,6 +53,7 @@ test("a box is opened in the window with a click, and in the terminal with Enter
   const disconnects = () => desktop.nodes().some(({ label }) => label === "Disconnect");
   await desktop.open();
   await desktop.login();
+  await desktop.isHome();
   await desktop.hear({ act: ["settings"] });
   await desktop.hear({ act: ["set", "section", "machines"] });
   await desktop.sees("ana-laptop of ana");

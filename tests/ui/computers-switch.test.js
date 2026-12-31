@@ -23,6 +23,7 @@ test("the owner can turn the computers off in the three screens, and each one as
   const desktop = createDesktop(guri);
   await desktop.open();
   await desktop.login();
+  await desktop.isHome();
   await desktop.hear({ act: ["settings"] });
   await desktop.hear({ act: ["set", "section", "machines"] });
   await desktop.press("Computers of people: Computers of people");
