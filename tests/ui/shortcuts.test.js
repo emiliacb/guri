@@ -99,6 +99,23 @@ test("Escape goes back to the text from a button", async () => {
   expect(await value("document.activeElement.id")).toBe("field");
 });
 
+test("/ in a sidebar opens the field with #, and the message stays as it was", async () => {
+  const before = await draft();
+  await value('document.querySelector("#field").value = ""');
+  await press("ArrowLeft");
+  await has("#left .chosen");
+  await press("/", "/");
+  await has(".places .option", "trips");
+  await type("tr");
+  await gone(".places .option", "sales");
+  await press("Enter", "\r");
+  await opens("#trips");
+  expect(await draft()).toBe("");
+  await write("#sales");
+  await opens("#sales");
+  await type(before);
+});
+
 test("? shows all the keys, finds one and does what it does, but it is a letter where something is written", async () => {
   await press("?", "?");
   expect(await draft()).toBe("a draft?");
