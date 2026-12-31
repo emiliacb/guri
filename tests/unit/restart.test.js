@@ -1,10 +1,10 @@
 /** The owner opens the gateway again: what was going on goes on after, and one that could not open does not close. */
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
 import { NEVER } from "../../src/programs.js";
-import { addPlugin, client, close, createGateway, openGuri, provider, until } from "../setup.js";
+import { PASSWORD, addPlugin, client, close, createGateway, openGuri, provider, until } from "../setup.js";
 
 let guri;
 let restarts;
@@ -75,8 +75,38 @@ test("a step that does not end does not stop it", async () => {
 test("it does not close if it could not open again, and says why", async () => {
   const emilia = await open();
   guri.check = async () => "the plugin z is broken";
-  await expect(emilia.ask("POST /restart", {})).rejects.toThrow("nothing was restarted, because guri would not open again: the plugin z is broken");
+  await expect(emilia.ask("POST /restart", {})).rejects.toThrow("nothing changed, because guri would not open again: the plugin z is broken");
   expect([guri.stopped, restarts]).toEqual([false, 0]);
+});
+
+test.each([["POST /restart", {}], ["POST /reset", { name: "emilia" }], ["PUT /username", { name: "emma" }]])("%s changes nothing if guri could not open again", async (path, input) => {
+  const emilia = await open();
+  await emilia.ask("POST /messages", { channel: guri.channelId("terminal"), text: "hello" });
+  guri.check = async () => "the plugin z is broken";
+  await expect(emilia.ask(path, input)).rejects.toMatchObject({ status: 409, message: "nothing changed, because guri would not open again: the plugin z is broken" });
+  guri.check = async () => undefined;
+  const { copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
+  await emilia.ask("PUT /encryption", { code }); // with no keychain
+  await expect(emilia.ask(path, input)).rejects.toThrow("put it in GURI_KEY, in the environment of the server");
+  await Bun.sleep(700);
+  expect([guri.stopped, restarts, texts(), existsSync(join(guri.dir, "before-reset")), existsSync(join(guri.dir, "renaming.json"))]).toEqual([false, 0, ["hello"], false, false]);
+});
+
+test("of two that ask at once, only one starts from zero", async () => {
+  const emilia = await open();
+  const { promise, resolve } = Promise.withResolvers();
+  guri.check = () => promise;
+  const both = [1, 2].map(() => emilia.ask("POST /reset", { name: "emilia" }).then(() => "done", ({ message }) => message));
+  await Bun.sleep(100);
+  resolve();
+  expect((await Promise.all(both)).sort()).toEqual(["done", "the gateway is closing"]);
+  expect(existsSync(join(guri.dir, "before-reset-2"))).toBe(false);
+});
+
+test("who is not the owner does not read why", async () => {
+  await open();
+  guri.check = async () => "something of the owner";
+  await expect((await client(guri).login("ana")).ask("PUT /username", { name: "bea" })).rejects.toThrow("nothing changed, because guri would not open again. Tell its owner");
 });
 
 test("it does not lose a key that was only typed in the terminal", async () => {
