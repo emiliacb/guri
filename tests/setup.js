@@ -6,7 +6,7 @@ import { setFavorite } from "../src/arranging.js";
 import { createJoin } from "../src/client.js";
 import { Guri } from "../src/guri.js";
 import { runProgram } from "./programs.js";
-import { servePlugins } from "../src/programs.js";
+import { isFixed, servePlugins } from "../src/programs.js";
 import { SOCKET, serve } from "../src/server.js";
 
 export const ROOT = join(import.meta.dir, "..");
@@ -59,6 +59,15 @@ export function addPlugin(dir, name, code, manifest) {
   mkdirSync(join(dir, "plugins", name), { recursive: true });
   writeFileSync(join(dir, "plugins", name, `${name}.js`), code);
   writeFileSync(join(dir, "plugins", name, "plugin.json"), JSON.stringify(manifest));
+}
+
+/** Puts in a guri that is open a plugin that replaces, with a function that throws, every path of the core that one can, and four that it cannot and the way out needs. @returns the paths that it did replace */
+export function addWorst(guri) {
+  const replaced = Object.keys(guri.core).filter((path) => !isFixed(guri, path));
+  const paths = [...replaced, "POST /sessions", "GET /settings", "GET /messages", "DELETE /plugins/:name"];
+  addPlugin(guri.dir, "worst", "export const no = () => { throw new Error('the worst'); };", Object.fromEntries(paths.map((path) => [path, { function: "no", help: "says no" }])));
+  guri.readPaths();
+  return replaced;
 }
 
 /** A folder where the plugin claude is replaced, as anybody can do. */

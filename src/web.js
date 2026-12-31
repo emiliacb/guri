@@ -6,8 +6,9 @@
  * in a browser: a page has to send its token, which a cookie would give to any server on the same address. The page is code of
  * whoever has the folder of the plugins, and what people write is never part of it.
  *
- * /safe is the way out when that code is wrong: it leaves a cookie, and with it a browser gets the page and the paths that come with guri
- * and nothing of the folder of the plugins. It lets nobody in: the token is asked for as always. No plugin can take its place, because it is answered here.
+ * /safe is the way out when that code is wrong: it leaves a cookie, and with it a browser gets the files of the page that comes with guri,
+ * and none of the folder of the plugins. It changes no path, or anybody could go around a plugin that is stricter: programs.js says which ones
+ * are always of the core, and the way out needs no other. No plugin can take its place, because it is answered here.
  */
 import { extname, join } from "node:path";
 import { UNSAFE, isSafe } from "./client.js";
@@ -83,7 +84,7 @@ function codeOf(plugins, page) {
  * @param {import("./plugins.js").Plugins} options.plugins
  * @param {{ plugin: string, browser: string }} [options.page] the path of the UI for the browser. Without it there is no page, only the API
  * @param {ReturnType<import("./plugins.js").Plugins["builtIn"]>} [options.safe] what /safe opens. Without it there is no /safe
- * @param {(request: Request, address: string, isSafe: boolean) => Promise<Response>} options.api answers what is not a file. With `isSafe`, without the plugins of the folder of the data
+ * @param {(request: Request, address: string) => Promise<Response>} options.api answers what is not a file
  * @param {() => string[]} [options.proxies] as listen() takes them
  * @returns {{ url: string, origins: string[], stop: Function }} with the address to open, and all the ones where it answers
  */
@@ -104,8 +105,8 @@ export function serveWeb({ listen: address, url = [], plugins, page, safe, api, 
     return new Response(null, { status: 302, headers: { location: isOff ? "/" : "/#/settings/plugins", "set-cookie": `${cookie}; path=/; samesite=lax; httponly${isOff ? "; max-age=0" : ""}` } });
   }
 
-  /** The page, with the script that says where /safe is, whatever plugin the page is of. */
-  const withRescue = async (file, isSafe) => `${await Bun.file(file).text()}<script src="/rescue.js"${isSafe ? " data-safe" : ""}></script>`;
+  /** The page, with the script that says where /safe is. Without a plugin of the folder of the data the page is the same one there. */
+  const withRescue = async (file, isSafe) => `${await Bun.file(file).text()}${isSafe || plugins.names().some(plugins.isOwn) ? `<script src="/rescue.js"${isSafe ? " data-safe" : ""}></script>` : ""}`;
 
   async function answer(request, from) {
     const { pathname, search } = new URL(request.url);
@@ -124,7 +125,7 @@ export function serveWeb({ listen: address, url = [], plugins, page, safe, api, 
     const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403)
       : isTurning ? turnSafe(search)
         : file ? new Response(pathname === "/" && safe ? await withRescue(file, isSafe) : Bun.file(file), { headers: { ...caching, ...code, "content-type": TYPES[extname(file)] } })
-          : pathname === "/" && safe ? json({ error: "The page of guri is off. Open /safe at this address to turn it on" }, 404) : await api(request, from, isSafe);
+          : pathname === "/" && safe ? json({ error: "The page of guri is off. Open /safe at this address to turn it on" }, 404) : await api(request, from);
     if (known && isName) response.headers.set("access-control-allow-origin", "*"); // any page can read the name, and nothing else
     for (const [name, value] of Object.entries(HEADERS)) if (!response.headers.has(name)) response.headers.set(name, value);
     return response;

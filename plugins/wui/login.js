@@ -77,7 +77,7 @@ export async function login(door, app, { back, person = "", nameOf }) {
       const { way } = event.submitter ?? {};
       void attempt(async () => {
         await app.login({ name: name.value.trim(), password: password.value, code, device });
-        history.replaceState(null, "", location.pathname);
+        if (code) history.replaceState(null, "", location.pathname);
         return way && (() => app.goOut(way.path, { password: password.value }));
       });
     };

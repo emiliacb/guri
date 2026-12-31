@@ -26,7 +26,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 | `server.listen` | The address and the port of the gateway, `"127.0.0.1:4821"` if it serves the web. `GURI_LISTEN` goes over it |
 | `server.url` | The address that people open, if it is another one, or a list. `GURI_URL` goes over it |
 | `server.proxies` | The addresses of the servers in front that it believes about who asks, `[]` |
-| `server.web` | `false` leaves the web out of the gateway |
+| `server.web` | `false` leaves the web out of the gateway, and closes its port, also for `/safe` |
 
 ## defaults and channels
 
@@ -75,7 +75,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## plugins
 
-What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. Some are off until they are here, even as `{}`: blood-browser, boat, email, google, oauth-google, own-bucket, sentry, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
+What each plugin has, by its name. With `"enabled": false` it is off and keeps the rest. In the settings, turning off your copy of a plugin that comes with guri takes the copy away, and the included one is used again. Some are off until they are here, even as `{}`: blood-browser, boat, email, google, oauth-google, own-bucket, sentry, telegram and whatsapp, and `computers`, which lets each person add a computer of theirs. The README of each one says how to turn it on. A plugin of your own says its fields in `fields` of its plugin.json.
 
 | Field | What it is |
 |---|---|

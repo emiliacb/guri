@@ -97,7 +97,7 @@ function watchGateway() {
 
   function ended(code) {
     gateway = undefined;
-    const own = existsSync(plugins[0]) ? readdirSync(plugins[0]) : [];
+    const own = existsSync(plugins[0]) ? readdirSync(plugins[0]).filter((name) => existsSync(join(plugins[0], name, `${name}.js`))) : [];
     if (code === ASKED) open("ignore");
     else if (code === CHANGED || (code && Date.now() - opened > STEADY_MS)) open("inherit");
     else if (code && own.length && !Object.keys(without).length) open(input, Object.fromEntries(own.map((name) => [name, failure]))); // one of them can be why

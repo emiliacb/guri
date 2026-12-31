@@ -24,7 +24,8 @@ import { answer } from "./server.js";
 import { checkUserName } from "./username.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|plugins|drafts|encryption|reset$|restart$|username$|code$)/; // what no plugin can ask for, whatever its "uses" says
+export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|plugins|drafts|encryption|reset$|restart$|owner$|username$|code$)/; // what no plugin can ask for, whatever its "uses" says
+const FIXED = /^GET \/(agents|channels(\/:channel)?)$|^\S+ \/(config|errors|events|health|messages|name|paths|settings)\b|^login\//; // what it can ask for, but not replace: with it a person gets in, reads, writes and takes a plugin away
 const HEARING = ["message/before", "message/offer"]; // all that one can ask for while it hears what a person wrote
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
@@ -43,6 +44,10 @@ function askedBy(guri, { tool, work, channel, starter }) {
   };
 }
 
+/** Whether no plugin can say a path of the core again, not even its `by`. */
+export const isFixed = (guri, path) => Object.hasOwn(guri.core, path) && (NEVER.test(path) || FIXED.test(path));
+const told = new Set(); // the paths are read again with each look at the settings
+
 /** What a plugin has to take away what it keeps of channels, and of people and agents that are gone. */
 export const RESET = /^[^/ ]+\/reset$/;
 
@@ -57,6 +62,11 @@ export function pluginPaths(guri, paths) {
   const config = guri.opened ?? guri.config;
   const hidden = [];
   function add({ path, plugin, function: name, when, ...facts }) {
+    if (isFixed(guri, path)) { // without an error, which would leave the gateway closed
+      if (!told.has(`${plugin} ${path}`)) console.error(`the plugin ${plugin} cannot replace ${path}, so guri goes on with its own`);
+      told.add(`${plugin} ${path}`);
+      return;
+    }
     const { key } = facts;
     const [, agent] = path.match(/^agent\/([^/]+)\/ask$/) ?? [];
     if (agent && !guri.agent(agent) && !guri.exists(agent)) checkUserName(guri, agent); // or guri would not open
@@ -76,7 +86,7 @@ export function pluginPaths(guri, paths) {
     if (missing.length) throw new Fatal(`${path}, of the plugin ${plugin}, is a view of pages, so it needs in "paths" what the screens ask for them, like the one of the plugin wiki: ${missing.join(", ")}`);
     const run = async (input, who = {}) => guri.programs.ask({ path, plugin, function: name, uses: facts.uses, before }, input, who, { key: key && guri.keys[key.name], settings: ownOf(when ?? plugin, guri.config) ?? ownOf(when ?? plugin, guri.opened ?? {}), dir: guri.dir, owner: guri.owner(), url: guri.url, origins: guri.origins });
     if (!name && !before) throw new Fatal(`${path}, of the plugin ${plugin}, needs the "function" that does it`);
-    paths.set(path, { ...before, ...facts, ...(key && !needsKey({ plugin, when, key }, config) ? { key: undefined } : {}), path, plugin, function: name, before, replaces: Boolean(before), run: name ? run : before.run });
+    paths.set(path, { ...before, ...facts, ...(key && !needsKey({ plugin, when, key }, config) ? { key: undefined } : {}), path, plugin, function: name, replaces: Boolean(before), run: name ? run : before.run });
   }
   for (const one of guri.plugins.paths()) {
     try { add(one); } catch (error) {

@@ -21,6 +21,7 @@ import { reloadIfOld } from "./fresh.js";
 import { createHeader } from "./header.js";
 import { icon } from "./icon.js";
 import { attachImages } from "./images.js";
+import { drawPart } from "./keep.js";
 import { openTab, saveFile } from "./leave.js";
 import { enter, login } from "./login.js";
 import { selectedText } from "./markdown.js";
@@ -407,42 +408,49 @@ function openChat(app) {
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
     channel = state.channel;
-    if (pagesPath(app)) field.completeWith([EMBEDS, LINKS], createPagePreviews(app).options);
-    createPagePreviews(app).update();
-    const view = full ? undefined : navigation.center.shown();
-    const covers = navigation.center.covers();
+    const view = full ? undefined : app.part("the center", navigation.center.shown);
+    const covers = Boolean(view) && navigation.center.covers();
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
-    chat.classList.toggle("paged", Boolean(view && covers));
+    chat.classList.toggle("paged", covers);
     chat.classList.toggle("silent", !navigation.center.hasInput());
     field.readOnly = !navigation.center.hasInput(); // it still has the keys
-    selected.update();
     chat.classList.toggle("reading", Boolean(view));
     const isHome = !full && !view && channel === null;
     chat.classList.toggle("home", isHome);
     greeting.hidden = !isHome;
-    over.update(view);
-    filters.update(view);
-    beside.update(full ? undefined : navigation.center.beside());
-    work.follow();
-    const { left, right } = sidebars;
-    sidebars.update(Object.fromEntries(Object.entries({ left, right }).map(([where, one]) => [where, sides.isVisible(where, one.focused() || one.asks())])));
-    top.update(sides.update({ left, right }), covers ? view : undefined, { left: left.isEmpty(), right: right.isEmpty() });
-    question.update();
-    quoting.update();
-    composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways());
-    if (!selecting && !full && !view && !isHome) conversation.update(); // after what is below it has its height
-    foot.update();
-    words.update();
-    stickers.update();
-    places.update();
-    dialogs.update();
-    toasts.update(Boolean(app.link || navigation.small()?.place));
     away.hidden = !app.link;
     away.firstChild.textContent = linkText(app, workspaces.name());
     away.lastChild.hidden = app.link !== "lost";
-    full?.update(of);
-    paintAvatars(app);
-    if (app.me().name) wear(colorsIn(app), app.me().colors);
+    const { left, right } = sidebars;
+    let seen = {}; // the sides
+    const parts = {
+      "the previews": () => {
+        if (pagesPath(app)) field.completeWith([EMBEDS, LINKS], createPagePreviews(app).options);
+        createPagePreviews(app).update();
+      },
+      "the field": selected.update,
+      "the center": () => over.update(view),
+      "the filters": () => filters.update(view),
+      "the column": () => beside.update(full ? undefined : navigation.center.beside()),
+      "the work of the agents": work.follow,
+      "the sidebars": () => sidebars.update(Object.fromEntries(Object.entries({ left, right }).map(([where, one]) => [where, sides.isVisible(where, one.focused() || one.asks())]))),
+      "the sides": () => { seen = sides.update({ left, right }); },
+      "the header": () => top.update(seen, covers ? view : undefined, { left: left.isEmpty(), right: right.isEmpty() }),
+      "the question": question.update,
+      "the quote": quoting.update,
+      "the composer": () => composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways()),
+      "the conversation": () => { if (!selecting && !full && !view && !isHome) conversation.update(); }, // after what is below it has its height
+      "the menu of the person": foot.update,
+      "the words": words.update,
+      "the stickers": stickers.update,
+      "the places": places.update,
+      "a dialog": dialogs.update,
+      "the notices": () => toasts.update(Boolean(app.link || navigation.small()?.place)),
+      "this page": () => full?.update(of),
+      "the pictures": () => paintAvatars(app),
+      "the colors": () => { if (app.me().name) wear(colorsIn(app), app.me().colors); },
+    };
+    for (const [where, update] of Object.entries(parts)) drawPart(app, where, update);
     if (changes && full) full.focus();
     else if (!navigation.small() && (changes || (!full && hadKeys && (document.activeElement === document.body || !document.activeElement.checkVisibility())))) focusField(); // what had them is not there anymore
   }

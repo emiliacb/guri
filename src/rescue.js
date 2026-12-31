@@ -23,10 +23,14 @@
     bar.append(text, link, ...(canClose ? [close] : []));
     host.attachShadow({ mode: "open" }).append(bar);
     document.documentElement.append(host);
+    if (!document.querySelector("meta[name=viewport]")) document.head.append(Object.assign(document.createElement("meta"), { name: "viewport", content: "width=device-width" })); // or a phone shows it tiny
+    return bar;
   }
 
-  if ("safe" in document.currentScript.dataset) say("Safe mode: only what comes with guri is used here.", "Leave", "/safe?off", false);
-  else {
+  if ("safe" in document.currentScript.dataset) {
+    const bar = say("Safe mode: this is the page that comes with guri.", "Leave", "/safe?off", false);
+    new ResizeObserver(() => { document.body.style.paddingBottom = `${bar.offsetHeight}px`; }).observe(bar); // or it would cover the foot of the page
+  } else {
     const fail = () => say("Something in this page does not work.", "Open the one that comes with guri", "/safe", true);
     addEventListener("error", ({ target, error }) => {
       if (target.matches?.("script, link") || FAULTS.some((one) => error instanceof one)) fail();

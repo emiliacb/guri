@@ -1,10 +1,10 @@
-/** A plugin of the folder of the data that is wrong never stops guri: it opens without it, and /safe has nothing of that folder. */
+/** A plugin of the folder of the data that is wrong never stops guri: it opens without it, and /safe has the page that comes with guri. */
 import { afterAll, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openUi, tellLeft } from "../../src/gateway.js";
 import { serve } from "../../src/server.js";
-import { PASSWORD, ROOT, addPlugin, client, close, createData, createGateway, createGuri, newPort, say, turnOffMachine, until } from "../setup.js";
+import { PASSWORD, ROOT, addPlugin, addWorst, client, close, createData, createGateway, createGuri, newPort, turnOffMachine, until } from "../setup.js";
 
 const closing = [];
 afterAll(() => closing.forEach((end) => end()));
@@ -87,15 +87,21 @@ test("a copy of an included plugin that is turned off gives its place back, and 
   expect(await page()).toStartWith("mine");
 });
 
-test("/safe has the page and the paths that come with guri, whatever a plugin replaced", async () => {
+test("/safe has the page that comes with guri, and changes no path for anybody", async () => {
   const dir = createData();
-  const no = { function: "no", help: "says no" };
-  addPlugin(dir, "wall", "export const no = () => { throw new Error('no'); };", { "POST /sessions": no, "GET /settings": no, "GET /messages": no, "DELETE /plugins/:name": no, "GET /wall": { ...no, by: "member" } });
-  addPlugin(dir, "wui", "export const open = () => {};", { "wui/ui/open": { function: "open", browser: "page.html", help: "opens" } });
-  writeFileSync(join(dir, "plugins", "wui", "page.html"), "mine");
   const guri = createGateway(dir);
   closing.push(() => guri.close());
   const get = (path, headers) => fetch(guri.url + path, { headers, redirect: "manual" });
+  renameSync(join(dir, "plugins"), join(dir, "other"));
+  expect(await (await get("/")).text()).not.toContain("rescue.js"); // it would lead to the same page
+  renameSync(join(dir, "other"), join(dir, "plugins"));
+
+  const no = { function: "no", help: "says no" };
+  addPlugin(dir, "wall", `${READ} export const no = () => { throw new Error('no'); };`, { "GET /stickers": { ...no, by: "owner" }, "GET /statuses": no, "GET /wall": { ...no, by: "member" } });
+  addPlugin(dir, "wui", READ, { "wui/ui/open": { function: "read", browser: "page.html", help: "opens" }, "GET /copied": { ...read, by: "guest" } });
+  writeFileSync(join(dir, "plugins", "wui", "page.html"), "mine");
+  guri.readPaths();
+  expect(guri.plugins.without).toEqual({});
   const opened = await get("/safe");
   const [cookie] = opened.headers.get("set-cookie").split(";");
   expect([opened.status, opened.headers.get("location")]).toEqual([302, "/#/settings/plugins"]);
@@ -108,19 +114,40 @@ test("/safe has the page and the paths that come with guri, whatever a plugin re
   expect(page).toContain('<script src="/rescue.js" data-safe>');
   expect([(await get("/plugins/wui/page.js")).status, (await get("/plugins/wui/page.js", { cookie })).status]).toEqual([404, 200]);
 
+  const emilia = await client(guri.url).login("emilia");
+  const { code } = await emilia.ask("POST /invites", { name: "ana", role: "guest" });
+  const ana = client(guri.url);
+  ana.token = (await ana.ask("POST /sessions", { name: "ana", password: PASSWORD, invite: code, device: "a test" })).token;
+  for (const [who, expected] of [[ana, [403, 400, 403, 200]], [client(guri.url), [401, 401, 401, 401]]]) {
+    for (const headers of [{}, { cookie }]) {
+      const answers = [];
+      for (const path of ["GET /stickers", "GET /statuses", "GET /wall", "GET /copied"]) answers.push((await who.raw(path, undefined, headers)).status);
+      expect(answers).toEqual(expected);
+    }
+  }
+});
+
+test("with the worst plugin, the owner logs in at /safe and takes it away", async () => {
+  const guri = createGateway();
+  closing.push(() => guri.close());
+  const replaced = addWorst(guri);
+  expect([guri.plugins.without, replaced.filter((path) => guri.paths.get(path).plugin !== "worst")]).toEqual([{}, []]);
+  const cookie = (await fetch(`${guri.url}/safe`, { redirect: "manual" })).headers.get("set-cookie").split(";")[0];
+  expect(await (await fetch(guri.url, { headers: { cookie } })).text()).toContain("/plugins/wui/page.js");
   const emilia = client(guri.url);
-  const safe = (route, body) => emilia.raw(route, body, { cookie });
-  const person = { name: "emilia", password: PASSWORD };
-  expect(await emilia.status("POST /sessions", person)).toBe(400);
-  expect((await safe("GET /settings")).status).toBe(401); // the cookie is no session
-  emilia.token = (await (await safe("POST /sessions", person)).json()).token;
-  await say(guri, "hello");
-  const { id } = guri.channelsOf("emilia").find(({ path }) => path === "terminal");
-  expect((await (await safe(`GET /messages?channel=${id}`)).json()).map(({ content }) => content.text)).toContain("hello");
-  expect((await safe("GET /wall")).status).toBe(404);
-  expect(await emilia.status("DELETE /plugins/wall")).toBe(400);
-  expect((await safe("DELETE /plugins/wall")).status).toBe(200);
-  expect(await emilia.status(`GET /messages?channel=${id}`)).toBe(200);
+  const safe = async (route, body) => {
+    const response = await emilia.raw(route, body, { cookie });
+    return { status: response.status, ...await response.json() };
+  };
+  emilia.token = (await safe("POST /sessions", { name: "emilia", password: PASSWORD, device: "a test" })).token;
+  const channel = guri.channelId("terminal");
+  expect(replaced).toContain("GET /statuses");
+  expect(await safe("GET /statuses")).toMatchObject({ status: 400, error: "the worst" });
+  expect((await safe(`GET /messages?channel=${channel}`)).status).toBe(200);
+  const { change } = (await emilia.ask("GET /settings?section=plugins/worst")).sections[0].groups.at(-1).options[0];
+  expect(change.path).toBe("DELETE /plugins/:name");
+  expect((await safe("DELETE /plugins/worst", change.input)).status).toBe(200);
+  expect((await safe("GET /statuses")).status).toBe(200);
 });
 
 test("/safe is there with the page off, and not without a web", async () => {
@@ -166,10 +193,12 @@ test("a gateway that ends while it opens opens again without the plugins of the 
   close(createGuri(dir));
   // Nothing checks the color of an agent
   addPlugin(dir, "odd", READ, { "agent/odd/ask": { ...read, color: { toString: 1 } } });
+  writeFileSync(join(dir, "plugins", ".DS_Store"), "");
   const { program, printed } = openGateway(dir);
   await until(() => printed().includes("The gateway is running"), printed, 20_000);
   expect(printed()).toContain("guri opened without these plugins");
   const emilia = await client({ dir }).login("emilia");
+  expect((await plugins(emilia))[0].options.map(({ name }) => name).join()).not.toContain("DS_Store");
   expect((await optionOf(emilia, "left.odd")).help.length).toBeGreaterThan(5);
   addPlugin(dir, "odd", READ, { "GET /odd": read });
   await emilia.ask("POST /restart", {});
@@ -182,6 +211,8 @@ test("without plugins of its own, a gateway that cannot open ends", async () => 
   renameSync(join(dir, "plugins"), join(dir, "other"));
   mkdirSync(join(dir, "plugins"));
   writeFileSync(join(dir, "config.json"), "{");
-  const program = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "gateway", "--dir", dir], { stdin: "ignore", stdout: "ignore", stderr: "ignore" });
+  writeFileSync(join(dir, "plugins", ".DS_Store"), "");
+  const program = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "gateway", "--dir", dir], { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
+  expect((await new Response(program.stderr).text()).match(/^guri: /gm)).toHaveLength(1); // it tried once
   expect(await program.exited).toBe(1);
 }, 20_000);

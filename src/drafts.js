@@ -9,6 +9,7 @@ import { canOf, oneLine } from "./asks.js";
 import { pluginsOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { pieceOf } from "./guides.js";
+import { isFixed } from "./programs.js";
 
 const NAME = /^[a-z0-9_-]+$/;
 const OPENS = /^(bridge|service)\/|^agent\/[^/]+\/ask$/; // what only starts when the gateway opens
@@ -44,6 +45,8 @@ export function foldersOf(guri, parent) {
       const { about, ...paths } = JSON.parse(readFileSync(join(folder, "plugin.json"), "utf8"));
       const does = Object.keys(paths);
       if (!does.length) throw new Error("its plugin.json has no paths");
+      const fixed = does.filter((path) => isFixed(guri, path));
+      if (fixed.length) throw new Error(`it replaces ${fixed.join(", ")}, which no plugin can`);
       const others = does.filter((path) => (guri.paths.get(path)?.plugin ?? name) !== name || Object.hasOwn(guri.core, path));
       const takes = does.map((path) => paths[path]?.channel).find(Boolean);
       const can = canOf(guri, about?.uses ?? [], does);
