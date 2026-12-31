@@ -14,6 +14,7 @@ import { createOrder, inOrder } from "./order.js";
 import { turnInside } from "./outside.js";
 import { senderFor } from "./remote.js";
 import { askedIn, callsOf, wroteIn } from "./turns.js";
+import { saidOf } from "./errors.js";
 import { shownName } from "./who.js";
 
 const IMAGE_CHARS = 5_000; // what an image counts towards history_chars
@@ -187,7 +188,10 @@ export function createWork(guri) {
     await loop((done) => answer(done, Boolean(done)), ({ hide, ...program }) => guri.call("program/run", program, who));
   }
 
-  const giveUp = (bot, work, { message, reached, resets }) => say(bot, work, { text: reached ? `${shownName(guri, bot)} reached ${reached}` : `${shownName(guri, bot)} could not finish: ${message}`, system: true, failed: true, ...(resets && { resets }) });
+  function giveUp(bot, work, error) {
+    const { reached, resets } = guri.errors.note(error, { who: whoOf(bot, work) });
+    return say(bot, work, { text: reached ? `${shownName(guri, bot)} reached ${reached}` : `${shownName(guri, bot)} could not finish: ${saidOf(guri, error)}`, system: true, failed: true, ...(resets && { resets }) });
+  }
 
   /** Does something, and again after a while if it fails and that can help. */
   async function trying(at, act) {
@@ -200,9 +204,10 @@ export function createWork(guri) {
       try { return await act(bot, work, signal, at); } catch (error) {
         signal.throwIfAborted();
         if (guri.stopped) throw error;
+        guri.errors.note(error, { who: whoOf(bot, work, signal) });
         if (error.crowded && began > halved) [seats, halved] = [Math.ceil(seats / 2), Date.now()]; // what was asked before the last time says nothing new
         if (!wait || error instanceof Fatal) return void giveUp(bot, work, error);
-        guri.onNotice(work.channel, `${shownName(guri, bot)} failed in ${guri.channelPath(work.channel)}, retrying: ${error.message}`);
+        guri.onNotice(work.channel, `${shownName(guri, bot)} failed in ${guri.channelPath(work.channel)}, retrying: ${saidOf(guri, error)}`);
         await Promise.race([guri.bridges.pause(wait), cut]);
       }
     }
@@ -480,7 +485,10 @@ export function createWork(guri) {
       const { text = JSON.stringify(result) ?? "Done.", start, join, quit, end } = typeof result === "string" ? { text: result } : result ?? {};
       // Always a text: a message of a bot without one does not end its turn.
       return { text: String(text), ...Object.fromEntries(Object.entries({ start, join, quit, end }).filter(([, value]) => value !== undefined)) };
-    } catch (error) { return { text: `Error: ${error.message}`, failed: true }; }
+    } catch (error) {
+      guri.errors.note(error, { path: found?.path, plugin: found?.plugin, who });
+      return { text: `Error: ${error.message}`, failed: true };
+    }
   }
 
   // The providers

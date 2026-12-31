@@ -33,6 +33,7 @@ import { seenBy } from "./rows.js";
 import { needPictured, pictureFor, picturesPaths } from "./pictures.js";
 import { allows } from "./roles.js";
 import { withoutSpaces } from "./secrets.js";
+import { errorsPaths } from "./errors.js";
 import { settingsPaths } from "./settings.js";
 import { stickersPaths } from "./stickers.js";
 import { peoplePaths } from "./people.js";
@@ -208,6 +209,7 @@ export function createPaths(guri) {
       },
     },
     ...peoplePaths(guri),
+    ...errorsPaths(guri),
     "GET /events": {
       by: "guest", params: ["after?"], help: "what changes for you, as a stream of server-sent events. After a cut, after or Last-Event-ID is the id of the last message that you got, or that, a colon and its at, and then other in hello says if the data is not the one that you knew",
       run: (input, who) => guri.events(who, input),

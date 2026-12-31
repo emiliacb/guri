@@ -32,22 +32,35 @@ const CHANGED = 75; // how the gateway ends when it has to open again
 const RELOAD_MS = 300; // without more changes in the code
 const STEADY_MS = 10_000; // one that ends before was broken from the start, and opening it again would be useless
 
-const { values: { dir: folder, key, help, url }, positionals: [command, file] } = parseArgs({
+const { values: { dir: folder, key, help, url, died }, positionals: [command, file] } = parseArgs({
   allowPositionals: true,
-  options: { help: { type: "boolean" }, key: { type: "boolean" }, url: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
+  options: { help: { type: "boolean" }, key: { type: "boolean" }, url: { type: "string" }, died: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
 });
 const dir = resolve(folder);
 
+/** What nobody catches ends nothing: closing would cut everything else that is on its way. */
+function onUncaught(note) {
+  for (const event of ["uncaughtException", "unhandledRejection"]) process.on(event, note);
+}
+
 /** The gateway, in the process that has all of guri. */
 async function runGateway() {
-  const [{ Guri }, { openGateway, messagesKey }] = await Promise.all([import("./guri.js"), import("./gateway.js")]);
+  const [{ Guri }, { openGateway, messagesKey }, { errorOf, wired }] = await Promise.all([import("./guri.js"), import("./gateway.js"), import("./errors.js")]);
   const guri = new Guri(dir, await messagesKey(dir));
+  const note = (message, stack = "") => guri.errors.note(errorOf({ name: "Error", message, stack }), { whole: true });
+
+  onUncaught((error) => guri.errors.note(errorOf(wired(error))));
+  if (died) note(`the gateway ended with ${died}, and it is open again${died === "SIGKILL" ? ". The computer does that when it has no memory left" : ""}`);
 
   process.on("disconnect", () => process.exit(0)); // the one that watches is not there anymore
   guri.restart = () => process.exit(CHANGED);
   await openGateway(guri, Boolean(key));
   process.on("message", async ({ failed }) => {
-    if (failed) return guri.onNotice(undefined, `the new code does not work, so the one before goes on: ${failed}`);
+    if (failed) {
+      const why = failed.split("\n").at(-1);
+      note(`the new code does not work: ${why}`, failed);
+      return guri.onNotice(undefined, `the new code does not work, so the one before goes on: ${why}`);
+    }
     await guri.stop();
     process.exit(CHANGED);
   });
@@ -56,7 +69,8 @@ async function runGateway() {
 /** The plugins, in a program that the gateway opens, as programs.js says. */
 async function runPlugins() {
   process.on("disconnect", () => process.exit(0)); // the gateway is not there anymore
-  const [{ Plugins }, { servePlugins }] = await Promise.all([import("./plugins.js"), import("./programs.js")]);
+  const [{ Plugins }, { servePlugins }, { wired }] = await Promise.all([import("./plugins.js"), import("./programs.js"), import("./errors.js")]);
+  onUncaught((error) => process.send({ failed: wired(error) }));
   process.send(servePlugins(new Plugins(dir), join(dir, file)));
 }
 
@@ -72,13 +86,14 @@ function watchGateway() {
 
   function open(...more) {
     opened = Date.now();
-    gateway = Bun.spawn([process.execPath, ...(PACKED ? [] : [import.meta.path]), "run-gateway", "--dir", dir, ...more], { stdio: ["inherit", "inherit", "inherit"], ipc() {}, onExit: (_, code) => ended(code) });
+    gateway = Bun.spawn([process.execPath, ...(PACKED ? [] : [import.meta.path]), "run-gateway", "--dir", dir, ...more], { stdio: ["inherit", "inherit", "inherit"], ipc() {}, onExit: (_, code, signal) => ended(code, signal) });
   }
 
-  function ended(code) {
+  function ended(code, signal) {
     gateway = undefined;
-    if (code === CHANGED || (code && Date.now() - opened > STEADY_MS)) open();
-    else if (!code || !changes) process.exit(code ?? 0);
+    if (code === CHANGED) open();
+    else if (code !== 0 && Date.now() - opened > STEADY_MS) open("--died", String(signal ?? code)); // one that was killed has no code
+    else if (code === 0 || !changes) process.exit(code ?? 1);
     else console.error("The gateway cannot open. It tries again when the code changes.");
   }
 
@@ -92,7 +107,7 @@ function watchGateway() {
     if (again) return check();
     changes++;
     if (code) console.error(error.trim());
-    if (gateway) gateway.send(code ? { failed: error.trim().split("\n").at(-1) } : {});
+    if (gateway) gateway.send(code ? { failed: error.trim() } : {});
     else if (!code) open();
   }
 
@@ -138,6 +153,7 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(`guri: ${error.message}`);
+  if (["check", "run-gateway"].includes(command) && error.constructor.name !== "Fatal") console.error(error.stack);
+  console.error(`guri: ${error.message}`); // the last line, which the one that watches tells the screens
   process.exit(1);
 });

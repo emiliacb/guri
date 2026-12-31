@@ -101,7 +101,10 @@ export class Bridges {
       if (this.signal.aborted) return;
       if (Date.now() - began > STEADY_MS) tries = 0;
       const wait = waitOf(tries++, error);
-      if (!wait) return this.guri.onNotice(undefined, `${name} is off until the gateway opens again: ${error.message}`);
+      if (!wait) {
+        this.guri.errors.down(`bridge/${name}/open`, error);
+        return this.guri.onNotice(undefined, `${name} is off until the gateway opens again: ${error.message}`);
+      }
       this.guri.onNotice(undefined, `${name} failed, trying again in ${wait / 1_000} s: ${error.message}`);
       await this.pause(wait);
     }

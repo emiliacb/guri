@@ -165,17 +165,17 @@ export class Sessions {
 
   /**
    * The session of a token, if it is open. It opens the accounts of its person when the gateway has just opened again.
-   * @returns {{ id: number, person: string, token: string } | undefined}
+   * @returns {{ id: number, person: string, device: string, token: string } | undefined}
    */
   find(token) {
     const now = Date.now();
-    const [row] = this.guri.sql("SELECT id, agent AS person, key, used FROM sessions WHERE token = ?", hashOf(token));
+    const [row] = this.guri.sql("SELECT id, agent AS person, device, key, used FROM sessions WHERE token = ?", hashOf(token));
     if (!row || now - row.used > SESSION_MS) return undefined;
     if (now - row.used > USED_MS) this.guri.sql("UPDATE sessions SET used = ? WHERE id = ?", now, row.id);
     try {
       if (!this.guri.unlocked.has(row.person)) this.guri.open(row.person, Buffer.from(unseal(wrapOf(token), this.guri.holderOf(row.person), row.key), "base64"));
     } catch {} // the session is good anyway, and its person connects their accounts again
-    return { id: row.id, person: row.person, token };
+    return { id: row.id, person: row.person, device: row.device, token };
   }
 
   /**

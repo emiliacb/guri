@@ -14,6 +14,7 @@ import { arrangingPaths } from "./arranging.js";
 import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, colorsOf, setAgent, setColors, setDefaults, setKeys, setName, setOwn, setPlugin, setUrl, sidebarsOf, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { draftsOf, takeAway, useDraft } from "./drafts.js";
+import { errorsSection } from "./errors.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
 import { nameOf } from "./named.js";
@@ -256,7 +257,7 @@ async function plugins(guri, who, _isWanted, views) {
     const to = views.find((view) => view.name === viewOf(name))?.name;
     const needs = missing.length ? `${guri.can(who, "owner") ? "It needs" : `Only @${guri.owner()} can set it up. It needs`} ${missing.join(", ")}` : undefined;
     const now = running === on ? undefined : running;
-    return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
+    return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs ?? (guri.errors.broken.has(name) ? "It stopped. It runs again when the gateway opens again" : undefined), confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
   }));
   return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: had }];
 }
@@ -335,6 +336,7 @@ const SECTIONS = [
   { name: "plugins", title: "Plugins", help: "What guri has besides its core", part: "This guri", by: "admin", groups: plugins },
   { name: "advanced", title: "Advanced", help: "How the commands of all the agents run, and how to start over", part: "This guri", by: "admin", groups: advanced },
   { name: "encryption", title: "Encryption", help: "Who can read the messages in the folder of the data", part: "This guri", by: "owner", groups: encryption },
+  { name: "errors", title: "Errors", help: "What broke without anybody expecting it. Nothing that people wrote is here", part: "This guri", by: "owner", groups: errorsSection },
 ];
 
 /**
@@ -398,7 +400,7 @@ export const settingsPaths = (guri, ways) => ({
   ...arrangingPaths(guri, ways),
   ...pluginSettingsPaths(guri),
   "GET /settings": {
-    by: "guest", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, colors, machines, team, plugins, advanced and encryption, with plugins/ the ones of a plugin, and with @ the ones of an agent or a person",
+    by: "guest", slash: "settings", params: ["section?"], help: "your settings, and the ones of guri: profile, accounts, notifications, shortcuts, colors, machines, team, plugins, advanced, encryption and errors, with plugins/ the ones of a plugin, and with @ the ones of an agent or a person",
     /** As a message it comes from where there is no screen for them, like another service. */
     run: ({ section }, who) => who.work ? "The settings do not open from here. Open them on a screen of guri" : settingsFor(guri, who, section),
   },

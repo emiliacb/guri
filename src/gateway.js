@@ -182,8 +182,8 @@ export function openServices(guri) {
     for (let tries = 0; !guri.stopped;) {
       const began = Date.now();
       try { return await guri.call(path); } catch (error) {
-        if (!guri.stopped) console.error(`${path}: ${error.message}`);
-        if (!error.stopped) return;
+        if (guri.stopped) return;
+        if (!error.stopped) return guri.errors.down(path, error);
         if (Date.now() - began > STEADY_MS) tries = 0;
         await guri.bridges.pause(waitOf(tries++, error));
       }
@@ -212,7 +212,7 @@ export function tellCopied(guri) {
   if (before) {
     const text = `This guri opened with a copy of data that was in another folder or computer, now in ${resolve(guri.dir)}. If the other one is open too, both do your routines and answer in the services that you linked, and what is said in one is not in the other. Leave only one open`;
     console.error(text);
-    if (guri.owner()) guri.attention.fail(text, { channel: guri.channelId(guri.pathOf(`@${BOT}`, guri.owner())), author: BOT });
+    guri.errors.tellOwner(text);
   }
   guri.db.exec(`PRAGMA application_id = ${mark}`); // after it was said, so closing in the middle says it again
   return Boolean(before);

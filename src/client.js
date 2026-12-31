@@ -84,6 +84,8 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
   const gateway = {
     /** @type {string | undefined} the one of the session, which POST /sessions gives and goes in every request after it. Never in an address */
     token: undefined,
+    /** What a screen does with an error of its own while it hears the gateway. @type {(where: string, error: any) => void} */
+    failed: (where, error) => console.error(where, error),
     /**
      * @param {string} route like "PATCH /channels/:channel". What it names with a colon is taken from the input
      * @param {Record<string, any>} [input] the rest goes in the address of a GET, and in the body of the others
@@ -130,23 +132,23 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
 
       stream = stop;
       const read = async () => {
-        try {
-          for (;;) {
-            clearTimeout(silent);
-            silent = setTimeout(() => stop.abort(), SILENT_MS);
-            const { value, done } = await reader.read();
-            if (done) break;
-            const parts = (pending + decoder.decode(value, { stream: true })).split("\n\n");
-            pending = parts.pop();
-            for (const part of parts) {
+        for (;;) {
+          clearTimeout(silent);
+          silent = setTimeout(() => stop.abort(), SILENT_MS);
+          const { value, done } = await reader.read().catch(() => ({ done: true })); // it was cut
+          if (done) break;
+          const parts = (pending + decoder.decode(value, { stream: true })).split("\n\n");
+          pending = parts.pop();
+          for (const part of parts) {
+            try {
               const { event, data, id } = Object.fromEntries(part.split("\n").filter((line) => !line.startsWith(":")).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 2)]));
               if (!event) continue;
               const row = join(event, JSON.parse(data));
               if (event === "hello") ahead = Date.now() - row.now;
               onEvent(event, row, id && Number(id));
-            }
+            } catch (error) { gateway.failed("an event of the gateway", error); }
           }
-        } catch {} // it was cut
+        }
         clearTimeout(silent);
       };
       return { cut: read() };

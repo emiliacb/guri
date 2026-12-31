@@ -14,6 +14,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
+import { saidOf } from "./errors.js";
 import { need } from "./guri.js";
 import { allows, leastOf } from "./roles.js";
 import { seenBy } from "./rows.js";
@@ -122,9 +123,9 @@ export function createScreens(guri) {
     onChange(message) {
       if (message) changes.push(message);
       queued ??= setImmediate(() => {
-        queued = undefined;
-        flush(streams, changes);
-        changes = [];
+        const now = changes;
+        [queued, changes] = [undefined, []]; // first, or one that fails would fail again with each change
+        flush(streams, now);
       });
     },
     /** @type {(channel: number | undefined, text: string, person?: string) => void} something went wrong in a channel and there is no message about it, with the only person who can know it if it is not for all */
@@ -170,14 +171,17 @@ async function inputOf(request, url, params) {
  *   that token, and what to run if it is not the path. It throws if they cannot reach it
  */
 export async function answer(guri, request, enter) {
+  const asked = {};
   try {
     const url = new URL(request.url);
     const wanted = `${request.method} ${url.pathname}`;
     const [route, match] = guri.routes.map(([route, path]) => [path, route.exec(wanted)]).find(([, match]) => match) ?? [];
     const found = guri.paths.get(route ?? wanted.replace("POST /", ""));
     if (!found) throw new Fatal(`there is no ${wanted}`, 404);
+    Object.assign(asked, { path: found.path, plugin: found.plugin });
     const { who, run = found.run } = enter(request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1], found);
     const params = Object.fromEntries(Object.entries(match?.groups ?? {}).filter(([, value]) => value !== ":").map(([name, value]) => [name, decoded(value)]));
+    asked.who = who;
     const input = { after: request.headers.get("last-event-id") ?? undefined, ...await inputOf(request, url, params) };
     need(found, input, who.tool);
     guri.readConfig(); // it may have been edited by hand
@@ -185,7 +189,8 @@ export async function answer(guri, request, enter) {
     if (output instanceof Response) return output;
     return output instanceof Blob ? new Response(output) : json(typeof output === "string" ? { text: output } : output ?? {});
   } catch (error) {
-    return json({ error: error.message, account: error.account, needs: error.needs, join: error.join, badAccount: error.badAccount, fatal: error instanceof Fatal || undefined }, error.status ?? 400);
+    guri.errors.note(error, asked);
+    return json({ error: asked.who?.tool ? error.message : saidOf(guri, error), kept: error.kept, account: error.account, needs: error.needs, join: error.join, badAccount: error.badAccount, fatal: error instanceof Fatal || undefined }, error.status ?? (error instanceof Fatal ? 400 : 500));
   }
 }
 
