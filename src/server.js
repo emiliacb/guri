@@ -175,8 +175,10 @@ export async function answer(guri, request, enter) {
   try {
     const url = new URL(request.url);
     const wanted = `${request.method} ${url.pathname}`;
-    const [route, match] = guri.routes.map(([route, path]) => [path, route.exec(wanted)]).find(([, match]) => match) ?? [];
-    const found = guri.paths.get(route ?? wanted.replace("POST /", ""));
+    const bare = wanted.replace("POST /", "");
+    const [route, match] = Object.hasOwn(guri.core, bare) ? [bare] // before the routes, or one of a plugin could get in front of login/check
+      : guri.routes.map(([route, path]) => [path, route.exec(wanted)]).find(([, match]) => match) ?? [];
+    const found = guri.paths.get(route ?? bare);
     if (!found) throw new Fatal(`there is no ${wanted}`, 404);
     const { who, run = found.run } = enter(request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1], found);
     const params = Object.fromEntries(Object.entries(match?.groups ?? {}).filter(([, value]) => value !== ":").map(([name, value]) => [name, decoded(value)]));

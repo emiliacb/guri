@@ -241,7 +241,7 @@ export function pluginsOf(guri) {
     const bots = guri.agents().filter(({ model }) => model && models.includes(model)).map((agent) => `@${agent.name}`);
     const hosts = guri.hosts.all().filter((host) => mine.some(({ path }) => path === `host/${host.name}/run`));
     const isUnused = hosts.length > 0 && hosts.every(({ people }) => people?.length === 0);
-    const replaced = mine.filter(({ path }) => Object.hasOwn(guri.core, path) && !isAlways(path)).map(({ path }) => path);
+    const replaced = mine.filter(({ path }) => Object.hasOwn(guri.core, path) && !isAlways(path) && guri.paths.get(path)?.plugin === name).map(({ path }) => path);
     return {
       name, title, help, whens, on: isOn(config),
       // The gateway has nothing of a screen that is only a program of its own.
