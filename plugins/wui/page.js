@@ -436,9 +436,10 @@ function openChat(app) {
     stickers.update();
     places.update();
     dialogs.update();
-    toasts.update(Boolean(app.link || navigation.small()?.place));
-    away.hidden = !app.link;
-    away.firstChild.textContent = linkText(app, workspaces.name());
+    const lost = linkText(app, workspaces.name());
+    toasts.update(Boolean(lost || navigation.small()?.place));
+    away.hidden = !lost;
+    away.firstChild.textContent = lost;
     away.lastChild.hidden = app.link !== "lost";
     full?.update(of);
     paintAvatars(app);
@@ -525,6 +526,7 @@ function openChat(app) {
 }
 
 followKeyboard();
+navigator.serviceWorker?.register("/plugins/wui/worker.js", { type: "module", scope: "/" }).catch(() => {}); // a browser that cannot run it says itself that there is no connection
 document.addEventListener("touchstart", () => {}, { passive: true }); // without one, Safari on a phone does not apply :active
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);

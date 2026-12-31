@@ -94,7 +94,7 @@ const older = (folder) => `${folder}.${Date.now()}`;
 const keeping = (used, own, aside = older(used)) => [[used, aside], [own, used]].filter(([from]) => existsSync(from));
 
 /** The yes of the owner to the one of `drafts`, or of `used` to go back to it, for the `version` that they saw. */
-export async function useFolder(guri, parent, name, version) {
+export async function useFolder(guri, parent, name, version, who) {
   const { plugins } = guri;
   const [folder, own, used] = [parent, plugins.own, plugins.used].map((one) => join(one, name));
   if (!NAME.test(name) || !existsSync(folder)) throw new Fatal(folder === used ? `there is no ${name} from before` : `no ${name} waits for your yes`, 404);
@@ -105,6 +105,7 @@ export async function useFolder(guri, parent, name, version) {
   const same = (one) => { if (versionOf(one) !== version) throw new Error("it changed since you looked at it. Look at it again"); };
   busy.add(name);
   await moving(guri, name, moves, (exported) => {
+    guri.people.needOwner(who);
     same(own);
     guri.readPaths();
     for (const { path, plugin, function: run } of plugins.paths()) {

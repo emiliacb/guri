@@ -3,18 +3,18 @@ name: make-plugin
 description: Add a provider, an agent, a path of your own or a UI to guri, or replace what any path does, with a plugin
 ---
 
-**Do the smallest thing that gives what the person asked for:**
+**Do the smallest thing that is enough:**
 
 - **Other colors**: `PUT /colors`, without a plugin
 - **A button, or something to see or choose**: `plus`, `view`, `previews` or `settings`, below
 - **What a message says**: `PATCH /messages/:id`. Never replace how they are read
-- **How the page looks**: a draft called wui with only the files that change. Take each color from a variable, like `--fill` or `--text`, which is another by night: a fixed one can hide the texts there, with no error
+- **How the page looks**: a draft called wui with only the files that change. Take each color from a variable, like `--fill`: a fixed one can hide the texts by night, with no error
 
 A plugin is a folder with `<name>.js` and `plugin.json`, and guri works the same without it. It is made as a draft, which nothing runs. When it is ready, tell the person: the owner of guri finds it in the settings, in Plugins, reads what it does and says **Use it**. If it does not load, it goes back and they see the error.
 
 **An agent** does not reach the folders of guri: it makes the draft with the paths of its API, or with `call`. `PATCH /drafts/:name/files` writes the files, and without a draft, or with `copy`, it starts from the plugin that is used. `GET /drafts/:name/files` reads them, and the ones of any plugin that guri uses. Only the owner can ask for it. What is in `src/` is in https://github.com/emiliacb/guri.
 
-**A person** in the computer of the gateway makes it in `~/.guri/drafts/<name>/`: with the yes its folder goes to `~/.guri/plugins/<name>/`, from where guri reads it. If there is one with that name in `drafts`, move it aside before, like to `drafts/<name>.1`: guri does not read a name with a dot. With the yes the one that was used goes to `~/.guri/used/<name>/`. **Go back to it**, in Plugins, uses it again.
+**A person** in the computer of the gateway can write the files. Make it in `~/.guri/drafts/<name>/`: with the yes its folder goes to `~/.guri/plugins/<name>/`, where guri reads it. If there is one with that name in `drafts`, move it aside before, like to `<name>.1`, which guri does not read. The one that was used goes to `~/.guri/used/<name>/`. **Go back to it**, in Plugins, uses it again.
 
 **Take it away** in the same place stops using it, and keeps it there too. Never write in `~/.guri/plugins/` for somebody else, and never ask them for a yes before you say what the plugin does and which paths it replaces.
 
@@ -109,4 +109,4 @@ Import guri with `"guri"` and `"guri/ui"`, or `"/ui.js"` in page.js.
 
 guri reads every plugin.json when the gateway opens and each time that a screen does. From the source, the gateway opens again on its own when a plugin changes. With a binary, open it again. Which plugins are on only changes when the gateway opens.
 
-**To change a plugin that is used**, also one of guri, make a draft with its name. For wui the files that change are enough, with `wui.js` and `plugin.json`. Copy all of the others first, from `~/.guri/plugins/`, `~/.guri/included/plugins/` with the binary, or `plugins/` in the project. Take it away in the settings to go back. If a screen does not open, another one has the settings, or move its folder out of there.
+**To change a plugin that is used**, also one of guri, make a draft with its name. For wui the changed files are enough, with `wui.js` and `plugin.json`. Copy all of the others first, from `~/.guri/plugins/`, `~/.guri/included/plugins/` with the binary, or `plugins/` in the project. Take it away to go back. If a screen does not open, another one has the settings, or move its folder out.
