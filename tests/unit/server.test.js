@@ -41,7 +41,7 @@ test("each path of the core says who can reach it", () => {
   const core = Object.entries(guri.core).map(([path, { by = "code", slash, as }]) => [`${path} | ${by}`, slash && `/${slash}`, as].filter(Boolean).join(" "));
   expect(core).toEqual([
     "GET /paths | anyone bot /help help", "GET /health | anyone", "POST /sessions | anyone", "GET /sessions | guest", "DELETE /sessions/:id | guest", "PUT /sessions/current/password | guest",
-    "POST /invites/read | anyone", "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
+    "POST /invites/read | anyone", "DELETE /logins/:way | guest", "login/check | plugin", "login/link | plugin", "login/open | plugin", "login/grant | plugin", "person/access | plugin", "person/removed | code", "PUT /agents/:name/password | anyone", "POST /invites | admin",
     "PUT /agents/:name/role | admin", "DELETE /agents/:name/password | admin", "GET /events | guest", "PUT /screens/:screen | guest", "plugin/notice | plugin",
     "pass/keep | plugin", "view/refresh | plugin", "path/call | guest bot call", "GET /messages | guest bot read", "GET /preview | guest", "GET /search | guest",
     "POST /messages | guest bot", "PATCH /messages/:id | guest bot", "GET /messages/:id/log | guest bot", "DELETE /messages/:id | guest", "DELETE /channels/:channel/turn | guest bot", "POST /images | guest",

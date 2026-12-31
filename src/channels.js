@@ -16,7 +16,7 @@ export function createChannels(guri) {
      * One inside a private conversation needs a goal, and is a chat: who is in charge of it is the other one there, or between two people the author if it is `mine`. An agent starts with it.
      * @returns {number} the id of a new channel
      */
-    create(target, author, by = author, goal = "", host = undefined, mine = false) {
+    create(target, author, by = author, goal = "", host = undefined, mine = false, outside = undefined) {
       const path = guri.pathOf(target, author);
       const inside = path.includes("/");
 
@@ -26,7 +26,7 @@ export function createChannels(guri) {
       const pair = guri.pair(path);
       if (pair) guri.needAccounts(author, guri.botsIn(path));
       if (pair && !goal.trim()) throw Object.assign(new Fatal("a chat inside a private conversation needs a goal: what has to be true to end it", 400), { needs: "goal" });
-      if (pair) return guri.chats.ask(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: guri.channelId(parentOf(path)), host, mine, place: { path } }); // it is not a command
+      if (pair) return guri.chats.ask(path, author, goal.trim(), { text: goal.trim().replace(/^\//, " /"), from: guri.channelId(parentOf(path)), host, mine, outside, place: { path } }); // it is not a command
       guri.clearSettings(path);
       guri.addMember(path, author, MADE); // even when the one above is enough, so they stay in if this one becomes private
       const id = guri.channelId(path);

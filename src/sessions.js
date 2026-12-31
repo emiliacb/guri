@@ -19,6 +19,8 @@ const MAX_IN_LINE = 20; // guests that wait for their turn
 const GUESTS = "guests";
 export const MIN_PASSWORD = 8;
 
+/** The plugin whose paths are all that a token reaches. It is in the token, which is saved whole, so nobody can change it. */
+const ONLY = /^(.+)\.[\w-]{43}$/;
 const INVITED = /^(guest|admin)-[\w-]{43}$/;
 
 const hashOf = (secret) => new Bun.CryptoHasher("sha256").update(String(secret)).digest("hex");
@@ -143,20 +145,21 @@ export class Sessions {
    * Logs a person in.
    * @param {{ name: string, password: string, device?: string }} attempt
    * @param {string} address where it comes from
+   * @param {string} [only] the plugin whose paths are all that it reaches
    * @returns {Promise<{ token: string, person: string }>} the token is what says who they are from now on, and it is not saved
    */
-  async open({ name, password, device }, address) {
+  async open({ name, password, device }, address, only) {
     const person = String(name).toLowerCase();
     await this.verify(person, password, { address });
-    return this.begin(person, device, true);
+    return this.begin(person, device, true, only);
   }
 
   /**
    * Opens a session, of somebody who has already said who they are.
    * @param {boolean} [isOpen] whether it opens their accounts, only when they gave their password
    */
-  begin(name, device = "", isOpen = false) {
-    const token = newSecret();
+  begin(name, device = "", isOpen = false, only = "") {
+    const token = only ? `${only}.${newSecret()}` : newSecret();
     const key = isOpen ? this.sealFor(token, name) : "";
     this.guri.sql("INSERT INTO sessions (agent, token, key, device, created, used) VALUES ($name, $token, $key, $device, $now, $now)", { token: hashOf(token), key, device: String(device).slice(0, 80), now: Date.now(), name });
     this.guri.onSettings();
@@ -165,17 +168,18 @@ export class Sessions {
 
   /**
    * The session of a token, if it is open. It opens the accounts of its person when the gateway has just opened again.
-   * @returns {{ id: number, person: string, token: string } | undefined}
+   * @returns {{ id: number, person: string, token: string, only?: string, outside?: string } | undefined} `only` is the plugin that it reaches, and `outside` what writes with it
    */
   find(token) {
     const now = Date.now();
-    const [row] = this.guri.sql("SELECT id, agent AS person, key, used FROM sessions WHERE token = ?", hashOf(token));
+    const [row] = this.guri.sql("SELECT id, agent AS person, key, device, used FROM sessions WHERE token = ?", hashOf(token));
     if (!row || now - row.used > SESSION_MS) return undefined;
     if (now - row.used > USED_MS) this.guri.sql("UPDATE sessions SET used = ? WHERE id = ?", now, row.id);
     try {
       if (!this.guri.unlocked.has(row.person)) this.guri.open(row.person, Buffer.from(unseal(wrapOf(token), this.guri.holderOf(row.person), row.key), "base64"));
     } catch {} // the session is good anyway, and its person connects their accounts again
-    return { id: row.id, person: row.person, token };
+    const only = ONLY.exec(token)?.[1];
+    return { id: row.id, person: row.person, token, only, outside: only && row.device };
   }
 
   /**

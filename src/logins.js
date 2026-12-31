@@ -6,6 +6,7 @@
  * The accounts are links of bridges.json, as the ones of the bridges, with login/<way> as their `bridge`: so nothing arrives from there.
  */
 import { Fatal } from "./db.js";
+import { nameOf } from "./named.js";
 import { waysOf } from "./secrets.js";
 
 export class Logins {
@@ -78,6 +79,11 @@ export const loginPaths = (guri) => ({
   "login/open": { by: "plugin", params: ["way", "account", "device?"], help: "log in the person who linked an account of another service", run(login, who) {
     needWay(guri, login, who);
     return guri.logins.open(login);
+  } },
+  "login/grant": { by: "plugin", params: ["name", "password", "device"], help: "let a program act as somebody who gives their password, with a token that only reaches the paths of that plugin", async run({ name, password, device }, { plugin, address }) {
+    const { person, token } = await guri.sessions.open({ name: nameOf(name), password, device }, address, plugin);
+    guri.onNotice(undefined, `${device} can act as you now. If it was not you, log it out in Open sessions of the settings and change your password`, person);
+    return { token };
   } },
   "person/access": { by: "plugin", params: ["name?", "holder?"], help: "whether a person can log in, their role, since when, and when the name was last taken from somebody, so what a plugin let them have before that ends. They are said by their name, or by their holder, which is what a plugin keeps of them", run: ({ holder, name = guri.heldBy(holder) }) => {
     const access = name === guri.owner() || Boolean(guri.agent(name)?.password);
