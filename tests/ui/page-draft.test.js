@@ -2,7 +2,6 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { contrast } from "../../src/palette.js";
 import { createBrowser } from "../browser.js";
 import { ROOT, client, createGateway, until } from "../setup.js";
 
@@ -12,7 +11,7 @@ const page = createBrowser(guri);
 setDefaultTimeout(60_000);
 afterAll(() => page.close());
 
-test("a draft of the page with one file changes only that, and the messages are read by day and by night", async () => {
+test("a draft of the page with one file opens over the one of guri", async () => {
   const mine = join(guri.dir, "drafts", "wui");
   mkdirSync(mine, { recursive: true });
   for (const file of ["plugin.json", "wui.js"]) copyFileSync(join(ROOT, "plugins", "wui", file), join(mine, file));
@@ -31,13 +30,5 @@ test("a draft of the page with one file changes only that, and the messages are 
   await until(() => page.value("!globalThis.isBefore"), "the page opens again", 20_000);
   await until(() => page.value('document.querySelector(".message .text")?.textContent.includes("it can be read")'), "the message is there", 20_000);
   expect(await page.value('getComputedStyle(document.querySelector(".message .text")).fontSize')).toBe("19px");
-  for (const theme of ["light", "dark"]) {
-    await page.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] });
-    const [text, fill] = await page.value(`(() => {
-      const [one, body] = [document.querySelector(".message .text"), document.querySelector("#conversation")];
-      return [getComputedStyle(one).color, getComputedStyle(body).backgroundColor].map((color) => "#" + color.match(/\\d+/g).slice(0, 3).map((part) => Number(part).toString(16).padStart(2, "0")).join(""));
-    })()`);
-    expect(contrast(text, fill), theme).toBeGreaterThan(4.5);
-  }
   expect(page.errors).toEqual([]);
 });

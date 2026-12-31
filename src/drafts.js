@@ -90,6 +90,8 @@ async function moving(guri, name, moves, check, first) {
 
 const busy = new Set(); // the plugins with a yes that is being done
 const older = (folder) => `${folder}.${Date.now()}`;
+/** The moves that keep the one of now in `used`, and the one that was there `aside`. */
+const keeping = (used, own, aside = older(used)) => [[used, aside], [own, used]].filter(([from]) => existsSync(from));
 
 /** The yes of the owner to the one of `drafts`, or of `used` to go back to it, for the `version` that they saw. */
 export async function useFolder(guri, parent, name, version) {
@@ -98,11 +100,7 @@ export async function useFolder(guri, parent, name, version) {
   if (!NAME.test(name) || !existsSync(folder)) throw new Fatal(folder === used ? `there is no ${name} from before` : `no ${name} waits for your yes`, 404);
   if (busy.has(name)) throw new Fatal(`${name} has a yes already, which is being done`, 409);
   const aside = older(used);
-  const moves = [
-    existsSync(used) && (folder === used || existsSync(own)) && [used, aside],
-    existsSync(own) && [own, used],
-    [folder === used ? aside : folder, own],
-  ].filter(Boolean);
+  const moves = [...(folder === used || existsSync(own) ? keeping(used, own, aside) : []), [folder === used ? aside : folder, own]];
   const waited = waitsFor(guri, name);
   const same = (one) => { if (versionOf(one) !== version) throw new Error("it changed since you looked at it. Look at it again"); };
   busy.add(name);
@@ -128,9 +126,8 @@ export async function useFolder(guri, parent, name, version) {
 export async function takeAway(guri, name) {
   const { plugins } = guri;
   if (!plugins.isOwn(name)) throw new Fatal(plugins.has(name) ? `${name} comes with guri, so it can only be turned off` : `there is no plugin called ${name}`, plugins.has(name) ? 409 : 404);
-  const used = join(plugins.used, name);
   const waited = waitsFor(guri, name);
-  await moving(guri, name, [...(existsSync(used) ? [[used, older(used)]] : []), [join(plugins.own, name), used]], () => {});
+  await moving(guri, name, keeping(join(plugins.used, name), join(plugins.own, name)), () => {});
   return `${name} is not used anymore${waited ? ", but what it does on its own only ends when the gateway opens again" : ""}. It is kept in Used before.`;
 }
 
@@ -170,13 +167,14 @@ export function draftsPaths(guri) {
       },
     },
     "PATCH /drafts/:name/files": {
-      by: "bot", params: ["name", "files?", "copy?"], help: "write a draft of a plugin, which does not run until the owner says yes in the settings. files has by its path the text of each one, or { old, new } to change a part. With copy true it starts from the plugin that guri uses with that name: a copy of all of it, or for wui only the files that change, over the ones of guri",
+      by: "bot", params: ["name", "files?", "copy?"], help: "write a draft of a plugin, which does not run until the owner says yes in the settings. files has by its path the text of each one, or { old, new } to change a part. Without a draft it starts from the plugin that guri uses with that name, if there is one: a copy of all of it, or of one with a page for the browser only the files that change. With copy true it does so also when there is a draft, which is put aside",
       run({ name, files = {}, copy }, who) {
         const draft = folderOf(name, who);
-        const from = copy === true ? plugins.folderOf(name) : draft;
+        const now = plugins.folderOf(name);
+        const from = copy === true || (!existsSync(draft) && now) ? now : draft;
         if (!from) throw new Fatal(`there is no plugin called ${name} to copy`, 404);
         if (existsSync(from)) filesOf(from); // it throws with a link, which would write out of the folder
-        const texts = Object.entries(files).map(([path, given]) => [path, changed(existsSync(from) ? plugins.foldersOf(name, from) : [], path, given)]);
+        const texts = Object.entries(files).map(([path, given]) => [path, changed(plugins.foldersOf(name, from), path, given)]);
         if (from !== draft) {
           if (existsSync(draft)) renameSync(draft, older(draft));
           const least = plugins.isOver(name) && !plugins.isOwn(name) && ["", "plugin.json", `${name}.js`].map((file) => join(from, file));
