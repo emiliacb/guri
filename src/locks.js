@@ -148,8 +148,10 @@ export class Locks {
     const isOwner = person === this.db.owner();
     const hasOther = this.db.sql("SELECT 1 FROM agents WHERE id <> ? AND key ->> '$.gate' IS NOT NULL", id).length > 0;
     const gate = isOwner || !hasOther ? seal(codeKey(code), "gateway", text(this.key)) : null;
-    this.db.sql("UPDATE agents SET key = json_remove(json_set(key, '$.rec', ?, '$.gate', ?), '$.was', '$.next') WHERE id = ?", seal(codeKey(code), `pair ${id}`, priv), gate, id);
-    if (isOwner) this.db.sql("UPDATE agents SET key = json_remove(key, '$.gate') WHERE id <> ?", id); // after, so there is always one
+    this.db.db.transaction(() => {
+      this.db.sql("UPDATE agents SET key = json_remove(json_set(key, '$.rec', ?, '$.gate', ?), '$.was', '$.next') WHERE id = ?", seal(codeKey(code), `pair ${id}`, priv), gate, id);
+      if (isOwner) this.db.sql("UPDATE agents SET key = json_remove(key, '$.gate') WHERE id <> ?", id);
+    })();
     return code;
   }
 

@@ -109,6 +109,8 @@ async function reset(guri, name, person) {
   if (name !== owner) throw new Fatal(`nothing changed. To start from zero, write ${owner}`, 400);
   if (guri.stopped) throw new Fatal("the gateway is closing", 409);
   if (!guri.models.length) throw new Fatal("nothing changed. Turn on a plugin with models first", 409);
+  // The one that still opens the messages is in the row of who was the owner before, which goes.
+  if (guri.sealed && !guri.locks.rowOf(owner).gate) throw new Fatal("nothing changed. Get a recovery code in your profile first", 409);
 
   const stopped = guri.stop();
   for (const { stop } of guri.turns.values()) stop.abort(person);

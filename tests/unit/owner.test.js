@@ -2,6 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, renameSync, rmdirSync } from "node:fs";
 import { join } from "node:path";
+import { keyByCode } from "../../src/gateway.js";
 import { serve } from "../../src/server.js";
 import { PASSWORD, addPlugin, client, close, createData, createGateway, openGuri, provider, say, settle, until } from "../setup.js";
 
@@ -27,7 +28,7 @@ test("another person is the owner at once, also after it opens again, and can gi
   await ana.ended; // its screen connects again, to know its role
   expect(await emilia.status("PUT /url", { url: "" })).toBe(403);
   expect(await ana.status("PUT /url", { url: "" })).toBe(200);
-  expect(await emilia.status("DELETE /agents/ana/password")).toBe(403);
+  expect(await emilia.status("DELETE /agents/ana/password")).toBe(409);
   expect(guri.find("c.path = 'guri/ana'").map(({ author, content }) => [author, content.text])).toEqual([["guri", expect.stringContaining("@Emilia made you the owner of this guri")]]);
 
   guri.close();
@@ -113,14 +114,20 @@ test("the settings offer it only to the owner, and say what they lose", async ()
   expect(guri.owner()).toBe("ana");
 });
 
-test("starting from zero keeps the new owner, and not the one of before", async () => {
-  const { guri, ana, give } = await open();
-  guri.restart = () => {};
+test("starting from zero keeps the new owner, once their recovery code opens the messages", async () => {
+  const { guri, emilia, ana, give } = await open();
+  let key;
+  Object.assign(guri, { restart: () => {}, keepKey: async (given) => Boolean(key = given) });
+  await emilia.ask("PUT /encryption", { code: (await emilia.ask("POST /encryption", { password: PASSWORD })).copy });
   await give();
+  await expect(ana.ask("POST /reset", { name: "ana" })).rejects.toMatchObject({ status: 409 }); // the only code would go with emilia
+  expect([guri.stopped, Boolean(guri.agent("emilia"))]).toEqual([false, true]);
+  const { copy: code } = await ana.ask("POST /code", { password: PASSWORD });
   await ana.ask("POST /reset", { name: "ana" });
   guri.close();
   close(guri);
-  const again = openGuri(guri.dir);
+  expect(keyByCode(guri.dir, code)).toBe(key.toString("base64"));
+  const again = openGuri(guri.dir, key);
   again.close = () => {};
   opened.splice(opened.indexOf(guri), 1, again);
   expect([again.owner(), again.agent("emilia")]).toEqual(["ana", undefined]);

@@ -138,17 +138,23 @@ test.each([
   close(guri);
 }, 30_000);
 
-test("the key does not get into the machine of a channel with what the owner of before wrote", async () => {
+test("the key does not get into the machine of a channel where the owner of before wrote, also if their turn did not end", async () => {
   const guri = open();
   guri.config.channels.quiet = { private: true };
   guri.saveConfig(guri.config);
-  guri.channelId("quiet");
+  const channel = guri.channelId("quiet");
   for (const name of ["emilia", "web"]) guri.addMember("quiet", name);
-  await say(guri, "@web hello", "quiet");
-  web.from.length = 0;
+  const answer = Promise.withResolvers();
+  web.held = answer.promise;
+  guri.send("@web hello", { channel, author: "emilia" });
+  await until(() => web.from.length === 1, "it is asked", 20_000);
+  expect(web.from).toEqual(["machine"]);
   guri.people.handOver("ana");
+  await settle(guri);
   guri.addMember("quiet", "ana");
   guri.addMember("quiet", "emilia", 0);
+  answer.resolve();
+  web.from.length = 0;
   await say(guri, "@web and now?", "quiet", "ana");
   expect(web.from).toEqual(["gateway"]);
   close(guri);
