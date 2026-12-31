@@ -1,6 +1,6 @@
 /** The owner takes away from the browser what broke the page, with a plugin next to it that breaks all that one can. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { cpSync, existsSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createBrowser } from "../browser.js";
 import { PASSWORD, ROOT, addWorst, createGateway, until } from "../setup.js";

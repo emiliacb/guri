@@ -18,7 +18,7 @@
     host.style.cssText = "all: initial !important; position: fixed !important; z-index: 2147483647 !important; inset: auto 0 0 !important; display: block !important";
     bar.role = "status";
     bar.style.cssText = "display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: #1f1f1f; color: #fff; font: 14px/1.4 system-ui, sans-serif";
-    link.style.cssText = "flex: none; color: #ffd479; font-weight: 600";
+    link.style.cssText = "color: #ffd479; font-weight: 600";
     close.style.cssText = "flex: none; padding: 4px 8px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer";
     bar.append(text, link, ...(canClose ? [close] : []));
     host.attachShadow({ mode: "open" }).append(bar);
