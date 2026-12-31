@@ -204,16 +204,18 @@ test("a guest adds no computer, and who becomes one loses theirs", async () => {
   end(guri);
 });
 
+/** Turns the plugin on or off, and opens the gateway again. */
+async function turn(guri, on) {
+  await guri.call("PUT /plugins/:name", { name: "computers", on }, { person: "emilia" });
+  guri.opened = guri.config;
+  guri.readPaths();
+}
+
 test("the owner turns the computers off where they are, which asks only if there is one, and on again they are back", async () => {
   const guri = createGateway();
   guri.opened = guri.config;
   const optionsOf = async (person) => (await guri.call("GET /settings", { section: "machines" }, { person })).sections[0].groups.flatMap(({ options }) => options);
   const find = async (name, person = "emilia") => (await optionsOf(person)).find((one) => one.name === name);
-  const turn = async (on) => {
-    await guri.call("PUT /plugins/:name", { name: "computers", on }, { person: "emilia" });
-    guri.opened = guri.config; // the gateway opened again
-    guri.readPaths();
-  };
   const at = "machines.plugin.computers";
   expect(await find(at)).toMatchObject({ value: true, confirm: undefined });
   expect(await find(at, "ana")).toBeUndefined();
@@ -221,12 +223,23 @@ test("the owner turns the computers off where they are, which asks only if there
 
   const computer = await fake(guri, "ana");
   await until(async () => (await find(at)).confirm?.includes("disconnected"), "it asks before");
-  await turn(false);
+  await turn(guri, false);
   expect(await find(at)).toMatchObject({ value: false });
   expect(await find("computers.add", "ana")).toBeUndefined();
   expect(await refused(guri, computer.token)).toEqual([404, 404]);
-  await turn(true);
+  await turn(guri, true);
   expect(await computer.say([])).toBe(200);
+  await computer.close();
+  end(guri);
+});
+
+test("who loses their access while the computers are off has none when they are on again, also as a member again", async () => {
+  const guri = createGateway();
+  const computer = await fake(guri, "ana");
+  await turn(guri, false);
+  for (const role of ["guest", "member"]) await guri.call("PUT /agents/:name/role", { name: "ana", role }, { person: "emilia" });
+  await turn(guri, true);
+  expect(await refused(guri, computer.token)).toEqual([401, 401]);
   await computer.close();
   end(guri);
 });

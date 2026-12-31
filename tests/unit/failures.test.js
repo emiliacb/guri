@@ -84,3 +84,11 @@ test("a screen gets the mark of a failure with its message and in the row of the
   guri.attention.see("emilia", guri.channelId("terminal"), guri.lastId());
   expect([row("emilia").failed, row("ana").failed]).toEqual([0, 1]);
 });
+
+test("a model that answers in a wrong shape is said, and not left as an empty message", async () => {
+  const guri = createGuri();
+  for (const answer of [{ content: "hello", stop: "end_turn" }, { content: [{ type: "text", content: "hello" }], stop: "end_turn" }]) {
+    provider.answers = [answer];
+    expect(await say(guri, "@guri do it", "guri/emilia")).toContain("could not finish: the plugin of");
+  }
+});

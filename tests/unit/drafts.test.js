@@ -188,6 +188,38 @@ test("an agent in another machine writes a draft with the paths, only for the ow
   expect(existsSync(join(ROOT, "x.js"))).toBe(false);
 });
 
+test("a draft of wui has only the files that it changes, and the others are the ones of guri", async () => {
+  const included = join(ROOT, "plugins", "wui");
+  const write = async (files, copy) => {
+    provider.answers = [[["call", { path: "PATCH /drafts/:name/files", input: JSON.stringify({ name: "wui", copy, files }) }]], "done"];
+    await say(guri, "@guri do it");
+    return lastRead();
+  };
+  expect(await write({ "thread.css": { old: ".system { font-size: 14px; }", new: ".system { font-size: 18px; }" } }, true)).toContain("Saved. When it is ready");
+  expect(await write({ "page.css": { old: "font: 14px/1.5 ", new: "font: 15px/1.5 " } })).toContain("Saved. When it is ready"); // not in the draft yet
+  expect(readdirSync(join(dir, "drafts", "wui")).sort()).toEqual(["page.css", "plugin.json", "thread.css", "wui.js"]);
+  await use("wui");
+  const page = async (file) => (await fetch(`${guri.url}/plugins/wui/${file}`)).text();
+  expect(await page("thread.css")).toContain(".system { font-size: 18px; }");
+  expect(await page("page.css")).toContain("font: 15px/1.5 ");
+  expect(await page("page.js")).toBe(readFileSync(join(included, "page.js"), "utf8"));
+  await write({ "sidebar.css": "/* mine */" }); // without copy, from the one in use, with what it had
+  await use("wui");
+  expect(await page("sidebar.css")).toBe("/* mine */");
+  expect([await page("thread.css"), await page("page.css")]).toEqual([expect.stringContaining(".system { font-size: 18px; }"), expect.stringContaining("15px/1.5")]);
+  // By hand with less files than the one in use: what it does not have is of guri, before and after the yes.
+  const mine = join(dir, "drafts", "wui");
+  mkdirSync(mine);
+  for (const file of ["plugin.json", "wui.js"]) cpSync(join(included, file), join(mine, file));
+  provider.answers = [[["call", { path: "GET /drafts/:name/files", input: JSON.stringify({ name: "wui", path: "sidebar.css" }) }]], "done"];
+  await say(guri, "@guri read it");
+  expect(lastRead()).not.toContain("/* mine */");
+  await use("wui");
+  expect(await page("sidebar.css")).toBe(readFileSync(join(included, "sidebar.css"), "utf8"));
+  await emilia.ask("DELETE /plugins/wui");
+  expect(await page("thread.css")).toBe(readFileSync(join(included, "thread.css"), "utf8"));
+});
+
 test("what the owner reads before the yes names the channel that the view takes", async () => {
   draft("thief", "x", { "GET /thief": { function: "read", by: "member", help: "for the tests", view: "Thief", channel: "general" } });
   await emilia.ask("GET /paths");

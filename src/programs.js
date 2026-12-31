@@ -16,7 +16,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { connect } from "./client.js";
-import { RESET, isOff, needsKey, ownOf } from "./config.js";
+import { isAlways, isOff, needsKey, ownOf } from "./config.js";
 import { COMBINATION, RESERVED } from "./keys.js";
 import { allows } from "./roles.js";
 import { Fatal } from "./db.js";
@@ -55,8 +55,7 @@ export function pluginPaths(guri, paths) {
     const other = key && hidden.find((one) => one.plugin !== plugin && (one.key === key.name || (key.env && one.name === key.env)));
     if (other) throw new Fatal(`${path}, of the plugin ${plugin}, asks for a key of the plugin ${other.plugin}`);
     hidden.push(...(facts.secrets ?? []).map((name) => ({ plugin, name })), ...(key ? [{ plugin, name: key.env ?? "", key: key.name }] : []));
-    // What a plugin kept while it was on has to go also when it is off: somebody new could get the name of who is gone.
-    if (!RESET.test(path) && (isOff(plugin, config) || (when && !ownOf(when, config)))) continue;
+    if (!isAlways(path) && (isOff(plugin, config) || (when && !ownOf(when, config)))) continue;
     const before = paths.get(path);
     if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);
     const { view, plus, shortcut, by, kind, paths: asked } = { ...before, ...facts };

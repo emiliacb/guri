@@ -9,7 +9,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, computerKey, readJson, writeWhole } from "guri";
+import { Fatal, computerKey, inLinux, readJson, writeWhole } from "guri";
 
 const CODE_MS = 10 * 60_000;
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
@@ -78,8 +78,8 @@ function keep(id, machines) {
 }
 
 async function changed({ call }) {
+  await call("agent/machines/refresh"); // first: the settings ask before they turn this off only if somebody has a computer
   await call("view/refresh", { path: "GET /settings" });
-  await call("agent/machines/refresh");
 }
 
 // ─── Adding one and taking it away ───────────────────────────────────────────────────────────────
@@ -357,5 +357,5 @@ export const calledFar = (_, { dir }) => Object.fromEntries(Object.entries(Objec
 /** host/computer/place */
 export function placeFar(_, who) {
   const { name = "a computer" } = choose(who, computerKey(who)) ?? {};
-  return { text: `Your commands run in a Linux machine inside of ${name}, which is of the person, with Debian, in ~/workspace: leave your files there. Your home is only for you, this channel and the person who asks. You have no sudo: install what you need in your home. Node, Python, git and compilers are there. You can open a server and try it in localhost, in the same command that opens it, and reach the internet by TCP, but not the other programs of that computer, its network or other agents, and what a command leaves running can be ended as soon as it ends.`, commands: `in ${name}, in a folder of its own` };
+  return { text: inLinux(`${name}, which is of the person`), commands: `in ${name}, in a folder of its own` };
 }
