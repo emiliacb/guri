@@ -245,7 +245,10 @@ CREATE TABLE IF NOT EXISTS sessions (
   device TEXT NOT NULL DEFAULT '',
   -- When they logged in, and the last time that the token was used, to the minute. Both in milliseconds since 1970.
   created INTEGER NOT NULL,
-  used INTEGER NOT NULL
+  used INTEGER NOT NULL,
+  -- JSON: {"ui": "...", "to": {...}, "told": 12}, where its screen is told of what is new while it is closed, as `ui` takes it, and the id of
+  -- the last message that it was told of. NULL if the person did not turn it on. It is here because it has to end when the session does.
+  push TEXT
 );
 
 -- The invitations that nobody has used yet. An admin makes one, and gets a code that is shown once: with it a person chooses

@@ -18,7 +18,7 @@ Then choose Render next to where you write, or in Advanced for everybody.
 ## What it is like
 
 - It is slow: a tenth of a processor and 512 MB for all the agents of a person. The first time takes some minutes, and to wake it one or more.
-- **It loses all its files when it sleeps**, after 15 minutes without commands, and each time that Render restarts it. The agents know it.
+- **It loses all its files when it sleeps**, after 15 minutes without commands, and each time that Render restarts it, unless a plugin copies the computers of the agents to a bucket. The agents know it.
 - Only the commands run there. The agents think where guri is, and an agent that is a program with its own account, like Claude Code, does not work there.
 - While a command runs guri asks it for something every 5 minutes, so it does not sleep. With nothing to run it asks for nothing.
 

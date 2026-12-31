@@ -23,7 +23,7 @@ afterEach(() => {
 
 const useBucket = () => {
   bucket = openBucket();
-  guri.config.plugins = { ...guri.config.plugins, files: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false, seconds: 600 } };
+  guri.config.plugins = { ...guri.config.plugins, files: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id, pause: false } };
   guri.saveConfig(guri.config);
   guri.keys["files-secret-key"] = bucket.secret;
   guri.readPaths();
@@ -113,7 +113,7 @@ test("what was shared before there was a bucket is still there after, and new on
   const { emilia } = await start();
   await runs("echo one > one.txt; echo two > two.txt");
   await share("one.txt");
-  expect(JSON.stringify(await emilia.ask("GET /files/settings"))).toContain("A bucket adds copies");
+  expect(JSON.stringify(await emilia.ask("GET /files/settings"))).toContain("With a bucket it gets them back");
   useBucket();
   await share("two.txt");
   const [two, one] = await rows(emilia);

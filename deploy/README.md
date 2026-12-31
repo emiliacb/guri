@@ -19,7 +19,7 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 
 - **A Mac with an Apple processor**, only for the agents of who adds it. Computers, in the settings, gives a code and the `guri join` to leave open there, with guri. [More](../plugins/computers/README.md)
 - **[Boat](../plugins/boat/README.md)**, a paid machine for each agent. Put its key in `BOAT_API_KEY`, turn it on in Plugins, in the settings, and restart.
-- **[Render](../plugins/render/README.md)**, a free and slow service for each person, which loses its files when it sleeps. @claude does not run there.
+- **[Render](../plugins/render/README.md)**, a free and slow service for each person, which loses its files when it sleeps, unless a plugin copies them. @claude does not run there.
 
 **A new version.** On Render, Manual Deploy and then Deploy latest commit. On Railway, [Deploy Latest Commit](https://docs.railway.com/deployments/deployment-actions), in Cmd+K, because Redeploy uses the same version. It is closed for a moment, and the data stays.
 

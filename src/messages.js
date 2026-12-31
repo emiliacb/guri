@@ -15,7 +15,7 @@ export function messagesPaths(guri, { reach, channelOf, needPlace, messageOf, pe
   /** The last messages that a bot can read in a channel. */
   function recent(channel, who) {
     const path = reach(channel, who);
-    if (!guri.visible(who.bot, guri.channelPath(who.channel)).includes(path)) throw new Error(`you cannot use ${path} here`);
+    if (!guri.visible(who.bot, guri.channelPath(who.channel)).includes(path)) throw new Fatal(`you cannot use ${path} here`);
     const from = guri.channelId(path);
     const isHeard = from === who.channel ? heardAlone(guri, who, who.work.rows) : undefined;
     return (isHeard ? ALONE : "") + (guri.recent(from, who.work.rows[0].id, isHeard) || "Nothing.");
@@ -70,9 +70,9 @@ export function messagesPaths(guri, { reach, channelOf, needPlace, messageOf, pe
         const id = isNear ? guri.enter(channel, personOf(who)) : channelOf(channel, who);
         needPlace(id);
         const { id: asked, author, person, content: { from } } = askedIn(who.work.rows);
-        if (!String(text ?? "").trim()) throw new Error("text is missing");
-        if (id === who.channel) throw new Error("to write in this channel just answer");
-        if (!isNear && !person && author === who.bot && from !== who.channel) throw new Error("what you sent yourself cannot send another one");
+        if (!String(text ?? "").trim()) throw new Fatal("text is missing");
+        if (id === who.channel) throw new Fatal("to write in this channel just answer");
+        if (!isNear && !person && author === who.bot && from !== who.channel) throw new Fatal("what you sent yourself cannot send another one");
         guri.chats.checkOpen(id);
         guri.chats.checkChain(asked);
         guri.dispatch({ channel: id, author: who.bot, content: { text: String(text), sent: true, asked, from: isNear ? who.channel : undefined } });

@@ -1,11 +1,16 @@
 /** The bucket in the computer of the gateway, with the program of tests/garage-program.js, and the copies of the computers that go to it through the gateway. */
-import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { at, openBoat, turnOn } from "../boat.js";
 import { newFolder } from "../folders.js";
 import { ROOT, close, newPort, openGuri, until } from "../setup.js";
 
+const { waiting } = await import("../../plugins/files/files.js"); // only after guri, which says where its own package is
+
+const usual = { ...waiting };
+waiting.after = 100;
+afterAll(() => Object.assign(waiting, usual));
 setDefaultTimeout(20_000); // each one starts computers and programs
 let boat;
 let guri;
@@ -51,7 +56,7 @@ function openServer() {
 /** With its settings, and what the owner is told in `told`. */
 function start(settings = {}) {
   guri = turnOn(boat);
-  guri.config.plugins = { ...guri.config.plugins, files: { pause: false, seconds: 0.1 }, "own-bucket": { program, port, free_gb: 0, ...settings } };
+  guri.config.plugins = { ...guri.config.plugins, files: { pause: false }, "own-bucket": { program, port, free_gb: 0, ...settings } };
   guri.saveConfig(guri.config);
   guri.readPaths();
   const told = [];

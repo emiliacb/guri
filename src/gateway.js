@@ -177,16 +177,17 @@ export function keyByCode(dir, code) {
   try { return unseal(codeKey(code), "gateway", gate); } catch { throw new Fatal("GURI_CODE is not the recovery code of the owner"); }
 }
 
-/** Runs what the plugins do on their own, without waiting for it. One whose program died runs again. */
+/** Runs what the plugins do on their own, without waiting for it. One that breaks runs again after a while, and one that says with a Fatal that it cannot run does not. */
 export function openServices(guri) {
   const run = async (path) => {
     for (let tries = 0; !guri.stopped;) {
       const began = Date.now();
       try { return await guri.call(path); } catch (error) {
-        if (!guri.stopped) console.error(`${path}: ${error.message}`);
-        if (!error.stopped) return;
+        if (guri.stopped) return;
         if (Date.now() - began > STEADY_MS) tries = 0;
-        await guri.bridges.pause(waitOf(tries++, error));
+        const wait = waitOf(tries++, error);
+        if (!wait) return guri.errors.down(path, error);
+        await guri.bridges.pause(wait);
       }
     }
   };
@@ -197,6 +198,18 @@ export function openServices(guri) {
 export async function startWork(guri, most = ROOMS_MS) {
   await Promise.race([readMachines(guri), Bun.sleep(most)]);
   guri.pump();
+}
+
+/** Says something to the owner in their conversation with guri, and in the terminal. */
+function tellOwner(guri, text) {
+  console.error(text);
+  guri.errors.tellOwner(text);
+}
+
+/** Says to the owner which plugins of the folder of the data are not used. */
+export function tellLeft(guri) {
+  const left = Object.entries(guri.plugins.without).map(([name, why]) => `${name} (${why})`);
+  if (left.length) tellOwner(guri, `guri opened without these plugins, and with all the rest: ${left.join(", ")}. Take them away or change them in the settings, in Plugins`);
 }
 
 /**
@@ -212,8 +225,7 @@ export function tellCopied(guri) {
   if (before === mark) return false;
   if (before) {
     const text = `This guri opened with a copy of data that was in another folder or computer, now in ${resolve(guri.dir)}. If the other one is open too, both do your routines and answer in the services that you linked, and what is said in one is not in the other. Leave only one open`;
-    console.error(text);
-    if (guri.owner()) guri.attention.fail(text, { channel: guri.channelId(guri.pathOf(`@${BOT}`, guri.owner())), author: BOT });
+    tellOwner(guri, text);
   }
   guri.db.exec(`PRAGMA application_id = ${mark}`); // after it was said, so closing in the middle says it again
   return Boolean(before);
@@ -243,6 +255,7 @@ export async function openGateway(guri, changeKey) {
   if (!guri.sealed) console.log("The messages are not encrypted. The owner can do it in the settings, under Encryption.");
   guri.opened = guri.config;
   tellCopied(guri);
+  tellLeft(guri);
   // Or a message that arrives before it is known what cannot be used would be told that it can.
   await Promise.race([guri.hosts.readPeople().catch(console.error), Bun.sleep(ROOMS_MS)]);
   serve(guri);
@@ -257,7 +270,7 @@ export async function openGateway(guri, changeKey) {
   }
   const unknown = unknownIn(guri.config, guri);
   if (unknown.length) console.log(`config.json has names that nothing uses now: ${unknown.join(", ")}`);
-  console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}` : ""}`);
+  console.log(`The gateway is running. Leave it open, and in another terminal: guri tui${guri.url ? `. Or open ${guri.url}. If a plugin breaks that page, open ${guri.url}/safe` : ""}`);
   return guri;
 }
 
@@ -277,11 +290,12 @@ export async function tryOut(dir, key) {
       real.close();
     }
     const guri = new Guri(copy, key);
+    for (const [name, why] of Object.entries(guri.plugins.without)) console.error(`guri opens without the plugin ${name}: ${why}`);
     const person = `check-${Date.now()}`;
     for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
-      const file = join(guri.plugins.folderOf(plugin), `${plugin}.js`);
-      const exported = run && await guri.programs.check(plugin, file).catch(({ message }) => { throw new Error(`the plugin ${plugin}: ${message}`); });
-      if (run && !exported.includes(run)) throw new Error(`the plugin ${plugin} does not export ${run}`);
+      const file = guri.plugins.fileOf(plugin);
+      const exported = run && await guri.programs.check(plugin, file).catch(({ message }) => { throw new Fatal(`the plugin ${plugin}: ${message}`); });
+      if (run && !exported.includes(run)) throw new Fatal(`the plugin ${plugin} does not export ${run}`);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
     guri.config = { ...guri.config, server: { ...guri.config.server, web: false, listen: undefined } }; // only its file: the port is of the gateway that is running
@@ -306,7 +320,7 @@ export async function tryOut(dir, key) {
  */
 function runSync(command) {
   const { success, stdout, stderr } = Bun.spawnSync(command, { timeout: 10_000 });
-  if (!success) throw new Error(cut(stderr.toString().trim(), 200) || `${command[0]} failed`);
+  if (!success) throw new Fatal(cut(stderr.toString().trim(), 200) || `${command[0]} failed`);
   return stdout.toString();
 }
 
@@ -322,17 +336,17 @@ function reduce(path, given) {
   const source = path ?? copied;
 
   try {
-    if (!Bun.which("sips")) throw new Error(path || given ? "this computer cannot reduce an image: send a JPEG that is not large" : "there is no image in the clipboard");
+    if (!Bun.which("sips")) throw new Fatal(path || given ? "this computer cannot reduce an image: send a JPEG that is not large" : "there is no image in the clipboard");
     if (given) writeFileSync(copied, given, { mode: 0o600 });
     else if (!path) {
       try {
         runSync(["osascript", "-e", "set picture to the clipboard as «class PNGf»", "-e", `set f to open for access POSIX file "${copied}" with write permission`, "-e", "write picture to f", "-e", "close access f"]);
       } catch {
-        throw new Error("there is no image in the clipboard");
+        throw new Fatal("there is no image in the clipboard");
       }
     }
     const sides = [...runSync(["sips", "-g", "pixelWidth", "-g", "pixelHeight", source]).matchAll(/pixel\w+: (\d+)/g)].map((match) => Number(match[1]));
-    if (sides.length < 2) throw new Error("that file is not an image");
+    if (sides.length < 2) throw new Fatal("that file is not an image");
     const resize = Math.max(...sides) > IMAGE_SIDE ? ["-Z", String(IMAGE_SIDE)] : []; // -Z would also enlarge
     runSync(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "85", ...resize, source, "--out", reduced]);
     return readFileSync(reduced);
@@ -453,16 +467,25 @@ export async function openUi(name, dir, url, secrets = Bun.secrets) {
   const image = (path) => (path && (!Bun.which("sips") || !statSync(path).size) ? readFileSync(path) : reduce(path)).toString("base64");
   const workspaces = createWorkspaces(dir, secrets, name);
   // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, programs: programsHere(plugins, config), state: {}, ...savedIn(join(dir, `${name}.json`)) };
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, programs: programsHere(plugins, config), reopen: () => changed(), state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
 
-  async function prepare() {
-    const { page, open } = await programOf(plugins, config, name);
-    return () => open({ ...host, page });
+  /** The first time, one of the folder of the data that does not load leaves its place to the included one. Then what was open stays. */
+  async function prepare(isFirst) {
+    try {
+      const { page, open } = await programOf(plugins, config, name);
+      return () => open({ ...host, page });
+    } catch (error) {
+      const plugin = plugins.paths().findLast(({ path }) => path === `${name}/ui/open`)?.plugin;
+      if (!isFirst || !plugin || isOff(plugin, config) || !plugins.isOwn(plugin) || !plugins.isIncluded(plugin)) throw error;
+      console.error(`The ${plugin} of ${plugins.own} does not open, so this is the one that comes with guri: ${error.message}`);
+      plugins.leave(plugin, error);
+      return prepare(isFirst);
+    }
   }
 
   if (url || !workspaces.front()) await connect(host).call("GET /health"); // one that is away does not stop the others
-  let open = await prepare();
+  let open = await prepare(true);
   let stop = await open();
 
   async function reload() {

@@ -14,7 +14,9 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal } from "./db.js";
+import { isExpected, saidOf } from "./errors.js";
 import { need } from "./guri.js";
+import { pushesOf } from "./pushes.js";
 import { allows, leastOf } from "./roles.js";
 import { seenBy } from "./rows.js";
 import { PORT, json, listen, serveWeb } from "./web.js";
@@ -81,7 +83,9 @@ export function createScreens(guri) {
         stream.sent[event] = texts;
       }
       for (const { id, channel } of old) if (id <= stream.last && seen.reads(channel)) send(stream, "message", seen.messages("m.id = ?", id)[0] ?? { id, channel, gone: true });
-      for (const message of seen.messages("m.id > ?", stream.last)) send(stream, "message", { ...message, notify: guri.attention.tell(stream.person, message.id) }, message.id);
+      const news = seen.messages("m.id > ?", stream.last);
+      const { told = 0 } = news.length ? pushesOf(guri).find(({ id }) => id === stream.session) ?? {} : {}; // it was told of those while it was closed
+      for (const message of news) send(stream, "message", { ...message, notify: message.id > told ? guri.attention.tell(stream.person, message.id) : undefined }, message.id);
       stream.last = guri.lastId();
     }
   }
@@ -123,9 +127,9 @@ export function createScreens(guri) {
     onChange(message) {
       if (message) changes.push(message);
       queued ??= setImmediate(() => {
-        queued = undefined;
-        flush(streams, changes);
-        changes = [];
+        const now = changes;
+        [queued, changes] = [undefined, []]; // first, or one that fails would fail again with each change
+        flush(streams, now);
       });
     },
     /** @type {(channel: number | undefined, text: string, person?: string) => void} something went wrong in a channel and there is no message about it, with the only person who can know it if it is not for all */
@@ -143,6 +147,7 @@ export function createScreens(guri) {
      */
     screens: (person, from) => [...streams].filter((stream) => stream.person === person).map((stream) => ({
       looking: stream.looking,
+      session: stream.session,
       join: (to) => send(stream, "move", { from, to }),
       quit: () => send(stream, "quit", { from }),
     })),
@@ -172,6 +177,7 @@ async function inputOf(request, url, params) {
  *   that token, and what to run if it is not the path. It throws if they cannot reach it
  */
 export async function answer(guri, request, enter) {
+  const asked = {};
   try {
     const url = new URL(request.url);
     const wanted = `${request.method} ${url.pathname}`;
@@ -180,8 +186,10 @@ export async function answer(guri, request, enter) {
       : guri.routes.map(([route, path]) => [path, route.exec(wanted)]).find(([, match]) => match) ?? [];
     const found = guri.paths.get(route ?? bare);
     if (!found) throw new Fatal(`there is no ${wanted}`, 404);
+    Object.assign(asked, { path: found.path, plugin: found.plugin });
     const { who, run = found.run } = enter(request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1], found);
     const params = Object.fromEntries(Object.entries(match?.groups ?? {}).filter(([, value]) => value !== ":").map(([name, value]) => [name, decoded(value)]));
+    asked.who = who;
     const input = { after: request.headers.get("last-event-id") ?? undefined, ...await inputOf(request, url, params) };
     need(found, input, who.tool);
     guri.readConfig(); // it may have been edited by hand
@@ -189,8 +197,15 @@ export async function answer(guri, request, enter) {
     if (output instanceof Response) return output;
     return output instanceof Blob ? new Response(output) : json(typeof output === "string" ? { text: output } : output ?? {});
   } catch (error) {
-    return json({ error: error.message, account: error.account, needs: error.needs, join: error.join, badAccount: error.badAccount, fatal: error instanceof Fatal || undefined }, error.status ?? 400);
+    return refused(guri, error, asked);
   }
+}
+
+/** The answer to who asked for what failed. What nobody expected is kept for the owner, and is a 500. */
+function refused(guri, error, asked) {
+  guri.errors.note(error, asked);
+  const isFatal = isExpected(error);
+  return json({ error: asked.who?.tool ? error.message : saidOf(error), kept: error.kept, account: error.account, needs: error.needs, join: error.join, badAccount: error.badAccount, fatal: isFatal || undefined }, error.status ?? (isFatal ? 400 : 500));
 }
 
 /**
@@ -212,22 +227,24 @@ export function serve(guri) {
     if (!can) throw allows("owner", by) ? new Fatal(`only ${leastOf(by)} can do that`, 403) : new Fatal(`there is no ${path}`, 404);
     return { who: { person, screen, address } };
   });
-
+  const failed = (error) => refused(guri, error, { path: "the web" });
 
   const socket = join(guri.dir, SOCKET);
   rmSync(socket, { force: true });
   const mask = process.umask(0o177); // the file is created already closed to everybody else
-  const file = listen({ unix: socket }, reply);
+  const file = listen({ unix: socket }, reply, undefined, failed);
   const proxies = () => guri.config.server?.proxies ?? [];
   process.umask(mask);
   const stops = [() => clearInterval(beat), () => file.stop(true)];
 
-  const page = guri.config.server?.web === false ? undefined : [...guri.paths.values()].find(({ browser }) => browser);
-  const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? (page && `127.0.0.1:${PORT}`);
+  const hasWeb = guri.config.server?.web !== false;
+  const page = hasWeb ? [...guri.paths.values()].find(({ browser }) => browser) : undefined;
+  const safe = hasWeb ? guri.plugins.builtIn() : undefined;
+  const address = process.env.GURI_LISTEN ?? guri.config.server?.listen ?? ((page ?? safe) && `127.0.0.1:${PORT}`);
   /** While another program has the port, it goes on without it and tries again, or the page would not answer until the next time it is opened. */
   function listenOnPort(waited) {
     try {
-      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, api: reply, proxies });
+      const web = serveWeb({ listen: address, url: process.env.GURI_URL ?? guri.config.server?.url, plugins: guri.plugins, page, safe, api: reply, proxies, failed });
       Object.assign(guri, { url: web.url, origins: web.origins });
       stops[2] = web.stop;
       if (waited) console.log(`The gateway listens on ${address} now.`);

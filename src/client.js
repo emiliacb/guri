@@ -61,9 +61,9 @@ export const UNSAFE = "goes without https, so anybody on the way could read the 
 
 /**
  * A gateway, as a screen or a script reaches it: the other end of server.js.
- * @param {{ url?: string, unix?: string }} [where] its address, which is the one of this page if there is none, or its file when it is on this computer
+ * @param {{ url?: string, unix?: string, failed?: (where: string, error: any) => void }} [where] its address, which is the one of this page if there is none, or its file when it is on this computer, and what a screen does with an error of its own while it hears
  */
-export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
+export function connect({ unix, url = unix ? "http://guri" : "", failed = console.error } = {}) {
   let stream; // what stops the one that is open
   let ahead = 0; // milliseconds that the clock of this screen goes before the one of the gateway
   const isCut = () => isOffline(unix ?? (url || location.origin));
@@ -135,23 +135,23 @@ export function connect({ unix, url = unix ? "http://guri" : "" } = {}) {
 
       stream = stop;
       const read = async () => {
-        try {
-          for (;;) {
-            clearTimeout(silent);
-            silent = setTimeout(() => stop.abort(), SILENT_MS);
-            const { value, done } = await reader.read();
-            if (done) break;
-            const parts = (pending + decoder.decode(value, { stream: true })).split("\n\n");
-            pending = parts.pop();
-            for (const part of parts) {
+        for (;;) {
+          clearTimeout(silent);
+          silent = setTimeout(() => stop.abort(), SILENT_MS);
+          const { value, done } = await reader.read().catch(() => ({ done: true })); // it was cut
+          if (done) break;
+          const parts = (pending + decoder.decode(value, { stream: true })).split("\n\n");
+          pending = parts.pop();
+          for (const part of parts) {
+            try {
               const { event, data, id } = Object.fromEntries(part.split("\n").filter((line) => !line.startsWith(":")).map((line) => [line.slice(0, line.indexOf(":")), line.slice(line.indexOf(":") + 2)]));
               if (!event) continue;
               const row = join(event, JSON.parse(data));
               if (event === "hello") ahead = Date.now() - row.now;
               onEvent(event, row, id && Number(id));
-            }
+            } catch (error) { failed("an event of the gateway", error); }
           }
-        } catch {} // it was cut
+        }
         clearTimeout(silent);
       };
       return { cut: read() };
