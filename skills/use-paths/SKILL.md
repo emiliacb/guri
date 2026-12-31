@@ -46,6 +46,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | POST /logins/<way> | anyone, member | Of a plugin, as the guide make-plugin says. Logs in with another service, or links it to who is logged in |
 | POST /invites | admin | name, or nothing for somebody new, and role, `admin`, `member` or `guest`, below the one of who invites: a member without it. Returns the `code`, the `link` that carries it, and `expires`. It works once. Only the owner gives a new password to somebody who had one |
 | POST /invites/read | anyone | code, of an invitation. `first`: there is no owner yet, and who uses it will be |
+| PUT /owner | owner | name and password, the one of who asks. That person is the owner from then on, and who asks an admin. No plugin and no bot can |
 | PUT /agents/:name/role | admin | role, as in an invitation, for somebody below who asks. It counts at once |
 | PUT /agents/:name/password | anyone | password, with the code of an invitation, or with old, the one that they have. Their other sessions are closed, and the accounts that they log in with are taken away |
 | DELETE /agents/:name/password | admin | That person, who is below who asks, cannot log in anymore, and what they linked ends |
@@ -70,13 +71,14 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | PATCH /agents/:name | guest, bot | Any of profile, model, color, status, before. A person only changes their own profile, and an admin the profile, the model, the status and the place of a bot. Each one only changes their own color. An empty profile removes it. In each channel its bots are told the name of every person there who can log in, with the start of their profile, so it is where to say what somebody can be asked for. The tool profile |
 | GET /agents/:name/log | member, bot | As the one of a message. In `access`, whether they could log in |
 | PUT, DELETE /agents/:name/accounts/:model | member | secret. Their own account for the bots with that model, or a secret that a plugin asked for |
-| secret/read, secret/save | plugin | name, like `<plugin>/<what>`, secret, and owner. What a plugin keeps for the person who asks, or with owner for the first person. Only its own. |
+| secret/read, secret/save | plugin | name, like `<plugin>/<what>`, secret, and owner. What a plugin keeps for the person who asks, or with owner for the owner. Only its own. |
 | PUT /agents/:name/away | member, bot | bridge: where they are told of what no screen of theirs has seen, one of the `ways` of their own row in GET /agents, or empty for nowhere. It only says who wrote and where. A bot only does it for the person who asks |
 | GET /config | admin, bot | The settings, which names of config.json nobody reads, the channels, the agents and where everything is. The tool config |
 | GET /settings | guest | section. /settings on a screen. What they can see and change, in sections with groups of options. Each option says its type, its value and the path that changes it: Option in src/settings.js |
 | PATCH /config | admin | Any of host, in_machine, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
 | PATCH /agents/:name/config | admin | name, and any of effort, max_steps, max_tokens, history_chars: how that agent works |
 | PUT /keys | guest | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |
+| PUT /colors | guest, bot | start, end and accent, each one like #0b7285. The three colors that all the screens of the person who asks are made of: the two ends of the gradient of the surfaces, and what waits for them. How light each thing is stays, so every text can be read. Without any, the usual ones |
 | PUT /url | owner | url, the address that people open, or several with commas. Empty takes it away |
 | PUT /plugins/:name | admin | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | plugin | values. What `plugins` of config.json has under the name of the plugin. An empty value is taken away |
@@ -84,8 +86,9 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | GET /guides | bot | Nothing. The guides of guri and of its plugins, each with its name and what it is for |
 | GET /guides/:name | bot | from, a character, for one that is long: the end of each part says from where to ask for the next one. The text of a guide |
 | GET /drafts/:name/files | bot | path, and from, a character, for one that is long. The names of the files of a draft, or of the plugin with that name if there is no draft, or the text of one. Only when the owner asks |
-| PATCH /drafts/:name/files | bot | files, by their path, each one with its text or `{ old, new }`, and copy, to start from the plugin that is used. Only when the owner asks. It never runs what it writes |
-| DELETE /plugins/:name | owner | Stops using a plugin of the folder of the data, which goes back to drafts |
+| PATCH /drafts/:name/files | bot | files, by their path, each one with its text or `{ old, new }`, and copy, to start again from the plugin that is used, as it does without a draft. Only when the owner asks. It never runs what it writes |
+| DELETE /plugins/:name | owner | Stops using a plugin of the folder of the data, which goes to the folder used |
+| POST /plugins/:name/back | owner | version, as in PUT /drafts/:name. Goes back to the plugin of the folder used: the one from before, or one that was taken away. The one of now takes its place there |
 | POST /links | member | bridge, channel. Returns the `code` to send from that service, which is not said again |
 | DELETE /links/:bridge | guest | Ends their link with it |
 | chat/done | bot | result, in a chat whose goal is met |
@@ -132,6 +135,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | view/refresh | plugin | path. What that view returns changed: the event refresh says it to every screen |
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | plugin | What the plugin of a way to log in uses, only for its own way |
+| login/grant | plugin | name, password, device. The `token` of a session that only reaches the paths of that plugin, for a program that acts as that person. What it writes says the device |
 | program/run | plugin | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses. It runs in the host of its turn |
 | host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/turn, host/<name>/list | code | A place where the bots can run programs, which a plugin adds: nothing of a bot runs on the computer of the gateway itself. program/run and the four below use the one of the turn |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |

@@ -1,5 +1,5 @@
 /** The row over all the rest, with the workspaces of the person in their order. With only one there is no row. */
-import { movesIn, nameFor, problemAt } from "guri/ui";
+import { movesIn, nameFor } from "guri/ui";
 import { hitsOf, rowOf, textOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, short } from "./text.js";
@@ -17,7 +17,7 @@ const says = ({ name }, i, { isNew, named }) => ` ${i < NUMBERS ? `${i + 1} ` : 
  * @param {string} options.front the address of the one that is open
  * @param {(address: string) => { isNew: boolean, named: number }} options.newsOf `named` is how many of the new messages name the person
  * @param {(address: string) => void} options.go
- * @param {() => { name: string, address: string } | undefined} options.missed the one that did not answer the last time
+ * @param {() => { notice: string, address: string } | undefined} options.missed the one that did not answer the last time, with what was said of it
  * @param {() => void} options.add
  * @param {(address: string) => void} options.leave
  * @param {(address: string, step: 1 | -1) => void} options.move
@@ -62,8 +62,8 @@ export function createRow({ list, front, newsOf, go, missed, add, leave, move, o
     name: () => clean(all.find(({ address }) => address === front)?.name ?? nameFor(front)),
     /** What goes after a notice, if it is the one of a workspace that did not answer. */
     retry(notice) {
-      const { name, address } = missed() ?? {};
-      return address && notice === problemAt(name, { away: true }) ? ["  ", { text: paint("4;90", "Retry"), run: () => go(address) }] : [];
+      const { notice: said, address } = missed() ?? {};
+      return address && notice === said ? ["  ", { text: paint("4;90", "Retry"), run: () => go(address) }] : [];
     },
     /** Alt and a number opens the one of that number. False if there is none. */
     goTo(key) {

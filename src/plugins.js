@@ -36,9 +36,10 @@ export class Plugins {
   constructor(dir) {
     this.own = join(dir, "plugins");
     this.drafts = join(dir, "drafts"); // drafts.js says what is there. Nothing here reads it
+    this.used = join(dir, "used"); // the last one of each name that was used before the one of now
     this.root = PACKED ? join(dir, "included") : join(import.meta.dir, "..");
     this.included = join(this.root, "plugins");
-    for (const folder of [this.own, this.drafts]) mkdirSync(folder, { recursive: true });
+    for (const folder of [this.own, this.drafts, this.used]) mkdirSync(folder, { recursive: true });
     for (const [path, packed] of Object.entries(PACKED ?? {})) {
       const file = join(this.root, path);
       const bytes = typeof packed === "string" ? Buffer.from(packed) : Buffer.from(packed.base64, "base64");
@@ -64,6 +65,16 @@ export class Plugins {
   }
 
   has = (name) => Boolean(this.folderOf(name));
+
+  /** Whether one with that name can have only the files that it changes, over the ones that come with guri. Only a page for the browser: the others import their files from their own folder. */
+  isOver = (name) => this.isIncluded(name) && Object.values(readJson(join(this.included, name, "plugin.json"))).some(({ browser }) => browser);
+
+  /** Where the files of a plugin are, or of its draft in `first`. The first one that has a file counts. @returns {string[]} */
+  foldersOf(name, first = this.folderOf(name)) {
+    if (first === this.folderOf(name) && !this.isOwn(name)) return [first]; // the page asks this for each file, of all the plugins
+    return [first, ...(this.isOver(name) ? [realpathSync(join(this.included, name))] : [])];
+  }
+
   /** The included ones first: what a plugin of the folder of the data says of a path goes over what they say. */
   names() {
     const own = list(this.own).filter(this.has).sort();
