@@ -153,7 +153,8 @@ export class Db {
     const names = namesOf(people.map((one) => ({ ...one, names: JSON.parse(one.names) })));
     const list = Object.freeze(this.sql("SELECT name, fullname, model, password, profile, color, picture, creator, salt, subscriptions, status FROM agents ORDER BY position IS NULL, position, id")
       .map((row) => Object.freeze({ ...row, ...(names.former.size && row.profile && withTextsOfNow({ profile: row.profile }, this.savedLogOf("agents", row.name), (name, at) => calledIn(names, name, at), 0)), status: row.status ?? undefined, subscriptions: JSON.parse(row.subscriptions, (_, value) => Object.freeze(value)) })));
-    const [first] = this.sql("SELECT name FROM agents WHERE password IS NOT NULL ORDER BY id LIMIT 1");
+    // Who got it from another one has in their log, as the last thing that says it, that they were not the owner. If nobody has, it is the first person.
+    const [first] = this.sql("SELECT name FROM agents WHERE password IS NOT NULL ORDER BY (SELECT value ->> '$.was.owner' FROM json_each(log) WHERE json_type(value, '$.was.owner') IS NOT NULL ORDER BY key DESC LIMIT 1) = 0 DESC, id LIMIT 1");
     const all = { list, byName: new Map(list.map((agent) => [agent.name, agent])), owner: first?.name, ...names };
     if (!this.db.inTransaction) this.kept = all; // or what a transaction that fails wrote would stay
     return all;
@@ -162,7 +163,7 @@ export class Db {
   agents = () => this.everybody().list;
   /** @returns {Member | undefined} */
   agent = (name) => this.everybody().byName.get(name);
-  /** Whoever created this guri. */
+  /** Whoever created this guri, or got it with PUT /owner. */
   owner = () => this.everybody().owner;
   /** What names a person outside the database, which another user name does not change, and nobody who gets their old one has. */
   holderOf = (name) => this.everybody().holders.get(name) ?? name;

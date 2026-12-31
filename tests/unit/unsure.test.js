@@ -105,3 +105,20 @@ test("one that was already seen does not come back to the field", async () => {
   enter("seen before");
   await until(() => written("seen before").length === 2);
 });
+
+test("a proxy that answers 502 while the stream is there is said, and what was written is sent once", async () => {
+  globalThis.fetch = async (address, given) => {
+    const answer = await fetch(address, given);
+    if (given.method !== "POST" || !String(address).endsWith("/messages")) return answer;
+    globalThis.fetch = fetch;
+    return new Response("<h1>Bad gateway</h1>", { status: 502 });
+  };
+  guri.onChange = () => {};
+  enter("through a proxy");
+  await until(() => field.value === "through a proxy");
+  expect([app.link, state.notice, state.unsure.text]).toEqual(["", "the gateway answered 502", "through a proxy"]);
+  enter("through a proxy");
+  await Bun.sleep(50);
+  tell();
+  expect(written("through a proxy")).toHaveLength(1);
+});

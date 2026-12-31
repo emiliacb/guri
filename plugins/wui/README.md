@@ -17,3 +17,7 @@ In `server` of `config.json`:
 ## On a server apart
 
 `guri wui --url https://guri.example.com` serves only the web, and keeps nothing. It has its own `listen`, `url` and `proxies` in `plugins.wui` of its `config.json`. The gateway has to have the address of this server in its `server.proxies`.
+
+## Without a connection
+
+Once it was opened in a browser, that browser says it when guri does not answer or there is no internet, and opens it when it is back. For that `worker.js` stays in the browser: only that page, never a copy of the messages. Firefox needs version 147.

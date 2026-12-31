@@ -20,6 +20,7 @@ const HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "cache-control": "no-store",
+  "service-worker-allowed": "/", // a worker of the page is in the folder of its plugin, and attends the page at /
 };
 
 /** An answer that is not a file: always JSON, and an error is { error } with its status. */
@@ -54,8 +55,10 @@ export function listen(where, answer, proxies = () => []) {
 function filesOf(plugins, { plugin, browser }) {
   const files = new Map(SHARED.map((name) => [`/${name}`, join(plugins.root, "src", name)]));
   for (const name of plugins.names()) {
-    const folder = plugins.folderOf(name);
-    for (const glob of ["*.{html,css,js}", "icons/*.svg"]) for (const file of new Bun.Glob(glob).scanSync(folder)) files.set(`/plugins/${name}/${file}`, join(folder, file));
+    try {
+      const folder = plugins.folderOf(name);
+      for (const glob of ["*.{html,css,js}", "icons/*.svg"]) for (const file of new Bun.Glob(glob).scanSync(folder)) files.set(`/plugins/${name}/${file}`, join(folder, file));
+    } catch {} // it was moved meanwhile, and the page is still there
   }
   return files.set("/", files.get(`/plugins/${plugin}/${browser}`));
 }

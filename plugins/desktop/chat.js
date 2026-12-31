@@ -147,7 +147,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
     const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list && !small.over ? listTree(navigation.drawer(), small) : isSearch() ? away("search room", ["leave"]) : small?.place ? finderTree(app, navigation.drawer(), small, placeOf(small), state.notice, window.field("find").text, breadth) : undefined;
-    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), settings.shades.isOpen() && settings.shades.tree(), menu.isOpen() && menu.tree(), app.link && awayTree(linkText(app, workspaces.name()), { canRetry: app.link === "lost" }))); // always there, or what closes would have nowhere to do it
+    window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), settings.shades.isOpen() && settings.shades.tree(), menu.isOpen() && menu.tree(), awayTree(linkText(app, workspaces.name()), { canRetry: app.link === "lost" }))); // always there, or what closes would have nowhere to do it
   }
 
   /** The one that has the keys is always seen. */

@@ -13,7 +13,7 @@ import { arranged, sidePartsOf, spotOf } from "./arrangement.js";
 import { arrangingPaths } from "./arranging.js";
 import { DEFAULTS, OF_AGENTS, keysOf, pluginsOf, colorsOf, setAgent, setColors, setDefaults, setKeys, setName, setOwn, setPlugin, setUrl, sidebarsOf, waitingOf } from "./config.js";
 import { Fatal } from "./db.js";
-import { draftsOf, takeAway, useDraft } from "./drafts.js";
+import { foldersOf, takeAway, useFolder } from "./drafts.js";
 import { KEYS, textOf } from "./keys.js";
 import { convert, revert } from "./locks.js";
 import { nameOf } from "./named.js";
@@ -21,18 +21,17 @@ import { overview } from "./overview.js";
 import { PARTS, PRESETS, isPalette } from "./palette.js";
 import { declaredGroups, missingKeys, pluginSettingsPaths } from "./plugin-settings.js";
 import { resetOption } from "./reset.js";
+import { restartOption } from "./restart.js";
 import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { allows } from "./roles.js";
 import { placeTitle, seenBy } from "./rows.js";
-import { action, change, choice, color, colorChoices, colorHelp, ending, list, option, ownNote, palette, secret, text, withNow, write } from "./setting.js";
+import { action, change, choice, color, colorChoices, colorHelp, ending, list, MINE, option, ownNote, palette, secret, text, withNow, write } from "./setting.js";
 import { memberSections, team } from "./team.js";
 import { shownName, userName } from "./who.js";
 
 const PLUGIN_MS = 3_000; // what a plugin can take to say its options
 const COPY = "chat.before.db"; // the database as it was before it was encrypted, in the folder of the data
-/** @type {Field} */
-const MINE = { name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" };
 const LOSS = "Without this code and without your password, nobody can ever read again what was written where no agent reads, and if this computer is lost too, nothing at all";
 
 /**
@@ -247,9 +246,11 @@ function sidebars(guri, { person }) {
 }
 
 async function plugins(guri, who, _isWanted, views) {
-  const drafts = draftsOf(guri).map(({ name, folder, title, help, version, asks, problem }) => problem
-    ? text(`draft.${name}`, title, `It cannot be used: ${problem}`, { value: folder })
-    : action(`draft.${name}`, title, help, { label: "Use it", confirm: asks, folder: `It is in ${folder}.`, change: change("PUT /drafts/:name", { name, version }) }));
+  const from = (parent, is, label, path) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem }) => problem
+    ? text(`${is}.${name}`, title, `It cannot be used: ${problem}`, { value: folder })
+    : action(`${is}.${name}`, title, help, { label, confirm: asks, folder: `It is in ${folder}.`, change: change(path, { name, version }) }));
+  const drafts = from(guri.plugins.drafts, "draft", "Use it", "PUT /drafts/:name");
+  const used = from(guri.plugins.used, "used", "Go back to it", "POST /plugins/:name/back");
   const had = await Promise.all(pluginsOf(guri).map(async (plugin) => {
     const { name, title, on, running, loses, help } = plugin;
     const missing = on ? [] : [...plugin.missing, ...await missingKeys(guri, name)];
@@ -258,7 +259,7 @@ async function plugins(guri, who, _isWanted, views) {
     const now = running === on ? undefined : running;
     return option("switch")(`plugin.${name}`, title, help, { value: on, now, to, opens: Boolean(needs && to), note: waitingOf(plugin) ?? needs, confirm: on && loses.length ? loses.join(" ") : undefined, change: change("PUT /plugins/:name", { name }, "on") });
   }));
-  return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: had }];
+  return [{ title: "Waiting for your yes", options: drafts }, { title: drafts.length ? "The ones that guri has" : undefined, options: had }, { title: "Used before", options: used }];
 }
 
 const viewOf = (plugin) => `plugins/${plugin}`;
@@ -272,7 +273,7 @@ async function pluginViews(guri, who, wanted) {
     const [mine, everybody] = [true, false].map((isTheirs) => given.filter(({ by }) => allows("member", by) === isTheirs));
     const named = (groups, whose) => groups.map((group, i) => mine.length && everybody.length && !i ? { ...group, title: group.title ?? whose } : group);
     const taking = guri.plugins.isOwn(name) && ending(`own.${name}`, "Made for this guri", `It is in ${guri.plugins.folderOf(name)}`, "Take it away",
-      guri.plugins.isIncluded(name) ? `The ${name} that comes with guri is used again. This one stays as a draft.` : ["It stays as a draft.", ...loses].join(" "), change("DELETE /plugins/:name", { name }));
+      guri.plugins.isIncluded(name) ? `The ${name} that comes with guri is used again. This one is kept in Used before.` : ["It is kept in Used before, in Plugins.", ...loses].join(" "), change("DELETE /plugins/:name", { name }));
     return {
       name: viewOf(name), title, help, part: on && (given.length || declared.length) ? "Plugins" : undefined, under: guri.can(who, "admin") ? "plugins" : undefined, icon: [...guri.paths.values()].find(({ plugin, view, icon }) => plugin === name && view && icon)?.icon ?? "plug",
       groups: withOptions(guri, who, [...declared, ...named(mine, "Only for you"), ...named(everybody, "For everybody"), { options: [taking] }]),
@@ -304,6 +305,7 @@ const advanced = (guri, who) => [
   { options: Object.keys(DEFAULTS).filter((name) => DEFAULTS[name].title && (name !== "host" || guri.can(who, "owner"))).map((name) => defaultOption(guri, name)) },
   { options: [write("server.name", "Name of this guri", "Whoever has more than one tells them apart with it. Without a name it is its address", { kind: "line", value: guri.config.server?.name ?? "", change: change("PUT /name", undefined, "name") }),
     write("server.url", "Address of this guri", "What people open, like https://guri.example.com. It is used when the gateway opens again", { kind: "line", value: [guri.config.server?.url ?? []].flat().join(", "), change: change("PUT /url", undefined, "url") })] },
+  { options: [restartOption()] },
   { title: "Danger", options: [resetOption(guri)] },
 ];
 
@@ -440,10 +442,14 @@ export const settingsPaths = (guri, ways) => ({
   },
   "PUT /drafts/:name": {
     by: "owner", params: ["name", "version"], help: "say yes to a plugin that waits in the folder drafts, with the version that GET /settings gave, so its code runs. It never does without this",
-    run: ({ name, version }) => useDraft(guri, name, version),
+    run: ({ name, version }, who) => useFolder(guri, guri.plugins.drafts, name, version, who),
+  },
+  "POST /plugins/:name/back": {
+    by: "owner", params: ["name", "version"], help: "go back to the plugin of the folder used, which is the one from before or one that was taken away, with the version that GET /settings gave. The one of now takes its place there",
+    run: ({ name, version }, who) => useFolder(guri, guri.plugins.used, name, version, who),
   },
   "DELETE /plugins/:name": {
-    by: "owner", params: ["name"], help: "stop using a plugin of the folder of the data. It goes back to the folder drafts",
+    by: "owner", params: ["name"], help: "stop using a plugin of the folder of the data. It goes to the folder used",
     run: ({ name }) => takeAway(guri, name),
   },
   "POST /links": {
@@ -458,6 +464,7 @@ export const settingsPaths = (guri, ways) => ({
     async run({ password }, who) {
       if (guri.sealed) throw new Fatal("the messages are encrypted already", 409);
       await guri.sessions.verify(who.person, password, who);
+      guri.people.needOwner(who);
       guri.sealing = newCode();
       guri.onSettings();
       return { text: `Write this code down outside this computer, and then write it again in Encrypt now: ${guri.sealing}`, copy: guri.sealing };
@@ -487,6 +494,7 @@ export const settingsPaths = (guri, ways) => ({
     async run({ password }, who) {
       if (!guri.sealed) throw new Fatal("the messages are not encrypted", 409);
       await guri.sessions.verify(who.person, password, who);
+      guri.people.needOwner(who);
       revert(guri);
       const dropped = await guri.dropKey();
       guri.onSettings();

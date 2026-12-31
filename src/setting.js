@@ -16,6 +16,9 @@ export const change = (path, input, field) => ({ path, input, field });
 /** An action that takes something away, so it asks before. */
 export const ending = (name, title, help, label, confirm, does) => action(name, title, help, { label, confirm, danger: true, change: does });
 
+/** @type {import("./settings.js").Field} */
+export const MINE = { name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" };
+
 /** The channels with a value of their own go over what is chosen in the settings. */
 export function ownNote(guri, name) {
   const count = Object.values(guri.config.channels).filter((settings) => settings?.[name] !== undefined).length;

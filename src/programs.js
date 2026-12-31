@@ -23,7 +23,7 @@ import { Fatal } from "./db.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|plugins|drafts|encryption|reset$|restart$|username$|code$)/; // what no plugin can ask for, whatever its "uses" says
+export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|plugins|drafts|encryption|reset$|restart$|username$|code$|owner$)/; // what no plugin can ask for, whatever its "uses" says
 const FIXED = /^GET \/(agents|channels(\/:channel)?)$|^\S+ \/(config|errors|events|health|messages|name|paths|settings)\b|^login\//; // what it can ask for, but not replace: with it a person gets in, reads, writes and takes a plugin away
 const HEARING = ["message/before", "message/offer"]; // all that one can ask for while it hears what a person wrote
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
