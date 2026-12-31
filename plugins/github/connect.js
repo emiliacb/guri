@@ -27,7 +27,7 @@ function find(dir, check) {
 }
 
 /** POST /github/apps/:agent */
-export async function connect({ agent, organization }, { dir, url, call }) {
+export async function connect({ agent, organization }, { dir, owner, url, call }) {
   const agents = await call("GET /agents");
   if (!agents.some(({ name, model }) => name === agent && model)) throw new Fatal(`there is no agent called ${agent}`, 404);
   if (appOf(dir, agent)) throw new Fatal(`${userName(agent)} already has its GitHub App. Disconnect it first`, 409);
@@ -36,7 +36,7 @@ export async function connect({ agent, organization }, { dir, url, call }) {
   const [before] = find(dir, (_, link) => link.agent === agent);
   links.delete(before);
   const id = newId();
-  links.set(id, { dir, agent, organization, state: newId(), until: Date.now() + LINK_MS });
+  links.set(id, { dir, owner, agent, organization, state: newId(), until: Date.now() + LINK_MS });
   const link = `${url}/github/connect/${id}`;
   const [where, more] = isHere(url) ? [" on the computer of the gateway", " To open it from another one, write the address of this guri in Advanced of the settings."] : ["", ""];
   return { copy: link, text: `Open this link in your browser${where}:\n${link}\nIt is only for you, and it lasts an hour.${more}` };
@@ -48,7 +48,7 @@ const gone = () => page("This link is over", "<p>It was used already, or too muc
 
 /** GET /github/connect/:id. GitHub only takes the app from a form. */
 export function start({ id }, { dir, owner, url }) {
-  const [, link] = find(dir, (one) => one === id);
+  const [, link] = find(dir, (one, link) => one === id && link.owner === owner);
   if (!link) return gone();
   const { agent, organization, state } = link;
   const { web } = placesOf(dir);
@@ -65,8 +65,8 @@ export function start({ id }, { dir, owner, url }) {
 
 /** GET /github/callback, where GitHub sends the browser with the code */
 export async function callback({ state, code }, who) {
-  const { dir, call } = who;
-  const [id, link] = state && code ? find(dir, (_, one) => one.state === state) : [];
+  const { dir, owner, call } = who;
+  const [id, link] = state && code ? find(dir, (_, one) => one.state === state && one.owner === owner) : [];
   if (!link) return gone();
   links.delete(id); // the code works once
   const { agent } = link;

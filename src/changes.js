@@ -10,6 +10,7 @@ const DOES = {
   access: (was) => was ? "took its access away" : "gave it access",
   password: () => "gave it a new password",
   verified: () => "verified it",
+  owner: (was) => was ? "gave guri to another owner" : "made it the owner",
   picture: (was) => was ? "changed the picture" : "chose a picture",
   stopped: (was) => was ? "started it again" : "stopped it",
 };
