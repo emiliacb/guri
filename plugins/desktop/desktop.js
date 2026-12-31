@@ -12,6 +12,7 @@ import { SPEAKS, buildProgram, startWindow } from "./window.js";
 import { ofWorkspace } from "./workspaces.js";
 
 const AGAIN_MS = 30_000; // for a workspace that did not answer
+const FAILS = ["uncaughtException", "unhandledRejection"];
 
 /**
  * @param {object} host what openUi() gives, and what the tests change: the window and what to do when it closes
@@ -375,6 +376,9 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     else if (said.act?.[0] === "login") void login(said.act[1]);
     else if (said.act?.[0] === "focus") window.send({ focus: said.act[1] });
   };
+  const onFail = (error) => chat ? here().app.failed("the window", error) : showDoor({ problem: error?.message ?? String(error) }); // of a click, a timer or a promise
+  window.onFail = onFail;
+  for (const event of FAILS) process.on(event, onFail);
   window.look = undefined; // code that is loaded again can have other names of colors
   wear(window, saved?.colors);
   window.send({ icons: ICONS });
@@ -387,6 +391,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   return () => {
     trying.abort();
     clearInterval(again);
+    for (const event of FAILS) process.off(event, onFail);
     beside.stop();
     chat?.close();
     window.onSay = () => {};

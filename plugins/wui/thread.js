@@ -6,7 +6,7 @@ import { button, element, hide } from "./element.js";
 import { linkAndEmbed, shownIn } from "./embeds.js";
 import { drawQuoted } from "./quoting.js";
 import { icon } from "./icon.js";
-import { isNew } from "./keep.js";
+import { drawPart, isNew } from "./keep.js";
 import { messageNodes } from "./markdown.js";
 import { openMenu } from "./menu.js";
 import { drawOpened } from "./chats.js";
@@ -68,6 +68,15 @@ function updateMessage(node, message, { again: follows, asks, opened, picked, ta
     words.replaceChildren(...messageNodes(app, { text: text?.trim() ? text : "(no reply)", images, sticker }, previews), ...(where ? [element("small", "quiet", where)] : []));
     if (isLinked) linkAndEmbed(app, words, previews);
   }
+}
+
+/** What is left of a message that cannot be drawn: who wrote it, and its text as it was written. */
+function drawPlain(node, message) {
+  node.message = message;
+  node.drawn = {}; // the next time all of it is drawn again, or it would stay plain
+  const who = node.querySelector(".who");
+  if (!who.textContent) who.textContent = message.called;
+  node.querySelector(".text").innerText = message.content.text; // with its line breaks
 }
 
 /**
@@ -185,8 +194,10 @@ export function createThread({ scroll, thread, latest, app, navigation, work, on
         const { type, message, height } = block;
         if (type === "gap") node.style.height = `${height}px`;
         if (message) {
-          updateMessage(node, message, howOf(block), app, previews);
-          updateEdits(node.querySelector(".edits"), message, app);
+          drawPart(app, "a message", () => {
+            updateEdits(node.querySelector(".edits"), message, app);
+            updateMessage(node, message, howOf(block), app, previews);
+          }, () => drawPlain(node, message));
         }
         const called = type === "reply" && shownName(app, doing.bot);
         if (!called || !isNew(node, "who", [doing.bot, called, doing.color])) return;
