@@ -499,7 +499,8 @@ export function createWork(guri) {
     const who = { ...askers(bot, rows), bot, channel, signal };
     const { history, ...request } = await requestOf(bot, channel, rows, began, who, inside);
     const send = await senderFor(guri, channel, who);
-    const { content, stop } = await guri.call("model/ask", { ...request, send, messages: [...history, ...nowOf(rows, began)] }, who);
+    const { content, stop } = await guri.call("model/ask", { ...request, send, messages: [...history, ...nowOf(rows, began)] }, who) ?? {};
+    if (!Array.isArray(content) || content.some((block) => block?.type === "text" ? typeof block.text !== "string" : !block?.type)) throw new Fatal(`the plugin of ${request.model} has to answer { content: [{ type: "text", text }], stop }`);
     return { content, stop, text: content.map((block) => block.type === "text" ? block.text : "").join("").trim() };
   }
 
