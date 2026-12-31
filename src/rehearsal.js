@@ -65,10 +65,8 @@ async function readPage(guri, folder, page) {
 /** What can be known of a plugin without running it. @param {import("./guri.js").Guri} guri one that opened with it */
 export async function read(guri, name) {
   const { plugins } = guri;
+  if (plugins.without[name]) throw new Error(plugins.without[name]);
   if (!plugins.isOwn(name)) throw new Error(`it has no ${name}.js`);
-  const { fields = [], title, help } = plugins.about(name); // the settings need them
-  if (!Array.isArray(fields)) throw new Error("the fields of its about have to be a list");
-  if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
   pluginsOf(guri);
   const folder = plugins.folderOf(name);
   for (const file of new Bun.Glob("**/*.{js,mjs}").scanSync(folder)) if (!file.includes("node_modules/")) moduleOf(join(folder, file), file);
@@ -82,7 +80,7 @@ export async function read(guri, name) {
 
 /** What a plugin does, with a gateway that answers. @returns {Promise<string>} what could not be looked at, for the person */
 export async function run(guri, name, person, password) {
-  const exported = await guri.programs.check(name, join(guri.plugins.folderOf(name), `${name}.js`));
+  const exported = await guri.programs.check(name, guri.plugins.fileOf(name));
   for (const { path, function: does } of pathsOf(guri, name)) if (does && !exported.includes(does)) throw new Error(`${path} needs ${does}, and it does not export it`);
   const { sections } = await guri.call("GET /settings", {}, { person: guri.owner() });
   const wrong = sections.flatMap(({ groups }) => groups).flatMap(({ options }) => options).find((one) => one.name.endsWith(".wrong") && [`${name}.`, `own.${name}.`].some((mine) => one.name.startsWith(mine)));

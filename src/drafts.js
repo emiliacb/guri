@@ -101,6 +101,7 @@ export function foldersOf(guri, parent) {
       const changes = [
         others.length && `It takes the place of ${others.join(", ")}.`,
         takes && `It takes the channel #${oneLine(takes)}, and what is inside it.`,
+        does.some((path) => paths[path]?.browser) && "It changes the page of the browser. If that does not work after, open /safe at the same address: from there you can turn it off.",
         plugins.has(name) && (plugins.isOwn(name) ? `The ${name} that you have now is kept in Used before.` : `It is used in place of the ${name} that comes with guri, until you take it away.`),
       ].filter(Boolean);
       return {
@@ -120,7 +121,7 @@ export function foldersOf(guri, parent) {
 const waitsFor = ({ plugins }, name) => plugins.packed && plugins.paths().some(({ plugin, path }) => plugin === name && OPENS.test(path));
 
 /** Moves folders, and moves them back if what comes after fails. */
-async function moving(guri, name, moves, check) {
+async function moving(guri, name, moves, check, checkAfter) {
   const made = [];
   const read = () => { guri.programs.forget(name); guri.readPaths(); };
   try {
@@ -130,6 +131,7 @@ async function moving(guri, name, moves, check) {
       made.unshift([to, from]);
     }
     read();
+    checkAfter?.();
   } catch (error) {
     for (const [from, to] of made) renameSync(from, to);
     read();
@@ -156,11 +158,15 @@ export async function useFolder(guri, parent, name, version, who) {
   const waited = waitsFor(guri, name);
   busy.set(name, folder);
   guri.onSettings();
+  const before = Object.keys(plugins.without);
   let unseen;
   await moving(guri, name, moves, async () => {
     unseen = await tried(guri, folder, true, version);
     guri.people.needOwner(who); // meanwhile
     if (versionOf(folder) !== version) throw new Error(CHANGED);
+  }, () => {
+    const [, wrong] = Object.entries(plugins.without).find(([one]) => one === name || !before.includes(one)) ?? []; // guri would open without it, or without another one
+    if (wrong) throw new Error(wrong);
   });
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
   if (!on) return [`${title} is there, but off. Turn it on here.`, unseen].filter(Boolean).join(" ");
@@ -180,7 +186,7 @@ export function refuseDraft(guri, name) {
 /** Takes away one of the folder of the data. The included one with its name, if there is one, is used again. */
 export async function takeAway(guri, name) {
   const { plugins } = guri;
-  if (!plugins.isOwn(name)) throw new Fatal(plugins.has(name) ? `${name} comes with guri, so it can only be turned off` : `there is no plugin called ${name}`, plugins.has(name) ? 409 : 404);
+  if (!plugins.isOwn(name) && !Object.hasOwn(plugins.without, name)) throw new Fatal(plugins.has(name) ? `${name} comes with guri, so it can only be turned off` : `there is no plugin called ${name}`, plugins.has(name) ? 409 : 404);
   const waited = waitsFor(guri, name);
   await moving(guri, name, keeping(join(plugins.used, name), join(plugins.own, name)));
   return `${name} is not used anymore${waited ? ", but what it does on its own only ends when the gateway opens again" : ""}. It is kept in Used before.`;

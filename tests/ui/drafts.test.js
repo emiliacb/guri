@@ -52,9 +52,10 @@ test("in the page", async () => {
   await until(() => page.value('document.querySelector("#left").textContent.includes("Weather")'), "it is in the sidebar");
   await page.click('[aria-label="Options of Weather"]');
   await page.click(".setting button", "Take it away");
+  await page.value("globalThis.isBefore = true");
   await page.click(".dialog button", "Take it away");
   await until(() => existsSync(used) && !existsSync(own), "it is kept");
-  await until(() => page.value('document.body.textContent.includes("Go back to it")'), "the page opens again", TRIED);
+  await until(() => page.value("!globalThis.isBefore"), "the page opens again", TRIED);
   await page.has("button", "Go back to it");
   expect(await page.value('document.body.textContent.includes("Waiting for your yes")')).toBe(false);
   await page.click("button", "Go back to it");

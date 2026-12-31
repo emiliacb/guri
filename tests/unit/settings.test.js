@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { chmodSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pluginsOf } from "../../src/config.js";
 import { PRESETS } from "../../src/palette.js";
 import { createPanel, placeIn } from "../../src/panel.js";
 import { PASSWORD, addPlugin, client, createData, createGateway, lastRead, provider, say, until } from "../setup.js";
@@ -345,7 +346,8 @@ test("turning off what somebody needs says before what happens", async () => {
   expect((await option(emilia, "plugin.lamp")).confirm).toBe('guri lamp will not open anymore, so turn it on again from another screen, or take "enabled": false out of "plugins.lamp" in config.json.');
   expect((await option(emilia, "plugin.dice")).confirm).toContain("Without it guri does agent/wake its own way");
   expect((await option(emilia, "plugin.cloud")).confirm).toBe("The agents work here again.");
-  expect((await option(emilia, "plugin.claude")).confirm).toContain("@guri, @helper will not answer.");
+  expect(pluginsOf(guri).find(({ name }) => name === "claude").loses).toContain("@guri, @helper will not answer.");
+  expect((await option(emilia, "plugin.claude")).confirm).toStartWith("The claude that comes with guri is used again."); // the one of the tests is a copy
   expect(await change(emilia, await option(emilia, "plugin.lamp"), false)).toEqual({ text: "lamp is off." }); // the gateway has nothing of it
   expect((await option(emilia, "plugin.lamp")).confirm).toBeUndefined();
   const screen = Bun.spawn([process.execPath, join(import.meta.dir, "..", "..", "src", "main.js"), "lamp", "--dir", dir], { stderr: "pipe" });
