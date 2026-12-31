@@ -28,6 +28,7 @@ import { isKept, keptPaths, save } from "./kept.js";
 import { bridgesPaths } from "./bridges.js";
 import { loginPaths } from "./logins.js";
 import { resetPaths } from "./reset.js";
+import { restartPaths } from "./restart.js";
 import { textOf } from "./loop.js";
 import { seenBy } from "./rows.js";
 import { needPictured, pictureFor, picturesPaths } from "./pictures.js";
@@ -362,6 +363,7 @@ export function createPaths(guri) {
 
     ...settingsPaths(guri, { channelOf, needPlace, personOf }),
     ...resetPaths(guri),
+    ...restartPaths(guri),
     ...usernamePaths(guri),
     ...guidesPaths(guri),
     ...draftsPaths(guri),
