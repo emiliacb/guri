@@ -13,9 +13,6 @@ afterAll(async () => {
 });
 
 test("one who is not the owner sees their computers around a gateway that says nothing of it", async () => {
-  guri.config.plugins = { computers: {} };
-  guri.saveConfig(guri.config);
-  guri.readPaths();
   const { code: invited } = guri.sessions.invite("ana");
   await guri.sessions.setPassword("ana", { name: "ana", password: "another password", code: invited }, {});
   const { code } = await guri.call("POST /computers/codes", {}, { person: "ana" });
