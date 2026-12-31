@@ -30,7 +30,7 @@ export function computerOf(key) {
 
 /** @param {import("./guri.js").Guri} guri */
 export function createHosts(guri) {
-  let people = new Map(); // by host
+  let people = new Map(); // by host. Until one that has them is asked, it has nobody
   let called = new Map(); // by host, what `host/<name>/called` says: the ones of each person by their holder
   let absent = new Map(); // by host, what `host/<name>/missing` says
   let looking; // the timer that asks it again
@@ -39,7 +39,7 @@ export function createHosts(guri) {
   const all = (person = guri.owner()) => [...guri.paths.values()].filter(({ path }) => NAME.test(path)).map(({ path, title, owner, key }) => {
     const [, name] = path.match(NAME);
     const its = called.get(name);
-    return { name, title: (typeof its === "string" ? its : its?.[guri.holderOf(person)]) || (title ?? name), owner, people: people.get(name), missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
+    return { name, title: (typeof its === "string" ? its : its?.[guri.holderOf(person)]) || (title ?? name), owner, people: people.has(name) || !guri.paths.has(`host/${name}/people`) ? people.get(name) : [], missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
   });
   const find = (name, person) => all(person).find((one) => one.name === name);
   const titleOf = (name, person) => find(name, person)?.title ?? name;
@@ -161,7 +161,7 @@ export function createHosts(guri) {
       return name && !isUsable(there, person) ? auto(person, channel) ?? there : there;
     },
     /** How a screen says it, or nothing if there is only one place. */
-    label: (name) => name && (all().length > 1 || !find(name)) ? titleOf(name) : undefined,
+    label: (name) => name && (all().filter(({ people: some }) => some?.length !== 0).length > 1 || !find(name)) ? titleOf(name) : undefined,
 
     /** Where what a message asks for runs. What a bot wrote goes on where it was, but one to a chat runs where the chat does, and one from a chat where who opened it was. */
     ofMessage(message) {

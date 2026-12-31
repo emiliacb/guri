@@ -1,5 +1,5 @@
 /**
- * The computers of the people, as the gateway sees them. The gateway cannot reach one, so `guri join`, in computer.js, opens all the connections: a
+ * The computers of the people, as the gateway sees them. The gateway cannot reach one, so `guri join` opens all the connections: a
  * stream where the gateway writes each job, and requests with what happened to them. A job is only a command or its end, and whose
  * it is: how it is kept apart is up to the computer.
  *
@@ -10,7 +10,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { Fatal, computerKey, readJson, writeWhole } from "guri";
-import { describe } from "./machine.js";
 
 const CODE_MS = 10 * 60_000;
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
@@ -139,6 +138,12 @@ export async function remove({ computer: id }, who) {
   return { text: `${found.name} is disconnected. The files of the agents stay in it, and what runs there ends as soon as it hears of this.` };
 }
 
+/** DELETE /computers. A computer that was turned off goes away by itself, also when its person logged out before. */
+export async function leave({ token }, who) {
+  disconnect(who.dir, [await computerOf(who, token)]);
+  await changed(who);
+}
+
 /** person/removed */
 export async function personRemoved({ holder }, who) {
   await who.call("person/removed", { holder });
@@ -159,7 +164,7 @@ export function reset({ owner }, { dir }) {
 
 /** GET /computers, for the settings: how to add one. The ones that there are come with `host/computer/status`. */
 export const options = (_, { url }) => ({ title: "", options: [
-  { name: "add", type: "action", title: "Add a computer", help: `Run "${joinWith(url)}" on it`, copy: joinWith(url), label: "Get a code", change: { path: "POST /computers/codes" } },
+  { name: "add", type: "action", title: "Add a computer", help: `Run "${joinWith(url)}" on it`, copy: joinWith(url), label: "Get a code", here: "join", change: { path: "POST /computers/codes" } },
 ] });
 
 /** host/computer/status */
@@ -352,5 +357,5 @@ export const calledFar = (_, { dir }) => Object.fromEntries(Object.entries(Objec
 /** host/computer/place */
 export function placeFar(_, who) {
   const { name = "a computer" } = choose(who, computerKey(who)) ?? {};
-  return { text: describe(`${name}, which is of the person`), commands: `in ${name}, in a folder of its own` };
+  return { text: `Your commands run in a Linux machine inside of ${name}, which is of the person, with Debian, in ~/workspace: leave your files there. Your home is only for you, this channel and the person who asks. You have no sudo: install what you need in your home. Node, Python, git and compilers are there. You can open a server and try it in localhost, in the same command that opens it, and reach the internet by TCP, but not the other programs of that computer, its network or other agents, and what a command leaves running can be ended as soon as it ends.`, commands: `in ${name}, in a folder of its own` };
 }
