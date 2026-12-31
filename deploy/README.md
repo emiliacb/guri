@@ -11,12 +11,15 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 
 **The variables.** `ANTHROPIC_API_KEY`, without which guri does not answer, and `TZ`, like `Europe/Madrid`, for the hours of the routines. With a domain of your own, `GURI_URL` is its address, like `https://guri.example.com`.
 
+**Encryption.** A server has no keychain. If you encrypt the messages, put the key that guri gives you in `GURI_KEY` right then: without it guri does not open again, also after a new version. If you lost it, put the recovery code of the owner in `GURI_CODE`.
+
 **Who asks.** guri believes what the platform says about the address of each client. Your other services in its private network do not pass through its proxy, so they can say any address.
 
 **Where the agents run commands.** Never on this server. Without one of these they answer but run nothing, and @claude, which is a program, does not answer:
 
 - **A Mac with an Apple processor**, only for the agents of who adds it. Computers, in the settings, gives a code and the `guri join` to leave open there, with guri. [More](../plugins/computers/README.md)
 - **[Boat](../plugins/boat/README.md)**, a paid machine for each agent. Put its key in `BOAT_API_KEY`, turn it on in Plugins, in the settings, and restart.
+- **[Render](../plugins/render/README.md)**, a free and slow service for each person, which loses its files when it sleeps. @claude does not run there.
 
 **A new version.** On Render, Manual Deploy and then Deploy latest commit. On Railway, [Deploy Latest Commit](https://docs.railway.com/deployments/deployment-actions), in Cmd+K, because Redeploy uses the same version. It is closed for a moment, and the data stays.
 
