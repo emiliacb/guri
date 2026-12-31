@@ -8,7 +8,7 @@ description: Add a provider, an agent, a path of your own or a UI to guri, or re
 - **Other colors**: `PUT /colors`, without a plugin
 - **A button, or something to see or choose**: `plus`, `view`, `previews` or `settings`, below
 - **What a message says**: `PATCH /messages/:id`. Never replace how they are read
-- **How the page looks**: a draft called wui with only the files that change. Take each color from a variable, like `--fill`: a fixed one can hide the texts by night, with no error
+- **How the page looks**: a draft called wui with only the changed files. Take each color from a variable, like `--fill`: a fixed one can hide the texts by night, with no error
 
 A plugin is a folder with `<name>.js` and `plugin.json`, and guri works the same without it. It is made as a draft, which nothing runs. When it is ready, tell the person: the owner of guri finds it in the settings, in Plugins, reads what it does and says **Use it**. If it does not load, it goes back and they see the error.
 
