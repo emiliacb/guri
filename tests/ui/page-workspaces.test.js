@@ -114,14 +114,13 @@ test("the menu opens the other one, which gets no session and cannot read what t
   await has("#left .row", "sales"); // its session is still there
 });
 
-test("without its gateway the page only says so and offers to retry, and then goes on", async () => {
+test("without its gateway the page only says so and offers to retry, and goes on by itself", async () => {
   await cdp("Network.enable");
   await cdp("Network.setBlockedURLs", { urls: ["*/events*"] });
   await cdp("Page.reload");
-  await has("#door h1", `${MINE} does not answer`);
+  await has("#door h1", "guri on this computer does not answer");
   expect(await value('[...document.querySelectorAll("#door button, #door input")].map((one) => one.textContent)')).toEqual(["Retry"]);
   await cdp("Network.setBlockedURLs", { urls: [] });
-  await click("#door button", "Retry");
   await has("#left .row", "sales");
 });
 
@@ -130,7 +129,7 @@ test("an answer of a proxy that has no gateway behind does not end the session, 
   await cdp("Input.insertText", { text: "half written" });
   const { identifier } = await cdp("Page.addScriptToEvaluateOnNewDocument", { source: '{ const ask = fetch; globalThis.fetch = (url, how) => String(url).includes("/events") ? Promise.resolve(new Response("<h1>Bad gateway</h1>", { status: 502 })) : ask(url, how); }' });
   await cdp("Page.reload");
-  await has("#door h1", `${MINE} does not answer`);
+  await has("#door h1", "guri on this computer does not answer");
   await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier });
   await cdp("Page.reload");
   await has("#left .row", "sales");

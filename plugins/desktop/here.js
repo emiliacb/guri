@@ -14,6 +14,7 @@ export function createHere({ programs, saved, save, callOf, onChange, onEnd }) {
   /** @returns {Promise<string | void>} what is wrong */
   async function open(address, name, isNew) {
     const key = keyOf(address, name);
+    await opened.get(key)?.ending;
     if (opened.has(key)) return;
     const one = { address, name, said: "Connecting…", stop: undefined, ending: undefined };
     opened.set(key, one);
@@ -46,10 +47,13 @@ export function createHere({ programs, saved, save, callOf, onChange, onEnd }) {
     const key = keyOf(address, name);
     const one = opened.get(key);
     save({ here: others(address, name) });
-    return one && (one.ending ??= one.stop.then((stop) => stop(STOPPED), () => {}).finally(() => {
+    if (!one || one.ending) return one?.ending;
+    one.ending = one.stop.then((stop) => stop(STOPPED), () => {}).finally(() => {
       if (opened.get(key) === one) opened.delete(key);
       onChange();
-    }));
+    });
+    onChange();
+    return one.ending;
   }
 
   return {
@@ -58,7 +62,7 @@ export function createHere({ programs, saved, save, callOf, onChange, onEnd }) {
       const found = programs.find(name);
       if (!found) return undefined;
       const one = opened.get(keyOf(address, name));
-      return { type: "switch", name: `here ${name}`, title: found.title, help: one?.said ?? found.help, value: Boolean(one), run: (on) => on ? open(address, name, true) : close(address, name) };
+      return { type: "switch", name: `here ${name}`, title: found.title, help: one?.ending ? "Turning it off…" : one?.said ?? found.help, value: Boolean(one && !one.ending), run: (on) => on ? open(address, name, true) : close(address, name) };
     },
     /** Opens again the ones that a workspace had. */
     resume(address) { for (const one of kept()) if (one.address === address) void open(address, one.name).then((problem) => problem && onEnd(address, problem)); },

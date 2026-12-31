@@ -45,7 +45,7 @@ async function turnOn(person, folder, more = { isNew: true }) {
   await until(() => computer.said.some((text) => text.startsWith("Connected")), "it connects");
   return computer;
 }
-const hasToken = (folder) => readdirSync(join(folder, "computer")).some((one) => existsSync(join(folder, "computer", one, "token.json")));
+const hasToken = (folder, name = "window.json") => readdirSync(join(folder, "computer")).some((one) => existsSync(join(folder, "computer", one, name)));
 
 test("the settings name the program that does it", async () => {
   const { sections } = await guri.call("GET /settings", {}, { person: "ana" });
@@ -78,6 +78,19 @@ test("who turns it on never gets the computer of who used it before", async () =
   await second.stop({ off: true });
   expect(await areOn()).toEqual(["ana away"]);
   await guri.call("DELETE /computers/:computer", { computer: (await places())[0].id }, { person: "ana" });
+});
+
+test("the window and guri join on one computer are two, and one does not end the other", async () => {
+  const folder = newFolder();
+  const { code } = await guri.call("POST /computers/codes", {}, { person: "ana" });
+  const joined = await turnOn("ana", folder, { call: undefined, openTerminal: () => ({ ask: async () => code, close() {} }) });
+  const window = await turnOn("ana", folder);
+  expect(await areOn()).toEqual(["ana", "ana"]);
+  await window.stop({ off: true });
+  expect(await areOn()).toEqual(["ana"]);
+  expect([hasToken(folder), hasToken(folder, "token.json")]).toEqual([false, true]);
+  await joined.stop({ off: true });
+  expect(await areOn()).toEqual([]);
 });
 
 test("turned off, what an agent runs there ends", async () => {

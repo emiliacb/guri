@@ -1,7 +1,7 @@
 /** The switch of the settings that opens a program of guri in the computer of the window, for each workspace. What `guri join` does is in tests/unit/computers.test.js. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createDesktop } from "../desktop.js";
-import { PASSWORD, addPlugin, createData, createGateway, until } from "../setup.js";
+import { PASSWORD, addPlugin, client, createData, createGateway, until } from "../setup.js";
 
 function open() {
   const dir = createData();
@@ -16,6 +16,7 @@ const { nodes, press, sees, shown } = desktop;
 /** What the window opened, with what each one was given. */
 let opened = [];
 let wrong;
+let stopping; // what the end of one waits for
 desktop.programs = {
   find: (name) => name === "work" ? { title: "Work here", help: "While this is open" } : undefined,
   async open(name, how) {
@@ -23,7 +24,7 @@ desktop.programs = {
     const { code } = how.isNew ? await how.call("POST /places") : {};
     const program = { name, code, ...how, stops: [] };
     opened.push(program);
-    return async (given = {}) => { program.stops.push(given); };
+    return async (given = {}) => { program.stops.push(given); await stopping; };
   },
 };
 const toggle = () => nodes().find(({ role, label }) => role === "switch" && label.endsWith("Work here"));
@@ -38,13 +39,13 @@ const settings = async () => {
   await press("section machines");
   await sees("Add a place");
 };
-async function add({ url }) {
+async function add({ url }, door = "Log in to", ...who) {
   await desktop.hear({ act: ["me"] });
   await press("Add a workspace");
   await desktop.hear({ typed: "form 0", text: url, before: url.length, n: 1 });
   await desktop.hear({ act: ["form", "save"] });
-  await sees("Log in to");
-  await desktop.login();
+  await sees(door);
+  await desktop.login(...who);
   await desktop.isHome();
 }
 
@@ -92,8 +93,13 @@ test("two workspaces have it at once, and one is turned off alone", async () => 
   await desktop.hear({ act: toggle().do });
   await until(() => desktop.saved.here.length === 2);
   expect(shown()).not.toContain("this computer cannot be used");
+  const ended = Promise.withResolvers();
+  stopping = ended.promise;
   await desktop.hear({ act: toggle().do });
-  await until(() => isOn() === false);
+  await sees("Turning it off…");
+  expect(isOn()).toBe(false);
+  ended.resolve();
+  await sees("While this is open");
   expect(at(three).stops).toEqual([{ off: true }]);
   expect(at(two).stops).toEqual([]);
 });
@@ -135,4 +141,21 @@ test("who logs out or leaves the workspace turns it off", async () => {
     await desktop.isHome();
     await settings();
   }
+});
+
+test("who comes in with an invitation does not leave the agents of the one before working here", async () => {
+  if (desktop.state.address !== three.url) await desktop.hear({ act: ["workspace", three.url] });
+  await until(() => desktop.app?.state.person === "emilia" && desktop.nodes().some(({ key }) => key === "draft"), "emilia is in");
+  await settings();
+  await desktop.hear({ act: toggle().do });
+  await until(() => desktop.saved.here.length);
+  const program = at(three);
+  const { link } = await (await client(three).login("emilia")).ask("POST /invites", { name: "bea" });
+  await desktop.hear({ act: ["workspace", desktop.state.open.keys().find((one) => one !== three.url)] });
+  await until(() => desktop.state.address !== three.url && desktop.nodes().some(({ key }) => key === "draft"), "the other one");
+  await add({ url: link }, "Welcome to", "a new password", "bea");
+  expect(desktop.app.state.person).toBe("bea");
+  await until(() => program.stops.length, "it stops");
+  expect(program.stops).toEqual([{ off: true }]);
+  expect(desktop.saved.here).toEqual([]);
 });

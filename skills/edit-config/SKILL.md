@@ -71,7 +71,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## roles
 
-`roles` has, by person, what they can do: `"admin"`, `"member"` or `"guest"`. Who is not there is a member, any other word is a guest, and the owner is always who opened guri first. Better in Team of the settings, which checks who gives each one, and closes at once what the person cannot do anymore.
+`roles` has, by person, what they can do: `"admin"`, `"member"` or `"guest"`. Who is not there is a member, any other word is a guest, and the owner is not here: it is who opened guri first, or who got it from them in Team. Better in Team of the settings, which checks who gives each one, and closes at once what the person cannot do anymore.
 
 ## plugins
 

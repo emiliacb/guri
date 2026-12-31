@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS agents (
   model TEXT,
   -- Only for a person: the hash that Bun.password makes. NULL if they cannot log in, like a bot, or like a person who was invited
   -- and has not chosen it yet, or whose access was taken away.
-  -- The first one who has it is the owner, the person who opened this guri for the first time.
+  -- The first one who has it is the owner, the person who opened this guri for the first time, until log says that another one is.
   password TEXT,
   -- Who they are, in any words. For a person, what the others should know of them. For a bot, its personality, what it is for and how
   -- it works: it reads it in its prompt, in every step. A bot also reads the ones of who asks and of the other bots of
@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS agents (
   -- One of the same statuses as the channels, and one for everybody: if emilia puts guri in doing, ana sees it there too.
   status TEXT REFERENCES statuses(name) ON UPDATE CASCADE ON DELETE SET NULL,
   -- What it had before each change, as in channels. Of the password it only says whether there was one, as "access", and nothing of the
-  -- accounts: the bots can read this.
+  -- accounts: the bots can read this. When the owner gives guri to another person, both have there whether they were the "owner".
   log BLOB,
   -- The order. NULL until somebody moves one, and those go last, from the oldest to the newest.
   position INTEGER,

@@ -1,6 +1,6 @@
 /** What each role can do: the words that the `by` of a path can have. The browser loads this file too, only to hide what the gateway would refuse. */
 
-/** From the one that can do the least. The owner is the first person, and there is only one. */
+/** From the one that can do the least. There is only one owner: the first person, until they give it to another one. */
 export const ROLES = ["guest", "member", "admin", "owner"];
 const LEVELS = ["anyone", ...ROLES]; // "anyone" has not logged in
 

@@ -33,7 +33,7 @@ export async function openComputer({ url, unix, plugins, openTerminal, print = c
   if (process.platform === "darwin") await askTools(print); // now that the person is in front of it
   const under = underOf({ plugins });
   const dir = join(dirname(plugins.own), "computer", new Bun.CryptoHasher("sha256").update(url).digest("hex").slice(0, 12)); // one for each gateway, because their channels have the same numbers
-  const saved = join(dir, "token.json");
+  const saved = join(dir, call ? "window.json" : "token.json");
   const closed = new AbortController();
   const open = crypto.randomUUID();
   /** @type {Map<string, { stop: AbortController, n: number, muted?: boolean }>} */

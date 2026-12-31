@@ -26,14 +26,12 @@ import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { allows } from "./roles.js";
 import { placeTitle, seenBy } from "./rows.js";
-import { action, change, choice, color, colorChoices, colorHelp, ending, list, option, ownNote, palette, secret, text, withNow, write } from "./setting.js";
+import { action, change, choice, color, colorChoices, colorHelp, ending, list, MINE, option, ownNote, palette, secret, text, withNow, write } from "./setting.js";
 import { memberSections, team } from "./team.js";
 import { shownName, userName } from "./who.js";
 
 const PLUGIN_MS = 3_000; // what a plugin can take to say its options
 const COPY = "chat.before.db"; // the database as it was before it was encrypted, in the folder of the data
-/** @type {Field} */
-const MINE = { name: "password", title: "Your password", help: "To be sure that it is you", type: "secret" };
 const LOSS = "Without this code and without your password, nobody can ever read again what was written where no agent reads, and if this computer is lost too, nothing at all";
 
 /**
@@ -445,7 +443,7 @@ export const settingsPaths = (guri, ways) => ({
   },
   "PUT /drafts/:name": {
     by: "owner", params: ["name", "version"], help: "say yes to a plugin that waits in the folder drafts, with the version that GET /settings gave, so its code runs. It never does without this",
-    run: ({ name, version }) => useDraft(guri, name, version),
+    run: ({ name, version }, who) => useDraft(guri, name, version, who),
   },
   "DELETE /plugins/:name": {
     by: "owner", params: ["name"], help: "stop using a plugin of the folder of the data. It goes back to the folder drafts",
@@ -463,6 +461,7 @@ export const settingsPaths = (guri, ways) => ({
     async run({ password }, who) {
       if (guri.sealed) throw new Fatal("the messages are encrypted already", 409);
       await guri.sessions.verify(who.person, password, who);
+      guri.people.needOwner(who);
       guri.sealing = newCode();
       guri.onSettings();
       return { text: `Write this code down outside this computer, and then write it again in Encrypt now: ${guri.sealing}`, copy: guri.sealing };
@@ -492,6 +491,7 @@ export const settingsPaths = (guri, ways) => ({
     async run({ password }, who) {
       if (!guri.sealed) throw new Fatal("the messages are not encrypted", 409);
       await guri.sessions.verify(who.person, password, who);
+      guri.people.needOwner(who);
       revert(guri);
       const dropped = await guri.dropKey();
       guri.onSettings();

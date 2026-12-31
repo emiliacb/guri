@@ -301,6 +301,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
         const before = kept.open.get(address);
         kept.open.set(address, one);
         guest = undefined;
+        beside.leave(address);
         before?.app.quit();
       } else if (kept.open.get(address) !== one) return void app.quit(); // the person left the door, and goes on with the session of before
       await workspaces.session(address).keep(app.state.token);
@@ -333,7 +334,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
       showDoor({ opens: true });
       try { await join(address); } catch (error) {
         if (signal.aborted) return;
-        if (error.away) return showDoor({ away: true });
+        if (error.away) return showDoor({ away: error });
         problem = "Your session was closed. Log in again.";
       }
     }
