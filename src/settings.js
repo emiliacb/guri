@@ -425,8 +425,8 @@ export const settingsPaths = (guri, ways) => ({
     run: ({ name, keys }, { person }) => setKeys(guri, person, name, keys === undefined ? keys : String(keys)),
   },
   "PUT /colors": {
-    by: "guest", params: PARTS.map(({ name }) => `${name}?`), help: "change the three colors that your page is made of, like #0b7285: start and end are the ones of the gradient of the surfaces, from what is behind to what is in front, and accent the one of what waits for you. Without any they are the usual ones again",
-    run({ start, end, accent }, { person }) { setColors(guri, person, { start, end, accent }); },
+    by: "guest bot", params: PARTS.map(({ name }) => `${name}?`), help: "change the three colors that your page is made of, like #0b7285: start and end are the ones of the gradient of the surfaces, from what is behind to what is in front, and accent the one of what waits for you. Without any they are the usual ones again",
+    run({ start, end, accent }, who) { setColors(guri, ways.personOf(who), { start, end, accent }); },
   },
   "config/save": { by: "plugin", params: ["name?", "values"], help: "change what config.json has for a plugin, in `plugins`. An empty value is taken away", run: ({ name, values }, { plugin = name }) => setOwn(guri, plugin, values) },
   "PUT /plugins/:name": {
