@@ -4,7 +4,7 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tryOut } from "../../src/gateway.js";
 import { NEVER } from "../../src/programs.js";
-import { PASSWORD, addPlugin, client, close, createGateway, openGuri, provider, until } from "../setup.js";
+import { addPlugin, client, close, createGateway, openGuri, provider, until } from "../setup.js";
 
 let guri;
 let restarts;
@@ -84,10 +84,6 @@ test.each([["POST /restart", {}], ["POST /reset", { name: "emilia" }], ["PUT /us
   await emilia.ask("POST /messages", { channel: guri.channelId("terminal"), text: "hello" });
   guri.check = async () => "the plugin z is broken";
   await expect(emilia.ask(path, input)).rejects.toMatchObject({ status: 409, message: "nothing changed, because guri would not open again: the plugin z is broken" });
-  guri.check = async () => undefined;
-  const { copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
-  await emilia.ask("PUT /encryption", { code }); // with no keychain
-  await expect(emilia.ask(path, input)).rejects.toThrow("put it in GURI_KEY, in the environment of the server");
   await Bun.sleep(700);
   expect([guri.stopped, restarts, texts(), existsSync(join(guri.dir, "before-reset")), existsSync(join(guri.dir, "renaming.json"))]).toEqual([false, 0, ["hello"], false, false]);
 });

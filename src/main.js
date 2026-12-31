@@ -43,9 +43,19 @@ const dir = resolve(folder);
 /** The gateway, in the process that has all of guri. */
 async function runGateway() {
   const [{ Guri }, { openGateway, messagesKey }] = await Promise.all([import("./guri.js"), import("./gateway.js")]);
-  const guri = new Guri(dir, await messagesKey(dir));
-
   process.on("disconnect", () => process.exit(0)); // the one that watches is not there anymore
+  const { GURI_KEY: given, GURI_LISTEN: address } = process.env;
+  let guri;
+  try {
+    const messages = await messagesKey(dir);
+    guri = new Guri(dir, messages);
+    if (given) guri.given = messages.equals(Buffer.from(given, "base64"));
+  } catch (error) {
+    if (error.status !== 423 || !address) throw error;
+    console.error(`guri: ${error.message}`);
+    return void (await import("./closed.js")).openClosed(address);
+  }
+
   guri.restart = () => process.exit(ASKED);
   let asked; // who waits to know if it can open again
   guri.check = () => {
