@@ -155,10 +155,11 @@ export function draftsPaths(guri) {
   const checkFile = (path) => { if (!/^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/.test(path)) throw new Fatal(`"${path}" cannot be the path of a file of a plugin`, 400); };
 
   /** What a file will have: a text, or the one that it has with one part changed. */
-  function changed(folder, path, given) {
+  function changed(folders, path, given) {
     checkFile(path);
     if (typeof given === "string") return given;
-    const [before, ...more] = existsSync(join(folder, path)) ? readFileSync(join(folder, path), "utf8").split(given?.old || undefined) : [];
+    const folder = folders.find((one) => existsSync(join(one, path)));
+    const [before, ...more] = folder ? readFileSync(join(folder, path), "utf8").split(given?.old || undefined) : [];
     if (typeof given?.new !== "string" || more.length !== 1) throw new Fatal(`${path}: write all its text, or { old, new } with an old that is there once`, 400);
     return before + given.new + more[0];
   }
@@ -166,29 +167,30 @@ export function draftsPaths(guri) {
   return {
     "GET /drafts/:name/files": {
       by: "bot", params: ["name", "path?", "from?"], help: "read a plugin: the names of its files, or one of them with path, and from which character if it is long. It is the draft with that name, and without one, the plugin that guri uses",
-      run({ name, path, from = 0 }, who) {
+      run({ name, path, from: at = 0 }, who) {
         const draft = folderOf(name, who);
         const folder = existsSync(draft) ? draft : plugins.folderOf(name);
         if (!folder) throw new Fatal(`there is no plugin called ${name}`, 404);
-        const files = filesOf(folder).map((file) => relative(folder, file));
+        const from = new Map(plugins.foldersOf(name, folder).reverse().flatMap((one) => filesOf(one).map((file) => [relative(one, file), file])));
+        const files = [...from.keys()].sort();
         if (path === undefined) return { is: folder === draft ? "a draft" : "the one that guri uses", files };
         if (!files.includes(path)) throw new Fatal(`${name} has no ${path}`, 404);
-        const whole = readFileSync(join(folder, path), "utf8");
-        return pieceOf(whole, from, guri.setting("bash_chars", guri.channelPath(who.channel)));
+        return pieceOf(readFileSync(from.get(path), "utf8"), at, guri.setting("bash_chars", guri.channelPath(who.channel)));
       },
     },
     "PATCH /drafts/:name/files": {
-      by: "bot", params: ["name", "files?", "copy?"], help: "write a draft of a plugin, which does not run until the owner says yes in the settings. files has by its path the text of each one, or { old, new } to change a part. Without a draft it starts from a copy of the plugin that guri uses with that name, if there is one, like tui, wui or desktop for a whole screen. With copy true it does so also when there is a draft, which is put aside",
+      by: "bot", params: ["name", "files?", "copy?"], help: "write a draft of a plugin, which does not run until the owner says yes in the settings. files has by its path the text of each one, or { old, new } to change a part. Without a draft it starts from the plugin that guri uses with that name, if there is one: a copy of all of it, or of one with a page for the browser only the files that change. With copy true it does so also when there is a draft, which is put aside",
       run({ name, files = {}, copy }, who) {
         const draft = folderOf(name, who);
         const now = plugins.folderOf(name);
         const from = copy === true || (!existsSync(draft) && now) ? now : draft;
         if (!from) throw new Fatal(`there is no plugin called ${name} to copy`, 404);
         if (existsSync(from)) filesOf(from); // it throws with a link, which would write out of the folder
-        const texts = Object.entries(files).map(([path, given]) => [path, changed(from, path, given)]);
+        const texts = Object.entries(files).map(([path, given]) => [path, changed(plugins.foldersOf(name, from), path, given)]);
         if (from !== draft) {
           if (existsSync(draft)) renameSync(draft, older(draft));
-          cpSync(from, draft, { recursive: true });
+          const least = plugins.isOver(name) && !plugins.isOwn(name) && ["", "plugin.json", `${name}.js`].map((file) => join(from, file));
+          cpSync(from, draft, { recursive: true, filter: (file) => !least || least.includes(file) });
         }
         for (const [path, text] of texts) {
           mkdirSync(dirname(join(draft, path)), { recursive: true });
