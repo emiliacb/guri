@@ -88,6 +88,8 @@ export function createPrograms(guri) {
     const pass = passes.get(token);
     if (!pass) throw new Fatal("only a plugin can ask here, while it does something", 403);
     const { one } = pass;
+    // Not for the session of a screen: what a person began there goes on after they close it.
+    if (pass.who.screen?.outside && !guri.sql("SELECT 1 FROM sessions WHERE id = ?", pass.who.screen.id).length) throw new Fatal("that session was logged out", 401);
     const who = { ...pass.who, plugin: one.plugin, pass: token };
     const { path, plugin, replaces } = found;
     if (who.heard && !HEARING.includes(path)) throw new Fatal(`while it hears a message, the plugin ${one.plugin} can only ask for ${HEARING.join(" and ")}`, 403);

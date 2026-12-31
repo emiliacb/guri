@@ -5,7 +5,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import { isIP } from "node:net";
-import { Fatal } from "guri";
+import { Fatal, page } from "guri";
 
 const CODE_MS = 60_000;
 const READ_MS = 5_000;
@@ -42,7 +42,7 @@ function placeOf(address) {
   return place;
 }
 
-/** Only by https and from a name, so nothing of the network of the gateway answers: it has no certificate for that name. */
+/** Only by https and from a name. In the network of the gateway, one with a certificate for its name can get this GET, and nobody sees what it said. */
 async function documentOf(client) {
   const from = URL.parse(client);
   if (from?.protocol !== "https:" || !from.hostname.includes(".") || isIP(from.hostname)) throw new Fatal("That AI does not say who it is in the way that guri knows.", 400);
@@ -65,24 +65,13 @@ async function clientOf({ client_id: client, redirect_uri: redirect, response_ty
   return { name: String(name ?? "An AI").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 40) || "An AI", host: place.hostname };
 }
 
-const escaped = (text) => String(text).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
-const STYLE = "body{font:16px/1.5 system-ui;max-width:26rem;margin:12vh auto;padding:0 1.25rem;color-scheme:light dark}h1{font-size:1.25rem}label{display:block;margin:.75rem 0}input{display:block;box-sizing:border-box;width:100%;font:inherit;padding:.5rem}button{font:inherit;padding:.5rem 1rem;margin-top:.5rem}.wrong{color:light-dark(#b00020,#ff8a80)}";
-/** No other page can hold it in a frame. It says where it comes from to this gateway, which takes a form only from its own pages. */
-const page = (body, { status = 200, head = "" } = {}) => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">${head}<title>guri</title><style>${STYLE}</style>${body}</html>`, {
-  status, headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", "x-frame-options": "DENY", "referrer-policy": "same-origin" },
-});
-
-function form(input, { name, host }, wrong) {
-  const isHere = HERE.includes(host);
-  return page(`<h1>${escaped(name)} wants to act as you</h1>
-<p>The access goes to <b>${escaped(host)}</b>${isHere ? ", a program on the computer of this browser" : ""}. Go on only if you began this there.</p>
+const form = (input, { name, host }, wrong) => page(`${Bun.escapeHTML(name)} wants to act as you`, `<p>The access goes to <strong>${Bun.escapeHTML(host)}</strong>${HERE.includes(host) ? ", a program on the computer of this browser" : ""}. Go on only if you began this there.</p>
 <p>It will read what you read, write in your name and give tasks to your agents, which can run commands. You can log it out in Open sessions of the settings.</p>
-<form method="post" action="/mcp/authorize">${FIELDS.map((field) => `<input type="hidden" name="${field}" value="${escaped(input[field] ?? "")}">`).join("")}
-<label>Username <input name="name" autocomplete="username" autocapitalize="none" required value="${escaped(input.name ?? "")}"></label>
-<label>Password <input name="password" type="password" autocomplete="current-password" required></label>
-${wrong ? `<p class="wrong" role="alert">${escaped(wrong.message)}</p>` : ""}<button>Let it in</button></form>`, { status: wrong?.status });
-}
-const refused = ({ message, status = 400 }) => page(`<h1>It cannot connect</h1><p>${escaped(message)}</p>`, { status });
+<form method="post" action="/mcp/authorize">${FIELDS.map((field) => `<input type="hidden" name="${field}" value="${Bun.escapeHTML(input[field] ?? "")}">`).join("")}
+<p><label>Username<br><input name="name" autocomplete="username" autocapitalize="none" required value="${Bun.escapeHTML(input.name ?? "")}"></label></p>
+<p><label>Password<br><input name="password" type="password" autocomplete="current-password" required></label></p>
+${wrong ? `<p role="alert"><strong>${Bun.escapeHTML(wrong.message)}</strong></p>` : ""}<button>Let it in</button></form>`, { status: wrong?.status, action: "'self'" });
+const refused = ({ message, status = 400 }) => page("It cannot connect", `<p>${Bun.escapeHTML(message)}</p>`, { status });
 
 /** GET /mcp/authorize */
 export const authorize = (input) => clientOf(input).then((client) => form(input, client), refused);
@@ -98,7 +87,8 @@ export async function allow(input, { call, url }) {
     codes.set(code, { token, client: input.client_id, redirect: input.redirect_uri, challenge: input.code_challenge, until: Date.now() + CODE_MS });
     const back = new URL(input.redirect_uri);
     for (const [name, value] of Object.entries({ code, state: input.state, iss: url })) if (value) back.searchParams.set(name, value);
-    return page(`<h1>${escaped(client.name)} is in</h1><p><a href="${escaped(back)}">Go back to it</a></p>`, { head: `<meta http-equiv="refresh" content="0;url=${escaped(back)}">` });
+    const place = Bun.escapeHTML(back.href);
+    return page(`${Bun.escapeHTML(client.name)} is in`, `<meta http-equiv="refresh" content="0;url=${place}"><p><a href="${place}">Go back to it</a></p>`);
   } catch (error) { return form(input, client, error); }
 }
 
@@ -108,6 +98,6 @@ export function token({ grant_type: type, code, code_verifier: verifier, client_
   if (type !== "authorization_code") return no("unsupported_grant_type");
   const given = codes.get(code);
   codes.delete(code); // right or wrong, it was used
-  const isRight = given?.until > Date.now() && given.client === client && given.redirect === redirect && given.challenge === createHash("sha256").update(String(verifier)).digest("base64url");
+  const isRight = given?.until > Date.now() && given.client === client && [undefined, given.redirect].includes(redirect) && given.challenge === createHash("sha256").update(String(verifier)).digest("base64url");
   return isRight ? { access_token: given.token, token_type: "Bearer" } : no("invalid_grant");
 }

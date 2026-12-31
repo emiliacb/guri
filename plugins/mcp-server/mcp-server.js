@@ -20,7 +20,7 @@ const METHODS = {
   ping: () => ({}),
   "server/discover": () => ({ supportedVersions: [NOW], ...CAN, ...FRESH }),
   "tools/list": () => ({ ...FRESH, tools: Object.entries(TOOLS).map(([name, { help, params, reads }]) => ({
-    name, description: help, annotations: { readOnlyHint: Boolean(reads), openWorldHint: false },
+    name, description: help, annotations: reads && { readOnlyHint: true }, // without it a client takes a tool as one that can destroy, and an agent that is asked can
     inputSchema: { type: "object", properties: Object.fromEntries(Object.entries(params).map(([one, description]) => [one.replace("?", ""), { type: "string", description }])), required: Object.keys(params).filter((one) => !one.endsWith("?")) },
   })) }),
 };

@@ -1,5 +1,5 @@
 /** What another AI can do here: each tool asks for paths that guri already has, for the person who let it in, so it reaches only what they do. */
-import { Fatal } from "guri";
+import { Fatal, indented } from "guri";
 
 const MOST = 60_000; // characters. Claude Code takes 25,000 tokens
 const WAIT_MS = 200_000; // claude.ai ends a tool at 240 s
@@ -7,7 +7,7 @@ const LOOK_MS = 2_000;
 const GOES_ON = ["todo", "working"]; // the other states of a chat need somebody, or last for hours
 
 const CHANNEL = "Its name, like terminal/trip or @guri/trip, or its number";
-const lineOf = ({ id, author, channel, at, content }) => `[${id}, ${author} in channel ${channel}, ${new Date(at).toISOString()}${content.outside ? `, through ${content.outside}` : ""}] ${content.text}`;
+const lineOf = ({ id, author, channel, at, content }) => `[${id}, ${author} in channel ${channel}, ${new Date(at).toISOString()}${content.outside ? `, through ${content.outside}` : ""}] ${indented(content.text)}`;
 
 /** The last messages that fit. */
 function textOf(messages) {
@@ -36,8 +36,8 @@ async function wait({ channel }, { call, gone }) {
   }
   const { state = "quiet", result, needs } = row.progress ?? {};
   const messages = await call("GET /messages", { channel: row.id });
-  const questions = needs?.questions.map(({ text, options = [] }) => [text, ...options.map(({ title }) => `- ${title}`)].join("\n")) ?? [];
-  return [`${row.name}, channel ${row.id}: ${state}`, textOf(messages.slice(messages.findLastIndex(({ person }) => person) + 1)), result && `Result: ${result}`, questions.length && `It needs an answer. Ask the person, and use write in this channel:\n${questions.join("\n")}`].filter(Boolean).join("\n\n");
+  const questions = needs?.questions.map(({ text, options = [] }) => [text, ...options.map(({ title }) => `- ${title}`)].map(indented).join("\n")) ?? [];
+  return [`${row.name}, channel ${row.id}: ${state}`, textOf(messages.slice(messages.findLastIndex(({ person }) => person) + 1)), result && `Result: ${indented(result)}`, questions.length && `It needs an answer. Ask the person, and use write in this channel:\n${questions.join("\n")}`].filter(Boolean).join("\n\n");
 }
 
 /** By name. A param that ends in ? is optional. */
