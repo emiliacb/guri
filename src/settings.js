@@ -197,7 +197,7 @@ function notifications(guri, { person }) {
   const [name, title] = ["notifications.away", "If I do not see it, tell me"];
   if (!ways.length && !away) return [{ options: [text(name, title, ...unlinked(guri, person))] }];
   const choices = ["", ...ways].map((bridge) => ({ value: bridge, title: bridge ? `In ${guri.plugins.about(guri.paths.get(`bridge/${bridge}/send`).plugin).title}` : "Nowhere" }));
-  return [{ options: [choice(name, title, "At once if no screen of yours is open, and after a minute if one is. It only says who wrote and where", {
+  return [{ options: [choice(name, title, "Besides the browsers where you turned it on. At once if no screen of yours is open, and after a minute if one is. It only says who wrote and where", {
     value: away, choices: withNow(choices, away, `In ${away}, which is not there now`), change: change("PUT /agents/:name/away", { name: person }, "bridge"),
   })] }];
 }

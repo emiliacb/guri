@@ -95,7 +95,7 @@ const MAX_TEXT = 200; // characters of a message in a notification
  * @param {(name: string) => string} options.called the name that is shown of somebody
  * @param {(text: string) => string} options.drawn a text as it is drawn
  * @param {(channel: number) => string} options.placeName the same of a place
- * @param {(notification: { channel: number, title: string, text: string }) => void} options.notify shows one. Its texts have what somebody wrote: a UI takes out what its screen would obey
+ * @param {(notification: { channel: number, message: number, title: string, text: string }) => void} options.notify shows one, with the id of its last message. Its texts have what somebody wrote: a UI takes out what its screen would obey
  */
 export function createAlerts({ call, called, drawn, placeName, notify }) {
   let arrived = []; // the messages that notify and came together, after a cut for example, which are told in one
@@ -107,12 +107,12 @@ export function createAlerts({ call, called, drawn, placeName, notify }) {
   function tell() {
     const messages = arrived.filter(({ channel }) => channel !== looking); // after a cut the gateway does not know yet what is in front
     if (!messages.length) return void (arrived = []);
-    const { channel, author, content, notify: reason } = messages.at(-1);
+    const { id: message, channel, author, content, notify: reason } = messages.at(-1);
     const places = [...new Set(messages.map((message) => placeName(message.channel)))];
     arrived = [];
-    if (messages.length > 1) return notify({ channel, title: `${messages.length} new messages`, text: places.join(", ").slice(0, MAX_TEXT) });
+    if (messages.length > 1) return notify({ channel, message, title: `${messages.length} new messages`, text: places.join(", ").slice(0, MAX_TEXT) });
     const text = (content.sticker ? `Sticker ${content.text}` : saidIn(drawn(content.text))).replace(/\s+/g, " ").trim();
-    notify({ channel, title: sayOf({ author: called(author), notify: reason, place: places[0] }), text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT).replace(/[\ud800-\udbff]$/, "")}…` : text });
+    notify({ channel, message, title: sayOf({ author: called(author), notify: reason, place: places[0] }), text: text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT).replace(/[\ud800-\udbff]$/, "")}…` : text });
   }
 
   return {

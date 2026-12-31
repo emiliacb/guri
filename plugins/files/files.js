@@ -10,7 +10,7 @@ import { nodeOf } from "guri";
 import { shownName } from "guri/ui";
 import { LIMIT_THROUGH, MOST_CHARS, handCopy, takeCopy } from "./through.js";
 
-const PART = 16 * 2 ** 20;
+const PART = 4 * 2 ** 20; // three copies at once have to fit in a computer with 512 MB
 const LIMIT = 5 * 2 ** 30;
 const SECONDS = 590;
 const REQUEST_MS = 15_000; // Bun's client has no limit of time
@@ -19,15 +19,14 @@ const MACHINE = await Bun.file(new URL("machine.js", import.meta.url)).text();
 const newKey = () => randomBytes(32).toString("base64");
 const KEPT = 3; // the last copies of each computer
 const DAYS = 7; // and the last one of each of the last days that have copies
-/** What a command waits for the files of a new computer. The tests wait less. */
-export const waiting = { ms: 60_000 };
+/** What a command waits for the files of a new computer, how long after a command its copy is made, and how soon that has to fail to be tried again. The tests wait less. */
+export const waiting = { ms: 60_000, after: 60_000, quick: 60_000 };
 const NOT_BACK = 503; // the status of a command that did not run because of them
-const COPY_AFTER_S = 60;
-const COPY_AFTER_MOST_S = 600; // the pass of pass/keep ends after 15 minutes
+const TRIES = 3; // with a minute before each one, and the ten that the last one can take, they fit in the 15 minutes of pass/keep
 export const FULL = "the disk of the bucket is almost full";
 const NEW = "guri-files: this computer is new";
 const GUARD = ["/bin/bash", "-c", `[ -e "$HOME/.guri-files/ready" ] || { echo "${NEW}"; exit 97; }; exec "$@"`, "files"];
-/** Of each computer: its copies and returns go one after another, `waits` if a copy will be made, `said` is the last thing that its person was told, and `problem` why the last of them failed. */
+/** Of each computer: its copies and returns go one after another, `waits` if a copy will be made, `said` is the last thing that its person was told, `failed` how many copies failed since one was made, and `problem` why the last of them did. */
 const computers = new Map();
 
 /** The name of a computer, as computerKey() of guri says it, which this cannot import: the tests open this file alone. */
@@ -82,9 +81,9 @@ export async function listed({ s3, soon }, prefix) {
 
 /** Runs machine.js in the computer and reads its answer. */
 export async function inMachine(run, what, values) {
-  const { code, output, errors = "" } = await run({ command: nodeOf(MACHINE), input: JSON.stringify({ what, ...values }), seconds: SECONDS, maxChars: MOST_CHARS });
+  const { code, output, errors = "", stopped } = await run({ command: nodeOf(MACHINE), input: JSON.stringify({ what, ...values }), seconds: SECONDS, maxChars: MOST_CHARS });
   let answer;
-  try { answer = JSON.parse(output); } catch { throw new Error(`the program of the copy ended with code ${code}: ${errors.slice(-200)}`); }
+  try { answer = JSON.parse(output); } catch { throw new Error(stopped ? "it took more than 10 minutes" : `the program of the copy ended with code ${code}: ${errors.slice(-200)}`); }
   if (answer.error) throw Object.assign(new Error(answer.error), { fatal: answer.fatal });
   return answer;
 }
@@ -223,7 +222,7 @@ const idAt = (time) => new Date(time).toISOString().replace(/[:.]/g, "-");
 
 function computerOf(who) {
   const name = `${who.dir} ${nameOf(who)}`;
-  if (!computers.has(name)) computers.set(name, { last: Promise.resolve(), waits: false });
+  if (!computers.has(name)) computers.set(name, { last: Promise.resolve(), waits: false, failed: 0 });
   return computers.get(name);
 }
 
@@ -244,6 +243,9 @@ function besideText({ kept = [], more = 0 }, bot) {
   return `the files of the computer of ${bot} are back, and some had a new one with the same name. Both are there: ${all}${more ? `; and ${Number(more)} more` : ""}`;
 }
 
+/** The MB of the biggest home that is copied. */
+const mostOf = ({ url }) => (url ? LIMIT : LIMIT_THROUGH) / 2 ** 20;
+
 /** Copies or brings back the files of a computer. @returns {Promise<boolean>} whether it could, and if not `problem` of the computer says why */
 function work(computer, who, what, pass) {
   computer.last = computer.last.then(async () => {
@@ -251,8 +253,9 @@ function work(computer, who, what, pass) {
     if (!bucket) return true;
     const run = (program) => who.call("program/run", program, pass);
     const done = await filesOf({ ...bucket, dir: who.dir, run })[what](who);
-    if (what === "copy") computer.said = undefined;
-    else if (done.kept?.length) await who.call("plugin/notice", { text: `Files: ${besideText(done, await calledOf(who, pass))}`, mine: true }, pass).catch(() => {});
+    if (what === "copy") Object.assign(computer, { said: undefined, failed: 0 });
+    else if (computer.said === "waits") computer.said = undefined;
+    if (done?.kept?.length) await who.call("plugin/notice", { text: `Files: ${besideText(done, await calledOf(who, pass))}`, mine: true }, pass).catch(() => {});
     return true;
   }).catch((error) => {
     computer.problem = error;
@@ -269,10 +272,7 @@ function work(computer, who, what, pass) {
 async function bringBack(computer, who) {
   const end = Date.now() + waiting.ms;
   for (let pause = 500; ; pause = Math.min(2 * pause, 10_000)) {
-    if (await work(computer, who, "back")) {
-      computer.said = undefined;
-      return true;
-    }
+    if (await work(computer, who, "back")) return true;
     const why = whyOf(computer.problem);
     if (!existsSync(markOf(who.dir, who))) {
       await tell(computer, who, `the files of the computer of ${await calledOf(who)} were not brought back: ${why}`);
@@ -291,26 +291,53 @@ async function bringBack(computer, who) {
  */
 const isCopied = async (who) => Boolean(who.host && await bucketFor(who).catch(() => true));
 
-/** One copy, a while after the first command since the one before. */
+/** A copy, once the files are back if the computer lost them meanwhile. */
+async function save(computer, who, pass) {
+  const copied = await work(computer, who, "back", pass) && await work(computer, who, "copy", pass);
+  if (!copied) computer.failed++;
+  return copied;
+}
+
+/**
+ * One copy, a while after the first command since the one before. One that fails is tried again, because a computer can lose its disk before its next command.
+ * Not one that was slow to fail: it would send all again, and the pass, which also tells the person, ends after 15 minutes.
+ */
 async function copyLater(computer, who) {
   if (computer.waits) return;
   computer.waits = true;
   try {
     const { text: pass } = await who.call("pass/keep");
-    setTimeout(() => {
-      computer.waits = false;
-      void work(computer, who, "copy", pass).then(async (copied) => copied || tell(computer, who, `the files of the computer of ${await calledOf(who, pass)} were not copied: ${whyOf(computer.problem)}`, pass));
-    }, Math.min(who.settings?.seconds ?? COPY_AFTER_S, COPY_AFTER_MOST_S) * 1_000).unref();
+    const again = () => {
+      computer.waits = true;
+      setTimeout(async () => {
+        computer.waits = false;
+        const began = Date.now();
+        if (await save(computer, who, pass)) return;
+        if (computer.failed >= TRIES || Date.now() - began > waiting.quick) {
+          // The command that waits for the files has said it already.
+          if (computer.said !== "waits") await tell(computer, who, `the files of the computer of ${await calledOf(who, pass)} were not copied: ${whyOf(computer.problem)}`, pass);
+        } else if (!computer.waits) again();
+      }, waiting.after).unref();
+    };
+    again();
   } catch {
     computer.waits = false; // the next command tries again
   }
+}
+
+/** agent/place: what a bot has to know of the copies, unless the last one failed. */
+export async function place(_, who) {
+  const { text, commands } = await who.call("agent/place");
+  const bucket = commands !== "nowhere" && who.host && await bucketFor(who).catch(() => {});
+  if (!bucket || bucket.full || computerOf(who).failed) return { text, commands };
+  return { commands, text: `${text}\n\nYour home is copied to a bucket a minute after a command, if it has less than ${mostOf(bucket)} MB and what changed can be sent in 10 minutes: keep it small. If your computer starts again without its files they come back before your next command, which then takes longer. What you wrote after the last copy is lost, also by programs that you left running. Logins, caches, node_modules and Python environments are not copied: install them again.` };
 }
 
 /** agent/closing: a last copy before a computer stops, of what was written since the one before. */
 export async function closing({ last }, who) {
   if (!await isCopied(who)) return {};
   const computer = computerOf(who);
-  const copied = await work(computer, who, "back") && await work(computer, who, "copy");
+  const copied = await save(computer, who);
   if (!copied) await tell(computer, who, `the computer of ${await calledOf(who)} ${last ? "stops without a copy of its last files" : "stays on to try again, because its files could not be copied"}: ${whyOf(computer.problem)}`);
   return copied ? { done: true } : { failed: true };
 }
@@ -362,13 +389,16 @@ export async function settings(_, who) {
   const bucket = await bucketFor(who);
   const where = bucket?.url
     ? { value: "In the bucket", help: "What agents share with you is opened with links of an hour" }
-    : { value: "In the data folder of the gateway", help: bucket ? "Who can read the conversation where a file was shared downloads it" : "They work now. A bucket adds copies of the computers" };
+    : { value: "In the data folder of the gateway", help: bucket ? "Who can read the conversation where a file was shared downloads it" : "They work now, also without a bucket" };
   if (bucket) masterOf(who.dir);
   return { options: [
     { name: "where", type: "text", title: "Shared files", ...where },
     ...(bucket ? [{
-      name: "copies", type: "text", title: "Copies of the computers", value: `Up to ${(bucket.url ? LIMIT : LIMIT_THROUGH) / 2 ** 20} MB each`,
+      name: "copies", type: "text", title: "Copies of the computers", value: `Up to ${mostOf(bucket)} MB each`,
       help: bucket.url ? "The computers send them to the bucket. A bigger home is not copied" : "They go through the gateway, which is slow, because the computers cannot reach the bucket. A bigger home is not copied",
-    }, { name: "key", type: "text", title: "The key of the copies", value: keyFile(who.dir), help: "The copies open only with this file, and nobody can make it again. Keep another one apart" }] : []),
+    }, { name: "key", type: "text", title: "The key of the copies", value: keyFile(who.dir), help: "The copies open only with this file, and nobody can make it again. Keep another one apart" }] : [{
+      name: "copies", type: "text", title: "Copies of the computers", value: "None",
+      help: "A computer that loses its files, like a free one that sleeps, starts empty. With a bucket it gets them back: write above its address, its name and its key, and open the gateway again",
+    }]),
   ] };
 }

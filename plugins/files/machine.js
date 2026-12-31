@@ -15,7 +15,7 @@ const INDEX = join(STATE, "index.json");
 const OUT = join(STATE, "tmp"); // the parts of a copy, sealed
 const IN = join(STATE, "in"); // the ones that the gateway hands over, when this computer cannot reach the bucket
 /** Logins and caches, only at the top of the home. */
-const LEFT = [".guri-files", ".cache", ".ssh", ".aws", ".netrc", ".npmrc", ".git-credentials", ".config/gh", ".docker", ".claude", ".bash_history", ".zsh_history", ".python_history", ".node_repl_history"];
+const LEFT = [".guri-files", ".cache", ".npm", ".bun/install/cache", ".cargo/registry", "go/pkg/mod", ".local/share/pnpm/store", ".ssh", ".aws", ".netrc", ".npmrc", ".git-credentials", ".config/gh", ".docker", ".claude", ".bash_history", ".zsh_history", ".python_history", ".node_repl_history"];
 const NAMED = 3; // files that the notice of a return names
 const STOPPED_AT_MOST = 20; // seconds, after which the programs go on by themselves
 

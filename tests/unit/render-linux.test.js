@@ -7,6 +7,8 @@ import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { commandOf } from "../../src/bash.js";
+import { openBucket } from "../bucket.js";
+import { newFolder } from "../folders.js";
 import { REAL } from "../nono.js";
 import { ROOT, newPort } from "../setup.js";
 
@@ -41,11 +43,17 @@ async function open(release) {
   };
 }
 
-test.skipIf(!real)("each agent has a user of its own, and reaches nothing of another one or of the server", async () => {
+/** The real nono, from here: the service of the test cannot use a proxy. */
+async function serveReal() {
   const [name] = REAL.files[`${process.platform}-${process.arch}`];
   const archive = await (await fetch(REAL.url + name)).arrayBuffer();
   const files = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response(archive) });
-  const service = await open({ ...REAL, url: `http://127.0.0.1:${files.port}/` });
+  return { files, release: { ...REAL, url: `http://127.0.0.1:${files.port}/` } };
+}
+
+test.skipIf(!real)("each agent has a user of its own, and reaches nothing of another one or of the server", async () => {
+  const { files, release } = await serveReal();
+  const service = await open(release);
   try {
     expect(await service.run(GUEST, "umask; echo private > ~/note; echo private > /tmp/note; whoami")).toMatchObject({ code: 0, output: `0077\na${GUEST}\n` });
     expect(await service.run(GUEST, "cat ~/note")).toMatchObject({ output: "private\n" });
@@ -79,6 +87,30 @@ test.skipIf(!real)("each agent has a user of its own, and reaches nothing of ano
     expect((await service.run(OTHER, "ps -eo stat | grep -c Z")).output).toBe("0\n"); // the shell takes away what ended
   } finally {
     await service.close();
+    files.stop(true);
+  }
+}, 180_000);
+
+test.skipIf(!real)("the home of an agent is copied under nono, and comes back to a new service", async () => {
+  const { filesOf } = await import("../../plugins/files/files.js");
+  const { files, release } = await serveReal();
+  const bucket = openBucket();
+  const dir = newFolder();
+  const who = { bot: "guri", channel: 1, person: "emilia" };
+  const filesIn = (service) => filesOf({ settings: { endpoint: bucket.url, bucket: bucket.name, access_key_id: bucket.id }, key: bucket.secret, dir, run: (program) => service.run(GUEST, "", program) });
+  let service = await open(release);
+  try {
+    await filesIn(service).back(who);
+    await service.run(GUEST, "mkdir -p ~/workspace; cd ~/workspace; echo private > note; echo 'echo hi' > run.sh; chmod 700 run.sh; ln -s note link");
+    expect(await filesIn(service).copy(who)).toHaveProperty("id");
+    await service.close();
+    service = await open(release);
+    expect(await service.run(GUEST, "cat ~/workspace/note")).toMatchObject({ code: 1 });
+    await filesIn(service).back(who);
+    expect(await service.run(GUEST, "cd ~/workspace; cat link; ./run.sh; stat -c '%U %a' note")).toMatchObject({ output: `private\nhi\na${GUEST} 600\n` });
+  } finally {
+    await service.close();
+    bucket.close();
     files.stop(true);
   }
 }, 180_000);
