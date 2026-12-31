@@ -152,6 +152,12 @@ const ROUTES = {
   "PUT /board/filters": [{ needs: true }, 401, 200, 200],
   "GET /board/settings": [undefined, 401, 403, 200],
   "PATCH /board/settings": [{ summaries: "sonnet" }, 401, 403, 200],
+  "GET /computers": [undefined, 401, 200, 200],
+  "POST /computers/codes": [undefined, 401, 200, 200],
+  "DELETE /computers/nothing": [undefined, 401, 404, 404],
+  "POST /computers": [{ code: "not-a-code", name: "x" }, 403, 403, 403],
+  "POST /computers/stream": [{ token: "x", open: "a", jobs: [], machines: [] }, 401, 401, 401],
+  "POST /computers/results": [{ token: "x", events: [], machines: [] }, 401, 401, 401],
   "GET /files": [undefined, 401, 200, 200],
   "GET /files/tree": [undefined, 401, 200, 200],
   "POST /files/folders": [{}, 401, 400, 400],
@@ -229,7 +235,7 @@ test("every route answers each one what they can do", async () => {
 });
 
 test("nothing answers without the password", async () => {
-  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /name", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback"]);
+  expect((await nobody.ask("GET /paths")).paths.map(({ path }) => path)).toEqual(["GET /paths", "GET /health", "POST /sessions", "POST /invites/read", "PUT /agents/:name/password", "GET /name", "POST /computers", "POST /computers/stream", "POST /computers/results", "GET /github/connect/:id", "GET /github/callback", "GET /github/installed", "GET /mcp/login/:id", "GET /mcp/callback"]);
   expect((await nobody.ask("GET /paths")).text).not.toContain("/agent");
   await expect(client(guri, "not-a-token").ask("GET /channels")).rejects.toMatchObject({ status: 401, message: "Log in again." });
   await expect(client(guri, guri.sql("SELECT token FROM sessions")[0].token).ask("GET /channels")).rejects.toMatchObject({ status: 401 }); // what the database has
