@@ -13,10 +13,10 @@ import { SHARED } from "./plugins.js";
 
 export const PORT = 4821;
 const MAX_BODY = 16 * 1024 * 1024; // of a request: an image, mostly
-const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 const HEADERS = {
   // blob: is for the images of the messages, which a page asks for with its token. A video of a link is read from where it is
-  "content-security-policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; media-src http: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "content-security-policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; media-src http: https:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "cache-control": "no-store",
@@ -55,7 +55,7 @@ export function listen(where, answer, proxies = () => []) {
 export function filesOf(plugins, { plugin, browser }) {
   const files = new Map(SHARED.map((name) => [`/${name}`, join(plugins.root, "src", name)]));
   for (const name of plugins.names()) {
-    for (const folder of plugins.foldersOf(name).reverse()) for (const glob of ["*.{html,css,js}", "icons/*.svg"]) for (const file of new Bun.Glob(glob).scanSync(folder)) files.set(`/plugins/${name}/${file}`, join(folder, file));
+    for (const folder of plugins.foldersOf(name).reverse()) for (const glob of ["*.{html,css,js,png,webmanifest}", "icons/*.svg"]) for (const file of new Bun.Glob(glob).scanSync(folder)) files.set(`/plugins/${name}/${file}`, join(folder, file));
   }
   return files.set("/", files.get(`/plugins/${plugin}/${browser}`));
 }

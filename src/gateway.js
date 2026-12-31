@@ -297,7 +297,7 @@ export async function tryOut(dir, key, plugin, runs) {
     const [person, password] = [`check-${Date.now()}`, crypto.randomUUID()];
     for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
       const file = join(guri.plugins.folderOf(plugin), `${plugin}.js`);
-      const exported = run && await guri.programs.check(plugin, file).catch(({ message }) => { throw new Error(`the plugin ${plugin}: ${message}`); });
+      const exported = run && await guri.programs.check(plugin, file).catch(({ message, stack }) => { throw Object.assign(new Error(`the plugin ${plugin}: ${message}`), { stack }); });
       if (run && !exported.includes(run)) throw new Error(`the plugin ${plugin} does not export ${run}`);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(password, { algorithm: "bcrypt", cost: 4 }) });
