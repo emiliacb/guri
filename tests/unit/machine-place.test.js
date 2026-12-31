@@ -87,6 +87,15 @@ test("a turn that begins has its Linux made, once and only if it is not, and it 
   } finally { Object.assign(LINUX, { isMade, open }); }
 });
 
+test("a gateway that closes does not wait for a machine that is being made", async () => {
+  const { isMade, open } = LINUX;
+  try {
+    Object.assign(LINUX, { isMade: () => false, open: () => new Promise(() => {}) });
+    const call = async (path) => path === "agent/machines/refresh" ? { closing: true } : undefined;
+    await expect(wake({}, { ...who, call })).rejects.toThrow("guri was opening again");
+  } finally { Object.assign(LINUX, { isMade, open }); }
+});
+
 const [MADE, OTHER] = ["0123456789ab", "ba9876543210"];
 const SYSTEM = `${MADE}-0123456789ab`;
 /** A folder of data with what several starts left, also with the names that they had before. */
