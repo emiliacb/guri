@@ -105,3 +105,11 @@ test("a routine that breaks is kept, does not stop the others, and is tried agai
   broken = false;
   expect(await attend("2030-01-01T09:01")).toEqual(["routines/one", "routines/two"]);
 });
+
+test("a model that answers in a wrong shape is said, and not left as an empty message", async () => {
+  const guri = createGuri();
+  for (const answer of [{ content: "hello", stop: "end_turn" }, { content: [{ type: "text", content: "hello" }], stop: "end_turn" }]) {
+    provider.answers = [answer];
+    expect(await say(guri, "@guri do it", "guri/emilia")).toContain("could not finish: the plugin of");
+  }
+});

@@ -4,11 +4,10 @@
  */
 import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { writeConfig, writeWhole } from "./config.js";
+import { RESET, writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
 import { forgetErrors } from "./errors.js";
 import { BOT } from "./guri.js";
-import { RESET } from "./programs.js";
 import { reopen } from "./restart.js";
 
 const FOLDERS = ["images", "workspace"];

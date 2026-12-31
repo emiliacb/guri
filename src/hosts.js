@@ -28,9 +28,12 @@ export function computerOf(key) {
   return { bot, channel: Number(channel), holder, person: holder, removed: removed && Number(removed) };
 }
 
+/** What an agent has to know of its place in the Linux machine of a computer, which is `where`. */
+export const inLinux = (where) => `Your commands run in a Linux machine inside of ${where}, with Debian, in ~/workspace: leave your files there. Your home is only for you, this channel and the person who asks. You have no sudo: install what you need in your home. Node, Python, git and compilers are there. You can open a server and try it in localhost, in the same command that opens it, and reach the internet by TCP, but not the other programs of that computer, its network or other agents, and what a command leaves running can be ended as soon as it ends.`;
+
 /** @param {import("./guri.js").Guri} guri */
 export function createHosts(guri) {
-  let people = new Map(); // by host
+  let people = new Map(); // by host. Until one that has them is asked, it has nobody
   let called = new Map(); // by host, what `host/<name>/called` says: the ones of each person by their holder
   let absent = new Map(); // by host, what `host/<name>/missing` says
   let looking; // the timer that asks it again
@@ -39,7 +42,7 @@ export function createHosts(guri) {
   const all = (person = guri.owner()) => [...guri.paths.values()].filter(({ path }) => NAME.test(path)).map(({ path, title, owner, key }) => {
     const [, name] = path.match(NAME);
     const its = called.get(name);
-    return { name, title: (typeof its === "string" ? its : its?.[guri.holderOf(person)]) || (title ?? name), owner, people: people.get(name), missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
+    return { name, title: (typeof its === "string" ? its : its?.[guri.holderOf(person)]) || (title ?? name), owner, people: people.has(name) || !guri.paths.has(`host/${name}/people`) ? people.get(name) : [], missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
   });
   const find = (name, person) => all(person).find((one) => one.name === name);
   const titleOf = (name, person) => find(name, person)?.title ?? name;
@@ -56,14 +59,14 @@ export function createHosts(guri) {
 
   /**
    * What Auto takes, of the ones that can be used. One that needs the key of a service costs, so it is only taken if there is no other. Then goes where the agents of that conversation already worked,
-   * one with starts left, and for a whole agent one where a whole turn can run. Nothing if there is none.
+   * one with starts left, for a whole agent one where a whole turn can run, and one that is not of a person, whose computer can be away. Nothing if there is none.
    */
   function auto(person, place) {
     const usable = of(person).filter(({ missing }) => !missing);
     if (usable.length < 2) return usable[0]?.name;
     const whole = guri.setting("in_machine", place.path) === "agent";
     const worked = workedIn(person, place);
-    const rank = ({ name }) => (guri.paths.get(`host/${name}/run`).key ? 8 : 0) + (name === worked ? 0 : 1 + (api.rooms[name]?.starts === 0 ? 4 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 2 : 0));
+    const rank = ({ name, people: some }) => (guri.paths.get(`host/${name}/run`).key ? 8 : 0) + (name === worked ? 0 : 1 + (api.rooms[name]?.starts === 0 ? 4 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 2 : 0) + (some ? 1 : 0));
     return usable.toSorted((a, b) => rank(a) - rank(b))[0]?.name;
   }
 
@@ -161,7 +164,7 @@ export function createHosts(guri) {
       return name && !isUsable(there, person) ? auto(person, channel) ?? there : there;
     },
     /** How a screen says it, or nothing if there is only one place. */
-    label: (name) => name && (all().length > 1 || !find(name)) ? titleOf(name) : undefined,
+    label: (name) => name && (all().filter(({ people: some }) => some?.length !== 0).length > 1 || !find(name)) ? titleOf(name) : undefined,
 
     /** Where what a message asks for runs. What a bot wrote goes on where it was, but one to a chat runs where the chat does, and one from a chat where who opened it was. */
     ofMessage(message) {

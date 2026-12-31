@@ -51,6 +51,7 @@ globalThis.answerForTests = async (request, { signal, channel, dir }) => {
     next = await Promise.resolve(next).finally(answered);
   }
   if (next instanceof Error) throw next;
+  if (next.content) return next; // as a plugin gives it
   if (typeof next === "string") return { content: [{ type: "text", text: next }], stop: "end_turn" };
   return { content: next.map(([name, input]) => ({ type: "tool_use", id: `call_${++calls}`, name, input })), stop: "tool_use" };
 };

@@ -1,5 +1,5 @@
 /**
- * The computers of the people, as the gateway sees them. The gateway cannot reach one, so `guri join`, in computer.js, opens all the connections: a
+ * The computers of the people, as the gateway sees them. The gateway cannot reach one, so `guri join` opens all the connections: a
  * stream where the gateway writes each job, and requests with what happened to them. A job is only a command or its end, and whose
  * it is: how it is kept apart is up to the computer.
  *
@@ -9,8 +9,7 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { Fatal, computerKey, readJson, writeWhole } from "guri";
-import { describe } from "./machine.js";
+import { Fatal, computerKey, inLinux, readJson, writeWhole } from "guri";
 
 const CODE_MS = 10 * 60_000;
 const LETTERS = "0123456789abcdefghjkmnpqrstvwxyz"; // 32, without the ones that look like others
@@ -79,8 +78,8 @@ function keep(id, machines) {
 }
 
 async function changed({ call }) {
+  await call("agent/machines/refresh"); // first: the settings ask before they turn this off only if somebody has a computer
   await call("view/refresh", { path: "GET /settings" });
-  await call("agent/machines/refresh");
 }
 
 // ─── Adding one and taking it away ───────────────────────────────────────────────────────────────
@@ -352,5 +351,5 @@ export const calledFar = (_, { dir }) => Object.fromEntries(Object.entries(Objec
 /** host/computer/place */
 export function placeFar(_, who) {
   const { name = "a computer" } = choose(who, computerKey(who)) ?? {};
-  return { text: describe(`${name}, which is of the person`), commands: `in ${name}, in a folder of its own` };
+  return { text: inLinux(`${name}, which is of the person`), commands: `in ${name}, in a folder of its own` };
 }

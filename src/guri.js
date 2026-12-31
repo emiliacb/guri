@@ -47,7 +47,7 @@ import { DEFAULTS, OF_AGENTS, placedSettings, readJson, writeWhole } from "./con
 import { Db, FIELDS, Fatal, need, opens } from "./db.js";
 import { take } from "./taking.js";
 import { Logins } from "./logins.js";
-import { computerKey, computerOf, createHosts } from "./hosts.js";
+import { computerKey, computerOf, createHosts, inLinux } from "./hosts.js";
 import { createErrors } from "./errors.js";
 import { createPaths } from "./paths.js";
 import { createPeople } from "./people.js";
@@ -436,4 +436,4 @@ export { both } from "./machines.js";
 export { RELEASE } from "./nono.js";
 export { programsOf, underOf } from "./outside.js";
 export { CLEAN, WORKSPACE, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
-export { Fatal, computerKey, computerOf, fold, need, readJson, writeWhole };
+export { Fatal, computerKey, computerOf, fold, inLinux, need, readJson, writeWhole };
