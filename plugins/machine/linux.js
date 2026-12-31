@@ -6,7 +6,7 @@ import { cpus, totalmem } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { downloads, getAll } from "./downloads.js";
-import { hasCompiler, helperIn } from "./helper.js";
+import { helperIn } from "./helper.js";
 
 const GB = 1_073_741_824;
 const SYSTEM_BYTES = 32 * GB; // the disks only take from this computer what is written in them
@@ -20,7 +20,6 @@ const [GUEST, SEED] = ["guest", "seed"].map((name) => join(import.meta.dir, name
 /** Why there can be no machine here, or nothing. */
 export function lacks() {
   if (process.platform !== "darwin" || process.arch !== "arm64") return "it cannot run agents yet: for now only a Mac with an Apple processor can";
-  if (!hasCompiler()) return "it needs the tools of Apple: run xcode-select --install";
 }
 
 const hashOf = (...parts) => parts.reduce((hash, part) => hash.update(part), new Bun.CryptoHasher("sha256")).digest("hex");
@@ -122,6 +121,7 @@ async function open(dir, say, programs) {
   const id = `${version(programs)}-${randomBytes(6).toString("hex")}`;
   const [ready, fresh, seed, homes, errors] = [`system-${version(programs)}.raw`, `fresh-${id}.raw`, `seed-${id}.iso`, "homes.raw", "errors"].map((name) => join(folder, name));
   const isNew = !existsSync(ready);
+  const helper = await helperIn(folder, say); // first, because somebody may have to click
   if (isNew) {
     let said;
     await getAll(downloads(programs), join(folder, "downloads"), (part) => {
@@ -136,7 +136,6 @@ async function open(dir, say, programs) {
     writeFileSync(homes, "", { mode: 0o600 });
     truncateSync(homes, HOMES_BYTES);
   }
-  const helper = await helperIn(folder);
   say(isNew ? "starting its Linux for the first time" : "starting its Linux");
   const settings = { socket, disks: [isNew ? fresh : ready, homes], seed: isNew ? seed : undefined, saved: join(folder, "efi"), processors: cpus().length, memory: Math.max(2, Math.floor(totalmem() / 4 / GB)) * GB, idle: LINUX.idleSeconds };
   const to = openSync(errors, "w", 0o600);

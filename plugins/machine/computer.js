@@ -8,6 +8,7 @@
 import { mkdirSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { Fatal, loadHere, programsOf, readJson, underOf, writeWhole } from "guri";
+import { askTools } from "./helper.js";
 import { lacks, list, nameHere, run } from "./machine.js";
 
 const BEAT_MS = 15_000;
@@ -24,6 +25,7 @@ export async function openComputer({ url, unix, plugins, openTerminal, print = c
   if (!unix && protocol !== "https:" && !HERE.includes(name)) throw new Error("the gateway needs an address with https, because what the agents do goes through it");
   const missing = lacks();
   if (missing) throw new Error(`this computer cannot be used: ${missing}`);
+  if (process.platform === "darwin") await askTools(print); // now that the person is in front of it
   const under = underOf({ plugins });
   const dir = join(dirname(plugins.own), "computer", new Bun.CryptoHasher("sha256").update(url).digest("hex").slice(0, 12)); // one for each gateway, because their channels have the same numbers
   const saved = join(dir, "token.json");
