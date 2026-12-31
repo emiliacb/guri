@@ -101,9 +101,16 @@ test("in the terminal, with the mouse in the chat and with the keys in both", as
   await terminal.press("/settings plugins\r");
   await terminal.sees("[Use it] [Refuse]");
   if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/terminal-refuse-settings.txt`, terminal.shown());
-  await terminal.press("\r");
+  await terminal.click("[Refuse]");
+  await terminal.sees("Its files are deleted");
+  await terminal.press("\r"); // it starts in Cancel
+  await terminal.sees("[Use it] [Refuse]");
+  expect([existsSync(folderOf("boat")), existsSync(join(guri.dir, "plugins", "boat"))]).toEqual([true, false]);
+  await terminal.click("[Use it]");
   await terminal.sees("Its code runs");
-  await terminal.press(DOWN, DOWN, "\r");
+  await terminal.press(ESCAPE);
+  await terminal.sees("[Use it] [Refuse]");
+  await terminal.press("\r", DOWN, "\r"); // the keys choose which one first
   await terminal.sees("Its files are deleted");
   await terminal.press("\x1b[A", "\r");
   await isGone("boat");

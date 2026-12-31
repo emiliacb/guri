@@ -79,7 +79,7 @@ export function threadRows(items, width, { app, picked, chosenId, titleOf, follo
       const { text, links } = pagesPath(app) && !message.content.sticker ? markLinks(message.drawn ?? "") : {};
       const marked = links?.size ? { ...message, drawn: text } : message;
       const linked = (own) => links?.size ? linkRows(own, links, { pages: pagesOf(app), run: (link) => follow(link.slice("link ".length)) }) : own;
-      if (item.asks) asked.push({ start, rows: linked(messageRows({ ...marked, thread: undefined, content: { ...marked.content, quote: undefined, offer: undefined, draft: undefined } }, width).slice(1)) }); // always with the name
+      if (item.asks) asked.push({ start, rows: linked(messageRows({ ...marked, thread: undefined, content: { ...marked.content, quote: undefined, offer: undefined } }, width).slice(1)) }); // always with the name
       const chosenCode = chosenId?.startsWith(`code ${id} `) ? Number(chosenId.split(" ")[2]) : undefined;
       const own = messageRows(marked, width, again && !isChosen, isChosen, (address) => { addresses.add(address); return titleOf(address); }, chosenCode);
       codes.push(...(own.codes ?? []).map((code, i) => ({ id: `code ${id} ${i}`, start: rows.length + code.start, end: rows.length + code.end })));

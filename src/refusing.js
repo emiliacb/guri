@@ -2,7 +2,7 @@
  * The no of the owner to a plugin that an agent made. Its proposal is a line in the conversation where it was asked for, with the name of the
  * plugin in `draft`, so the message says who made it and where: that agent has the no in what it reads there, until it makes the plugin again.
  */
-const proposals = (guri) => guri.find("m.content ->> '$.draft' IS NOT NULL").filter(({ content }) => content.draft); // an encrypted one says its name only once it is open
+const proposals = (guri) => guri.find("m.id IN (SELECT id FROM messages WHERE content ->> '$.draft' IS NOT NULL)").filter(({ content }) => content.draft); // an encrypted one says its name only once it is open
 const saidOf = (guri, name) => proposals(guri).filter(({ content }) => content.draft === name);
 
 function mark(guri, messages, fields) {
