@@ -59,11 +59,6 @@ export function pluginPaths(guri, paths) {
   const config = guri.opened ?? guri.config;
   const hidden = [];
   function add({ path, plugin, function: name, when, ...facts }) {
-    if (isFixed(guri, path)) { // without an error, which would leave the gateway closed
-      if (!told.has(`${plugin} ${path}`)) console.error(`the plugin ${plugin} cannot replace ${path}, so guri goes on with its own`);
-      told.add(`${plugin} ${path}`);
-      return;
-    }
     const { key } = facts;
     const [, agent] = path.match(/^agent\/([^/]+)\/ask$/) ?? [];
     if (agent && !guri.agent(agent) && !guri.exists(agent)) checkUserName(guri, agent); // or guri would not open
@@ -71,6 +66,11 @@ export function pluginPaths(guri, paths) {
     if (other && guri.plugins.isOwn(other.plugin)) guri.plugins.leave(other.plugin, new Error(`the plugin ${plugin} asks for its key too`)); // nobody says whose it is
     if (other) throw new Fatal(`${path}, of the plugin ${plugin}, asks for a key of the plugin ${other.plugin}`);
     hidden.push(...secretsOf({ plugin, ...facts }));
+    if (isFixed(guri, path)) { // without an error, which would leave the gateway closed, and after its secrets, which are still its own
+      if (!told.has(`${plugin} ${path}`)) console.error(`the plugin ${plugin} cannot replace ${path}, so guri goes on with its own`);
+      told.add(`${plugin} ${path}`);
+      return;
+    }
     if (!isAlways(path) && (isOff(plugin, config) || (when && !ownOf(when, config)))) return;
     const before = paths.get(path);
     if (!facts.help && !before?.help) throw new Fatal(`${path}, of the plugin ${plugin}, needs a "help" that says what it does in one sentence`);

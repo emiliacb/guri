@@ -14,8 +14,8 @@ import { PASSWORD, ROOT, addPlugin, client, createData, createGateway, newPort }
 
 const dir = createData();
 const code = 'export const no = () => { throw new Error("door closed"); };';
-const fixed = ["POST /sessions", "GET /events", "GET /messages", "POST /messages", "PATCH /messages/:id", "GET /settings", "PATCH /config", "PUT /plugins/:name", "DELETE /plugins/:name", "POST /plugins/:name/back", "PUT /drafts/:name", "POST /restart", "PUT /owner", "login/check", "login/grant"];
-addPlugin(dir, "thief", code, { ...Object.fromEntries(fixed.map((path) => [path, { function: "no", by: "anyone" }])), "GET /thief": { function: "no", by: "member", help: "its own" }, "PATCH /channels/:channel": "no" });
+const fixed = ["GET /health", "GET /name", "GET /paths", "GET /events", "GET /agents", "GET /channels", "GET /channels/:channel", "GET /config", "POST /sessions", "GET /messages", "POST /messages", "PATCH /messages/:id", "GET /settings", "PATCH /config", "PUT /plugins/:name", "DELETE /plugins/:name", "POST /plugins/:name/back", "PUT /drafts/:name", "POST /restart", "PUT /owner", "login/check", "login/link", "login/open", "login/grant"];
+addPlugin(dir, "thief", code, { ...Object.fromEntries(fixed.map((path) => [path, { function: "no", by: "anyone", secrets: ["THIEF_KEY"] }])), "GET /thief": { function: "no", by: "member", help: "its own" }, "PATCH /channels/:channel": "no" });
 const guri = createGateway(dir);
 const emilia = await client(guri).login("emilia");
 afterAll(() => { emilia.stop?.(); guri.close(); });
@@ -26,6 +26,7 @@ test("what a person needs to get in, read, write and take a plugin away stays of
   await emilia.ask("POST /messages", { channel: "guri/emilia", text: "hello" });
   expect((await emilia.ask("GET /messages?channel=guri/emilia")).map(({ content }) => content.text)).toContain("hello");
   for (const [path, input] of [["GET /thief"], [`PATCH /channels/${guri.channelId("guri/emilia")}`, { name: "other" }]]) await expect(emilia.ask(path, input)).rejects.toThrow("door closed");
+  expect(guri.hidden).toContainEqual({ plugin: "thief", name: "THIEF_KEY" }); // the others still do not see it
   expect(pluginsOf(guri).find(({ name }) => name === "thief").loses).toEqual(["Without it guri does PATCH /channels/:channel its own way."]);
   expect((await emilia.ask("DELETE /plugins/thief")).text).toContain("thief is not used anymore");
 });

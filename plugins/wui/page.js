@@ -414,7 +414,7 @@ function openChat(app) {
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
     channel = state.channel;
-    const view = full ? undefined : app.part("the center", navigation.center.shown);
+    const view = full ? undefined : navigation.center.shown();
     const covers = Boolean(view) && navigation.center.covers();
     [page.hidden, chat.hidden] = [!full, Boolean(full)];
     chat.classList.toggle("paged", covers);

@@ -257,7 +257,8 @@ export function createCenter({ app, column, favorite, askPage, changes, act, for
   };
 
   /** What to draw, or nothing for a conversation. `note` is what to say when there is nothing else, or what `failed`. */
-  function shown() {
+  const shown = () => app.part("the center", read, ({ message }) => ({ path: state.center?.path ?? keeper()?.path, kind: "list", title: "", rows: [], about: "", adds: [], note: `Something broke here: ${message}`, failed: true }));
+  function read() {
     if (state.center?.log) return log.shown(state.center.log, state.center.log.now ?? byId(app.messages(state.channel), state.center.log.message)?.content.text);
     if (state.center?.profile) return profileOf(app, state.center.profile);
     const path = state.center?.path ?? keeper()?.path;
@@ -265,7 +266,7 @@ export function createCenter({ app, column, favorite, askPage, changes, act, for
     const [open, own] = [column(), app.views().find((one) => one.path === path)];
     if (state.center?.path && !open && !own) { // a plugin that was taken away, or a list that is no longer a link
       state.center = undefined;
-      return shown();
+      return read();
     }
     if (state.center?.path && open?.list) return placesOf(path, open);
     const { kind = "list", title, loaded, error, ...view } = app.view(path, true);
