@@ -25,9 +25,11 @@
  *   - `quiet`: comes with a `text`. Nobody answers it and it is not a command, whatever it says: it is what a plugin keeps, like a page.
  *   - `sticker`: the file of one, in the folder of the images. The `text` is its name between colons, like :wave:. Without a text it is one that the person has, with its `name`: stickers.js explains it.
  *   - `offer`: comes with a `text`. A task that a plugin or an agent offers there, and what a person answered: offers.js explains it.
+ *   - `draft`: comes with a `system` text. The name of the plugin that the bot made and that waits for the yes of the owner, or that they `refused`.
  *   - `hears`: comes without a `text`. The name of a plugin that the person turned `on`, or not, to hear that channel.
  *   - `start`: comes with a `text`. The bot forgets everything before it in that conversation, and keeps this summary if it is not empty.
  *   - `via`: comes with the `text` that a person wrote from a bridge. Its name, who they are there, where the answer goes, the place that it was written to if it says one, and the id of the message.
+ *   - `outside`: comes with the `text` of a person. The program that wrote it for them, like another AI that they let in with login/grant.
  *   - `blocks`: a step of a bot, as its provider returned it, with the tools it wants to use.
  *   - `added`: comes with a `text` that is never saved. What guri says to the bot after it.
  *   - `began`: comes with the first `blocks` of a turn. When it began: the whole turn has the texts of then, or its provider would find other ones before what it said.
@@ -50,9 +52,12 @@
  * @property {string} [sticker]
  * @property {string} [name]
  * @property {import("./offers.js").Offer} [offer]
+ * @property {string} [draft]
+ * @property {boolean} [refused]
  * @property {string} [hears]
  * @property {boolean} [on]
  * @property {{ bridge: string, from: string, to: any, place?: string, id?: string }} [via]
+ * @property {string} [outside]
  * @property {Block[]} [blocks]
  * @property {string} [added]
  * @property {number} [began]
@@ -156,7 +161,7 @@
  * @property {boolean} [wrote] a person just wrote something that the turn answers, and it is not only what a bot or a routine asked
  * @property {number | null} [channel] where the turn is
  * @property {Work} [work] the turn of the command or the tool
- * @property {{ id: number, person: string, token: string }} [screen] the session of the request
+ * @property {{ id: number, created: number, person: string, token: string, only?: string, outside?: string }} [screen] the session of the request
  * @property {string} [address] where the request comes from
  * @property {number} [heard] the message that a plugin hears now, in the name of who wrote it
  * @property {AbortSignal} [signal] it is aborted when somebody stops the turn. What takes long should end then, because nobody waits for it anymore

@@ -80,10 +80,12 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | PATCH /config | admin | Any of host, in_machine, api_seconds, bash_seconds, bash_chars, for the channels that do not say another thing |
 | PATCH /agents/:name/config | admin | name, and any of effort, max_steps, max_tokens, history_chars: how that agent works |
 | PUT /keys | guest | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |
+| PUT /colors | guest, bot | start, end and accent, each one like #0b7285. The three colors that all the screens of the person who asks are made of: the two ends of the gradient of the surfaces, and what waits for them. How light each thing is stays, so every text can be read. Without any, the usual ones |
 | PUT /url | owner | url, the address that people open, or several with commas. Empty takes it away |
 | PUT /plugins/:name | admin | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | plugin | values. What `plugins` of config.json has under the name of the plugin. An empty value is taken away |
 | PUT /drafts/:name | owner | version, the one that its option in `GET /settings` has. It is the yes to a plugin of the folder drafts, which goes to plugins and runs. If its files changed since then, or it does not load, it is a 409 and nothing changes |
+| DELETE /drafts/:name | owner | Nothing. It is the no to a plugin of the folder drafts: its files are deleted, and the agent that made it is told not to propose it again |
 | GET /guides | bot | Nothing. The guides of guri and of its plugins, each with its name and what it is for |
 | GET /guides/:name | bot | from, a character, for one that is long: the end of each part says from where to ask for the next one. The text of a guide |
 | GET /drafts/:name/files | bot | path, and from, a character, for one that is long. The names of the files of a draft, or of the plugin with that name if there is no draft, or the text of one. Only when the owner asks |
@@ -136,6 +138,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | view/refresh | plugin | path. What that view returns changed: the event refresh says it to every screen |
 | bash/env | code | Returns `env`, what the commands of a bot get in their environment, and `secrets`, the values of it that are taken out of what they print |
 | login/check, login/link, login/open | plugin | What the plugin of a way to log in uses, only for its own way |
+| login/grant | plugin | name, password, device. The `token` of a session that only reaches the paths of that plugin, for a program that acts as that person. What it writes says the device |
 | program/run | plugin | command, env, input, seconds, maxChars, home. Every program that runs for a bot, and what bash/run uses. It runs in the host of its turn |
 | host/<name>/run, host/<name>/place, host/<name>/wake, host/<name>/turn, host/<name>/list | code | A place where the bots can run programs, which a plugin adds: nothing of a bot runs on the computer of the gateway itself. program/run and the four below use the one of the turn |
 | agent/wake, agent/place | code | A bot starts a turn, and what it has to know of where it runs |

@@ -25,7 +25,7 @@ import { openTab, saveFile } from "./leave.js";
 import { enter, login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { imageFor, openMenu } from "./menu.js";
-import { closeNotices, createNotices, endNotices } from "./notify.js";
+import { closeNotices, createNotices, endNotices, startWorker } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
 import { createSearch } from "./search.js";
@@ -368,10 +368,7 @@ function openChat(app) {
   const toasts = createToasts(state, navigation);
   const away = Object.assign(element("div", "away", element("span"), Object.assign(element("button", "", "Retry"), { type: "button" })), { role: "status", hidden: true });
 
-  const notices = createNotices(app, (text) => {
-    state.notice = text;
-    redraw();
-  });
+  const notices = createNotices(app);
   const foot = createFoot({ app, notices, mine: workspaces.options, openMenu, settings: () => address.go("settings"), close: focusField });
 
   function fillSidebars() {
@@ -537,9 +534,7 @@ function openChat(app) {
 }
 
 followKeyboard();
-navigator.serviceWorker?.register("/plugins/wui/worker.js", { type: "module", scope: "/" }).catch(() => {}); // a browser that cannot run it says itself that there is no connection
-navigator.serviceWorker?.addEventListener("message", ({ data }) => { if (data.address) location.hash = `/${data.address}`; }); // a click on a notification
-navigator.serviceWorker?.startMessages();
+startWorker();
 document.addEventListener("touchstart", () => {}, { passive: true }); // without one, Safari on a phone does not apply :active
 const app = createApp({}, { state: saved, quit });
 app.goOut = (path, input) => goOut(app.call, path, input);

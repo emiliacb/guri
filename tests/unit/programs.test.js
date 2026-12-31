@@ -159,7 +159,7 @@ test("a plugin asks guri only for what it says, for who asked it, and while it d
   const unsaid = ': write it in "uses", in the "about" of its plugin.json';
   for (const [path, why] of [["GET /agents", unsaid], ["secret/read", unsaid], ["program/run", unsaid], ["agent/wake", ""], ["POST /invites", ""]]) await expect(peek(emilia, path, { name: "x" })).rejects.toMatchObject({ status: 403, message: `the plugin peek cannot ask for ${path}${why}` });
   const { signal, ...who } = await peek(ana, "peek/own");
-  expect(who).toEqual({ person: "ana", holder: "ana", dir, owner: "emilia", url: guri.url, origins: guri.origins, address: "this computer", screen: { id: expect.any(Number) } });
+  expect(who).toEqual({ person: "ana", holder: "ana", dir, owner: "emilia", url: guri.url, origins: guri.origins, address: "this computer", screen: { id: expect.any(Number), created: expect.any(Number) } });
   expect(await emilia.ask("GET /health?path=GET%20%2Fhealth")).toEqual({ ok: true }); // the one that it replaced
   // Replacing a path does not give what it did to who could not have it.
   const denied = { status: 403 };
@@ -204,6 +204,8 @@ test("a plugin has only its own secrets, settings and login, and a pass that las
   expect(await globalThis.keptOfPeek("secret/read", { name: "other/key" })).toEqual({});
   await expect(globalThis.keptOfPeek("GET /messages", { channel: "guri/emilia" })).rejects.toMatchObject({ status: 403 });
   await expect(globalThis.keptOfPeek("pass/keep")).rejects.toMatchObject({ status: 403 });
+  await ana.ask(`DELETE /sessions/${(await ana.ask("GET /sessions"))[0].id}`);
+  expect(await globalThis.keptOfPeek("secret/read", { name: "other/key" })).toEqual({}); // what she began there goes on
 
   const page = await fetch(`${guri.url}/peek/page`);
   expect([page.status, await page.text(), page.headers.get("x-more"), page.headers.get("guri-page")]).toEqual([418, "<p>hi", "yes", null]);

@@ -21,6 +21,13 @@ export function notifyState() {
   return { granted: "on", default: "ask", denied: "blocked" }[Notification.permission];
 }
 
+export function startWorker() {
+  const { serviceWorker } = navigator;
+  serviceWorker?.register("/plugins/wui/worker.js", { type: "module", scope: "/" }).catch(() => {}); // a browser that cannot run it says itself that there is no connection
+  serviceWorker?.addEventListener("message", ({ data }) => { if (data.address) location.hash = `/${data.address}`; }); // a click on a notification
+  serviceWorker?.startMessages();
+}
+
 const trayNow = () => navigator.serviceWorker?.getRegistration();
 
 /** Takes away all that are shown: they are of who was here. */
@@ -32,13 +39,15 @@ export const endNotices = () => Promise.race([
   new Promise((done) => { setTimeout(done, LEAVE_MS); }),
 ]);
 
-/**
- * @param {any} app
- * @param {(text: string) => void} tell says something to the person
- */
-export function createNotices(app, tell) {
+/** @param {any} app */
+export function createNotices(app) {
   let timer;
   let isOn = false; // whether the gateway tells this browser while it is closed
+
+  function tell(text) {
+    app.state.notice = text;
+    app.onChange();
+  }
 
   /** Without `to` it ends. */
   const say = async (to, more) => { ({ on: isOn } = await app.call(`PUT ${PUSH}`, { ui: UI, to, ...more })); };
