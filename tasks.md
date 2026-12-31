@@ -8,12 +8,25 @@ De la conversación del 31/12/2026 sobre desplegar guri y empezar a usarlo. Ning
 
 Hoy los comandos de los agentes solo corren en una Mac con Apple Silicon o en `boat`, que es pago. En Render, sin ninguna de las dos, los agentes conversan pero no ejecutan nada.
 
-- [ ] Que `guri join` funcione en una máquina Linux dedicada, aparte del gateway
+Son dos tareas, y ninguna reemplaza a la otra.
+
+#### La misma VM de la Mac, en Linux
+
+- [ ] Crear la VM en Linux con KVM, en la máquina del gateway o en otra conectada con `guri join`
 - [ ] Soportar x86 además de ARM
-- [ ] Mantener el aislamiento: un usuario, una carpeta y una red por agente, con nono alrededor
-- [ ] Probar que un agente no puede leer lo de otro ni las credenciales de la conexión
+- [ ] Probar que un agente no puede leer lo de otro, ni los datos y las keys de guri
 
 La restricción está en `plugins/machine/linux.js`, en `lacks()`. Lo que corre dentro de la VM de la Mac (`plugins/machine/guest`) ya es Linux; falta ver cuánto se puede reusar.
+
+#### Un plugin para las máquinas gratis de Render
+
+Un servicio gratis aparte del gateway, que se duerme sin uso y que el gateway despierta cuando un agente tiene que correr algo.
+
+- [ ] Despertarlo, correr los comandos ahí y mantenerlo despierto mientras trabajan
+- [ ] Que solo el gateway pueda mandarle comandos, porque su dirección es pública
+- [ ] Guardar y restaurar los archivos con el plugin Files y un bucket, porque al dormirse se borra todo
+- [ ] Decidir cómo se separan las personas y los agentes: un servicio por persona, nono adentro, o las dos cosas
+- [ ] Probar si alcanza: 0,1 CPU, 512 MB, cerca de un minuto para despertar y 750 horas por mes entre todos los servicios gratis
 
 ## Propuesto, sin decidir
 
