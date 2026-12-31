@@ -15,7 +15,7 @@ beforeEach(() => { globalThis.ranForTests = []; });
 function draft(name, says, paths = { [`GET /${name}`]: { function: "read", by: "member", help: "says what it is" } }) {
   const folder = join(dir, "drafts", name);
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, `${name}.js`), `globalThis.ranForTests.push("${says}"); export const read = () => ({ says: "${says}" });`);
+  writeFileSync(join(folder, `${name}.js`), `globalThis.ranForTests?.push("${says}"); export const read = () => ({ says: "${says}" });`);
   writeFileSync(join(folder, "plugin.json"), JSON.stringify(paths));
 }
 const optionOf = async (name) => (await emilia.ask("GET /settings?section=plugins")).sections[0].groups.flatMap(({ options }) => options).find((one) => one.name === name);
@@ -74,7 +74,7 @@ test("with the yes nothing waits, and going back to the one from before is anoth
   const { version } = (await optionOf("used.tide")).change.input;
   writeFileSync(join(dir, "used", "tide", "plugin.json"), JSON.stringify({ "GET /tide": { function: "missing", by: "member", help: "x" } }));
   await expect(emilia.ask("POST /plugins/tide/back", { version })).rejects.toMatchObject({ status: 409 });
-  await expect(back("tide")).rejects.toThrow("needs missing");
+  await expect(back("tide")).rejects.toThrow("'missing' not found");
   expect(await says()).toBe("fourth");
   expect(readFileSync(join(dir, "used", "tide", "plugin.json"), "utf8")).toContain("missing");
   await expect(emilia.ask("POST /plugins/nothing/back", { version })).rejects.toMatchObject({ status: 404 });
@@ -83,6 +83,7 @@ test("with the yes nothing waits, and going back to the one from before is anoth
 test("a yes is only for what the owner saw, and one that does not work changes nothing", async () => {
   draft("coin", "heads");
   await use("coin");
+  await emilia.ask("GET /coin");
   draft("coin", "tails");
   const { version } = (await optionOf("draft.coin")).change.input;
   draft("coin", "stolen");
@@ -90,7 +91,7 @@ test("a yes is only for what the owner saw, and one that does not work changes n
   await expect(emilia.ask("PUT /drafts/coin", {})).rejects.toMatchObject({ status: 400 });
   expect(globalThis.ranForTests).toEqual(["heads"]);
   draft("coin", "broken", { "GET /coin": { function: "missing", by: "member", help: "x" } });
-  await expect(use("coin")).rejects.toThrow("needs missing");
+  await expect(use("coin")).rejects.toThrow("'missing' not found");
   expect(await emilia.ask("GET /coin")).toEqual({ says: "heads" });
   expect(drafts()).toContain("coin");
 
@@ -109,8 +110,8 @@ test("one that would break the settings, or would not let guri open again, goes 
     ["needy", { about: { needs: "address" }, "GET /needy": { ...read, when: "needy" } }, "stays as it was"],
     ["listed", { about: { fields: 5 }, "GET /listed": read }, "have to be a list"],
     ["titled", { about: { title: { a: 1 } }, "GET /titled": read }, "have to be texts"],
-    ["bob", { "agent/Bob/ask": read }, "the name of an agent"],
-    ["hidden", { "agent/Bob/ask": { ...read, when: "hidden" } }, "the name of an agent"],
+    ["bob", { "agent/Bob/ask": read }, "can only have lowercase letters"],
+    ["hidden", { "agent/Bob/ask": { ...read, when: "hidden" } }, "can only have lowercase letters"],
   ]) {
     draft(name, "x", paths);
     await expect(use(name), name).rejects.toThrow(says);
@@ -159,7 +160,7 @@ test("an agent in another machine writes a draft with the paths, only for the ow
   };
   const files = "PATCH /drafts/:name/files";
   expect(await does("GET /guides/:name", { name: "make-plugin" })).toContain("Make it in");
-  expect(await does(files, { name: "clock", files: { "clock.js": "globalThis.ranForTests.push('clock'); export const read = () => ({ says: 'noon' });" } })).toContain("It cannot be used yet");
+  expect(await does(files, { name: "clock", files: { "clock.js": "globalThis.ranForTests?.push('clock'); export const read = () => ({ says: 'noon' });" } })).toContain("It cannot be used yet");
   expect(await does(files, { name: "clock", files: { "plugin.json": JSON.stringify({ "GET /clock": { function: "read", by: "member", help: "the time" } }) } })).toContain("look at it in the settings");
   expect(globalThis.ranForTests).toEqual([]);
   await use("clock");

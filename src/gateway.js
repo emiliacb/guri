@@ -267,14 +267,16 @@ export async function openGateway(guri, changeKey) {
  * @param {Buffer} [key] the one of its messages, if they are encrypted
  * @param {string} [plugin] the folder of a plugin to use there too, on even if config.json says something else
  * @param {boolean} [runs] whether its code can run. Without it nothing of it does
- * @returns {Promise<string | undefined>} what could not be checked of the plugin
+ * @returns {Promise<string | undefined>} what was not checked of the plugin
  */
 export async function tryOut(dir, key, plugin, runs) {
   const copy = mkdtempSync(join(tmpdir(), "guri-check-"));
+  const clean = () => rmSync(copy, { recursive: true, force: true });
+  process.on("exit", clean); // a signal does not go through the finally
   try {
     if (existsSync(join(dir, "plugins"))) cpSync(join(dir, "plugins"), join(copy, "plugins"), { recursive: true });
     if (existsSync(join(dir, "config.json"))) copyFileSync(join(dir, "config.json"), join(copy, "config.json")); // cpSync would copy a link, and then this would write the real one
-    if (existsSync(join(dir, "chat.db"))) {
+    if (existsSync(join(dir, "chat.db")) && (!plugin || runs)) {
       const real = new Database(join(dir, "chat.db"), { readwrite: true }); // only to copy it: a readonly one cannot be opened while no guri is using it
       real.query("VACUUM INTO ?").run(join(copy, "chat.db"));
       real.close();
@@ -282,34 +284,39 @@ export async function tryOut(dir, key, plugin, runs) {
     const name = plugin && basename(plugin);
     if (name) {
       const config = readJson(join(copy, "config.json"));
-      writeWhole(join(copy, "config.json"), JSON.stringify({ ...config, plugins: { ...config.plugins, [name]: { ...ownOf(name, config), enabled: true } } }));
+      const whens = Object.values(readJson(join(plugin, "plugin.json"))).flatMap((one) => one?.when ?? []);
+      const on = Object.fromEntries([name, ...whens].map((one) => [one, { ...ownOf(one, config), enabled: true }]));
+      writeWhole(join(copy, "config.json"), JSON.stringify({ ...config, plugins: { ...config.plugins, ...on } }));
       rmSync(join(copy, "plugins", name), { recursive: true, force: true });
       cpSync(plugin, join(copy, "plugins", name), { recursive: true });
     }
     const guri = new Guri(copy, key);
     if (name) await read(guri, name);
     if (name && !runs) return;
-    const person = `check-${Date.now()}`;
+    const [person, password] = [`check-${Date.now()}`, crypto.randomUUID()];
     for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
       const file = join(guri.plugins.folderOf(plugin), `${plugin}.js`);
       if (run && !(await guri.programs.check(plugin, file)).includes(run)) throw new Error(`the plugin ${plugin} does not export ${run}`);
     }
-    guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
+    guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(password, { algorithm: "bcrypt", cost: 4 }) });
     guri.config = { ...guri.config, server: name ? { listen: `127.0.0.1:${freePort()}` } : { ...guri.config.server, web: false, listen: undefined } }; // never the port of the gateway that is running
     for (const name of ["GURI_LISTEN", "GURI_URL"]) delete process.env[name];
     const close = serve(guri);
     try {
       const gateway = connect({ unix: join(copy, SOCKET) });
       const late = Bun.sleep(CHECK_MS).then(() => { throw new Error("the screens get nothing"); });
-      await Promise.race([late, gateway.call("POST /sessions", { name: person, password: person })]);
+      await Promise.race([late, gateway.call("POST /sessions", { name: person, password })]);
       await Promise.race([late, new Promise((resolve, reject) => { gateway.listen((event) => event === "hello" ? resolve() : reject(new Error("the screens get nothing"))).catch(reject); })]);
       await Promise.race([late, gateway.call("GET /paths")]);
       gateway.close();
       const { failed, text } = await guri.run("person", "help", [], { rows: [], channel: null }, BOT);
       if (failed) throw new Error(text);
-      return name && await run(guri, name, person);
+      return name && await run(guri, name, person, password);
     } finally { close(); }
-  } finally { rmSync(copy, { recursive: true, force: true }); }
+  } finally {
+    process.off("exit", clean);
+    clean();
+  }
 }
 
 /** One of this computer that nobody uses. */

@@ -128,17 +128,17 @@ async function main() {
   if (!command || help) return console.log(HELP);
   if (command === "gateway") return watchGateway();
 
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(0)); // so what a bot was running ends too
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(command === "check" ? 1 : 0)); // so what a bot was running ends too, and a check that did not end does not pass
   if (command === "run-gateway") return runGateway();
   if (command === "run-plugins") return runPlugins();
   const { openUi, tryOut, messagesKey } = await import("./gateway.js");
-  if (command === "run-screen") return openUi(file, dir, undefined, { get: async () => process.env.GURI_TOKEN, async set() {}, async delete() {} }); // of a check: the keychain is of the person
   if (command !== "check") return openUi(command, dir, command === "join" ? file : url);
-  console.log(await tryOut(dir, await messagesKey(dir), file && resolve(file), run) || "This code works.");
+  const unseen = await tryOut(dir, file && !run ? undefined : await messagesKey(dir), file && resolve(file), run);
+  console.log([unseen, "This code works."].filter(Boolean).join("\n"));
   process.exit(0);
 }
 
 main().catch((error) => {
-  console.error(`guri: ${error.message}${command === "check" ? `\n${error.stack ?? ""}` : ""}`);
+  console.error(`guri: ${error.message}${command === "check" && file ? `\n${error.stack?.match(/^ +at .*/gm)?.join("\n") ?? ""}` : ""}`);
   process.exit(1);
 });

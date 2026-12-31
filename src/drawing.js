@@ -1,42 +1,35 @@
 /**
- * Draws a message with the page or the terminal of a plugin, where nobody sees it, and looks if a person could read it. Nothing here knows
- * how a screen is made: it logs in, moves to the conversation when the gateway says it, and shows the words, or it does not.
+ * Draws a message with the page of a plugin, where nobody sees it, and looks if a person could read it. Nothing here knows how the page is
+ * made: it logs in, moves to the conversation when the gateway says it, and shows the words, or it does not.
  */
 import { existsSync } from "node:fs";
-import { SELF } from "./programs.js";
+import { BOT } from "./guri.js";
 
 const WORDS = "Can you read this";
 const TEXT = `${WORDS}?\n\n- **one** and \`two\`\n\n\`\`\`js\nconst three = 3;\n\`\`\``; // what is not only words goes through more of the code
-const DRAW_MS = 15_000;
+const START_MS = 20_000; // of a browser
+const MOST_MS = 60_000; // of the whole check, which has a process of its own
 const SETTLE_MS = 500; // for what changes its color little by little
-const START_MS = 30_000; // of a browser, in a slow computer
-const LEAST = 4.5; // the contrast that a text needs to be read, by WCAG
+const LEAST = 3; // the lowest contrast of a text for WCAG. A picture gives less than what the colors have, so one with a real 4.5 passes
 const BROWSERS = ["google-chrome-stable", "google-chrome", "chromium-browser", "chromium", "brave-browser", "microsoft-edge"];
-const ON_MAC = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-export const NOT_LOOKED = "How it looks was not checked, because this computer has no browser.";
+const ON_MAC = ["Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser"].map((name) => `/Applications/${name}.app/Contents/MacOS/${name}`);
 
-/** The browser of this computer, as Bun.WebView takes it. With its path it is another one, and never the one that the person has open. */
-export function browserHere() {
-  const path = BROWSERS.map((name) => Bun.which(name)).find(Boolean) ?? [ON_MAC].find(existsSync);
-  if (path) return { type: "chrome", path };
-  return process.platform === "darwin" ? "webkit" : undefined;
+const browserHere = () => BROWSERS.map((name) => Bun.which(name, { PATH: process.env.PATH })).find(Boolean) ?? (process.platform === "darwin" ? ON_MAC.find(existsSync) : undefined);
+
+/** What the owner reads before their yes of how a plugin looks. @param {{ path: string, browser?: string }[]} paths */
+export function looksOf(paths) {
+  if (!paths.some(({ path }) => path.endsWith("/ui/open"))) return "";
+  if (!paths.some(({ browser }) => browser)) return "How it looks was not checked.";
+  return browserHere() ? "guri first draws a message with it, and uses it only if it can be read by day and by night." : "How it looks was not checked, because this computer has no browser.";
 }
 
-async function until(check, problem) {
-  for (const end = Date.now() + DRAW_MS; ; await Bun.sleep(100)) {
-    const found = await check();
-    if (found) return found;
-    if (Date.now() > end) throw new Error(problem());
-  }
-}
-
-/** Leaves a message of each one in a conversation of the owner with `person`, and moves there the screens that they open. */
+/** Leaves a message of a person and one of an agent, which can look different, in a conversation with the owner, and moves there the screens of `person`. Nobody wakes. */
 function converse(guri, person) {
   const channel = guri.enter(`@${guri.owner()}`, person);
-  for (const author of [person, guri.owner()]) guri.dispatch({ channel, author, person: author, content: { text: TEXT } });
-  const isThere = () => guri.screens(person).some(({ looking }) => looking === channel);
+  const agent = guri.agents().find(({ model }) => model)?.name ?? BOT;
+  for (const who of [{ author: person, person }, { author: agent }]) guri.dispatch({ channel, ...who, content: { text: TEXT } });
   return () => {
-    if (isThere()) return true;
+    if (guri.screens(person).some(({ looking }) => looking === channel)) return true;
     for (const screen of guri.screens(person, null)) screen.join(channel);
   };
 }
@@ -71,54 +64,43 @@ const contrasts = (picture, places) => `(async () => {
   });
 })()`;
 
-/** @returns {Promise<string>} why it was not looked at, or nothing. It throws if a person could not read it */
-export async function drawPage(guri, person) {
-  const backend = browserHere();
-  if (!backend) return NOT_LOOKED;
+/** @returns {Promise<string>} what was not checked, or nothing. It throws if a person could not read it */
+export async function drawPage(guri, person, password) {
+  const path = browserHere();
+  if (!path) return looksOf([...guri.paths.values()].filter(({ browser }) => browser));
   const said = [];
-  const view = new Bun.WebView({ width: 1200, height: 800, backend, console: (type, ...parts) => { if (type === "error") said.push(parts.map((one) => one?.description ?? one).join(" ")); } });
-  const why = (problem) => [problem, ...said].join("\n");
-  try {
-    if (!await Promise.race([view.navigate("about:blank").then(() => true, () => false), Bun.sleep(START_MS)])) return NOT_LOOKED;
-    if (backend !== "webkit") {
-      view.addEventListener("Runtime.exceptionThrown", ({ data: { exceptionDetails: { exception, text } } }) => { said.push(exception?.description ?? text); });
-      await view.cdp("Runtime.enable");
+  const view = new Bun.WebView({ width: 1200, height: 800, backend: { type: "chrome", path }, console: (type, ...parts) => { if (type === "error") said.push(parts.map((one) => one?.description ?? one).join(" ")); } }); // with its path it is never the one that the person has open
+  const fine = () => { if (said.length) throw new Error(`the page fails: ${said.join("\n")}`); };
+  const until = async (check, problem) => {
+    while (!await check()) {
+      fine();
+      if (performance.now() > MOST_MS) throw new Error(`${problem} in ${MOST_MS / 1000} s. If this computer is busy, try again`);
+      await Bun.sleep(100);
     }
+  };
+  try {
+    if (!await Promise.race([view.navigate("about:blank").then(() => true, () => false), Bun.sleep(START_MS)])) return "How it looks was not checked, because the browser of this computer did not open.";
+    view.addEventListener("Runtime.exceptionThrown", ({ data: { exceptionDetails: { exception, text } } }) => { said.push(exception?.description ?? text); });
+    await view.cdp("Runtime.enable");
+    await view.cdp("Page.enable");
+    await view.cdp("Page.setBypassCSP", { enabled: true }); // the policy of the page does not let it read a picture of itself
     await view.navigate(guri.url);
-    await until(() => view.evaluate('document.activeElement?.matches("input")'), () => why("the page does not ask who the person is"));
-    for (const text of [person, person]) { // the password is the name
+    await until(() => view.evaluate('document.activeElement?.matches("input")'), "the page did not ask who the person is");
+    for (const text of [person, password]) {
       await view.type(text);
       await view.press("Enter");
     }
-    await until(converse(guri, person), () => why("nobody can log in with the page and open a conversation"));
-    await until(async () => (await view.evaluate(PLACES)).length >= 2, () => why("the page does not show the messages of a conversation"));
-    const looks = [];
-    for (const [mode, when] of backend === "webkit" ? [[undefined, ""]] : [["light", " by day"], ["dark", " by night"]]) { // only Chrome can be asked for both
-      if (mode) await view.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: mode }] });
+    await until(converse(guri, person), "nobody could log in with the page and open a conversation");
+    await until(async () => (await view.evaluate(PLACES)).length >= 2, "the page did not show the messages of a conversation");
+    for (const [mode, when] of [["light", "day"], ["dark", "night"]]) {
+      await view.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: mode }] });
+      if (!await view.evaluate(`matchMedia("(prefers-color-scheme: ${mode})").matches`)) return `By ${when} it was not checked.`;
       await Bun.sleep(SETTLE_MS);
-      looks.push({ when, places: await view.evaluate(PLACES), picture: Buffer.from(await (await view.screenshot()).arrayBuffer()).toString("base64") });
+      fine();
+      const picture = Buffer.from(await (await view.screenshot()).arrayBuffer()).toString("base64");
+      const least = Math.min(...await view.evaluate(contrasts(picture, await view.evaluate(PLACES))));
+      if (least < LEAST) throw new Error(`the text of a message cannot be read by ${when}: its contrast with what is behind it is ${least.toFixed(2)}, and it needs ${LEAST}`);
     }
-    if (said.length) throw new Error(why("the page fails when it draws a conversation"));
-    await view.navigate("about:blank"); // the policy of the page would not let it read its own picture
-    for (const { when, places, picture } of looks) {
-      const least = Math.min(...await view.evaluate(contrasts(picture, places)));
-      if (least < LEAST) throw new Error(`the text of a message cannot be read${when}: its contrast with what is behind it is ${least.toFixed(2)}, and it needs ${LEAST}`);
-    }
+    return "";
   } finally { view.close(); }
-}
-
-/** It throws if the terminal of a plugin does not show a message. */
-export async function drawTerminal(guri, person, name) {
-  const { token } = await guri.call("POST /sessions", { name: person, password: person }, { address: "this computer" });
-  const decoder = new TextDecoder();
-  let shown = "";
-  const screen = Bun.spawn([...SELF, "run-screen", name, "--dir", guri.dir], {
-    env: { ...process.env, TERM: "xterm-256color", GURI_TOKEN: token },
-    terminal: { cols: 160, rows: 50, data(_, part) { shown += decoder.decode(part, { stream: true }); } },
-  });
-  const text = () => shown.replace(/\x1b\[[0-9;?]*[a-zA-Z]|\x1b\][^\x07]*\x07/g, "");
-  const moved = converse(guri, person);
-  try {
-    await until(() => moved() && text().includes(WORDS), () => `guri ${name} does not show the messages of a conversation${screen.exitCode === null ? "" : ", because it ended"}\n${text().trim().slice(-2_000)}`);
-  } finally { screen.kill("SIGKILL"); }
 }

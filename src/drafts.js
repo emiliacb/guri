@@ -1,16 +1,23 @@
 /**
  * The plugins that somebody made for this guri and that wait for the yes of the owner. They are in the folder `drafts` of the data, where
- * nothing runs them: here only their plugin.json is read. With the yes the folder goes to `plugins`. The one that it replaces, or one that
+ * nothing runs them. With the yes a copy of the folder is tried apart, and only if it works the folder goes to `plugins`. The one that it replaces, or one that
  * is taken away, goes to `used`, from where the owner can go back to it. A folder with a time after its name is not read, so nothing is ever deleted.
  */
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative } from "node:path";
 import { canOf, oneLine } from "./asks.js";
 import { pluginsOf } from "./config.js";
 import { Fatal } from "./db.js";
+import { looksOf } from "./drawing.js";
 import { pieceOf } from "./guides.js";
+import { SELF } from "./programs.js";
 
 const NAME = /^[a-z0-9_-]+$/;
+const TRY_MS = 90_000; // guri check gives up before
+const PASSED = "This code works.";
+const CHANGED = "it changed since you looked at it. Look at it again";
 const OPENS = /^(bridge|service)\/|^agent\/[^/]+\/ask$/; // what only starts when the gateway opens
 
 /** @returns {string[]} */
@@ -29,10 +36,48 @@ function versionOf(folder) {
   return hash.digest("hex");
 }
 
+const busy = new Map(); // the folder of each plugin with a yes that is being done
+const failed = new Map(); // why the last try of each folder failed, for the version that it had
+const whyOf = (folder, version) => failed.get(folder)?.version === version ? failed.get(folder) : undefined;
+let last; // the try that is going on, because each one takes a browser and a copy of the messages
+
+/**
+ * Tries a folder with `guri check`, in a process apart. Without `runs` nothing of it runs. It throws why it does not work.
+ * @param {string} [version] the one that it has to have
+ * @returns {Promise<string>} what was not checked
+ */
+function tried(guri, folder, runs, version) {
+  const go = async () => {
+    const temporary = mkdtempSync(join(tmpdir(), "guri-")); // short, because the path of a socket fits in 104 characters
+    try {
+      const copy = join(temporary, basename(folder));
+      cpSync(folder, copy, { recursive: true });
+      const now = versionOf(copy);
+      if (version && now !== version) throw new Error(CHANGED);
+      const [stdout, stderr] = ["out", "error"].map((name) => Bun.file(join(temporary, `${name}.txt`)));
+      const code = await Bun.spawn([...SELF, "check", copy, ...(runs ? ["--run"] : []), "--dir", guri.dir], {
+        stdin: "ignore", stdout, stderr, timeout: TRY_MS, killSignal: "SIGKILL",
+        env: { ...process.env, TMPDIR: temporary, ...(runs && guri.sealed && { GURI_KEY: guri.locks.key.toString("base64") }) },
+      }).exited;
+      const said = (await stdout.text()).trimEnd().split("\n");
+      if (!code && said.at(-1) === PASSED) {
+        failed.delete(folder);
+        return said.slice(0, -1).join(" ");
+      }
+      const [, trace] = (await stderr.text()).split(/^guri: /m); // nothing if something ended it
+      const why = trace?.trim() ?? `the check did not end in ${TRY_MS / 1000} s. If this computer is busy, try again`;
+      failed.set(folder, { version: now, why, never: Boolean(trace) && !runs });
+      throw new Error(runs ? why.split("\n")[0] : why);
+    } finally { await rm(temporary, { recursive: true, force: true, maxRetries: 5 }); }
+  };
+  last = Promise.resolve(last).then(go, go);
+  return last;
+}
+
 /**
  * @param {import("./guri.js").Guri} guri
  * @param {string} parent the folder `drafts` or `used` of the data
- * @returns {{ name: string, folder: string, title: string, help: string, version?: string, asks?: string, problem?: string }[]} `asks` is what the owner reads before their yes, in lines, and one with a `problem` cannot be used
+ * @returns {{ name: string, folder: string, title: string, help: string, version?: string, asks?: string, problem?: string, trying?: boolean, why?: string }[]} `asks` is what the owner reads before their yes, in lines, one with a `problem` cannot be used, and `why` is what the last yes found
  */
 export function foldersOf(guri, parent) {
   const { plugins } = guri;
@@ -46,6 +91,9 @@ export function foldersOf(guri, parent) {
       if (!does.length) throw new Error("its plugin.json has no paths");
       const others = does.filter((path) => (guri.paths.get(path)?.plugin ?? name) !== name || Object.hasOwn(guri.core, path));
       const takes = does.map((path) => paths[path]?.channel).find(Boolean);
+      const why = whyOf(folder, version);
+      if (why?.never) throw new Error(why.why.split("\n")[0]);
+      const looks = looksOf(does.map((path) => ({ path, browser: paths[path]?.browser })));
       const can = canOf(guri, about?.uses ?? [], does);
       const changes = [
         others.length && `It takes the place of ${others.join(", ")}.`,
@@ -53,11 +101,12 @@ export function foldersOf(guri, parent) {
         plugins.has(name) && (plugins.isOwn(name) ? `The ${name} that you have now is kept in Used before.` : `It is used in place of the ${name} that comes with guri, until you take it away.`),
       ].filter(Boolean);
       return {
-        name, folder, version, title: oneLine(about?.title ?? name), help: String(about?.help ?? paths[does[0]]?.help ?? ""),
+        name, folder, version, trying: busy.get(name) === folder, why: why?.why.split("\n")[0], title: oneLine(about?.title ?? name), help: String(about?.help ?? paths[does[0]]?.help ?? ""),
         asks: [
           "Its code runs on the computer of the gateway as who opened guri, and can read, change and delete everything there and in guri.",
           ...(can.length ? ["", "It can:", ...can.map((one) => `• ${one}`)] : []),
           ...(changes.length ? ["", ...changes] : []),
+          ...(looks ? ["", looks] : []),
         ].join("\n"),
       };
     } catch (error) { return { name, folder, title: name, help: "", problem: error.message }; }
@@ -68,27 +117,28 @@ export function foldersOf(guri, parent) {
 const waitsFor = ({ plugins }, name) => plugins.packed && plugins.paths().some(({ plugin, path }) => plugin === name && OPENS.test(path));
 
 /** Moves folders, and moves them back if what comes after fails. */
-async function moving(guri, name, moves, check, first) {
+async function moving(guri, name, moves, check) {
   const made = [];
   const read = () => { guri.programs.forget(name); guri.readPaths(); };
   try {
-    const found = await first?.(); // before any move, which opens the gateway again
+    const unseen = await check?.(); // before any move, which opens the gateway again
     for (const [from, to] of moves) {
       renameSync(from, to);
       made.unshift([to, from]);
     }
-    await check(found);
     read();
+    guri.onChange();
+    return unseen;
   } catch (error) {
     for (const [from, to] of made) renameSync(from, to);
     read();
     throw new Fatal(`${name} stays as it was: ${error.message}`, 409);
+  } finally {
+    busy.delete(name);
+    guri.onSettings();
   }
-  guri.onChange();
-  guri.onSettings();
 }
 
-const busy = new Set(); // the plugins with a yes that is being done
 const older = (folder) => `${folder}.${Date.now()}`;
 
 /** The yes of the owner to the one of `drafts`, or of `used` to go back to it, for the `version` that they saw. */
@@ -104,24 +154,16 @@ export async function useFolder(guri, parent, name, version) {
     [folder === used ? aside : folder, own],
   ].filter(Boolean);
   const waited = waitsFor(guri, name);
-  const same = (one) => { if (versionOf(one) !== version) throw new Error("it changed since you looked at it. Look at it again"); };
-  busy.add(name);
-  await moving(guri, name, moves, (exported) => {
-    same(own);
-    guri.readPaths();
-    for (const { path, plugin, function: run } of plugins.paths()) {
-      if (plugin !== name) continue;
-      if (run && !exported.includes(run)) throw new Error(`${path} needs ${run}, and it does not export it`);
-      const [, agent] = path.match(/^agent\/([^/]+)\/ask$/) ?? [];
-      if (agent && !NAME.test(agent)) throw new Error(`${path}: the name of an agent can only have lowercase letters, numbers, - and _`); // guri would not open again
-    }
-    const { title, help } = pluginsOf(guri).find((one) => one.name === name); // the settings need it, and it throws with what they cannot read
-    if (!Array.isArray(plugins.about(name).fields ?? [])) throw new Error("the fields of its about have to be a list");
-    if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
-  }, () => (same(folder), guri.programs.check(name, join(folder, `${name}.js`)))).finally(() => busy.delete(name));
+  busy.set(name, folder);
+  guri.onSettings();
+  const unseen = await moving(guri, name, moves, async () => {
+    const found = await tried(guri, folder, true, version);
+    if (versionOf(folder) !== version) throw new Error(CHANGED); // meanwhile
+    return found;
+  });
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
-  if (!on) return `${title} is there, but off. Turn it on here.`;
-  return [`${title} is on.`, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, (waited || waitsFor(guri, name)) && "Part of it changes only when the gateway opens again."].filter(Boolean).join(" ");
+  if (!on) return [`${title} is there, but off. Turn it on here.`, unseen].filter(Boolean).join(" ");
+  return [`${title} is on.`, unseen, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, (waited || waitsFor(guri, name)) && "Part of it changes only when the gateway opens again."].filter(Boolean).join(" ");
 }
 
 /** Takes away one of the folder of the data. The included one with its name, if there is one, is used again. */
@@ -130,7 +172,7 @@ export async function takeAway(guri, name) {
   if (!plugins.isOwn(name)) throw new Fatal(plugins.has(name) ? `${name} comes with guri, so it can only be turned off` : `there is no plugin called ${name}`, plugins.has(name) ? 409 : 404);
   const used = join(plugins.used, name);
   const waited = waitsFor(guri, name);
-  await moving(guri, name, [...(existsSync(used) ? [[used, older(used)]] : []), [join(plugins.own, name), used]], () => {});
+  await moving(guri, name, [...(existsSync(used) ? [[used, older(used)]] : []), [join(plugins.own, name), used]]);
   return `${name} is not used anymore${waited ? ", but what it does on its own only ends when the gateway opens again" : ""}. It is kept in Used before.`;
 }
 
@@ -157,21 +199,21 @@ export function draftsPaths(guri) {
 
   return {
     "GET /drafts/:name/files": {
-      by: "bot", params: ["name", "path?", "from?"], help: "read a plugin: the names of its files, or one of them with path, and from which character if it is long. It is the draft with that name, and without one, the plugin that guri uses",
+      by: "bot", params: ["name", "path?", "from?"], help: "read a plugin: the names of its files, with why it failed if guri tried it and it did not work, or one of them with path, and from which character if it is long. It is the draft with that name, and without one, the plugin that guri uses",
       run({ name, path, from: at = 0 }, who) {
         const draft = folderOf(name, who);
         const folder = existsSync(draft) ? draft : plugins.folderOf(name);
         if (!folder) throw new Fatal(`there is no plugin called ${name}`, 404);
         const from = new Map(plugins.foldersOf(name, folder).reverse().flatMap((one) => filesOf(one).map((file) => [relative(one, file), file])));
         const files = [...from.keys()].sort();
-        if (path === undefined) return { is: folder === draft ? "a draft" : "the one that guri uses", files };
+        if (path === undefined) return { is: folder === draft ? "a draft" : "the one that guri uses", files, failed: folder === draft ? whyOf(draft, versionOf(draft))?.why : undefined };
         if (!files.includes(path)) throw new Fatal(`${name} has no ${path}`, 404);
         return pieceOf(readFileSync(from.get(path), "utf8"), at, guri.setting("bash_chars", guri.channelPath(who.channel)));
       },
     },
     "PATCH /drafts/:name/files": {
       by: "bot", params: ["name", "files?", "copy?"], help: "write a draft of a plugin, which does not run until the owner says yes in the settings. files has by its path the text of each one, or { old, new } to change a part. With copy true it starts from the plugin that guri uses with that name: a copy of all of it, or for wui only the files that change, over the ones of guri",
-      run({ name, files = {}, copy }, who) {
+      async run({ name, files = {}, copy }, who) {
         const draft = folderOf(name, who);
         const from = copy === true ? plugins.folderOf(name) : draft;
         if (!from) throw new Fatal(`there is no plugin called ${name} to copy`, 404);
@@ -186,9 +228,10 @@ export function draftsPaths(guri) {
           mkdirSync(dirname(join(draft, path)), { recursive: true });
           writeFileSync(join(draft, path), text);
         }
+        let { problem } = foldersOf(guri, plugins.drafts).find((one) => one.name === name) ?? { problem: "it has no files" };
+        if (!problem) await tried(guri, draft, false).catch((error) => { problem = error.message; });
         guri.onSettings();
-        const { problem } = foldersOf(guri, plugins.drafts).find((one) => one.name === name) ?? { problem: "it has no files" };
-        return { text: problem ? `Saved. It cannot be used yet: ${problem}.` : `Saved. When it is ready tell ${guri.owner()} to look at it in the settings, in Plugins, and say Use it.` };
+        return { text: problem ? `Saved. It cannot be used yet: ${problem}` : `Saved. When it is ready tell ${guri.owner()} to look at it in the settings, in Plugins, and say Use it.` };
       },
     },
   };

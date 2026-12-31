@@ -7,7 +7,7 @@ import { isBuiltin } from "node:module";
 import { dirname, join, relative } from "node:path";
 import vm from "node:vm";
 import { pluginsOf } from "./config.js";
-import { drawPage, drawTerminal } from "./drawing.js";
+import { drawPage, looksOf } from "./drawing.js";
 import { filesOf } from "./web.js";
 
 const context = vm.createContext();
@@ -18,7 +18,7 @@ function moduleOf(file, name) {
   if (!file.endsWith(".js")) return new vm.SyntheticModule(["default"], () => {}, { identifier: name, context });
   try { return new vm.SourceTextModule(readFileSync(file, "utf8"), { identifier: name, context }); } catch (error) {
     const [, line] = error.stack.match(/<parse> \(.*?:(\d+)/) ?? [];
-    throw new Error(`${name}${line ? `:${line}` : ""}: ${error.message}`);
+    throw new Error(`${name}${line ? `:${line}` : ""}: ${error.message}`, { cause: error });
   }
 }
 
@@ -65,7 +65,7 @@ async function readPage(guri, folder, page) {
 /** What can be known of a plugin without running it. @param {import("./guri.js").Guri} guri one that opened with it */
 export async function read(guri, name) {
   const { plugins } = guri;
-  if (!plugins.isOwn(name)) throw new Error(plugins.without[name]);
+  if (!plugins.isOwn(name)) throw new Error(`it has no ${name}.js`);
   const { fields = [], title, help } = plugins.about(name); // the settings need them
   if (!Array.isArray(fields)) throw new Error("the fields of its about have to be a list");
   if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
@@ -80,15 +80,12 @@ export async function read(guri, name) {
 }
 
 /** What a plugin does, with a gateway that answers. @returns {Promise<string>} what could not be looked at, for the person */
-export async function run(guri, name, person) {
+export async function run(guri, name, person, password) {
   const exported = await guri.programs.check(name, join(guri.plugins.folderOf(name), `${name}.js`));
   for (const { path, function: does } of pathsOf(guri, name)) if (does && !exported.includes(does)) throw new Error(`${path} needs ${does}, and it does not export it`);
   const { sections } = await guri.call("GET /settings", {}, { person: guri.owner() });
   const wrong = sections.flatMap(({ groups }) => groups).flatMap(({ options }) => options).find((one) => one.name.startsWith(`${name}.`) && one.name.endsWith(".wrong"));
   if (wrong) throw new Error(`its options cannot be shown: ${wrong.value}`);
-  for (const one of pathsOf(guri, name)) {
-    if (one.browser) return drawPage(guri, person);
-    if (one.terminal) await drawTerminal(guri, person, one.path.split("/")[0]);
-  }
-  return "";
+  const paths = pathsOf(guri, name);
+  return paths.some(({ browser }) => browser) ? drawPage(guri, person, password) : looksOf(paths);
 }

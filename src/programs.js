@@ -146,7 +146,7 @@ export function createPrograms(guri) {
         const { unix, token } = await me.open(plugin, name);
         const response = await fetch(`http://guri/?${new URLSearchParams({ file })}`, { unix, headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5_000) }).catch(() => { throw new Error("its code did not end loading"); });
         const output = await response.json();
-        if (!response.ok) throw new Error(output.error);
+        if (!response.ok) throw Object.assign(new Error(output.error), { stack: output.stack });
         return output;
       } finally { me.forget(name); }
     },
@@ -267,7 +267,7 @@ export function servePlugins(plugins, unix) {
           return output;
         } finally { running.delete(pass); }
       } catch (error) {
-        return Response.json({ error: error.message, fatal: error instanceof Fatal || error.fatal, badAccount: error.badAccount, crowded: error.crowded }, { status: error.status ?? 400 });
+        return Response.json({ error: error.message, stack: request.method === "GET" ? error.stack : undefined, fatal: error instanceof Fatal || error.fatal, badAccount: error.badAccount, crowded: error.crowded }, { status: error.status ?? 400 });
       }
     },
   });

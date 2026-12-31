@@ -247,9 +247,9 @@ function sidebars(guri, { person }) {
 }
 
 async function plugins(guri, who, _isWanted, views) {
-  const from = (parent, is, label, path) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem }) => problem
-    ? text(`${is}.${name}`, title, `It cannot be used: ${problem}`, { value: folder })
-    : action(`${is}.${name}`, title, help, { label, confirm: asks, folder: `It is in ${folder}.`, change: change(path, { name, version }) }));
+  const from = (parent, is, label, path) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem, trying, why }) => problem || trying
+    ? text(`${is}.${name}`, title, trying ? "guri is trying it. This can take a minute" : `It cannot be used: ${problem}`, { value: folder })
+    : action(`${is}.${name}`, title, why ? `It was not used: ${why}` : help, { label, confirm: asks, folder: `It is in ${folder}.`, change: change(path, { name, version }) }));
   const drafts = from(guri.plugins.drafts, "draft", "Use it", "PUT /drafts/:name");
   const used = from(guri.plugins.used, "used", "Go back to it", "POST /plugins/:name/back");
   const had = await Promise.all(pluginsOf(guri).map(async (plugin) => {
