@@ -15,6 +15,7 @@ const OUTSIDE = "GURI_ENV_"; // the names of the variables until they are inside
 const PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
 const TRIES = 3;
 const LOOK_MS = 200;
+const CLOSING_MS = 3_000;
 
 /** By the key of each agent in a folder of data: how many of its programs run, and `doing` what is said of it. @type {Map<string, { dir: string, key: string, running: number, doing?: { state: string, at: number, text?: string } }>} */
 const places = new Map();
@@ -75,9 +76,13 @@ async function say(who, place, state, text) {
   await refresh(who);
 }
 
+/** The gateway waits for its turns when it closes, and the machine can take long to be made: then this one fails. */
 async function open(who, place) {
   await say(who, place, "starting");
-  try { await LINUX.open(who.dir, (text) => void say(who, place, "starting", text), await who.call("agent/programs")); } catch ({ message, passing }) {
+  try {
+    const opened = LINUX.open(who.dir, (text) => void say(who, place, "starting", text), await who.call("agent/programs")).then(() => true);
+    while (!await Promise.race([opened, Bun.sleep(CLOSING_MS)])) if ((await refresh(who))?.closing) throw Object.assign(new Error("guri was opening again. Try again"), { passing: true });
+  } catch ({ message, passing }) {
     await say(who, place, "failed", message);
     throw new (passing ? Error : Fatal)(`nothing ran in ${nameHere()}: ${message}`);
   }
