@@ -1,6 +1,6 @@
 /** A plugin of the folder of the data that is wrong never stops guri: it opens without it, and /safe has the page that comes with guri. */
 import { afterAll, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openUi, tellLeft } from "../../src/gateway.js";
 import { serve } from "../../src/server.js";
@@ -76,6 +76,7 @@ test("a copy of an included plugin that is turned off gives its place back, and 
   const emilia = await client(guri).login("emilia");
   cpSync(join(ROOT, "plugins", "wui"), join(dir, "plugins", "wui"), { recursive: true });
   writeFileSync(join(dir, "plugins", "wui", "page.html"), "mine");
+  writeFileSync(join(dir, "plugins", "wui", "page.js"), "my code");
   guri.readPaths();
   const page = async () => (await fetch(guri.url)).text();
   expect(await page()).toStartWith("mine");
@@ -112,7 +113,8 @@ test("/safe has the page that comes with guri, and changes no path for anybody",
   const page = await (await get("/", { cookie })).text();
   expect(page).toContain("/plugins/wui/page.js");
   expect(page).toContain('<script src="/rescue.js" data-safe>');
-  expect([(await get("/plugins/wui/page.js")).status, (await get("/plugins/wui/page.js", { cookie })).status]).toEqual([404, 200]);
+  expect(await (await get("/plugins/wui/page.js")).text()).toBe("my code");
+  expect(await (await get("/plugins/wui/page.js", { cookie })).text()).toBe(readFileSync(join(ROOT, "plugins", "wui", "page.js"), "utf8"));
 
   const emilia = await client(guri.url).login("emilia");
   const { code } = await emilia.ask("POST /invites", { name: "ana", role: "guest" });
