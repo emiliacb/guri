@@ -39,7 +39,7 @@ test("a bug of a plugin is a 500 that says it in plain words, and is kept with w
   const { status, error, ...rest } = await failed(ana, "GET /odd/bug?words=hola+amiga");
   expect([status, error]).toEqual([500, "Something broke here, and not because of you. @Emilia has it in the settings, in Errors"]);
   expect(rest).toEqual({ kept: true });
-  expect(await emilia.ask("GET /errors")).toEqual([{ id: 1, at: expect.any(Number), count: 1, name: "TypeError", text: expect.stringContaining("it is not a function"), trace: expect.stringMatching(/^at bug \(plugins\/odd\/odd\.js:2:\d+\)/), path: "GET /odd/bug", plugin: "odd", agent: "ana", screen: "a test" }]);
+  expect(await emilia.ask("GET /errors")).toEqual([{ id: 1, at: expect.any(Number), count: 1, name: "TypeError", text: expect.stringContaining("is not a function"), trace: expect.stringMatching(/^at bug \(plugins\/odd\/odd\.js:2:\d+\)/), path: "GET /odd/bug", plugin: "odd", agent: "ana", screen: "a test" }]);
   expect(readFileSync(file, "utf8")).not.toContain("hola");
 });
 
@@ -140,11 +140,9 @@ test("in a program of its own: what nobody catches ends nothing, and one that ha
     await until(() => real.errors.all().length === 2);
     expect(real.errors.all().map(({ name, text, plugin }) => [name, text, plugin]).sort()).toEqual([["Error", "its words are only for who asked", "odd"], ["TypeError", "nobody caught it", "odd"]]);
     real.programs.lateMs = 300;
-    expect(ask("hang")).rejects.toThrow("the plugin odd did not answer in 0.3 s");
-    await Bun.sleep(500);
+    await expect(ask("hang")).rejects.toThrow("the plugin odd did not answer in 0.3 s");
     expect((await ask("fine")).pid).toBe(pid);
-    expect(ask("loop")).rejects.toThrow("did not answer");
-    await Bun.sleep(400);
+    await expect(ask("loop")).rejects.toThrow("did not answer");
     real.programs.lateMs = 20_000;
     await until(async () => (await ask("fine").catch(() => ({ pid }))).pid !== pid, "another program", 15_000);
   } finally { close(real); }

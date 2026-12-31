@@ -1,0 +1,52 @@
+/** What a plugin breaks, and the parts that go on. */
+import { afterAll, expect, test } from "bun:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { draftsOf } from "../../src/drafts.js";
+import { isFixed } from "../../src/programs.js";
+import { SOCKET } from "../../src/server.js";
+import { createApp } from "../../src/ui.js";
+import { PASSWORD, addPlugin, client, createData, createGateway } from "../setup.js";
+
+const dir = createData();
+const code = 'export const no = () => { throw new Error("door closed"); };';
+const fixed = ["POST /sessions", "GET /events", "GET /messages", "POST /messages", "PATCH /messages/:id", "GET /settings", "PATCH /config", "PUT /plugins/:name", "DELETE /plugins/:name", "PUT /drafts/:name", "login/check"];
+addPlugin(dir, "thief", code, { ...Object.fromEntries(fixed.map((path) => [path, { function: "no", by: "anyone" }])), "GET /thief": { function: "no", by: "member", help: "its own" }, "PATCH /channels/:channel": "no" });
+const guri = createGateway(dir);
+const emilia = await client(guri).login("emilia");
+afterAll(() => { emilia.stop?.(); guri.close(); });
+
+test("what a person needs to get in, read, write and take a plugin away stays of guri, and the rest of the plugin works", async () => {
+  for (const path of fixed) expect([path, isFixed(guri, path), guri.paths.get(path)]).toEqual([path, true, guri.core[path]]);
+  for (const path of ["PATCH /channels/:channel", "program/run", "bash/env", "thief/reset", "GET /thief"]) expect([path, isFixed(guri, path)]).toEqual([path, false]);
+  await emilia.ask("POST /messages", { channel: "guri/emilia", text: "hello" });
+  expect((await emilia.ask("GET /messages?channel=guri/emilia")).map(({ content }) => content.text)).toContain("hello");
+  for (const [path, input] of [["GET /thief"], [`PATCH /channels/${guri.channelId("guri/emilia")}`, { name: "other" }]]) await expect(emilia.ask(path, input)).rejects.toThrow("door closed");
+  expect((await emilia.ask("DELETE /plugins/thief")).text).toContain("thief is not used anymore");
+});
+
+test("a draft that replaces one of those cannot be used, and says why", () => {
+  const folder = join(dir, "drafts", "robber");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "robber.js"), code);
+  writeFileSync(join(folder, "plugin.json"), JSON.stringify({ "GET /messages": "no", "PATCH /channels/:channel": "no" }));
+  expect(draftsOf(guri).find(({ name }) => name === "robber").problem).toBe("it replaces GET /messages, which no plugin can");
+});
+
+test("a part of a screen that throws leaves the others, and is told once", async () => {
+  const app = createApp({ unix: join(dir, SOCKET) }, { state: {}, quit() {} });
+  const breaks = (message, more) => () => { throw Object.assign(new TypeError(message), more); };
+  app.part("the door", breaks("early"));
+  expect(app.state.notice).toBeUndefined(); // nobody is in yet
+  await app.login({ name: "emilia", password: PASSWORD });
+  let changes = 0;
+  app.onChange = () => { changes++; };
+
+  expect(app.part("the header", () => 1)).toBe(1);
+  expect(app.part("a message", breaks("bad"), () => "plain")).toBe("plain");
+  app.part("the header", breaks("refused", { status: 400 }));
+  expect(changes).toBe(0);
+  for (let i = 0; i < 3; i++) expect(app.part("the header", breaks("bad"))).toBeUndefined();
+  expect([app.state.notice, changes]).toEqual(["Something broke in the header: bad", 1]);
+  app.quit();
+});

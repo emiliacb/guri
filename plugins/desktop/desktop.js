@@ -15,7 +15,7 @@ const AGAIN_MS = 30_000; // for a workspace that did not answer
 /**
  * @param {object} host what openUi() gives, and what the tests change: the window and what to do when it closes
  */
-export async function open({ url, unix, plugins, image, saveDownload, goOut, saved, save, workspaces, state: kept, start = startWindow, build = buildProgram, leave = () => process.exit(0) }) {
+export async function open({ url, unix, plugins, image, saveDownload, goOut, saved, save, workspaces, state: kept, start = startWindow, build = buildProgram, leave = (code = 0) => process.exit(code) }) {
   if (kept.updating || (kept.window && kept.window.speaks !== SPEAKS && !await update())) return () => {};
   const window = kept.window ??= start({ root: plugins?.root });
   kept.open ??= new Map(); // by address, each workspace that was opened: its `app`, what its door needs, and what was half written in it

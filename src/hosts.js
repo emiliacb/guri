@@ -234,13 +234,15 @@ export function hostsPaths(guri) {
     clearTimeout(one.timer);
     one.timer = setTimeout(async () => {
       if (guri.stopped) return;
-      const { done, failed, stop } = await beforeStop(one, who);
       const host = (what, input) => guri.paths.get(`host/${who.host}/${what}`)?.run(input, who);
-      // With nothing done before, the host stops it when it always does.
-      if (!stop) {
+      try {
+        const { done, failed, stop } = await beforeStop(one, who);
+        // With nothing done before, the host stops it when it always does.
+        if (stop && (done || failed)) await host("stop", {});
+        if (stop) return;
         await host("stay", { seconds: again });
-        stopLater(one, who, again, again);
-      } else if (done || failed) await host("stop", {});
+      } catch (error) { guri.errors.note(error, { who }); }
+      stopLater(one, who, again, again); // also after a failure: a computer that stays on is paid for
     }, seconds * 1_000).unref();
   }
   const isMember = ({ starter, person }) => guri.can({ person: starter ?? person }, "member");

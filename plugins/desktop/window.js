@@ -112,7 +112,9 @@ export function startWindow({ root, program = findProgram(root), args = [] } = {
       for (const line of lines) window.hear(JSON.parse(line));
     }
     ended = true;
-    window.onEnd();
+    const code = await child.exited;
+    if (code) console.error(`the window ended with ${child.signalCode ?? code}. Open it again: guri desktop`);
+    window.onEnd(code);
   }
 
   void listen();

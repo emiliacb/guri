@@ -24,7 +24,8 @@ import { errorOf, wired } from "./errors.js";
 import { answer } from "./server.js";
 
 const LIMITS = { idleTimeout: 0, maxRequestBodySize: 2 ** 30 }; // Bun closes a connection that is silent for 10 s, and a step has all the images of its conversation
-export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|errors|plugins|drafts|encryption|reset$|username$|code$)/; // what no plugin can ask for, whatever its "uses" says
+export const NEVER = /password|:id\/offer$|\/(hearers|role|members|invites|sessions|links|errors|plugins|drafts|encryption|reset$|restart$|owner$|username$|code$)/; // what no plugin can ask for, whatever its "uses" says
+const FIXED = /^GET \/(agents|channels(\/:channel)?)$|^\S+ \/(config|errors|events|health|messages|name|paths|settings)\b|^login\//; // what it can ask for, but not replace: with it a person gets in, reads, writes and takes a plugin away
 const HEARING = ["message/before", "message/offer"]; // all that one can ask for while it hears what a person wrote
 const STOP_MS = 30_000; // what a function has to end after it is stopped, before its request is closed
 const LATE_MS = 60_000; // that a person waits for the first answer to what their screen asks. An agent can be stopped, and a model can say nothing for longer
@@ -45,6 +46,10 @@ function askedBy(guri, { tool, work, channel, starter }) {
   };
 }
 
+/** Whether no plugin can say a path of the core again, not even its `by`. */
+export const isFixed = (guri, path) => Object.hasOwn(guri.core, path) && (NEVER.test(path) || FIXED.test(path));
+const told = new Set(); // the paths are read again with each look at the settings
+
 /** What a plugin has to take away what it keeps of channels, and of people and agents that are gone. */
 export const RESET = /^[^/ ]+\/reset$/;
 
@@ -57,6 +62,11 @@ export function pluginPaths(guri, paths) {
   const config = guri.opened ?? guri.config;
   const hidden = [];
   for (const { path, plugin, function: name, when, ...facts } of guri.plugins.paths()) {
+    if (isFixed(guri, path)) { // without an error, which would leave the gateway closed
+      if (!told.has(`${plugin} ${path}`)) console.error(`the plugin ${plugin} cannot replace ${path}, so guri goes on with its own`);
+      told.add(`${plugin} ${path}`);
+      continue;
+    }
     const { key } = facts;
     const other = key && hidden.find((one) => one.plugin !== plugin && (one.key === key.name || (key.env && one.name === key.env)));
     if (other) throw new Fatal(`${path}, of the plugin ${plugin}, asks for a key of the plugin ${other.plugin}`);

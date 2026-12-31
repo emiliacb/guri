@@ -362,3 +362,14 @@ test("a message with a place goes there, also a photo or a sticker, and the link
   await arrive(guri, { from: "8", text: "hello", place: "terminal" });
   expect([places().length, downloads, texts()]).toEqual([5, 0, ["Nobody got this message: there is no channel #nothing"]]);
 });
+
+test("a message that guri cannot take is said to who wrote it, and the next ones arrive", async () => {
+  const guri = await linked();
+  const { send } = guri;
+  guri.send = () => { throw new TypeError("a bug"); };
+  await arrive(guri, { text: "one" });
+  Object.assign(guri, { send });
+  await arrive(guri, { text: "two" });
+  expect(texts()).toEqual([expect.stringContaining("Nobody got this message: Something broke here"), "ok"]);
+  expect(guri.errors.all()).toMatchObject([{ path: "bridge/receive", plugin: "pigeon", agent: "emilia" }]);
+});

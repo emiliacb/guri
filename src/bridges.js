@@ -16,6 +16,7 @@
 import { join } from "node:path";
 import { readJson, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
+import { saidOf } from "./errors.js";
 import { fold, isPath, readPlace } from "./places.js";
 import { placeTitle } from "./rows.js";
 import { nameOf } from "./stickers.js";
@@ -338,7 +339,14 @@ export const bridgesPaths = (guri) => ({
     by: "plugin", params: ["bridge", "from", "id?", "name?", "text?", "images?", "sticker?", "place?", "to?", "refuse?"], help: "giving guri what people write from another service",
     async run({ bridge, ...message }, { plugin, signal }) {
       if (!guri.bridges.names().includes(bridge) || guri.plugins.ownerOf(`bridge/${bridge}/open`) !== plugin) throw new Fatal(`the plugin ${plugin} does not open the bridge ${bridge}`, 403);
-      await guri.bridges.receive(bridge, message, signal);
+      try { await guri.bridges.receive(bridge, message, signal); } catch (error) {
+        if (error.stopped || signal?.aborted || guri.stopped) throw error;
+        // Whoever wrote it is told. If the service gave it again, none of the ones after it would arrive.
+        const { from, to = from, place } = message;
+        const { person } = guri.bridges.linkOf(bridge, String(from)) ?? {};
+        guri.errors.note(error, { path: "bridge/receive", plugin, who: { person } });
+        if (person) await guri.call(`bridge/${bridge}/send`, { to, place, text: `Nobody got this message: ${saidOf(guri, error)}` }).catch(() => {});
+      }
       return {};
     },
   },

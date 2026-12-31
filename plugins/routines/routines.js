@@ -60,10 +60,7 @@ export async function attend(_, { call }) {
   const times = routines.map(({ content }) => timesOf(content, now).next);
   for (const { id, content } of routines) {
     const { last } = timesOf(content, now);
-    if (last) await call("later/again", { id, since: last, until: content.every === "once" ? undefined : now + AHEAD_MS, name: nameOf(content.text) }).catch((error) => {
-      if (error.status !== 423) throw error;
-      times.push(now + WAIT_MS);
-    });
+    if (last) await call("later/again", { id, since: last, until: content.every === "once" ? undefined : now + AHEAD_MS, name: nameOf(content.text) }).catch(() => times.push(now + WAIT_MS)); // one that fails does not stop the others
   }
   return Math.min(...times);
 }
