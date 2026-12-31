@@ -1,7 +1,7 @@
 /**
  * The plugins that somebody made for this guri and that wait for the yes of the owner. They are in the folder `drafts` of the data, where
- * nothing runs them: here only their plugin.json is read. With the yes the folder goes to `plugins`. The one that it replaces takes its
- * place as a draft, and one that is taken away is a draft again, so nothing is ever deleted.
+ * nothing runs them: here only their plugin.json is read. With the yes the folder goes to `plugins`. The one that it replaces, or one that
+ * is taken away, goes to `used`, from where the owner can go back to it. A folder with a time after its name is not read, so nothing is ever deleted.
  */
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -31,12 +31,13 @@ function versionOf(folder) {
 
 /**
  * @param {import("./guri.js").Guri} guri
+ * @param {string} parent the folder `drafts` or `used` of the data
  * @returns {{ name: string, folder: string, title: string, help: string, version?: string, asks?: string, problem?: string }[]} `asks` is what the owner reads before their yes, in lines, and one with a `problem` cannot be used
  */
-export function draftsOf(guri) {
+export function foldersOf(guri, parent) {
   const { plugins } = guri;
-  return readdirSync(plugins.drafts).filter((name) => NAME.test(name)).sort().map((name) => {
-    const folder = join(plugins.drafts, name);
+  return readdirSync(parent).filter((name) => NAME.test(name)).sort().map((name) => {
+    const folder = join(parent, name);
     try {
       const version = versionOf(folder);
       if (!existsSync(join(folder, `${name}.js`))) throw new Error(`it has no ${name}.js`);
@@ -49,7 +50,7 @@ export function draftsOf(guri) {
       const changes = [
         others.length && `It takes the place of ${others.join(", ")}.`,
         takes && `It takes the channel #${oneLine(takes)}, and what is inside it.`,
-        plugins.has(name) && (plugins.isOwn(name) ? `The ${name} that you have now goes back to wait here.` : `It is used in place of the ${name} that comes with guri, until you take it away.`),
+        plugins.has(name) && (plugins.isOwn(name) ? `The ${name} that you have now is kept in Used before.` : `It is used in place of the ${name} that comes with guri, until you take it away.`),
       ].filter(Boolean);
       return {
         name, folder, version, title: oneLine(about?.title ?? name), help: String(about?.help ?? paths[does[0]]?.help ?? ""),
@@ -87,18 +88,25 @@ async function moving(guri, name, moves, check, first) {
   guri.onSettings();
 }
 
-const busy = new Set(); // the drafts with a yes that is being done
+const busy = new Set(); // the plugins with a yes that is being done
+const older = (folder) => `${folder}.${Date.now()}`;
 
-/** The yes of the owner, for the `version` that they saw. */
-export async function useDraft(guri, name, version) {
+/** The yes of the owner to the one of `drafts`, or of `used` to go back to it, for the `version` that they saw. */
+export async function useFolder(guri, parent, name, version) {
   const { plugins } = guri;
-  if (!NAME.test(name) || !existsSync(join(plugins.drafts, name))) throw new Fatal(`there is no draft called ${name}`, 404);
-  const [draft, own, aside] = [join(plugins.drafts, name), join(plugins.own, name), join(plugins.drafts, `.${name}`)];
-  if (busy.has(draft)) throw new Fatal(`${name} has a yes already, which is being done`, 409);
+  const [folder, own, used] = [parent, plugins.own, plugins.used].map((one) => join(one, name));
+  if (!NAME.test(name) || !existsSync(folder)) throw new Fatal(folder === used ? `there is no ${name} from before` : `no ${name} waits for your yes`, 404);
+  if (busy.has(name)) throw new Fatal(`${name} has a yes already, which is being done`, 409);
+  const aside = older(used);
+  const moves = [
+    existsSync(used) && (folder === used || existsSync(own)) && [used, aside],
+    existsSync(own) && [own, used],
+    [folder === used ? aside : folder, own],
+  ].filter(Boolean);
   const waited = waitsFor(guri, name);
-  const same = (folder) => { if (versionOf(folder) !== version) throw new Error("it changed since you looked at it. Look at it again"); };
-  busy.add(draft);
-  await moving(guri, name, existsSync(own) ? [[own, aside], [draft, own], [aside, draft]] : [[draft, own]], (exported) => {
+  const same = (one) => { if (versionOf(one) !== version) throw new Error("it changed since you looked at it. Look at it again"); };
+  busy.add(name);
+  await moving(guri, name, moves, (exported) => {
     same(own);
     guri.readPaths();
     for (const { path, plugin, function: run } of plugins.paths()) {
@@ -110,7 +118,7 @@ export async function useDraft(guri, name, version) {
     const { title, help } = pluginsOf(guri).find((one) => one.name === name); // the settings need it, and it throws with what they cannot read
     if (!Array.isArray(plugins.about(name).fields ?? [])) throw new Error("the fields of its about have to be a list");
     if (typeof title !== "string" || typeof help !== "string") throw new Error("the title and the help of its about have to be texts");
-  }, () => (same(draft), guri.programs.check(name, join(draft, `${name}.js`)))).finally(() => busy.delete(draft));
+  }, () => (same(folder), guri.programs.check(name, join(folder, `${name}.js`)))).finally(() => busy.delete(name));
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
   if (!on) return `${title} is there, but off. Turn it on here.`;
   return [`${title} is on.`, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, (waited || waitsFor(guri, name)) && "Part of it changes only when the gateway opens again."].filter(Boolean).join(" ");
@@ -120,11 +128,10 @@ export async function useDraft(guri, name, version) {
 export async function takeAway(guri, name) {
   const { plugins } = guri;
   if (!plugins.isOwn(name)) throw new Fatal(plugins.has(name) ? `${name} comes with guri, so it can only be turned off` : `there is no plugin called ${name}`, plugins.has(name) ? 409 : 404);
-  const draft = join(plugins.drafts, name);
-  const to = existsSync(draft) ? `${draft}.${Date.now()}` : draft; // a newer one waits there
+  const used = join(plugins.used, name);
   const waited = waitsFor(guri, name);
-  await moving(guri, name, [[join(plugins.own, name), to]], () => {});
-  return `${name} is not used anymore${waited ? ", but what it does on its own only ends when the gateway opens again" : ""}. Its folder is ${to}.`;
+  await moving(guri, name, [...(existsSync(used) ? [[used, older(used)]] : []), [join(plugins.own, name), used]], () => {});
+  return `${name} is not used anymore${waited ? ", but what it does on its own only ends when the gateway opens again" : ""}. It is kept in Used before.`;
 }
 
 /** For the agents that run in another machine, which reach no file of guri. They only read and write what waits for a yes. */
@@ -171,7 +178,7 @@ export function draftsPaths(guri) {
         if (existsSync(from)) filesOf(from); // it throws with a link, which would write out of the folder
         const texts = Object.entries(files).map(([path, given]) => [path, changed(existsSync(from) ? plugins.foldersOf(name, from) : [], path, given)]);
         if (from !== draft) {
-          if (existsSync(draft)) renameSync(draft, `${draft}.${Date.now()}`);
+          if (existsSync(draft)) renameSync(draft, older(draft));
           const least = plugins.isOver(name) && !plugins.isOwn(name) && ["", "plugin.json", `${name}.js`].map((file) => join(from, file));
           cpSync(from, draft, { recursive: true, filter: (file) => !least || least.includes(file) });
         }
@@ -180,7 +187,7 @@ export function draftsPaths(guri) {
           writeFileSync(join(draft, path), text);
         }
         guri.onSettings();
-        const { problem } = draftsOf(guri).find((one) => one.name === name) ?? { problem: "it has no files" };
+        const { problem } = foldersOf(guri, plugins.drafts).find((one) => one.name === name) ?? { problem: "it has no files" };
         return { text: problem ? `Saved. It cannot be used yet: ${problem}.` : `Saved. When it is ready tell ${guri.owner()} to look at it in the settings, in Plugins, and say Use it.` };
       },
     },
