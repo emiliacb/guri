@@ -42,6 +42,7 @@ export const KEYS = {
     { keys: "left", does: "closes it" },
     { keys: "enter", does: "opens" },
     { keys: "space", does: "opens and stays", short: "stays" },
+    { keys: "/", does: "goes to a channel by how its name starts" },
     { keys: "master", does: "takes a channel, a favorite or a part, by its title, and the arrows move it" },
     { keys: "+ -", does: "show more or fewer rows of a part, on its title", terminal: true },
     { keys: "ctrl+z", does: "undoes the last change of the parts, for some seconds", terminal: true },
