@@ -11,7 +11,7 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 
 **The variables.** `ANTHROPIC_API_KEY`, without which guri does not answer, and `TZ`, like `Europe/Madrid`, for the hours of the routines. With a domain of your own, `GURI_URL` is its address, like `https://guri.example.com`.
 
-**Who asks.** guri believes the address that the platform gives of each client, and your other services in its private network can say any.
+**Who asks.** guri believes what the platform says about the address of each client. Your other services in its private network do not pass through its proxy, so they can say any address.
 
 **Where the agents run commands.** Never on this server. Without one of these they answer but run nothing, and @claude, which is a program, does not answer:
 
@@ -20,7 +20,7 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 
 **A new version.** On Render, Manual Deploy and then Deploy latest commit. On Railway, [Deploy Latest Commit](https://docs.railway.com/deployments/deployment-actions), in Cmd+K, because Redeploy uses the same version. It is closed for a moment, and the data stays.
 
-**A copy of the data.** Render keeps [one of each day for a week](https://render.com/docs/disks), and Railway the ones that you turn on in [Backups](https://docs.railway.com/volumes/backups). For your own, write `copy-data > /tmp/guri.tar.gz` in the shell of the server, and bring it by SSH, once the platform has your key ([Render](https://render.com/docs/ssh), [Railway](https://docs.railway.com/cli/ssh)):
+**A copy of the data.** Render keeps [one of each day for a week](https://render.com/docs/disks), and Railway the ones that you turn on in [Backups](https://docs.railway.com/volumes/backups). For your own, write `copy-data > /tmp/guri.tar.gz` in the shell of the server, and bring it with the address of SSH that the platform gives, once it has your key ([Render](https://render.com/docs/ssh), [Railway](https://docs.railway.com/cli/ssh)):
 
 ```sh
 scp -s <address>:/tmp/guri.tar.gz .
