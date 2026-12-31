@@ -13,7 +13,7 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 
 **Who asks.** guri believes what the platform says about the address of each client. Your other services in its private network do not pass through its proxy, so they can say any address.
 
-**What the bots can reach.** Their commands run in the same container, so they can read the data and the key. The plugin `boat` gives them a machine of their own. The agent @claude needs Claude Code, which is not here.
+**What the bots can reach.** Their commands run in the same container, so they can read the data and the key. The plugin `boat` gives them a machine of their own, and `render` a free and slow one for each person. The agent @claude needs Claude Code, which is not here.
 
 **A new version.** On Render, Manual Deploy and then Deploy latest commit. On Railway, [Deploy Latest Commit](https://docs.railway.com/deployments/deployment-actions), which is in Cmd+K; Redeploy would use the same version again. It is closed for a moment, and the data stays.
 
