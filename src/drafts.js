@@ -1,14 +1,15 @@
 /**
  * The plugins that somebody made for this guri and that wait for the yes of the owner. They are in the folder `drafts` of the data, where
  * nothing runs them: here only their plugin.json is read. With the yes the folder goes to `plugins`. The one that it replaces, or one that
- * is taken away, goes to `used`, from where the owner can go back to it. A folder with a time after its name is not read, so nothing is ever deleted.
+ * is taken away, goes to `used`, from where the owner can go back to it. A folder with a time after its name is not read. Only what the owner refuses is deleted.
  */
-import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { canOf, oneLine } from "./asks.js";
 import { pluginsOf } from "./config.js";
 import { Fatal } from "./db.js";
 import { pieceOf } from "./guides.js";
+import { propose, refused } from "./refusing.js";
 
 const NAME = /^[a-z0-9_-]+$/;
 const OPENS = /^(bridge|service)\/|^agent\/[^/]+\/ask$/; // what only starts when the gateway opens
@@ -123,6 +124,16 @@ export async function useFolder(guri, parent, name, version, who) {
   return [`${title} is on.`, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, (waited || waitsFor(guri, name)) && "Part of it changes only when the gateway opens again."].filter(Boolean).join(" ");
 }
 
+/** The no of the owner: its files are deleted. It is not an error if they are gone, because a line of the chat can still wait for it. */
+export function refuseDraft(guri, name) {
+  if (!NAME.test(name)) throw new Fatal(`no ${name} waits for your yes`, 404);
+  if (busy.has(name)) throw new Fatal(`${name} has a yes already, which is being done`, 409);
+  rmSync(join(guri.plugins.drafts, name), { recursive: true, force: true });
+  refused(guri, name);
+  guri.onSettings();
+  return `${name} was refused.`;
+}
+
 /** Takes away one of the folder of the data. The included one with its name, if there is one, is used again. */
 export async function takeAway(guri, name) {
   const { plugins } = guri;
@@ -186,7 +197,8 @@ export function draftsPaths(guri) {
           writeFileSync(join(draft, path), text);
         }
         guri.onSettings();
-        const { problem } = foldersOf(guri, plugins.drafts).find((one) => one.name === name) ?? { problem: "it has no files" };
+        const { problem, title } = foldersOf(guri, plugins.drafts).find((one) => one.name === name) ?? { problem: "it has no files" };
+        if (!problem) propose(guri, { name, title }, who);
         return { text: problem ? `Saved. It cannot be used yet: ${problem}.` : `Saved. When it is ready tell ${guri.owner()} to look at it in the settings, in Plugins, and say Use it.` };
       },
     },

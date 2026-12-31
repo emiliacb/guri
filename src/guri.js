@@ -63,6 +63,7 @@ import { createLater } from "./later.js";
 import { createChannels } from "./channels.js";
 import { createChats } from "./chats.js";
 import { createOffers } from "./offers.js";
+import { refusedNear } from "./refusing.js";
 import { amended, emptyState, isCommand, saidIn } from "./turns.js";
 import { createWork } from "./work.js";
 import { indented, label } from "./label.js";
@@ -283,7 +284,7 @@ export class Guri extends Db {
     const names = Object.fromEntries(this.agents().filter(({ name, fullname }) => fullname && (name === bot || others.includes(name) || name in abouts)).map(({ name, fullname }) => [name, fullname]));
     const opening = this.chats.openingOf(channel);
     const asked = this.agent(opening?.author)?.model ? `${opening.author} opened this chat from ${this.channelPath(opens(opening).from)}. Finish here, and with POST /messages in call send to the channel ${opens(opening).from} only what ${opening.author} needs: nothing else that you say gets there.` : "";
-    const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Full names, which people see. After an @ goes the other one": names, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel) };
+    const parts = { "What this channel has": fields, "Who is here": profiles, "Other people here": abouts, "Full names, which people see. After an @ goes the other one": names, "Who asked": asked, "What this chat waited for": this.chats.waitedBy(channel), "Plugins that the owner refused. Do not propose them again unless you are asked": refusedNear(this, channel) };
     return Object.entries(parts).filter(([, part]) => Object.keys(part).length).map(([title, part]) => `[${title}, added by guri] ${indented(JSON.stringify(part))}`).join("\n");
   }
 

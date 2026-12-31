@@ -10,7 +10,7 @@ description: Add a provider, an agent, a path of your own or a UI to guri, or re
 - **What a message says**: `PATCH /messages/:id`. Never replace how they are read
 - **How the page looks**: a draft called wui with only the changed files. Take each color from a variable, like `--fill`: a fixed one can hide the texts by night, with no error
 
-A plugin is a folder with `<name>.js` and `plugin.json`, and guri works the same without it. It is made as a draft, which nothing runs. When it is ready, tell the person: the owner of guri finds it in the settings, in Plugins, reads what it does and says **Use it**. If it does not load, it goes back and they see the error.
+A plugin is a folder with `<name>.js` and `plugin.json`, and guri works the same without it. It is made as a draft, which nothing runs. When it is ready, tell the person: the owner of guri finds it in the settings, in Plugins, reads what it does and says **Use it**. If it does not load, it goes back and they see the error. They can also refuse it, there or in the line that the conversation gets: its files are deleted, and you make it again only if they ask.
 
 **An agent** does not reach the folders of guri: it makes the draft with the paths of its API, or with `call`. `PATCH /drafts/:name/files` writes the files, and without a draft, or with `copy`, it starts from the plugin that is used. `GET /drafts/:name/files` reads them, and the ones of any plugin that guri uses. Only the owner can ask for it. What is in `src/` is in https://github.com/emiliacb/guri.
 

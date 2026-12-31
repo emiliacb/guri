@@ -205,3 +205,14 @@ test("what an agent does is counted with the clock of the gateway, also if the o
   await its.quit();
   await far.stop(true);
 });
+
+test("only the owner is asked for the yes to a plugin that an agent made", async () => {
+  const { id } = guri.dispatch({ channel: guri.channelId("public"), author: "guri", content: { text: "made the plugin Kite", draft: "kite", system: true, quiet: true, sent: true } });
+  const sees = async ({ app, navigation }) => {
+    await app.visit("#public");
+    const message = await until(() => app.messages(guri.channelId("public")).find((one) => one.id === id), "the message arrives");
+    navigation.leave();
+    return message.content.draft;
+  };
+  expect([await sees({ app, navigation }), await sees(await openScreen("ana"))]).toEqual(["kite", undefined]);
+});
