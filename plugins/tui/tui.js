@@ -45,6 +45,7 @@ const PLACE_FIELD = 36; // columns
 const UNDOES = "Ctrl+Z undoes it";
 const HOME_ROWS = 3; // of the field while no conversation is open
 const NOTICE_ROWS = 4; // of what failed
+const FAILS = ["uncaughtException", "unhandledRejection"];
 const WIDE = { left: 90, right: 120 }; // columns from which each sidebar is always there, and not only while it has the keys
 
 // ─── The screen ─────────────────────────────────────────────────────────────────────────────────────
@@ -243,7 +244,15 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     redraw();
   }
 
+  /** When all of it fails, what was there stays, with why in its last row. */
   function draw() {
+    app.part("the screen", drawAll, ({ message }) => {
+      drawn = [];
+      stdout.write(`\x1b[${stdout.rows || 24};1H\x1b[0m\x1b[2K${paint(31, short(clean(`Something broke in the screen: ${message}`), stdout.columns || 80))}`);
+    });
+  }
+
+  function drawAll() {
     if (app.me().name) wear(colorsIn(app));
     if (writesPage()) followPage(center.shown(), editor, editing);
     app.look(isFocused() && !center.covers());
@@ -333,11 +342,11 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     cards = onScreen.filter(({ start }) => start >= pinned.length && start < room);
     const does = { chosen: center.seen(), run: (id, key) => { center.run(id, key); redraw(); } };
     const isInCenter = view?.kind === "places" && !view.isBeside;
-    const drawn = view && (!isInCenter || view.start) ? centerRows(view, width, isInCenter ? Math.floor(room / 2) : room, {
+    const drawn = view && (!isInCenter || view.start) ? app.part("the center", () => centerRows(view, width, isInCenter ? Math.floor(room / 2) : room, {
       ...does, hasColumn, menu: (id) => { navigation.menu("center", id); redraw(); }, rowOf: center.rowOf, choose: (id) => { center.choose(id); redraw(); }, redraw, reading: center.reading, went: center.went(), leave: () => { center.leave(); redraw(); }, small: line, asked: center.naming(), colorOf: app.colorOf, now: app.now(), me: state.person, place: places.center, kept: { saved, save }, titleOf, extra, writing, dragged: drag.in("center"),
       retitled: small?.onPage ? lineRow(line, Math.max(8, Bun.stringWidth(line.text) + 1)) : undefined,
       retitle: center.shown()?.page?.archived ? undefined : () => { if (retitle(state.channel, Boolean(writing))) { navigation.retitle(state.channel); navigation.small().onPage = true; } redraw(); },
-    }) : [];
+    })) ?? [] : [];
     const start = isInCenter ? [...drawn.slice(0, drawn.findLastIndex((row) => textOf(row)) + 2), ...(view.under ? [paint(90, ` ${view.under}`)] : [])] : []; // and below it the column, which has no room beside
     const visible = isInCenter ? [...start, ...sidebarRows(navigation.sidebar("column", true), "column", room - start.length, width + 1, { ...sideWays("column"), isAlone: true })]
       : view ? drawn : state.channel === null ? startRows(navigation.greeting, width, room, height) : [...pinned, ...lines.slice(top + pinned.length, end)];
@@ -377,7 +386,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     sides.push(...lists.filter(({ where, list }) => isBeside(where) || list.focused || list.asks || drag.part()).map(({ where, breadth, list }) => {
       const start = where === "left" ? 1 : columns - breadth + 1;
       const tall = rows.length - (isBeside(where) ? 0 : options.length + size + 1); // it covers neither its own options nor the line that says what is done in it
-      const side = sidebarRows(list, where, tall, breadth, sideWays(where));
+      const side = app.part(`the ${where} sidebar`, () => sidebarRows(list, where, tall, breadth, sideWays(where))) ?? [];
       hits.push({ top: 0, bottom: tall, from: start - 1, to: start - 1 + breadth, wheel: (step) => { places[where].top += step * WHEEL_ROWS; } }, ...hitsOf(side, 0, start - 1));
       return { column: start, width: breadth, rows: side.map(textOf) };
     }));
@@ -491,13 +500,14 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     }
   }
   const onResize = () => { selection.clear(); drawn = []; stdout.write("\x1b[2J"); redraw(); };
+  const onFail = (error) => app.failed("the terminal", error); // of a key, a timer or a promise
   const leave = () => stdout.write(LEAVE);
   const close = () => process.exit(0); // the session stays for the next time
 
   if (state.draft) editor.write(state.draft);
   stdin.setRawMode(true); // before anything is seen, or an Enter that is pressed at once arrives as Shift+Enter
   stdout.write(ENTER);
-  try { draw(); } catch (error) { stdin.setRawMode(false); leave(); editor.close(); throw error; }
+  draw();
 
   editor.on("line", (line) => {
     const text = line.replaceAll(NEWLINE, navigation.asking()?.heading ? "" : "\n");
@@ -514,6 +524,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
   stdin.resume();
   stdout.on("resize", onResize);
   process.on("exit", leave);
+  for (const event of FAILS) process.on(event, onFail);
   console.error = (...parts) => { state.notice = parts.join(" "); redraw(); };
   app.onNotify = (one) => stdout.write(alertOf(one));
   app.onChange = refresh;
@@ -538,6 +549,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     stdin.pause(); // the keys wait for the next screen
     stdout.off("resize", onResize);
     process.off("exit", leave);
+    for (const event of FAILS) process.off(event, onFail);
     console.error = logError;
     leave();
   } };

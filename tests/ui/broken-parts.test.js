@@ -3,10 +3,14 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createBrowser } from "../browser.js";
+import { createDesktop } from "../desktop.js";
 import { ROOT, createGateway, until } from "../setup.js";
+import { createTerminal } from "../terminal.js";
 
 const guri = createGateway();
 const page = createBrowser(guri);
+const terminal = createTerminal(guri);
+const window = createDesktop(guri);
 
 /** Puts a copy of a screen in the folder of the data, with something more written after a text of its files. */
 function copyWith(name, changes) {
@@ -25,13 +29,26 @@ beforeAll(async () => {
     ["markdown.js", "export function messageNodes(app, { text, images = {}, sticker }, previews, parse = parseMarkdown) {\n", 'if (text.includes("BAD") || (text.includes("ONCE") && !globalThis.failed && (globalThis.failed = true))) throw new Error("bad format");\n'],
     ["sidebar.js", "    update(now) {\n", 'if (globalThis.breaks) throw new Error("no rows");\n'],
   ]);
+  copyWith("tui", [
+    ["message.js", "again = false, picked = false, titleOf, code) {\n", 'if (said?.includes("BAD")) throw new Error("bad format");\n'],
+    ["sidebar.js", "  const isSide = where !== \"column\"; // where a part can go\n", 'if (globalThis.breaks) throw new Error("no rows");\n'],
+    ["tui.js", "  function onData(chunk, sends = true) {\n", 'if (String(chunk) === "\\x1c") { globalThis.breaks = !globalThis.breaks; redraw(); throw new Error("bad key"); }\n'],
+  ]);
+  copyWith("desktop", [
+    ["thread.js", "{ asked, chosen, edits, top, busyWith }) {\n", 'if (message.content.text.includes("BAD")) throw new Error("bad format");\n'],
+    ["chat.js", "  function drawAll() {\n", 'if (globalThis.breaksWindow) throw new Error("bad window");\n'],
+  ]);
   guri.create("sales", "emilia");
   await page.open();
   await page.login();
   await page.write("#sales");
   await page.opens("sales");
 });
-afterAll(page.close);
+afterAll(async () => {
+  terminal.screen?.kill();
+  window.stop?.();
+  await page.close();
+});
 
 const texts = () => page.value('[...document.querySelectorAll(".message .text")].map((one) => one.innerHTML.replaceAll(\' class=""\', "")).join("|")');
 
@@ -62,4 +79,34 @@ test("a sidebar that fails leaves the conversation, and says it once", async () 
   await page.write("back");
   await until(async () => (await page.rows("left")).includes("other"), "the sidebar has the new channel");
   expect(page.errors).toEqual([]);
+});
+
+test("the terminal goes on after a message, a sidebar or a key that fails", async () => {
+  await terminal.open();
+  await terminal.press("#sales\r");
+  await terminal.sees("emilia: **BAD** <b>two</b>");
+  expect(terminal.shown()).not.toContain("**one**");
+  await terminal.press("\x1c");
+  await terminal.sees("Something broke in the");
+  await until(() => !terminal.listed().includes("#other"), "the sidebar is empty");
+  await terminal.press("from here\r");
+  await terminal.sees("from here");
+  await terminal.press("\x1c");
+  await until(() => terminal.listed().includes("#other"), () => `the sidebar in: ${terminal.listed()}`);
+});
+
+test("and the window, also when all of it fails", async () => {
+  await window.open();
+  await window.login();
+  await window.write("#sales");
+  await window.key("enter");
+  await window.sees("**BAD** <b>two</b>");
+  expect(window.shown()).not.toContain("**one**");
+  globalThis.breaksWindow = true;
+  await window.hear({});
+  await window.sees("Something broke in the window: bad window");
+  globalThis.breaksWindow = false;
+  await window.write("from the window");
+  await window.key("enter");
+  await window.sees("from the window");
 });

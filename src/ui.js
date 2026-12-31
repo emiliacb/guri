@@ -438,7 +438,7 @@ export function createApp(where, { state, quit }) {
     part(where, draw, instead) {
       try { return draw(); } catch (error) {
         app.failed(where, error, !instead);
-        return instead?.();
+        return instead?.(error);
       }
     },
     /** Says once each thing that broke in a part of the screen: to the owner, and to the person unless they see something else in its place. What the gateway refuses is not one. */

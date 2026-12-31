@@ -2,6 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { startWindow } from "../../plugins/desktop/window.js";
 import { draftsOf } from "../../src/drafts.js";
 import { isFixed } from "../../src/programs.js";
 import { SOCKET } from "../../src/server.js";
@@ -68,4 +69,18 @@ test("a part of a screen that throws leaves the others, and is told once", async
   for (let i = 0; i < 3; i++) expect(app.part("the header", breaks("bad"))).toBeUndefined();
   expect([app.state.notice, changes]).toEqual(["Something broke in the header: bad", 1]);
   await app.quit();
+});
+
+test("a click that fails in the window does not lose the next one", async () => {
+  const said = [];
+  const window = startWindow({ program: "sh", args: ["-c", `read _; echo '{"act":1}'; echo '{"act":2}'`] });
+  const ended = new Promise((done) => { window.onEnd = done; });
+  window.onFail = ({ message }) => said.push(message);
+  window.onSay = ({ act }) => {
+    if (act === 1) throw new Error("bad click");
+    said.push(act);
+  };
+  window.send({});
+  await ended;
+  expect(said).toEqual(["bad click", 2]);
 });
