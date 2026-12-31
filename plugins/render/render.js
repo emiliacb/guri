@@ -22,6 +22,13 @@ async function tell(who, state, text) {
   await refresh(who);
 }
 
+/** Keeps if the agents can be kept apart, and the settings that are open say it. */
+async function learn(who, apart) {
+  if (memoryOf(who.dir).apart === apart) return;
+  remember(who.dir, { apart });
+  await who.call("view/refresh", { path: "GET /settings" }).catch(() => {});
+}
+
 /** host/render/run. `Program` in src/gateway.js says what it takes and returns. Without `under` it is a program of guri itself. */
 export async function run({ command, env, input, seconds, maxChars, home, under }, who) {
   if (home) throw new Fatal(`${command[0]} does not fit in the free computer of Render. Choose another place for this agent`);
@@ -34,10 +41,10 @@ export async function run({ command, env, input, seconds, maxChars, home, under 
       const text = `the agents could not be kept apart there: ${ran.refused}`;
       if (ran.passing) throw new Error(`nothing ran in Render: ${text}`);
       refused.set(who.dir, text);
-      remember(who.dir, { apart: ran.refused });
+      await learn(who, ran.refused);
       throw new Fatal(`nothing ran in Render: ${text}`);
     }
-    if (memoryOf(who.dir).apart !== "") remember(who.dir, { apart: "" });
+    await learn(who, "");
     await tell(who, "on");
     return ran;
   } catch (error) {

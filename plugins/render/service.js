@@ -9,7 +9,7 @@ const NEW_MS = 600_000; // Render has to bring an image of 440 MB
 const WAKE_MS = 300_000; // also what the first command of an agent takes to have nono
 const HELLO_MS = 100_000;
 const PING_MS = 5 * 60_000; // Render counts what comes in, and the answer of a long command does not
-export const POLL_MS = 3_000;
+export const POLL_MS = 4_000;
 const SUSPENDED = "Render stopped its free services, maybe because the 750 hours of the month ended. The owner can see why at https://dashboard.render.com/billing";
 
 /** By the folder of the data and whose it is: `last` ends when nothing is opening it, and `until` is when it sleeps. @type {Map<string, { last: Promise<any>, until: number }>} */

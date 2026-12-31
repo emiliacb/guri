@@ -3,6 +3,8 @@ import { Fatal } from "guri";
 import { workspaces } from "./api.js";
 import { memoryOf } from "./service.js";
 
+const ANSWER_MS = 2_000; // guri shows no option of a plugin that takes 3 s
+
 /** GET /render/settings. The workspace is only asked for if there is more than one. */
 export async function settings(_, who) {
   const { apart } = memoryOf(who.dir);
@@ -11,7 +13,8 @@ export async function settings(_, who) {
       : ["Yes", "Each one has a user of its own, closed with nono"];
   const options = [{ name: "apart", type: "text", title: "Agents kept apart", value, help }];
   if (!who.key) return { options };
-  const all = await workspaces(who).catch(({ message }) => message);
+  const late = Bun.sleep(ANSWER_MS).then(() => "Render does not answer");
+  const all = await Promise.race([workspaces(who).catch(({ message }) => message), late]);
   if (typeof all === "string") options.push({ name: "workspace", type: "text", title: "Workspace", value: "Not known", help: all });
   else if (all.length > 1) options.push({
     name: "workspace", type: "choice", title: "Workspace", value: who.settings.workspace ?? "",

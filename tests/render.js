@@ -6,7 +6,7 @@ import { serve } from "../plugins/render/service/serve.js";
 import { newFolder } from "./folders.js";
 import { createData, createGuri, newPort } from "./setup.js";
 
-const POLL_MS = 3_000; // of the plugin, between one look at a service that wakes and the next
+const POLL_MS = 4_000; // of the plugin, between one look at a service that wakes and the next
 const { sleep } = Bun;
 export const KEY = "rnd_test";
 
