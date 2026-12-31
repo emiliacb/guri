@@ -47,8 +47,8 @@ import { createWorkspaces } from "./workspaces.js";
 
 const KEPT = ["channel", "to", "scroll", "draft", "unsure", "quoting", "history", "half", "answering", "token", "person", "folded", "unfolded", "only"]; // of the state, when the page is loaded again
 const [chat, page, door, area] = ["chat", "page", "door", "field"].map((id) => document.getElementById(id));
-const isInstalled = matchMedia("(display-mode: standalone)").matches; // then the session lasts after its window closes, and in a tab it ends with it
-const saved = JSON.parse(sessionStorage.getItem("guri") ?? (isInstalled && localStorage.getItem("guri") || "{}"));
+const installed = matchMedia("(display-mode: standalone)"); // then the session lasts after its window closes. It is asked each time: installing the page moves its tab to the window of the app without loading it again
+const saved = JSON.parse(sessionStorage.getItem("guri") ?? (installed.matches && localStorage.getItem("guri") || "{}"));
 const touch = matchMedia("(pointer: coarse)");
 const HIDES_COLUMN = "guri.hides-column"; // apart from the session, as the hidden sidebars
 
@@ -72,14 +72,14 @@ async function copy(text) {
 let leaving = false;
 
 function keep(state) {
-  for (const store of isInstalled ? [sessionStorage, localStorage] : [sessionStorage]) store.setItem("guri", JSON.stringify(state));
+  for (const store of installed.matches ? [sessionStorage, localStorage] : [sessionStorage]) store.setItem("guri", JSON.stringify(state));
 }
 
 /** A page cannot close its tab, so it goes back to the door. */
 function quit() {
   leaving = true; // what it kept is not saved again
   sessionStorage.clear();
-  if (isInstalled) localStorage.removeItem("guri");
+  if (installed.matches) localStorage.removeItem("guri");
   history.replaceState(null, "", location.pathname); // who logs in next can be another person
   if (!workspaces.goOn()) location.reload();
 }
@@ -540,7 +540,10 @@ const workspaces = createWorkspaces({ app, copy: (text) => copy(text).then(() =>
 const back = comeBack(app.call);
 const { person } = saved;
 const known = saved.token && await enter(door, app, saved.token, workspaces.name);
-if (!known) for (const key in saved) delete saved[key]; // who logs in now can be another person
+if (!known) {
+  for (const key in saved) delete saved[key]; // who logs in now can be another person
+  if (installed.matches) localStorage.removeItem("guri");
+}
 if (!known) await workspaces.asked;
 const link = known ? back?.finish : await login(door, app, { back, person, nameOf: workspaces.name });
 workspaces.allow(); // of who is in now, who can be another person
