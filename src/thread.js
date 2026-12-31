@@ -16,8 +16,8 @@ function goesOn(resets, said) {
 /** What a message says of its last change, below its text. */
 export const editedBy = ({ called, at }) => `edited by ${called}, ${when(at)}`;
 
-/** What to say of a message that a plugin writes in the name of a person, and that nobody wrote at that moment. */
-export const writtenBy = ({ person, content: { first, asked } }) => person && (first || asked) ? first ? "for later" : "automatic" : "";
+/** What to say of a message in the name of a person that they did not write in a screen at that moment. */
+export const writtenBy = ({ person, content: { first, asked, outside } }) => person ? first ? "for later" : asked ? "automatic" : outside ? `through ${outside}` : "" : "";
 
 /** What a channel has, in a line. */
 export function channelText({ deadline, goal, description }) {

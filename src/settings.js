@@ -55,7 +55,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
  *   - picture: the one of `who`, and its `value` only says whether there is one. The `change` takes the bytes of an image in base64, and without it the picture is only seen.
  *   - secret: the `value` only says whether there is one. The `fields` are what to write, `command` what to run before to get it, and `remove` how to take it away.
  *   - keys: a combination, like main+k or alt+up, which is pressed. `main` is the main key that the person has, and an empty one goes back to the usual one. A `pair` is another option of keys in the same row.
- *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away. With `copy`, the command that its help has, it also has a button that copies it, and with `remove` another one, for the other answer.
+ *   - action: `label` is what its button says. It asks for its `fields` first, then for what `confirm` says, and `danger` is for what takes something away. With `copy`, the command that its help has, it also has a button that copies it. With `here`, the name of a program of guri that does the same by itself, the window has a switch for it, if its computer has that program. With `remove` it has another button, for the other answer.
  *   - map: a picture of the computers: `middle`, the one of the gateway, and `around`, the others. Each box has a `name`, a `title`, its `state`, whether it is `off`, its `load`, parts of a whole with what each one is, and `agents`, each with a `title` and its `load`.
  *     A click opens a box, which then also says `about` it and the `help` of each agent, shows the ones that are `asleep`, and has its `options`.
  *   - list: `items`, each one with its own `options`, and `at`, when it was used, in milliseconds. One with `to`, the name of a section, has none and goes there.
@@ -89,7 +89,7 @@ const LOSS = "Without this code and without your password, nobody can ever read 
 /** @typedef {{ name: string, title: string, help: string, part?: string, under?: string, icon?: string, groups: Group[] }} Section `part` is the title that it shares in the menu with the ones next to it, and one without it is not there. An option of the one that it is `under` goes to it, and then the way back is that one */
 
 /** The facts of each type, so what a plugin says cannot bring anything else to a screen. */
-const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices"], color: ["choices", "who"], switch: ["confirm", "now", "opens"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger", "copy"], list: ["items"] };
+const FACTS = { text: [], write: ["kind", "min", "max"], choice: ["choices"], color: ["choices", "who"], switch: ["confirm", "now", "opens"], secret: ["fields", "command", "remove"], keys: [], action: ["label", "fields", "confirm", "folder", "danger", "copy", "here"], list: ["items"] };
 
 function profile(guri, { person }) {
   const { fullname, color: value, picture, profile: about } = guri.agent(person);

@@ -138,6 +138,12 @@ export async function remove({ computer: id }, who) {
   return { text: `${found.name} is disconnected. The files of the agents stay in it, and what runs there ends as soon as it hears of this.` };
 }
 
+/** DELETE /computers. A computer that was turned off goes away by itself, also when its person logged out before. */
+export async function leave({ token }, who) {
+  disconnect(who.dir, [await computerOf(who, token)]);
+  await changed(who);
+}
+
 /** person/removed */
 export async function personRemoved({ holder }, who) {
   await who.call("person/removed", { holder });
@@ -158,7 +164,7 @@ export function reset({ owner }, { dir }) {
 
 /** GET /computers, for the settings: how to add one. The ones that there are come with `host/computer/status`. */
 export const options = (_, { url }) => ({ title: "", options: [
-  { name: "add", type: "action", title: "Add a computer", help: `Run "${joinWith(url)}" on it`, copy: joinWith(url), label: "Get a code", change: { path: "POST /computers/codes" } },
+  { name: "add", type: "action", title: "Add a computer", help: `Run "${joinWith(url)}" on it`, copy: joinWith(url), label: "Get a code", here: "join", change: { path: "POST /computers/codes" } },
 ] });
 
 /** host/computer/status */
