@@ -11,6 +11,8 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 
 **The variables.** `ANTHROPIC_API_KEY`, without which guri does not answer, and `TZ`, like `Europe/Madrid`, for the hours of the routines. With a domain of your own, `GURI_URL` is its address, like `https://guri.example.com`.
 
+**Encryption.** A server has no keychain. If you encrypt the messages, put the key that guri gives you in `GURI_KEY` right then: without it guri does not open again, also after a new version. If you lost it, put the recovery code of the owner in `GURI_CODE`.
+
 **Who asks.** guri believes what the platform says about the address of each client. Your other services in its private network do not pass through its proxy, so they can say any address.
 
 **Where the agents run commands.** Never on this server. Without one of these they answer but run nothing, and @claude, which is a program, does not answer:

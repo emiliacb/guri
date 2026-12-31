@@ -133,6 +133,8 @@ export class Guri extends Db {
   check = async () => undefined;
   /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
   sealing;
+  /** Whether the key of the messages is only in this process, and the next gateway would not have it. */
+  unkept = false;
   /** @type {string | undefined} what config.json said of the channels when their keys were last put where they have to be */
   settled;
 
