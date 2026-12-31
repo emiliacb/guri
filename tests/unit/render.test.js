@@ -81,6 +81,20 @@ test("where agents cannot be kept apart nothing runs, and the settings say why",
   expect(render.services[0].seen.filter((one) => one === "POST run")).toHaveLength(1);
 });
 
+test("once it worked, an agent that cannot be kept apart does not run, and the others go on", async () => {
+  guri = turnOn(render);
+  guri.create("terminal/trip", "emilia");
+  await runs(guri, "true");
+  render.refuse = "nono does not start: no space left";
+  const outside = join(guri.dir, "ran");
+  await expect(runs(guri, `touch ${outside}`, "guri", "terminal/trip")).rejects.toThrow("no space left");
+  await expect(guri.call("program/run", { command: ["touch", outside], seconds: 5, own: true }, { bot: "guri", person: "emilia", channel: guri.channelId("terminal/trip"), host: "render" })).rejects.toThrow("no space left");
+  expect(await Bun.file(outside).exists()).toBe(false);
+  expect(await apart()).toBe("Yes");
+  render.refuse = undefined;
+  expect(await runs(guri, "echo $WRAPPED", ...HERE)).toBe("1");
+});
+
 test("a nono that could not be downloaded is tried again with the next command", async () => {
   Object.assign(render, { refuse: "nono could not be downloaded", passing: true });
   guri = turnOn(render);
@@ -169,6 +183,7 @@ test("starting from zero deletes the services, and says which ones stayed", asyn
   await runs(guri, "true");
   await reset();
   expect(render.services[0].gone).toBe(true);
+  expect(render.requests.at(-1)).toMatchObject({ method: "DELETE" });
   expect(saved().services).toEqual({});
   expect(await machines()).toEqual([]);
   await runs(guri, "true");

@@ -16,10 +16,13 @@ const SUSPENDED = "Render stopped its free services, maybe because the 750 hours
 const services = new Map();
 
 const fileOf = (dir) => join(dir, "render.json");
-/** @returns {{ services: Record<string, { name: string, token: string, version: string, id?: string, url?: string }>, apart?: string }} `apart` is "" if the agents could be kept apart the last time, or why not */
-export const memoryOf = (dir) => readJson(fileOf(dir), { services: {} });
-export const remember = (dir, change) => writeWhole(fileOf(dir), JSON.stringify({ ...memoryOf(dir), ...change }), 0o600);
-const save = (dir, whose, one) => remember(dir, { services: { ...memoryOf(dir).services, [whose]: one } });
+/** @returns {{ services: Record<string, { name: string, token: string, version: string, id?: string, url?: string }> }} */
+const memoryOf = (dir) => readJson(fileOf(dir), { services: {} });
+const remember = (dir, all) => writeWhole(fileOf(dir), JSON.stringify({ services: all }), 0o600);
+const save = (dir, whose, one) => remember(dir, { ...memoryOf(dir).services, [whose]: one });
+
+/** By the folder of the data, "" once an agent was kept apart there since the gateway opened, or why none could be. */
+export const apart = new Map();
 
 /** Whose a service is. Who gets the name of a person who was removed is somebody else. */
 const whoseOf = ({ holder, removed }) => [holder, removed].filter(Boolean).join("/");
@@ -30,7 +33,7 @@ export function serviceOf(who) {
   return services.get(name);
 }
 
-const sha256 = (text) => new Bun.CryptoHasher("sha256").update(text).digest("hex");
+export const sha256 = (text) => new Bun.CryptoHasher("sha256").update(text).digest("hex");
 
 /** What goes into a service. With another version it is made again. */
 async function contents(who) {
@@ -109,19 +112,18 @@ export async function runThere(who, program, say) {
 export function forget(dir, isGone) {
   const [gone, kept] = [[], []];
   for (const one of Object.entries(memoryOf(dir).services)) (isGone(one[0]) ? gone : kept).push(one);
-  remember(dir, { services: Object.fromEntries(kept) });
+  remember(dir, Object.fromEntries(kept));
   for (const [whose] of gone) services.delete(`${dir} ${whose}`);
   return gone.map(([, { id, name }]) => ({ id, name }));
 }
 
 /** render/clear. @returns {Promise<{ stayed: string[] }>} the names of the ones that Render did not delete */
 export async function clear({ services: all }, who) {
-  const stayed = [];
-  for (const one of all) {
+  const stayed = await Promise.all(all.map(async (one) => {
     try {
-      const there = await find(who, one);
+      const there = one.id ? one : await find(who, one);
       if (there) await remove(who, there);
-    } catch { stayed.push(one.name); }
-  }
-  return { stayed };
+    } catch { return one.name; }
+  }));
+  return { stayed: stayed.filter(Boolean) };
 }

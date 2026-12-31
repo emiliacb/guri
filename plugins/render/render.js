@@ -3,14 +3,11 @@
  * It is a container, so what keeps an agent from another is a user and nono for each one, in service/. Where that does not work nothing runs.
  */
 import { Fatal, WORKSPACE, computerKey, computerOf } from "guri";
-import { clear, forget, memoryOf, remember, runThere, serviceOf } from "./service.js";
+import { apart, clear, forget, runThere, serviceOf, sha256 } from "./service.js";
 
-/** By the folder of the data, why the agents cannot be kept apart there. It is tried again when the gateway opens. */
-const refused = new Map();
 /** What is said of the computer of each agent, by the folder of the data and its key. @type {Map<string, { who: any, state: string, at: number, text?: string }>} */
 const computers = new Map();
 
-const idOf = (key) => new Bun.CryptoHasher("sha256").update(key).digest("hex").slice(0, 24);
 const nameOf = (who) => `${who.dir} ${computerKey(who)}`;
 const refresh = (who) => who.call("agent/machines/refresh").catch(() => {}); // it runs also if the screens cannot be told
 
@@ -22,25 +19,22 @@ async function tell(who, state, text) {
   await refresh(who);
 }
 
-/** Keeps if the agents can be kept apart, and the settings that are open say it. */
-async function learn(who, apart) {
-  if (memoryOf(who.dir).apart === apart) return;
-  remember(who.dir, { apart });
+/** Keeps if the agents can be kept apart, and the settings that are open say it. Once it worked, one that fails is only that one: an agent can fill its service, and that must not stop the others. */
+async function learn(who, why) {
+  if ([why, ""].includes(apart.get(who.dir))) return;
+  apart.set(who.dir, why);
   await who.call("view/refresh", { path: "GET /settings" }).catch(() => {});
 }
 
 /** host/render/run. `Program` in src/gateway.js says what it takes and returns. Without `under` it is a program of guri itself. */
 export async function run({ command, env, input, seconds, maxChars, home, under }, who) {
   if (home) throw new Fatal(`${command[0]} does not fit in the free computer of Render. Choose another place for this agent`);
-  const why = refused.get(who.dir);
-  if (why) throw new Fatal(`nothing ran in Render: ${why}`);
   try {
-    const program = { id: idOf(computerKey(who)), command: ["/bin/bash", "-c", `${WORKSPACE}; exec "$@"`, "bash", ...command], env, input, seconds, maxChars, own: !under };
+    const program = { id: sha256(computerKey(who)).slice(0, 24), command: ["/bin/bash", "-c", `${WORKSPACE}; exec "$@"`, "bash", ...command], env, input, seconds, maxChars, own: !under };
     const ran = await runThere(who, program, (state) => tell(who, state));
     if (ran.refused) {
       const text = `the agents could not be kept apart there: ${ran.refused}`;
       if (ran.passing) throw new Error(`nothing ran in Render: ${text}`);
-      refused.set(who.dir, text);
       await learn(who, ran.refused);
       throw new Fatal(`nothing ran in Render: ${text}`);
     }
@@ -56,7 +50,10 @@ export async function run({ command, env, input, seconds, maxChars, home, under 
 }
 
 /** host/render/missing */
-export const missing = (_, { dir }) => refused.get(dir);
+export function missing(_, { dir }) {
+  const why = apart.get(dir);
+  return why ? `the agents could not be kept apart there: ${why}` : undefined;
+}
 
 /** host/render/list. What sleeps has no files, so there is nothing to say of it. */
 export const list = (_, { dir }) => [...computers.values()].flatMap(({ who, state, at, text }) => {
