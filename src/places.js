@@ -74,7 +74,7 @@ export const lookedFor = (text) => text.trim().replace(/(^[@#]?|\/)(['"])(.*?)(?
  * @returns {string | undefined}
  */
 export function readPlace(text) {
-  if (OPEN.test(text)) throw Object.assign(new Error(`a quote is not closed in ${text}`), { fatal: true });
+  if (OPEN.test(text)) throw new Error(`a quote is not closed in ${text}`);
   return WHOLE.test(text) || /^[@#]\S+$/.test(text) ? whole(withoutQuotes(text)) : undefined;
 }
 

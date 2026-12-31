@@ -88,7 +88,7 @@ export function keep(dir, error, { path, plugin, agent, screen, silent } = {}) {
   const same = errors.find((it) => ["name", "trace", "path"].every((key) => it[key] === one[key]) && !it.screen === !screen); // not the words, which can have a number that is another each time
   const first = frames.find(({ place }) => /^(plugins|src)\//.test(place));
   const line = same ? same.line : (first && !screen && lineOf(dir, first)) || undefined; // whoever says the frames of a screen would choose the file
-  console.error(`${[path ?? "guri", one.name, one.text].filter(Boolean).join(": ")}\n${trace}`);
+  console.error(`${[path ?? "guri", one.name, one.text].filter(Boolean).join(": ")}${same || !trace ? "" : `\n${trace}`}`); // the trace only once, or one that comes back fills the log
   const rest = errors.filter((it) => it !== same);
   const last = screen ? rest.filter((it) => it.screen)[OF_SCREENS - 1] : undefined;
   saveAll(dir, [{ ...one, line, id: same?.id ?? Math.max(0, ...errors.map(({ id }) => id)) + 1, at: Date.now(), count: (same?.count ?? 0) + 1 }, ...rest.filter((it) => it !== last)].slice(0, MOST));
@@ -126,7 +126,7 @@ export function createErrors(guri) {
     down(path, error) {
       const { plugin } = guri.paths.get(path);
       me.broken.add(plugin);
-      me.tellOwner(`${guri.plugins.about(plugin).title} is off until the gateway opens again: ${error.message}`);
+      me.tellOwner(`${guri.plugins.about(plugin).title} is off until the gateway opens again: ${saidOf(error)}`);
     },
     tellOwner(text) {
       if (guri.owner()) guri.attention.fail(text, { channel: guri.channelId(guri.pathOf(`@${BOT}`, guri.owner())), author: BOT });

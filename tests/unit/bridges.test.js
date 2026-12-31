@@ -372,4 +372,16 @@ test("a message that guri cannot take is said to who wrote it, and the next ones
   await arrive(guri, { text: "two" });
   expect(texts()).toEqual([expect.stringContaining("Nobody got this message: Something broke here"), "ok"]);
   expect(guri.errors.all()).toMatchObject([{ path: "bridge/receive", plugin: "pigeon", agent: "emilia" }]);
+
+  // Nobody can be told, so the service gives it again, and in the end the owner reads that it is lost.
+  guri.send = () => { throw new TypeError("a bug"); };
+  pigeon.fail = () => { throw new Error("the service is down"); };
+  for (let i = 0; i < 9; i++) await expect(arrive(guri, { id: "3", text: "three" })).rejects.toThrow("Something broke here");
+  Object.assign(guri, { send });
+  const lost = () => guri.find("m.content ->> '$.failed'").map(({ content }) => content.text);
+  expect(lost()).toEqual([]);
+  guri.send = () => { throw new TypeError("a bug"); };
+  await arrive(guri, { id: "3", text: "three" });
+  Object.assign(guri, { send });
+  expect(lost()).toEqual([expect.stringContaining("A message from pigeon could not be taken after 10 times")]);
 });

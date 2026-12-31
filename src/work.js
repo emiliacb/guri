@@ -108,7 +108,24 @@ export function createWork(guri) {
 
   function begin(turn) {
     working.set(turn.key, { ...turn, began: Date.now() }); // at once, or the next pump() would start it again
-    guri.jobs.set(turn.key, Promise.resolve().then(() => attend(turn.key)));
+    guri.jobs.set(turn.key, Promise.resolve().then(() => attend(turn.key)).catch((error) => broke(turn, error)).then(() => leave(turn.key)));
+  }
+
+  /** What failed is in guri, and not in the turn, which would fail again at once. */
+  function broke({ key, bot }, error) {
+    guri.errors.note(error, { who: { bot } });
+    guri.turns.delete(key);
+    return guri.bridges.pause(RETRY_MS[0]);
+  }
+
+  /** Gives its place to the others, that can wait for it or for what it did. */
+  function leave(key) {
+    guri.turns.delete(key);
+    fixed.delete(key);
+    working.delete(key);
+    if (guri.stopped) return;
+    pump();
+    guri.onChange();
   }
 
   /** Finishes the steps that are on their way and starts no more. What is left is still in the messages. */
@@ -154,12 +171,6 @@ export function createWork(guri) {
       } catch (error) { if (!signal.aborted && !guri.stopped) giveUp(bot, work, error); }
       if (signal.aborted) cutShort(bot, guri.turns.get(key).work, signal.reason);
     }
-    guri.turns.delete(key);
-    fixed.delete(key);
-    working.delete(key);
-    if (guri.stopped) return;
-    pump(); // others can wait for it, or for what it did
-    guri.onChange();
   }
 
   /** What the bots of a channel do, or will do when there is room, and how to stop each thing. */

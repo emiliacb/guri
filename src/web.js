@@ -5,6 +5,10 @@
  * Other pages and programs can reach a port, so nothing answers without the exact address, and nobody is logged in by just being
  * in a browser: a page has to send its token, which a cookie would give to any server on the same address. The page is code of
  * whoever has the folder of the plugins, and what people write is never part of it.
+ *
+ * /safe is the way out when that code is wrong: it leaves a cookie, and with it a browser gets the files of the page that comes with guri,
+ * and none of the folder of the plugins. It changes no path, or anybody could go around a plugin that is stricter: programs.js says which ones
+ * are always of the core, and the way out needs no other. No plugin can take its place, because it is answered here.
  */
 import { extname, join } from "node:path";
 import { UNSAFE, isSafe } from "./client.js";
@@ -20,7 +24,6 @@ const HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "cache-control": "no-store",
-  "service-worker-allowed": "/", // a worker of the page is in the folder of its plugin, and attends the page at /
 };
 
 /** An answer that is not a file: always JSON, and an error is { error } with its status. */
@@ -89,12 +92,13 @@ function codeOf(plugins, page) {
  * @param {string | string[]} [options.url] the public addresses, like https://guri.example.com, when a proxy or another name leads here. Without https only this computer can be one
  * @param {import("./plugins.js").Plugins} options.plugins
  * @param {{ plugin: string, browser: string }} [options.page] the path of the UI for the browser. Without it there is no page, only the API
+ * @param {ReturnType<import("./plugins.js").Plugins["builtIn"]>} [options.safe] what /safe opens. Without it there is no /safe
  * @param {(request: Request, address: string) => Promise<Response>} options.api answers what is not a file
  * @param {() => string[]} [options.proxies] as listen() takes them
  * @param {(error: any) => Response} [options.failed] the same
  * @returns {{ url: string, origins: string[], stop: Function }} with the address to open, and all the ones where it answers
  */
-export function serveWeb({ listen: address, url = [], plugins, page, api, proxies, failed }) {
+export function serveWeb({ listen: address, url = [], plugins, page, safe, api, proxies, failed }) {
   const at = address.lastIndexOf(":");
   const [hostname, port] = at < 0 ? ["127.0.0.1", address] : [address.slice(0, at), address.slice(at + 1)];
   const local = /^(0\.0\.0\.0|\[::\])$/.test(hostname) ? "127.0.0.1" : hostname; // open to every address of the computer
@@ -103,19 +107,42 @@ export function serveWeb({ listen: address, url = [], plugins, page, api, proxie
   if (clear) throw new Fatal(`${clear} ${UNSAFE}, and its address in "url"`);
   const origins = [own, ...given].filter(isSafe);
   const hosts = origins.map((origin) => new URL(origin).host);
+  const cookie = `guri-safe-${port}=1`; // the ports of a computer share their cookies
+
+  /** Turns the safe mode of a browser on, or off with /safe?off. */
+  function turnSafe(search) {
+    const isOff = search === "?off";
+    return new Response(null, { status: 302, headers: { location: isOff ? "/" : "/#/settings/plugins", "set-cookie": `${cookie}; path=/; samesite=lax; httponly${isOff ? "; max-age=0" : ""}` } });
+  }
+
+  /** The page, with the script that says where /safe is. Without a plugin of the folder of the data the page is the same one there. */
+  const withRescue = async (file, isSafe) => `${await Bun.file(file).text()}${isSafe || plugins.names().some(plugins.isOwn) ? `<script src="/rescue.js"${isSafe ? " data-safe" : ""}></script>` : ""}`;
 
   async function answer(request, from) {
-    const { pathname } = new URL(request.url);
+    const { pathname, search } = new URL(request.url);
     const { method } = request;
     const origin = request.headers.get("origin");
     const isName = pathname === "/name" && method === "GET";
     // Another name that points here, or a page of another site, could use what this browser is allowed to reach. A hosting service asks for the health with a name of its own.
     const known = (pathname === "/health" || hosts.includes(request.headers.get("host"))) && (!origin || isName || origins.includes(origin));
-    const file = known && page && method === "GET" && (pathname === "/" || extname(pathname) in TYPES) && filesOf(plugins, page).get(pathname);
+    const isSafe = Boolean(safe) && (request.headers.get("cookie")?.split("; ").includes(cookie) ?? false);
+    const shown = isSafe ? safe : page && { plugins, page };
+    const file = known && shown && method === "GET" && (pathname === "/" || extname(pathname) in TYPES) && filesOf(shown.plugins, shown.page).get(pathname);
+    // Only who opens the address turns it on: a page or an image that asks for it does not.
+    const isTurning = known && safe && method === "GET" && pathname === "/safe" && (request.headers.get("sec-fetch-dest") ?? "document") === "document";
     const caching = pathname.endsWith(".svg") ? { "cache-control": "max-age=3600" } : {}; // the sidebars are drawn again all the time, and the icons would blink
-    const code = pathname === "/" && file ? { etag: codeOf(plugins, page), "content-security-policy": policyFor(request) } : {}; // the page asks for it to know if it has to be loaded again
-    const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403) : file ? new Response(Bun.file(file), { headers: { ...caching, ...code, "content-type": TYPES[extname(file)] } }) : await api(request, from);
+    const code = pathname === "/" && file ? { etag: codeOf(shown.plugins, shown.page), "content-security-policy": policyFor(request) } : {}; // the page asks for it to know if it has to be loaded again
+    const isIncluded = Boolean(file) && shown.plugins.isIncludedFile(file);
+    const isWorker = request.headers.get("service-worker") === "script"; // which the browser says when it takes one
+    const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403)
+      : isWorker && !isIncluded ? json({ error: "only a worker that comes with guri can be here" }, 403)
+      : isTurning ? turnSafe(search)
+        : file ? new Response(pathname === "/" && safe ? await withRescue(file, isSafe) : Bun.file(file), { headers: { ...caching, ...code, "content-type": TYPES[extname(file)] } })
+          : pathname === "/" && safe ? json({ error: "The page of guri is off. Open /safe at this address to turn it on" }, 404) : await api(request, from);
     if (known && isName) response.headers.set("access-control-allow-origin", "*"); // any page can read the name, and nothing else
+    // A worker answers for the server, also /safe. One that comes with guri is in the folder of its plugin and attends the page at /, and no other one can, nor from the route of a plugin.
+    response.headers.delete("service-worker-allowed");
+    if (isIncluded) response.headers.set("service-worker-allowed", "/");
     for (const [name, value] of Object.entries(HEADERS)) if (!response.headers.has(name)) response.headers.set(name, value);
     return response;
   }

@@ -225,3 +225,10 @@ test("a file that is not whole is a new one", () => {
   guri.errors.note(own(new Error("x")));
   expect(kept()).toMatchObject([{ text: "x" }]);
 });
+
+test("the log has the trace of an error only the first time", async () => {
+  printed.mockClear();
+  for (let i = 0; i < 3; i++) await failed(ana, "GET /odd/bug?words=x");
+  expect(printed.mock.calls.map(([text]) => text.includes("\nat "))).toEqual([true, false, false]);
+  expect(kept()).toMatchObject([{ count: 3 }]);
+});

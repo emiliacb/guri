@@ -2,7 +2,7 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { Fatal } from "../../src/guri.js";
 import { seenBy } from "../../src/rows.js";
-import { addRoutine, attendRoutines, createGuri, lastRead, provider, say, settle } from "../setup.js";
+import { addRoutine, attendRoutines, createGuri, lastRead, provider, say, settle, until } from "../setup.js";
 
 afterEach(() => setSystemTime());
 const failures = (guri, path = "terminal") => guri.find("c.path = ? AND m.content ->> '$.failed' AND m.content ->> '$.system'", path);
@@ -112,4 +112,21 @@ test("a model that answers in a wrong shape is said, and not left as an empty me
     provider.answers = [answer];
     expect(await say(guri, "@guri do it", "guri/emilia")).toContain("could not finish: the plugin of");
   }
+});
+
+test("a turn that breaks in guri itself leaves its place, and the bot answers there after", async () => {
+  const guri = createGuri();
+  const { accessOf } = guri.sessions;
+  const waits = [];
+  guri.bridges.pause = async (ms) => { waits.push(ms); };
+  provider.answers = ["here"];
+  guri.send("@guri hello", { channel: "terminal", author: "emilia" }); // its turn begins after this
+  guri.sessions.accessOf = () => {
+    Object.assign(guri.sessions, { accessOf });
+    throw new TypeError("a bug");
+  };
+  await settle(guri);
+  await until(() => !guri.turns.size && guri.find("m.author = 'guri'").some(({ content }) => content.text === "here"));
+  expect([waits, guri.turns.size]).toEqual([[5_000], 0]);
+  expect(guri.errors.all()).toMatchObject([{ name: "TypeError", agent: "guri", count: 1 }]);
 });

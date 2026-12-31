@@ -230,7 +230,8 @@ test("a plugin never gets the key or the way to log in of another one, also if i
 
   for (const key of [{ ...far, env: "OTHER" }, { ...far, name: "other" }]) {
     addPlugin(dir, "near", "", { about: { uses: [] }, "near/ask": { function: "ask", help: "asks", key } });
-    expect(() => guri.readPaths()).toThrow("of the plugin near, asks for a key of the plugin far");
+    guri.readPaths();
+    expect(guri.plugins.without).toEqual({ far: "the plugin near asks for its key too", near: "near/ask, of the plugin near, asks for a key of the plugin far" });
   }
 });
 
@@ -269,10 +270,11 @@ test("a bridge gives each message once, whenever its program dies, and only for 
   guri.stopping.resolve();
 }, 25_000);
 
-test("what a plugin does on its own runs again when its program dies or cannot open, and not when it fails", async () => {
+test("what a plugin does on its own runs again when it breaks, when its program dies or cannot open, and not when it says that it cannot", async () => {
   const dir = createData();
-  const code = (what) => `import { appendFileSync, readFileSync } from "node:fs"; export function open(_, { dir }) { appendFileSync(dir + "/ran", "${what}"); if (readFileSync(dir + "/ran", "utf8").match(/${what}/g).length < 3) { ${what === "a" ? "process.kill(process.pid, 'SIGKILL')" : "throw new Error('no')"}; } }`;
-  for (const [name, what] of [["dies", "a"], ["fails", "b"]]) addPlugin(dir, name, code(what), { about: { uses: [] }, [`service/${name}/open`]: { function: "open", help: "is for the tests" } });
+  // Each one ends twice, and the third time it works.
+  const code = (what, ends) => `import { appendFileSync, readFileSync } from "node:fs"; export async function open(_, { dir }) { appendFileSync(dir + "/ran", "${what}"); if (readFileSync(dir + "/ran", "utf8").match(/${what}/g).length < 3) { ${ends} } }`;
+  for (const [name, what, ends] of [["dies", "a", "process.kill(process.pid, 'SIGKILL')"], ["fails", "b", "await new Promise(() => setTimeout(() => { throw new Error('nobody catches it'); }))"], ["refuses", "c", "throw Object.assign(new Error('no'), { fatal: true })"]]) addPlugin(dir, name, code(what, ends), { about: { uses: [] }, [`service/${name}/open`]: { function: "open", help: "is for the tests" } });
   const guri = new Guri(dir);
   guris.push(guri);
   const ran = () => existsSync(join(dir, "ran")) ? [...readFileSync(join(dir, "ran"), "utf8")].sort().join("") : "";
@@ -286,10 +288,11 @@ test("what a plugin does on its own runs again when its program dies or cannot o
   });
   const waits = hurry(guri);
   openServices(guri);
-  await until(() => ran() === "aaab", "it ran", 15_000);
+  await until(() => ran() === "aaabbbc", "it ran", 15_000);
   await Bun.sleep(500); // longer than a wait: what runs again would be here
   spy.mockRestore();
-  expect([ran(), failed, waits.slice(0, 2)]).toEqual(["aaab", true, [1_000, 2_000]]);
+  expect([ran(), failed, waits.toSorted((a, b) => a - b).slice(0, 4)]).toEqual(["aaabbbc", true, [1_000, 1_000, 2_000, 2_000]]);
+  expect([...guri.errors.broken]).toEqual(["refuses"]);
 }, 20_000);
 
 test("an answer that takes longer than Bun waits arrives", async () => {
