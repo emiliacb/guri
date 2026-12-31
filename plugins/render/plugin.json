@@ -1,11 +1,13 @@
 {
-  "about": { "options": [{ "name": "workspace", "title": "Workspace", "help": "Its ID, only if your key reaches more than one" }], "title": "Render", "help": "A free computer in Render for the agents of each person", "uses": ["agent/machines/refresh", "agent/nono"], "loses": "What the agents were asked there runs in another place, or nowhere if there is none. The services stay in Render, asleep, until you delete them there.", "fields": ["url", "workspace"] },
+  "about": { "title": "Render", "help": "A free computer in Render for the agents of each person", "uses": ["agent/machines/refresh", "agent/nono", "config/save"], "loses": "What the agents were asked there runs in another place, or nowhere if there is none. The services stay in Render, asleep.", "fields": ["url", "workspace"] },
   "host/render/run": { "function": "run", "title": "Render", "help": "run a program for a bot in the free service of its person", "when": "render", "key": { "name": "render-api-key", "title": "Render API key", "url": "https://dashboard.render.com/u/settings#api-keys", "env": "RENDER_API_KEY" } },
   "host/render/missing": { "function": "missing", "help": "why Render cannot be used now", "when": "render" },
   "host/render/list": { "function": "list", "help": "what the computer of each bot does", "when": "render" },
   "host/render/place": { "function": "place", "help": "what a bot has to know of its computer", "when": "render" },
   "host/render/status": { "function": "status", "params": ["load?"], "help": "what the computers of Render are like", "when": "render" },
-  "GET /render/settings": { "function": "settings", "by": "admin", "settings": "plugin", "help": "whether the agents can be kept apart in Render", "when": "render" },
+  "GET /render/settings": { "function": "settings", "by": "owner", "settings": "plugin", "help": "whether the agents can be kept apart in Render, and the workspace of the services", "when": "render", "key": { "name": "render-api-key", "title": "Render API key", "url": "https://dashboard.render.com/u/settings#api-keys", "env": "RENDER_API_KEY" } },
+  "PATCH /render/settings": { "function": "saveSettings", "by": "owner", "params": ["workspace"], "help": "choose the workspace of the services", "when": "render", "key": { "name": "render-api-key", "title": "Render API key", "url": "https://dashboard.render.com/u/settings#api-keys", "env": "RENDER_API_KEY" } },
+  "render/clear": { "function": "clear", "params": ["services"], "help": "delete services in Render, and say the ones that stayed", "when": "render", "key": { "name": "render-api-key", "title": "Render API key", "url": "https://dashboard.render.com/u/settings#api-keys", "env": "RENDER_API_KEY" } },
   "person/removed": { "function": "personRemoved", "when": "render", "key": { "name": "render-api-key", "title": "Render API key", "url": "https://dashboard.render.com/u/settings#api-keys", "env": "RENDER_API_KEY" } },
-  "render/reset": { "function": "reset", "help": "forget the services of the people, when guri starts from zero" }
+  "render/reset": { "function": "reset", "help": "forget the services of the people and delete them, when guri starts from zero" }
 }

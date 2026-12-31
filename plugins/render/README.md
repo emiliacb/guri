@@ -11,7 +11,7 @@ A free web service of [Render](https://render.com) for each person, where their 
 
 ## Turning it on
 
-In Settings, Plugins, open the page of Render, write the [API key](https://dashboard.render.com/u/settings#api-keys), turn it on, and open the gateway again. A server without a keychain reads the key from `RENDER_API_KEY`. If the key reaches more than one workspace, write there the ID of the one to use, which its settings in Render say.
+In Settings, Plugins, open the page of Render, write the [API key](https://dashboard.render.com/u/settings#api-keys), turn it on, and open the gateway again. A server without a keychain reads the key from `RENDER_API_KEY`. If the key reaches more than one workspace, that page asks which one to use.
 
 Then choose Render next to where you write, or in Advanced for everybody.
 
@@ -26,7 +26,8 @@ Then choose Render next to where you write, or in Advanced for everybody.
 
 - Two people never share a service. The one of who loses their access is deleted.
 - In a service each agent has, in each channel, a user and a home of its own, closed with [nono](https://github.com/nolabs-ai/nono). They share the network, the memory and the kernel: one can reach a server that another opens in `localhost`, see the names of its files in `/tmp`, and leave it without memory.
+- **An agent sees with `ps` the arguments of the programs of the others of that person**, also from a private channel to a shared one. It does not see the text of their commands or their environment. A secret goes in the environment or in a file, never in an argument.
 - The address of a service is public, but only the gateway can run something there. The service has the hash of its token, not the token. Who learns the address, which says nothing of you, can only wake it.
 - The API key of Render and the ones of the models never go there. A secret that a plugin gives to the commands does, like the token of GitHub that lasts an hour, and Render can read it.
 
-`render.json`, in the folder of the data, has the address and the token of each service. Turning the plugin off, or starting from zero, does not delete the services: they sleep, and you delete them in the dashboard of Render.
+`render.json`, in the folder of the data, has the address and the token of each service. Starting from zero deletes the services, and says which ones stayed. Turning the plugin off does not: they sleep, and you delete them in the dashboard of Render.

@@ -134,11 +134,16 @@ test("a stopped command ends, and one that takes too long too", async () => {
 test("what a person can solve is said in plain words", async () => {
   guri = turnOn(render);
   render.owners = ["tea-1", "tea-2"];
-  await expect(runs(guri, "true")).rejects.toThrow("has to write the ID of one in the settings");
+  await expect(runs(guri, "true")).rejects.toThrow("has to choose one in the settings");
+  const choice = async () => (await guri.call("GET /render/settings", {}, { person: "emilia" })).options[1];
+  expect(await choice()).toMatchObject({ type: "choice", value: "", choices: [{ value: "tea-1" }, { value: "tea-2" }] });
+  await expect(guri.call("PATCH /render/settings", { workspace: "tea-3" }, { person: "emilia" })).rejects.toThrow("does not reach");
+  await guri.call("PATCH /render/settings", { workspace: "tea-2" }, { person: "emilia" });
+  expect(await choice()).toMatchObject({ value: "tea-2" });
   render.fail = () => ({ status: 401, message: "unauthorized" });
+  expect(await choice()).toMatchObject({ type: "text", help: expect.stringContaining("rejected the API key") });
   await expect(runs(guri, "true")).rejects.toThrow("Render rejected the API key");
   render.fail = () => undefined;
-  openAgain({ workspace: "tea-2" });
   await runs(guri, "true");
   expect(made().at(-1).body.ownerId).toBe("tea-2");
   render.services[0].suspended = "suspended";
@@ -156,6 +161,24 @@ test("the service of who loses their access is deleted, and an agent with an acc
   expect(Object.keys(saved().services)).toEqual(["emilia"]);
   expect((await machines()).map(({ person }) => person)).toEqual(["emilia"]);
   await expect(guri.call("program/run", { command: ["any"], seconds: 5, home: ["HOME"] }, { bot: "guri", person: "emilia", channel: guri.channelId("terminal") })).rejects.toThrow("does not fit");
+});
+
+test("starting from zero deletes the services, and says which ones stayed", async () => {
+  guri = turnOn(render);
+  const reset = () => guri.call("render/reset", {}, { person: "emilia" });
+  await runs(guri, "true");
+  await reset();
+  expect(render.services[0].gone).toBe(true);
+  expect(saved().services).toEqual({});
+  expect(await machines()).toEqual([]);
+  await runs(guri, "true");
+  render.fail = () => ({ status: 500 });
+  const { name } = render.services[1].body;
+  await expect(reset()).rejects.toThrow(`delete them in its dashboard: ${name}`);
+  expect(saved().services).toEqual({});
+  render.fail = () => undefined;
+  expect(await runs(guri, "echo hi")).toBe("hi");
+  expect(render.services).toHaveLength(3);
 });
 
 test("without its setting the plugin does nothing, and without the key nobody can choose it", async () => {

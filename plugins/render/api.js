@@ -28,11 +28,14 @@ async function ask({ key, settings }, method, path, body) {
   throw Object.assign(new (passing ? Error : Fatal)(WHY[response.status] ?? `Render: ${cut(String(message ?? "something I do not understand"), 300)} (${response.status})`), { status: response.status });
 }
 
+/** The workspaces that the key reaches. */
+export const workspaces = async (who) => (await ask(who, "GET", "/owners?limit=100")).map(({ owner: { id, name } }) => ({ id, name }));
+
 async function workspaceOf(who) {
   if (who.settings?.workspace) return who.settings.workspace;
-  const all = await ask(who, "GET", "/owners?limit=100");
-  if (all.length !== 1) throw new Fatal("the key of Render reaches more than one workspace, or none. The owner has to write the ID of one in the settings, in Render");
-  return all[0].owner.id;
+  const all = await workspaces(who);
+  if (all.length !== 1) throw new Fatal("the key of Render reaches more than one workspace, or none. The owner has to choose one in the settings, in Render");
+  return all[0].id;
 }
 
 const seen = ({ id, suspended, serviceDetails }) => ({ id, url: serviceDetails.url, suspended: suspended === "suspended" });

@@ -3,7 +3,7 @@
  * It is a container, so what keeps an agent from another is a user and nono for each one, in service/. Where that does not work nothing runs.
  */
 import { Fatal, WORKSPACE, computerKey, computerOf } from "guri";
-import { memoryOf, remember, removeOf, runThere, serviceOf } from "./service.js";
+import { clear, forget, memoryOf, remember, runThere, serviceOf } from "./service.js";
 
 /** By the folder of the data, why the agents cannot be kept apart there. It is tried again when the gateway opens. */
 const refused = new Map();
@@ -60,27 +60,30 @@ export const list = (_, { dir }) => [...computers.values()].flatMap(({ who, stat
 /** host/render/status */
 export const status = () => ({ places: [{ facts: ["a free service for each person, with 512 MB", "it sleeps after 15 min without commands, and loses its files", "all of them share 750 hours a month"], to: "plugins/render" }] });
 
-/** GET /render/settings */
-export function settings(_, { dir }) {
-  const { apart } = memoryOf(dir);
-  const [value, help] = apart === undefined ? ["Not known yet", "It is tried with the first command"]
-    : apart ? ["No, so nothing runs there", `${apart}. It is tried again when the gateway opens`]
-      : ["Yes", "Each one has a user of its own, closed with nono"];
-  return { options: [{ name: "apart", type: "text", title: "Agents kept apart", value, help }] };
-}
+const staying = (names) => `these services stay in Render, delete them in its dashboard: ${names.join(", ")}`;
 
 /** person/removed */
 export async function personRemoved({ holder }, who) {
   await who.call("person/removed", { holder });
   for (const [name, one] of computers) if (one.who.dir === who.dir && one.who.holder === holder) computers.delete(name);
-  await removeOf(who, holder);
+  const { stayed } = await clear({ services: forget(who.dir, (whose) => whose === holder || whose.startsWith(`${holder}/`)) }, who);
+  if (stayed.length) console.error(staying(stayed));
 }
 
-/** render/reset. The services stay in Render, asleep, and none is used again. */
-export const reset = (_, { dir }) => remember(dir, { services: {} });
+/** render/reset. It runs also with the plugin off, when nothing can be deleted in Render. */
+export async function reset(_, who) {
+  const services = forget(who.dir, () => true);
+  if (!services.length) return;
+  for (const [name, one] of computers) if (one.who.dir === who.dir) computers.delete(name);
+  const { stayed } = await who.call("render/clear", { services }).catch(() => ({ stayed: services.map(({ name }) => name) }));
+  if (stayed.length) throw new Error(staying(stayed));
+}
 
 /** host/render/place */
 export const place = () => ({
-  text: "Your commands run in a small Linux container in Render, Debian on x86_64, in $HOME/workspace: leave your files there. Your home is only for you, this channel and the person who asks. It is slow, with a tenth of a processor and 512 MB for all the agents of that person, so do nothing heavy. You have no sudo: install what you need in your home. Node, Python, git and compilers are there, and the internet. When nothing runs for 15 minutes it sleeps and all your files are lost, so what matters has to go somewhere else before you end, like a git remote or your answer. The next command wakes it up, which takes a minute or more.",
+  text: "Your commands run in a small Linux container in Render, Debian on x86_64, in $HOME/workspace: leave your files there. Your home is only for you, this channel and the person who asks. It is slow, with a tenth of a processor and 512 MB for all the agents of that person, so do nothing heavy. You have no sudo: install what you need in your home. Node, Python, git and compilers are there, and the internet. When nothing runs for 15 minutes it sleeps and all your files are lost, so what matters has to go somewhere else before you end, like a git remote or your answer. The next command wakes it up, which takes a minute or more. The other agents of that person see the arguments of your programs with ps: give a secret in the environment or in a file, never as an argument.",
   commands: "in $HOME/workspace, in a small computer in Render that loses its files when it sleeps",
 });
+
+export { clear };
+export { saveSettings, settings } from "./settings.js";

@@ -105,13 +105,23 @@ export async function runThere(who, program, say) {
   }
 }
 
-/** The ones of a person who lost their access go, with what is there. */
-export async function removeOf(who, holder) {
-  const all = Object.entries(memoryOf(who.dir).services);
-  const isTheirs = ([whose]) => whose === holder || whose.startsWith(`${holder}/`);
-  remember(who.dir, { services: Object.fromEntries(all.filter((one) => !isTheirs(one))) });
-  for (const [whose, saved] of all.filter(isTheirs)) {
-    services.delete(`${who.dir} ${whose}`);
-    await find(who, saved).then((there) => there && remove(who, there)).catch(({ message }) => console.error(`The service ${saved.name} stays in Render, delete it there: ${message}`));
+/** Forgets the services that `isGone` says, before Render is asked for anything, so none of them is used again. @returns {{ id?: string, name: string }[]} */
+export function forget(dir, isGone) {
+  const [gone, kept] = [[], []];
+  for (const one of Object.entries(memoryOf(dir).services)) (isGone(one[0]) ? gone : kept).push(one);
+  remember(dir, { services: Object.fromEntries(kept) });
+  for (const [whose] of gone) services.delete(`${dir} ${whose}`);
+  return gone.map(([, { id, name }]) => ({ id, name }));
+}
+
+/** render/clear. @returns {Promise<{ stayed: string[] }>} the names of the ones that Render did not delete */
+export async function clear({ services: all }, who) {
+  const stayed = [];
+  for (const one of all) {
+    try {
+      const there = await find(who, one);
+      if (there) await remove(who, there);
+    } catch { stayed.push(one.name); }
   }
+  return { stayed };
 }

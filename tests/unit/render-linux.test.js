@@ -6,6 +6,7 @@ import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { commandOf } from "../../src/bash.js";
 import { REAL } from "../nono.js";
 import { ROOT, newPort } from "../setup.js";
 
@@ -58,6 +59,16 @@ test.skipIf(!real)("each agent has a user of its own, and reaches nothing of ano
     await Bun.sleep(500);
     expect((await service.run(OTHER, "cat /proc/[0-9]*/environ 2>/dev/null | tr '\\0' '\\n' | grep SECRET")).output).toBe("");
     expect((await own).output).toBe("20001\n");
+
+    // An agent sees the arguments of the programs of another one, but not its environment, which has the text of the command.
+    const { command, env } = await commandOf({ channelPath: () => "", call: () => ({}), setting: () => 0 }, "sleep 3 # made-up-text", {});
+    const other = service.run(GUEST, "", { command, env });
+    await Bun.sleep(1_000);
+    const { output } = await service.run(OTHER, "ps -eo args; cat /proc/[0-9]*/environ 2>/dev/null | tr '\\0' '\\n'");
+    expect(output).toContain("sleep 3");
+    expect(output).toContain("$GURI_COMMAND");
+    expect(output).not.toContain("made-up-text");
+    await other;
 
     const from = Date.now();
     expect(await service.run(OTHER, "sleep 30", { seconds: 1 })).toMatchObject({ stopped: 1 });

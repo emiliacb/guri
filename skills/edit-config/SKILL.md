@@ -104,7 +104,7 @@ What each plugin has, by its name. With `"enabled": false` it is off and keeps t
 | `plugins.oauth-google.client_id` | The client of Google Cloud to log in. Its settings write it |
 | `plugins.oauth-google.domain` | Only the accounts of that Google Workspace can log in, or a list |
 | `plugins.oauth-google.url` | The address, or a list, of a web of guri on a server apart |
-| `plugins.render.workspace` | The ID of the workspace of Render, if the key reaches more than one |
+| `plugins.render.workspace` | The ID of the workspace of Render, if the key reaches more than one. Its settings write it |
 | `plugins.render.url` | The address of the API of Render |
 | `plugins.telegram.url` | The address of the API of Telegram |
 | `plugins.whatsapp.phone_id` | The id of the number, which is not the number. It is needed |

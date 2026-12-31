@@ -28,7 +28,7 @@ function sync(path) {
 /** The ones that other services keep, which only their owner can delete. */
 function machinesOf(guri) {
   const counts = Object.entries(Object.groupBy(guri.machines, ({ host }) => host)).map(([host, all]) => `${all.length} in ${guri.hosts.titleOf(host)}`);
-  return counts.length ? ` Machines that stay, for you to delete there: ${counts.join(", ")}.` : "";
+  return counts.length ? ` Machines in other services, look there for the ones that stay: ${counts.join(", ")}.` : "";
 }
 
 /** The option of the settings. */
