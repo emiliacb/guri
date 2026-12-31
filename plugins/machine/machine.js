@@ -5,7 +5,7 @@
 import { existsSync, realpathSync, renameSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { Fatal, computerKey, computerOf } from "guri";
+import { Fatal, computerKey, computerOf, inLinux } from "guri";
 import { LINUX, answers, dial, keep } from "./linux.js";
 
 const HOME = "/home/agent";
@@ -186,6 +186,6 @@ export async function reset({ copy }, { dir }) {
 export const status = () => ({ places: [{ here: true, missing: lacks(), facts: ["one Linux machine for all the agents, with a place of its own for each one", "it is off when no agent works"] }] });
 
 /** host/machine/place */
-export const place = () => ({ text: `Your commands run in a Linux machine inside of ${nameHere()}, where guri is, Debian on arm64, in ${HOME}/workspace: leave your files there. Your home is only for you, this channel and the person who asks. You have no sudo: install what you need in your home. Node, Python, git and compilers are there. You can open a server and try it in localhost, in the same command that opens it, and reach the internet by TCP, but not the other programs of that computer, its network or other agents, and what a command leaves running can be ended as soon as it ends.`, commands: `in the machine of the agents in ${nameHere()}, in a place of its own` });
+export const place = () => ({ text: inLinux(`${nameHere()}, where guri is`), commands: `in the machine of the agents in ${nameHere()}, in a place of its own` });
 
 export { openComputer } from "./computer.js";

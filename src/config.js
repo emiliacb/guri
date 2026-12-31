@@ -217,6 +217,8 @@ export const isOff = (plugin, config) => ownOf(plugin, config)?.enabled === fals
 
 /** What a plugin has to take away what it keeps of channels, and of people and agents that are gone. */
 export const RESET = /^[^/ ]+\/reset$/;
+/** What a plugin does also while it is off: what it kept has to go, or it would be good again when it is on, for who lost it or for somebody new with the same name. */
+export const isAlways = (path) => RESET.test(path) || path === "person/removed";
 
 /**
  * Every plugin, and what turning it on or off means.
@@ -231,7 +233,7 @@ export function pluginsOf(guri) {
   return plugins.names().map((name) => {
     const mine = paths.filter(({ plugin }) => plugin === name);
     const { title, help, needs, loses } = plugins.about(name);
-    const own = mine.filter(({ path }) => !path.endsWith("/ui/open") && !RESET.test(path)); // a screen has no "when", because it opens without the gateway, and what is forgotten is so also while it is off
+    const own = mine.filter(({ path }) => !path.endsWith("/ui/open") && !isAlways(path)); // a screen has no "when", because it opens without the gateway
     const whens = own.every(({ when }) => when) ? [...new Set(own.map(({ when }) => when))] : [];
     const isOn = (from) => !isOff(name, from) && (!whens.length || whens.some((when) => ownOf(when, from)));
     const screens = mine.filter(({ path }) => path.endsWith("/ui/open"));
@@ -239,7 +241,7 @@ export function pluginsOf(guri) {
     const bots = guri.agents().filter(({ model }) => model && models.includes(model)).map((agent) => `@${agent.name}`);
     const hosts = guri.hosts.all().filter((host) => mine.some(({ path }) => path === `host/${host.name}/run`));
     const isUnused = hosts.length > 0 && hosts.every(({ people }) => people?.length === 0);
-    const replaced = mine.filter(({ path }) => Object.hasOwn(guri.core, path)).map(({ path }) => path);
+    const replaced = mine.filter(({ path }) => Object.hasOwn(guri.core, path) && !isAlways(path)).map(({ path }) => path);
     return {
       name, title, help, whens, on: isOn(config),
       // The gateway has nothing of a screen that is only a program of its own.
