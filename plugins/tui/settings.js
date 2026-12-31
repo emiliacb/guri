@@ -459,7 +459,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
   }
 
   /** @returns {import("./hits.js").Row[]} the screen, with exactly that many rows */
-  function rows(columns, height, done) {
+  function rows(columns, height, done, link) {
     const seen = look();
     const isNarrow = columns < NARROW;
     const isMenu = isNarrow && state.settings.focus === "sections" && !dialog; // nothing else fits
@@ -467,7 +467,7 @@ export function createSettings({ app, redraw, copy, fit, shortcuts, readPicture 
     const room = width - 2;
 
     const title = ["Settings", ...(isMenu ? [] : [seen.above?.title, seen.section?.title, ...seen.path.map((one) => one.title)])].filter(Boolean).map(oneLine).join(" › ");
-    const said = state.notice ? words(oneLine(state.notice), columns - 2, 31) : [done ? ` ${paint(32, clean(done))}` : ""];
+    const said = link ? words(link, columns - 2, 90) : state.notice ? words(oneLine(state.notice), columns - 2, 31) : [done ? ` ${paint(32, clean(done))}` : ""];
     const foot = [...said, ...keysRows(keysText(seen), columns - 1)];
     const size = Math.max(1, height - foot.length - 2);
     const side = isNarrow && !isMenu ? [] : sectionRows(seen, isMenu ? columns - 2 : SECTIONS - 3, size, isMenu);

@@ -22,6 +22,7 @@ import { PARTS, PRESETS, isPalette } from "./palette.js";
 import { declaredGroups, missingKeys, pluginSettingsPaths } from "./plugin-settings.js";
 import { accepted } from "./refusing.js";
 import { resetOption } from "./reset.js";
+import { restartOption } from "./restart.js";
 import { newCode, newKey } from "./sealed.js";
 import { MIN_PASSWORD } from "./sessions.js";
 import { allows } from "./roles.js";
@@ -310,6 +311,7 @@ const advanced = (guri, who) => [
   { options: Object.keys(DEFAULTS).filter((name) => DEFAULTS[name].title && (name !== "host" || guri.can(who, "owner"))).map((name) => defaultOption(guri, name)) },
   { options: [write("server.name", "Name of this guri", "Whoever has more than one tells them apart with it. Without a name it is its address", { kind: "line", value: guri.config.server?.name ?? "", change: change("PUT /name", undefined, "name") }),
     write("server.url", "Address of this guri", "What people open, like https://guri.example.com. It is used when the gateway opens again", { kind: "line", value: [guri.config.server?.url ?? []].flat().join(", "), change: change("PUT /url", undefined, "url") })] },
+  { options: [restartOption()] },
   { title: "Danger", options: [resetOption(guri)] },
 ];
 

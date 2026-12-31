@@ -292,6 +292,7 @@ export function createApp(where, { state, quit }) {
     if (event === "hello") {
       if (data.last !== last || data.names !== hello.names) for (const thread of threads.values()) thread.stale = true; // it missed too much to be told, or it names somebody by a user name of before, so each channel is asked for again
       for (const list of lists.values()) list.stale = true;
+      if (hello.began && data.began !== hello.began) app.onReopen?.(); // another one took its place
       [hello, app.holder, last, lastAt] = [data, data.holder, data.last, data.at];
       if (state.person) state.person = data.person;
       if (data.other) startOver();
@@ -356,7 +357,7 @@ export function createApp(where, { state, quit }) {
       app.link = "";
       for (const thread of threads.values()) thread.retryAt = 0;
       tell(""); // what failed meanwhile
-      app.onReconnect();
+      app.onReconnect?.();
     });
   }
 
@@ -433,7 +434,6 @@ export function createApp(where, { state, quit }) {
       return gateway.call("DELETE /sessions/:id", { id: "current" }).catch(() => {}).then(quit);
     },
     onChange: () => {},
-    onReconnect: () => {},
     /** Gets the `text` and the `quoted` of a message that send() gave back, when it is known that it had arrived. */
     onArrived: () => {},
     /** Picks the place that the next message goes to. What was chosen before there was one goes with it. */
