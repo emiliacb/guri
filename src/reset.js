@@ -110,6 +110,7 @@ async function reset(guri, name, person) {
   // The one that still opens the messages is in the row of who was the owner before, which goes.
   if (guri.sealed && !guri.locks.rowOf(owner).gate) throw new Fatal("nothing changed. Get a recovery code in your profile first", 409);
   await needOpens(guri, person);
+  if (guri.stopped) throw new Fatal("the gateway is closing", 409); // two that asked at once waited for the same check
   guri.people.needOwner({ person });
 
   const stopped = guri.stop();

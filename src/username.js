@@ -125,6 +125,7 @@ export const usernamePaths = (guri) => ({
       if (name === person) throw new Fatal(`you are ${userName(name)} already`, 409);
       checkUserName(guri, name);
       await needOpens(guri, person);
+      if (guri.stopped) throw new Fatal("the gateway is closing", 409); // two that asked at once waited for the same check
       writeWhole(orderOf(guri.dir), JSON.stringify({ from: person, to: name }), 0o600);
       reopen(guri);
       return { text: `You are ${userName(name)} as soon as guri opens again, in a moment.` };

@@ -92,6 +92,17 @@ test.each([["POST /restart", {}], ["POST /reset", { name: "emilia" }], ["PUT /us
   expect([guri.stopped, restarts, texts(), existsSync(join(guri.dir, "before-reset")), existsSync(join(guri.dir, "renaming.json"))]).toEqual([false, 0, ["hello"], false, false]);
 });
 
+test("of two that ask at once, only one starts from zero", async () => {
+  const emilia = await open();
+  const { promise, resolve } = Promise.withResolvers();
+  guri.check = () => promise;
+  const both = [1, 2].map(() => emilia.ask("POST /reset", { name: "emilia" }).then(() => "done", ({ message }) => message));
+  await Bun.sleep(100);
+  resolve();
+  expect((await Promise.all(both)).sort()).toEqual(["done", "the gateway is closing"]);
+  expect(existsSync(join(guri.dir, "before-reset-2"))).toBe(false);
+});
+
 test("who is not the owner does not read why", async () => {
   await open();
   guri.check = async () => "something of the owner";
