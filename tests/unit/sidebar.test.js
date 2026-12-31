@@ -117,6 +117,14 @@ test("the arrows go through the titles and the person, and Enter opens each one"
   expect(did.at(-1)).toBe("quit");
 });
 
+test("/ looks for a channel by its name from any row", () => {
+  for (const id of [5, "me", "part GET /wiki"]) {
+    sides.enter("left", id);
+    expect(sides.press("/")).toBe(true);
+  }
+  expect(did).toEqual(["seek #", "seek #", "seek #"]);
+});
+
 test("a channel moves only among the ones of its level", () => {
   sides.enter("left", 5);
   for (const key of ["m", "down", "up"]) sides.press(key);

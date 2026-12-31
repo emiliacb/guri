@@ -47,6 +47,11 @@ test("only what can pass is tried again", async () => {
   for (const status of [429, 500, 529]) expect(await failure(status)).not.toBeInstanceOf(Fatal);
 });
 
+test("without a key that works it says also how to give one to a server, which has no terminal", async () => {
+  answer(401, {});
+  for (const key of [undefined, "k"]) await expect(askApi({ ...REQUEST, key })).rejects.toThrow("in ANTHROPIC_API_KEY");
+});
+
 test("Claude Code answers with the tools of guri, without the key of the API or the login of this computer", async () => {
   const { content, stop } = await askCode(REQUEST, who);
   expect(stop).toBe("tool_use");
