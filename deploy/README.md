@@ -22,7 +22,7 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 - **[Boat](../plugins/boat/README.md)**, a paid machine for each agent. Put its key in `BOAT_API_KEY`, turn it on in Plugins, in the settings, and restart.
 - **[Render](../plugins/render/README.md)**, a free and slow service for each person, which loses its files when it sleeps, unless a plugin copies them. @claude does not run there.
 
-**On Vultr.** Create a server with Debian 13 or Ubuntu 24.04, 1 GB of memory and an IPv4 address, and as its startup script paste [`vultr.sh`](vultr.sh) with your key of Claude in its line. In some minutes, log in as root, with SSH and the password that the panel says: it shows the link of the first time.
+**On Vultr.** Create a server with Debian 13 or Ubuntu 24.04, 1 GB of memory and an IPv4 address, and as its startup script paste [`vultr.sh`](vultr.sh) with your key of Claude in its line. In some minutes, log in as root, with SSH and the password that the panel says: it shows the link of the first time. If it shows nothing, it has not finished: log in again in a while.
 
 - The key stays in the script, which your panel of Vultr shows and which anything that runs in the server can read at the metadata address, so use one only for guri.
 - To change a variable or add another, edit `/usr/local/sbin/guri-update` and run it: it also brings the new version. If something failed the first time, `/var/log/cloud-init-output.log` says what, and running it tries again.

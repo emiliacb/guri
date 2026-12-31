@@ -33,11 +33,10 @@ https://$ip {
 END
 # The link that makes somebody the owner, which works for a day, for who logs in as root.
 echo "docker logs --since 24h guri 2>&1 | grep '#invite=' | tail -1" > /etc/profile.d/guri.sh
-chmod 644 /etc/profile.d/guri.sh
 
 docker network inspect guri > /dev/null 2>&1 || docker network create guri
 docker rm -f guri caddy
 # Only Caddy reaches guri, so what it says about who asks is true.
 docker run -d --name guri --network guri --restart always -v guri:/data --env-file /etc/guri/env -e GURI_PROXIED=1 -e GURI_URL="https://$ip" guri
-docker run -d --name caddy --network guri --restart always -p 80:80 -p 443:443 -v caddy:/data -v /etc/guri:/etc/caddy:ro caddy:2
+docker run -d --name caddy --network guri --restart always -p 80:80 -p 443:443 -v caddy:/data -v /etc/guri/Caddyfile:/etc/caddy/Caddyfile:ro caddy:2
 docker image prune -f
