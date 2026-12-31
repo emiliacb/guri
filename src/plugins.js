@@ -7,6 +7,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { readJson } from "./config.js";
+import { readManifest } from "./manifest.js";
 import * as guri from "./guri.js";
 import * as firstUi from "./ui.js";
 
@@ -31,10 +32,8 @@ const list = (folder) => existsSync(folder) ? readdirSync(folder) : [];
 
 export class Plugins {
   packed = Boolean(PACKED);
-  /** @type {Record<string, string>} the ones of the folder of the data that the gateway did not open with, and why: main.js opened it again without them */
-  failed = JSON.parse(process.env.GURI_WITHOUT ?? "{}");
-  /** @type {Record<string, string>} those, and the ones that are wrong. They are not used, and an included one with the same name is */
-  without = { ...this.failed };
+  /** @type {Record<string, string>} the ones of the folder of the data that are wrong, and why. They are not used, and an included one with the same name is */
+  without = {};
 
   /** @param {string} dir of the data */
   constructor(dir) {
@@ -113,7 +112,7 @@ export class Plugins {
 
   /** So the next load() reads the files again, and the ones that the screens share too. */
   async forget() {
-    this.without = { ...this.failed };
+    this.without = {};
     const folders = this.names().map((name) => this.folderOf(name) + sep);
     for (const path of Object.keys(require.cache)) if (folders.some((folder) => path.startsWith(folder))) delete require.cache[path];
     if (PACKED) return;
@@ -129,6 +128,9 @@ export class Plugins {
   }
 
   manifest = (name) => readJson(join(this.folderOf(name), "plugin.json"));
+
+  /** Whether a file comes with guri, and is not of the folder of the data. */
+  isIncludedFile = (file) => file.startsWith(realpathSync(this.included) + sep);
 
   /** What a plugin says of itself in "about": its name for people, what it does, the `fields` that it reads there in config.json, what it `needs` in config.json to be turned on, what somebody `loses` without it, and the paths that it `uses`, as programs.js says. */
   about(name) {
@@ -149,14 +151,8 @@ export class Plugins {
 
   pathsOf(plugin) {
     try {
-      const { about, ...paths } = this.manifest(plugin);
-      for (const name of ["fields", "needs", "uses", "options"]) if (!Array.isArray(about?.[name] ?? [])) throw new Error(`the ${name} of its about have to be a list`);
-      for (const name of ["title", "help"]) if (typeof (about?.[name] ?? "") !== "string") throw new Error("the title and the help of its about have to be texts");
-      return Object.entries(paths).map(([path, one]) => {
-        const facts = typeof one === "string" ? { function: one } : one;
-        if (typeof facts?.function !== "string" && !facts?.help) throw new Error(`"${path}" has to be a path with the name of the function that does it`);
-        return { ...facts, path, plugin, uses: about?.uses ?? [] };
-      });
+      const { about, paths } = readManifest(this.manifest(plugin));
+      return paths.map(([path, facts]) => ({ ...facts, path, plugin, uses: about.uses ?? [] }));
     } catch (error) {
       this.leave(plugin, new guri.Fatal(`plugin.json of ${plugin}: ${error.message}`));
       return [];

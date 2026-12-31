@@ -24,7 +24,6 @@ const HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "cache-control": "no-store",
-  "service-worker-allowed": "/", // a worker of the page is in the folder of its plugin, and attends the page at /
 };
 
 /** An answer that is not a file: always JSON, and an error is { error } with its status. */
@@ -124,11 +123,17 @@ export function serveWeb({ listen: address, url = [], plugins, page, safe, api, 
     const isTurning = known && safe && method === "GET" && pathname === "/safe" && (request.headers.get("sec-fetch-dest") ?? "document") === "document";
     const caching = pathname.endsWith(".svg") ? { "cache-control": "max-age=3600" } : {}; // the sidebars are drawn again all the time, and the icons would blink
     const code = pathname === "/" && file ? { etag: codeOf(shown.plugins, shown.page), "content-security-policy": policyFor(request) } : {}; // the page asks for it to know if it has to be loaded again
+    const isIncluded = Boolean(file) && shown.plugins.isIncludedFile(file);
+    const isWorker = request.headers.get("service-worker") === "script"; // which the browser says when it takes one
     const response = !known ? json({ error: `open ${origins.at(-1)}` }, 403)
+      : isWorker && !isIncluded ? json({ error: "only a worker that comes with guri can be here" }, 403)
       : isTurning ? turnSafe(search)
         : file ? new Response(pathname === "/" && safe ? await withRescue(file, isSafe) : Bun.file(file), { headers: { ...caching, ...code, "content-type": TYPES[extname(file)] } })
           : pathname === "/" && safe ? json({ error: "The page of guri is off. Open /safe at this address to turn it on" }, 404) : await api(request, from);
     if (known && isName) response.headers.set("access-control-allow-origin", "*"); // any page can read the name, and nothing else
+    // A worker answers for the server, also /safe. One that comes with guri is in the folder of its plugin and attends the page at /, and no other one can, nor from the route of a plugin.
+    response.headers.delete("service-worker-allowed");
+    if (isIncluded) response.headers.set("service-worker-allowed", "/");
     for (const [name, value] of Object.entries(HEADERS)) if (!response.headers.has(name)) response.headers.set(name, value);
     return response;
   }

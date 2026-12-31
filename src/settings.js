@@ -456,7 +456,11 @@ export const settingsPaths = (guri, ways) => ({
   "config/save": { by: "plugin", params: ["name?", "values"], help: "change what config.json has for a plugin, in `plugins`. An empty value is taken away", run: ({ name, values }, { plugin = name }) => setOwn(guri, plugin, values) },
   "PUT /plugins/:name": {
     by: "admin", params: ["name", "on"], help: "turn a plugin on or off. One that is used in the place of one that comes with guri goes to the folder used, and the one of guri is back. What config.json has for it stays, and most of them change when the gateway opens again",
-    run: ({ name, on }) => on === false && isCopy(guri, name) && !isOff(name, guri.config) ? takeAway(guri, name) : setPlugin(guri, name, on),
+    run({ name, on }, who) {
+      if (on !== false || !isCopy(guri, name) || isOff(name, guri.config)) return setPlugin(guri, name, on);
+      if (!guri.can(who, "owner")) throw new Fatal(`only the owner can take away their ${name}, and bring it back`, 403);
+      return takeAway(guri, name);
+    },
   },
   "PUT /drafts/:name": {
     by: "owner", params: ["name", "version"], help: "say yes to a plugin that waits in the folder drafts, with the version that GET /settings gave, so its code runs. It never does without this",

@@ -1,10 +1,10 @@
 /** A plugin of the folder of the data that is wrong never stops guri: it opens without it, and /safe has the page that comes with guri. */
 import { afterAll, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openUi, tellLeft } from "../../src/gateway.js";
 import { serve } from "../../src/server.js";
-import { PASSWORD, ROOT, addPlugin, addWorst, client, close, createData, createGateway, createGuri, newPort, turnOffMachine, until } from "../setup.js";
+import { PASSWORD, ROOT, addPlugin, addWorst, client, createData, createGateway, createGuri, newPort } from "../setup.js";
 
 const closing = [];
 afterAll(() => closing.forEach((end) => end()));
@@ -180,41 +180,59 @@ test("a screen of the folder of the data that does not load leaves its place to 
   } finally { delete process.env.GURI_LISTEN; }
 });
 
-/** The whole command, whose gateway a plugin can end. */
-function openGateway(dir) {
-  turnOffMachine(dir);
-  let printed = "";
-  const program = Bun.spawn([process.execPath, "--preload", join(ROOT, "tests", "orphan.js"), join(ROOT, "src", "main.js"), "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: { ...process.env, GURI_LISTEN: `127.0.0.1:${newPort()}` } });
-  closing.push(() => program.kill());
-  for (const stream of [program.stdout, program.stderr]) void (async () => { for await (const part of stream) printed += new TextDecoder().decode(part); })();
-  return { program, printed: () => printed };
-}
-
-test("a gateway that ends while it opens opens again without the plugins of the folder, and with them the next time", async () => {
+test("each plugin.json with a value of another type is left out or works, and the gateway opens", async () => {
+  const FACTS = ["function", "help", "by", "params", "when", "models", "color", "secrets", "key", "title", "command", "slash", "direct", "as", "call", "texts", "tool", "view", "plus", "shortcut", "icon", "kind", "place", "channel", "order", "short", "adds", "paths", "in", "chats", "finds", "previews", "settings", "login", "hours", "owner", "here", "program", "browser"];
+  const ABOUT = ["title", "help", "loses", "fields", "needs", "uses", "options"];
+  const VALUES = [5, null, [5], {}, ""];
   const dir = createData();
-  close(createGuri(dir));
-  // Nothing checks the color of an agent
-  addPlugin(dir, "odd", READ, { "agent/odd/ask": { ...read, color: { toString: 1 } } });
-  writeFileSync(join(dir, "plugins", ".DS_Store"), "");
-  const { program, printed } = openGateway(dir);
-  await until(() => printed().includes("The gateway is running"), printed, 20_000);
-  expect(printed()).toContain("guri opened without these plugins");
-  const emilia = await client({ dir }).login("emilia");
-  expect((await plugins(emilia))[0].options.map(({ name }) => name).join()).not.toContain("DS_Store");
-  expect((await optionOf(emilia, "left.odd")).help.length).toBeGreaterThan(5);
-  addPlugin(dir, "odd", READ, { "GET /odd": read });
-  await emilia.ask("POST /restart", {});
-  await until(() => client({ dir }).login("emilia").then((again) => again.ask("GET /odd")).then(({ says }) => says === "mine", () => false), printed, 20_000);
-  program.kill();
-}, 60_000);
+  let count = 0;
+  /** Each one is a plugin of its own, with a path that works beside the wrong one. */
+  const add = (manifestOf) => { const name = `odd${count++}`; addPlugin(dir, name, READ, manifestOf(name)); };
+  for (const value of VALUES) {
+    add(() => value);
+    add((name) => ({ [`GET /${name}`]: read, about: value }));
+    add((name) => ({ [`GET /${name}`]: value }));
+    for (const fact of ABOUT) add((name) => ({ [`GET /${name}`]: read, about: { [fact]: value } }));
+    for (const fact of FACTS) for (const path of ["GET /", "agent/"]) add((name) => ({ [path === "agent/" ? `agent/${name}/ask` : path + name]: { ...read, [fact]: value } }));
+  }
+  for (const path of ["GET /:a/:a", "GET /:1", "GET /("]) add(() => ({ [path]: read }));
+  addPlugin(dir, "good", READ, { "GET /good": read });
+  const guri = createGateway(dir);
+  closing.push(() => guri.close());
+  const emilia = await client(guri).login("emilia");
+  expect((await emilia.ask("GET /good")).says).toBe("mine");
+  await emilia.ask("GET /paths");
+  const names = (await plugins(emilia)).flatMap(({ options }) => options.map(({ name }) => name));
+  const all = Array.from({ length: count }, (_, i) => `odd${i}`);
+  expect(all.filter((name) => names.includes(`left.${name}`) === names.includes(`plugin.${name}`))).toEqual([]);
+  expect(Object.keys(guri.plugins.without).length).toBeGreaterThan(count / 2);
+});
 
-test("without plugins of its own, a gateway that cannot open ends", async () => {
+test("only the owner turns off a copy, which only they can bring back", async () => {
   const dir = createData();
-  renameSync(join(dir, "plugins"), join(dir, "other"));
-  mkdirSync(join(dir, "plugins"));
-  writeFileSync(join(dir, "config.json"), "{");
-  writeFileSync(join(dir, "plugins", ".DS_Store"), "");
-  const program = Bun.spawn([process.execPath, join(ROOT, "src", "main.js"), "gateway", "--dir", dir], { stdin: "ignore", stdout: "ignore", stderr: "pipe" });
-  expect((await new Response(program.stderr).text()).match(/^guri: /gm)).toHaveLength(1); // it tried once
-  expect(await program.exited).toBe(1);
-}, 20_000);
+  const guri = createGateway(dir);
+  closing.push(() => guri.close());
+  const emilia = await client(guri).login("emilia");
+  const { code } = await emilia.ask("POST /invites", { name: "ana", role: "admin" });
+  const ana = client(guri);
+  ana.token = (await ana.ask("POST /sessions", { name: "ana", password: PASSWORD, code, device: "a test" })).token;
+  await expect(ana.ask("PUT /plugins/claude", { on: false })).rejects.toMatchObject({ status: 403 });
+  expect(guri.plugins.isOwn("claude")).toBe(true);
+  expect((await ana.ask("PUT /plugins/files", { on: false })).text).toContain("off");
+});
+
+test("only a worker that comes with guri can attend the page", async () => {
+  const dir = createData();
+  const guri = createGateway(dir);
+  closing.push(() => guri.close());
+  const worker = (headers) => fetch(`${guri.url}/plugins/wui/worker.js`, { headers: { "service-worker": "script", ...headers } });
+  const allows = (response) => [response.status, response.headers.get("service-worker-allowed")];
+  expect(allows(await worker())).toEqual([200, "/"]);
+  addPlugin(dir, "wui", READ, { "GET /mine": read });
+  writeFileSync(join(dir, "plugins", "wui", "worker.js"), "// mine");
+  guri.readPaths();
+  expect(allows(await worker())).toEqual([403, null]);
+  const asFile = await fetch(`${guri.url}/plugins/wui/worker.js`);
+  expect([...allows(asFile), await asFile.text()]).toEqual([200, null, "// mine"]);
+  expect(allows(await worker({ cookie: `guri-safe-${new URL(guri.url).port}=1` }))).toEqual([200, "/"]);
+});

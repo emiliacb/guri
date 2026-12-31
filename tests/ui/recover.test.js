@@ -68,3 +68,19 @@ for (const [broken, file, code] of [["with an error", "page.js", "const = ;"], [
     expect(errors.splice(0).filter((one) => !one.includes("SyntaxError"))).toEqual([]);
   });
 }
+
+test("a worker of a copy takes neither the page nor /safe, and the one from before leaves /safe alone", async () => {
+  const kept = 'navigator.serviceWorker.getRegistrations().then((all) => all.map(({ scope, active }) => new URL(scope).pathname + (active ? " active" : "")).join())';
+  await cdp("Page.navigate", { url: `${guri.url}/safe?off` });
+  await until(async () => await value(kept) === "/ active", () => "the worker that comes with guri is there", 20_000);
+  cpSync(join(ROOT, "plugins", "wui"), folder("wui"), { recursive: true });
+  writeFileSync(join(folder("wui"), "worker.js"), 'addEventListener("install", () => skipWaiting()); addEventListener("activate", (event) => event.waitUntil(clients.claim())); addEventListener("fetch", (event) => event.respondWith(new Response("taken")));');
+  guri.readPaths();
+  expect(await value("fetch('/plugins/wui/worker.js').then((response) => response.text())")).toContain("taken"); // the copy is the one that is served
+  const take = (scope) => value(`navigator.serviceWorker.register("/plugins/wui/worker.js"${scope}).then(() => "taken", ({ name }) => name)`);
+  expect([await take(', { scope: "/" }'), await take(', { scope: "/safe" }'), await take("")]).not.toContain("taken");
+  await value("navigator.serviceWorker.getRegistration('/').then((one) => one.update()).then(() => '', () => '')");
+  expect(await value(kept)).toBe("/ active");
+  await cdp("Page.navigate", { url: `${guri.url}/safe` });
+  await says("Safe mode: this is the page that comes with guri.");
+});

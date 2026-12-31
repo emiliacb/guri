@@ -82,7 +82,6 @@ async function moving(guri, name, moves, check, first) {
       renameSync(from, to);
       made.unshift([to, from]);
     }
-    delete guri.plugins.failed[name]; // it is another one now
     await check(found);
     read();
   } catch (error) {
