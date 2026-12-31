@@ -21,7 +21,7 @@ request.on("error", (error) => { process.stderr.write(error.message); process.ex
 request.end(sent);
 `;
 
-/** By guri, the last message of each channel up to which all of it is of the owner, or false: a long channel is not read again in each step. */
+/** By guri, the last message of each channel up to which all of it is of that owner, or false: a long channel is not read again in each step. */
 const read = new WeakMap();
 
 /**
@@ -31,7 +31,8 @@ const read = new WeakMap();
 function isAllOfOwner(guri, channel, owner) {
   if (!read.has(guri)) read.set(guri, new Map());
   const channels = read.get(guri);
-  let upTo = channels.get(channel) ?? 0;
+  const key = `${owner} ${channel}`;
+  let upTo = channels.get(key) ?? 0;
   if (upTo === false) return false;
   const seen = new Set();
   const isOf = (message) => {
@@ -47,10 +48,10 @@ function isAllOfOwner(guri, channel, owner) {
     return true;
   };
   for (const message of guri.find("m.channel = ? AND m.id > ?", channel, upTo)) {
-    if (!isOf(message)) return channels.set(channel, false) && false;
+    if (!isOf(message)) return channels.set(key, false) && false;
     upTo = message.id;
   }
-  channels.set(channel, upTo);
+  channels.set(key, upTo);
   return true;
 }
 
