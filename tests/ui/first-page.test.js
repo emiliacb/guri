@@ -36,9 +36,6 @@ test("in a phone", async () => {
   await login();
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
-  await browser.gone("#left");
-  await tap('#header [aria-label="Show the left sidebar"]');
-  await until(() => value('Math.round(document.getElementById("left").getBoundingClientRect().left) === 0'), "the drawer is in its place");
   await tap("#left .view-link", "Wiki");
   await tap(".stop.button", "New page");
   await until(() => value('document.activeElement.matches(".small") && document.activeElement.checkVisibility()'), "the field of its name");

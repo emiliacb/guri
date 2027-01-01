@@ -64,8 +64,8 @@ test("the computer is only there while an agent is going to work", async () => {
   await isComputer(true);
 }, 60_000);
 
-async function opensInPlace(prefix) {
-  await shot(`${prefix}closed`);
+async function opensInPlace() {
+  await shot("closed");
   for (const [which, name] of [["place", "guri"], ["host", "Auto: Far server"]]) {
     const before = await boxes(which);
     await click(`#where .${which}`);
@@ -75,13 +75,13 @@ async function opensInPlace(prefix) {
     expect(after).toEqual({ ...before, field: before.text[0] });
     expect(await value("document.activeElement.value")).toBe(name);
     expect(await value('Math.round(document.querySelector(".places").getBoundingClientRect().bottom)')).toBe(after.bar[1]);
-    await shot(`${prefix}open-${which}`);
+    await shot(`open-${which}`);
     await press("Escape");
     await until(() => value('!document.querySelector("#where [aria-expanded]")'), "it is closed");
   }
 }
 
-test("each one is written in its place, and its list goes up from the bar", () => opensInPlace(""), 60_000);
+test("each one is written in its place, and its list goes up from the bar", opensInPlace, 60_000);
 
 test("the field has four round corners, its place has its icon, and the messages are cut at the bar without fading", async () => {
   for (let i = 0; i < 40; i++) guri.send(`line ${i}`, { channel: guri.channelId("sales"), author: "emilia" });
@@ -113,7 +113,7 @@ test("the field has four round corners, its place has its icon, and the messages
   await press("Escape");
 }, 60_000);
 
-test("on a phone too, also with a long name", async () => {
+test("a long name fits, and on a phone each one is chosen in a sheet, without the keyboard", async () => {
   await write(`#'${LONG}'`);
   await opens(`#${LONG}`);
   await type("@guri go");
@@ -125,6 +125,14 @@ test("on a phone too, also with a long name", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await until(() => value("document.documentElement.scrollWidth === 390 && !document.querySelector('#left').offsetWidth"), "it is a phone");
-  await opensInPlace("phone-");
+  for (const [which, chosen] of [["place", "guri"], ["host", "Auto: Far server"]]) {
+    await click(`#where .${which}`);
+    await has(".sheet.places .option", chosen);
+    await until(() => value('Math.round(document.querySelector(".sheet.places").getBoundingClientRect().bottom) === innerHeight'), "the sheet is in its place");
+    expect(await value('document.activeElement.matches("input, textarea")')).toBe(false);
+    await shot(`phone-open-${which}`);
+    await press("Escape");
+    await gone(".sheet.places");
+  }
   expect(errors).toEqual([]);
 }, 60_000);

@@ -1,4 +1,4 @@
-/** Where the two sidebars are: beside the conversation, or in drawers when the page is narrow. The person can hide them. */
+/** Where the two sidebars are: beside the conversation, or in drawers when the page is narrow. The person can hide them. On a phone without a conversation the left one is on the page, below the field. */
 import { createEdges } from "./edges.js";
 import { element } from "./element.js";
 import { isNew } from "./keep.js";
@@ -9,6 +9,7 @@ import "./sdk.js";
 
 const NARROW = { left: 760, right: 1100 }; // pixels of the page, below which each one is a drawer
 const EDGE = 24; // pixels at each side of the screen, where the gestures of the phone begin
+const upright = matchMedia("(pointer: coarse) and (max-width: 559.98px)"); // without its height, which the keyboard changes
 const KEPT = "guri.hidden"; // apart from the session, so it is the same the next day
 const INSTANT = { response: 0.001 };
 const BETWEEN = "#header, #goal, .corner, #beside, #center, .column, footer"; // what is between the sidebars, whose content moves when one comes or goes
@@ -21,7 +22,7 @@ const measure = () => { visualViewport.dispatchEvent(new Event("resize")); };
  * @param {object} options
  * @param {HTMLElement} options.chat
  * @param {{ left: HTMLElement, right: HTMLElement }} options.nodes
- * @param {{ byKeys: () => boolean, close: () => void, redraw: () => void, drawer: () => void, column: () => boolean | undefined }} options.on `close` takes the keys from the sidebars, `column` says whether the one of the center is beside it, and `drawer` draws at once one that a part opened
+ * @param {{ byKeys: () => boolean, close: () => void, redraw: () => void, drawer: () => void, isHome: () => boolean, column: () => boolean | undefined }} options.on `close` takes the keys from the sidebars, `column` says whether the one of the center is beside it, and `drawer` draws at once one that a part opened
  */
 export function createSides({ chat, nodes, on }) {
   const hidden = JSON.parse(localStorage.getItem(KEPT) ?? "{}");
@@ -70,11 +71,19 @@ export function createSides({ chat, nodes, on }) {
     node.inert = !comes;
   }
 
+  /** Whether one is on the page of the start. */
+  const isLaid = ({ where, isEmpty }) => where === "left" && !isEmpty && upright.matches && on.isHome();
+
   /** There is only one of each, which goes from one place to the other as it is. */
   function put(side) {
     const { where, node, content, drawer, narrow } = side;
     stop(side);
-    if (narrow.matches) content.append(node);
+    side.laid = isLaid(side);
+    if (side.laid) {
+      side.open = false;
+      drawer.api.close();
+      conversation.append(node);
+    } else if (narrow.matches) content.append(node);
     else {
       drawer.api.close();
       if (where === "left") chat.prepend(node);
@@ -97,7 +106,7 @@ export function createSides({ chat, nodes, on }) {
     if (Math.hypot(x, y) < 10) return;
     from = undefined;
     const side = sides[x > 0 ? "left" : "right"];
-    if (Math.abs(x) < Math.abs(y) || !getSelection().isCollapsed || !side.narrow.matches) return;
+    if (Math.abs(x) < Math.abs(y) || !getSelection().isCollapsed || !side.narrow.matches || side.laid) return;
     side.open = true;
     finger = touch;
     on.redraw();
@@ -109,7 +118,7 @@ export function createSides({ chat, nodes, on }) {
 
   let drawn; // the sidebars of the last update()
 
-  const isVisible = ({ where, narrow, open }, focused, isEmpty) => focused || (narrow.matches ? open : !hidden[where] && !isEmpty);
+  const isVisible = ({ where, narrow, open, laid }, focused, isEmpty) => focused || laid || (narrow.matches ? open : !hidden[where] && !isEmpty);
   const wideOf = (where) => (sides[where].narrow.matches && nodes[where].offsetWidth) || parseFloat(chat.style.getPropertyValue(`--${where}`)); // beside the conversation it is not measured, because each frame asks
   const reach = createReach({ nodes, wideOf, settled: () => api.update(drawn) });
   let held; // the sidebars that were there when a part was taken, which stay until it is left
@@ -124,6 +133,7 @@ export function createSides({ chat, nodes, on }) {
     /** Shows one that is not on the screen, or takes it away. */
     toggle(where) {
       const side = sides[where];
+      if (side.laid) return;
       if (side.narrow.matches) side.open = !side.open;
       else {
         side.goes = !on.byKeys() && !isCalm();
@@ -143,7 +153,7 @@ export function createSides({ chat, nodes, on }) {
       for (const side of Object.values(sides)) {
         const { where, narrow } = side;
         if (!narrow.matches) reach.go(where, { isOut: Boolean(side.is), isWanted: to === where || held.includes(where), away: where === "left" ? x : innerWidth - x });
-        else if (side.open !== (to === where)) {
+        else if (!side.laid && side.open !== (to === where)) {
           side.open = to === where;
           on.drawer();
         }
@@ -182,6 +192,7 @@ export function createSides({ chat, nodes, on }) {
         const isEmpty = sidebars[side.where].isEmpty();
         if (side.isEmpty !== undefined && side.isEmpty !== isEmpty && !on.byKeys() && !isCalm()) side.goes = true;
         side.isEmpty = isEmpty;
+        if (Boolean(side.laid) !== isLaid(side)) put(side);
       }
       const goes = Object.values(sides).some((side) => side.goes && !side.narrow.matches && !reach.has(side.where));
       const follow = goes ? shift(between()) : undefined;
@@ -192,7 +203,7 @@ export function createSides({ chat, nodes, on }) {
         [side.is, side.goes] = [is, false];
         node.hidden = !narrow.matches && !is && !reach.has(where) && !node.classList.contains("leaving");
         chat.classList.toggle(`with-${where}`, !narrow.matches && is);
-        if (!narrow.matches || is === drawer.api.isOpen()) continue;
+        if (!narrow.matches || side.laid || is === drawer.api.isOpen()) continue;
         drawer.physics = on.byKeys() ? INSTANT : undefined;
         drawer.setAttribute("modal", on.byKeys() ? "false" : "trap-focus");
         if (is) drawer.api.open();

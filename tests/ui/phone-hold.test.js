@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, close, errors, gone, has, login, open, still, value } = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
+const { cdp, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
 const one = (selector, text = "") => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(text)}))`;
 const boxOf = (selector, text) => value(`(({ left, top, right, width, height }) => ({ left, top, right, width, height }))(${one(selector, text)}.getBoundingClientRect())`);
 const touch = (type, at) => cdp("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
@@ -41,6 +41,8 @@ beforeAll(async () => {
   await login();
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+  await tap("#left .channel .open", "sales"); // the list is on the page of the start, and a drawer over a channel
+  await opens("#sales");
   await gone("#left");
 }, 30_000);
 afterAll(close);

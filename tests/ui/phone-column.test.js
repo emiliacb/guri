@@ -35,6 +35,8 @@ beforeAll(async () => {
   await login();
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await size(390, 760);
+  await tap("#left .channel .open", "sales"); // the list is on the page of the start, and a drawer over a channel
+  await opens("#sales");
   await gone("#left");
 }, 30_000);
 afterAll(close);

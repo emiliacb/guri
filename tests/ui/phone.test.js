@@ -59,7 +59,40 @@ test("the button to log in can be reached on a phone that is on its side, with t
   await login();
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await size(390, 760);
+});
+
+test("the start has all the channels and the agents below the field, until one is opened", async () => {
+  await has("#conversation > #left .channel", "sales");
+  await gone('#header [aria-label$="the left sidebar"]');
+  for (const name of ["place-11", "guri"]) await has("#left .channel", name);
+  const [box, list] = [await boxOf("#box"), await boxOf("#left")];
+  expect([list.top >= box.bottom, Math.round(list.bottom), list.left, list.right]).toEqual([true, 760, 0, 390]);
+  await swipe(60, 350); // it is there already
+  await has("#conversation > #left");
+  await tap("#left .channel .open", "sales");
+  await opens("#sales");
   await gone("#left");
+  await openSide("left");
+  await tap("#left .start");
+  await has("#conversation > #left .channel", "sales");
+  await tap("#left .channel .open", "sales");
+  await opens("#sales");
+  await gone("#left");
+});
+
+test("where to write is chosen in a sheet with every place, and the keyboard waits for its field", async () => {
+  await tap("#where .place");
+  await has(".sheet.places .option", "place-11");
+  await until(async () => Math.round((await boxOf(".sheet.places")).bottom) === 760, "the sheet is in its place");
+  expect(await value('document.querySelectorAll(".sheet.places .option").length')).toBeGreaterThan(13);
+  expect(await value('document.activeElement.matches("input, textarea")')).toBe(false);
+  await tap(".sheet.places input");
+  await cdp("Input.insertText", { text: "place-7" }); // in the place of the name that was there
+  await until(() => value('document.querySelectorAll(".sheet.places .option").length === 1'), "only that one");
+  await tap(".sheet.places .option", "place-7");
+  await gone(".sheet.places");
+  await opens("#place-7");
+  await visit("sales");
 });
 
 test("a drawer is as tall as the screen, also when the window was wide before", async () => {

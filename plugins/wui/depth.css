@@ -8,7 +8,7 @@
 /* Side: the sidebars and what is beside a page */
 :where(nav, .column, .filters, [data-phone] #header) { --fill: var(--s2); --hover: var(--hover2); --push: var(--push2); --line: var(--line2); --strong: var(--strong2); --selected: var(--s6); }
 /* Page: what is read */
-:where(#conversation, #page > .page, #door, .phone-bar, .listing:not(.column *)) { --fill: var(--s4); --hover: var(--hover4); --push: var(--push4); --line: var(--line4); --strong: var(--strong4); --selected: var(--s6); }
+:where(#conversation, #conversation > #left, #page > .page, #door, .phone-bar, .listing:not(.column *)) { --fill: var(--s4); --hover: var(--hover4); --push: var(--push4); --line: var(--line4); --strong: var(--strong4); --selected: var(--s6); }
 /* Sunk: what is inside of the page as in a tray */
 :where(.code, .text .wide:not(.code *), .dialog .command, .board > section) { --fill: var(--s3); --hover: var(--hover3); --push: var(--push3); --line: var(--line3); --strong: var(--strong3); --selected: var(--s6); }
 /* Lying: what is on the page */

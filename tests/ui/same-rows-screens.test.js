@@ -29,6 +29,8 @@ test("in the phone, where a tap also takes the drawer away", async () => {
   await login();
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 2, mobile: true });
+  await tap("#left .channel .open", "terminal"); // the list is on the page of the start, and a drawer over a channel
+  await opens("#terminal");
   await gone("#left");
   for (const [name, inside] of ROWS) for (const is of [false, true, false, true]) {
     await tap('#header [aria-label="Show the left sidebar"]');

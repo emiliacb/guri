@@ -89,6 +89,12 @@
 .over .options { min-height: 0; max-height: 320px; }
 .over .problem { padding: 8px 14px; }
 .over .seek .small::placeholder { font-weight: 400; }
+/* On a phone it is a sheet, with the field next to the thumb and the best one next to it. */
+.sheet.places ui-command { display: flex; flex-direction: column; min-height: 0; padding-bottom: env(safe-area-inset-bottom); }
+.sheet.upward ui-command { flex-direction: column-reverse; }
+.sheet.places ui-command > :not(.options) { flex: none; }
+.sheet.places .options { min-height: 0; max-height: none; }
+.sheet.upward .seek { border-top: 1px solid var(--line); border-bottom: 0; }
 .missing .small, .missing .small::placeholder { color: var(--bad); caret-color: var(--bad); }
 @media (max-width: 759.98px), (pointer: coarse) {
   .over .seek .small { width: calc(var(--room) / 0.8125); font-size: 16px; transform: scale(0.8125); transform-origin: left; } /* seen at 13, but with less than 16 Safari would zoom the page */

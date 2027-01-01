@@ -280,3 +280,18 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   .row.chat-line { height: 48px; }
   .row.chat-line .open { height: 100%; }
 }
+
+/* ─── On a phone without a conversation, the left one is below the field ─── */
+
+#conversation > #left {
+  flex: 1;
+  height: auto;
+  margin-top: 4px;
+  font-size: 16px;
+  .top, .edge { display: none; }
+}
+#chat:has(#conversation > #left) {
+  #greeting { margin-top: 20px; padding-bottom: 14px; }
+  #header > .side { display: none; }
+  #header h1 { margin-left: 10px; }
+}
