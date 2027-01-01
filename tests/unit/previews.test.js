@@ -82,14 +82,18 @@ test("a card has its picture small and made again, and who reads it says nothing
 
 test("a picture of any kind keeps its proportions", async () => {
   const read = reader();
-  for (const name of ["16-9.png", "9-16.png", "wide.png", "tall.png", "dot.png", "moving.gif", "still.webp", ...(process.platform === "darwin" ? ["still.avif"] : [])]) { // only the system of a Mac reads AVIF
+  for (const name of ["16-9.png", "9-16.png", "wide.png", "tall.png", "dot.png", "moving.gif", "still.webp", ...(process.platform === "darwin" ? ["still.avif"] : [])]) {
     const { width, height } = await new Bun.Image(await Bun.file(join(FILES, name)).bytes()).metadata();
     const { isPicture, picture } = await read(at(`/file/${name}`));
     expect([name, isPicture, picture.type]).toEqual([name, true, name.endsWith(".gif") ? "image/gif" : "image/webp"]);
     expect(Math.max(picture.width, picture.height)).toBeLessThanOrEqual(1280);
     expect(Math.abs(picture.width - picture.height * width / height)).toBeLessThanOrEqual(Math.max(1, width / height));
   }
-  if (process.platform !== "darwin") expect(await read(at("/file/still.avif"))).toBeNull();
+  if (process.platform !== "darwin") { // only the system of a Mac makes one of AVIF small
+    const bytes = Buffer.from(await Bun.file(join(FILES, "still.avif")).bytes());
+    expect((await read(at("/file/still.avif"))).picture).toEqual({ type: "image/avif", data: bytes.toString("base64") });
+    await expect(pictureOf("image/avif", Buffer.concat([bytes, Buffer.alloc(1024 * 1024)]), 1280)).rejects.toThrow();
+  }
   expect((await read(at("/file/letters.svg"))).picture).toMatchObject({ type: "image/svg+xml", width: 120, height: 63 });
   expect((await read(at("/card/letters.svg"))).picture.type).toBe("image/svg+xml");
 });

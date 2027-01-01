@@ -207,7 +207,7 @@ const search = (part) => value(`(() => {
   const moves = box.getAnimations().find((one) => one.transitionProperty === "--open");
   if (${part} !== undefined) for (const one of box.getAnimations()) { one.pause(); one.currentTime = one.effect.getTiming().duration * ${part}; }
   const { width, height, right } = box.getBoundingClientRect();
-  return { size: [width, height], open: getComputedStyle(box).getPropertyValue("--open"), right: Math.round(right), lasts: moves?.effect.getTiming().duration };
+  return { size: [width, height], right: Math.round(right), lasts: moves?.effect.getTiming().duration };
 })()`);
 const goesOn = () => value('document.querySelector(".search").getAnimations().forEach((one) => one.play())');
 const isBetween = (now, field, panel, least = 0) => now.size.every((size, i) => size > field.size[i] + least * (panel.size[i] - field.size[i]) && size < panel.size[i] - least * (panel.size[i] - field.size[i]));
@@ -233,10 +233,11 @@ for (const how of ["mouse", "keys"]) test(`the field of Search grows from its pl
   const closing = await search(0.5);
   expect([isBetween(closing, field, panel, 0.15), closing.right]).toEqual([true, field.right]);
   expect(await value('getComputedStyle(document.querySelector(".search .options")).pointerEvents')).toBe("none"); // the second click of a double one does nothing
+  await slowly(FROZEN); // how tall it will be changes a pixel on the way, and then it goes on from where it is by then
   await openSearch[how]();
   await until(async () => (await search()).lasts > 160, "it opens again");
   const again = await search(0);
-  expect([again.open, again.size[0]]).toEqual([closing.open, closing.size[0]]); // from where it was. How tall it is also moves with what it finds
+  expect(again.size.map(Math.round)).toEqual(closing.size.map(Math.round)); // from where it was
   await slowly(1);
   await goesOn();
   await until(async () => !(await search()).lasts, "it is open again");

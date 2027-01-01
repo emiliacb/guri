@@ -1,5 +1,6 @@
 /** The field of the messages, which shows its Markdown as it is written, in the page and in the window. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { findProgram } from "../../plugins/desktop/window.js";
 import { MAIN, createBrowser } from "../browser.js";
 import { createDesktop, hasEditor } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
@@ -133,7 +134,7 @@ test("what is written goes on when the page is loaded again, and in the field of
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));
 
-test.skipIf(!hasEditor)("in the window", async () => {
+test.skipIf(!findProgram())("in the window", async () => {
   const desktop = createDesktop(guri, undefined, ["1000", "700"]);
   await desktop.open();
   await desktop.login();
@@ -144,7 +145,7 @@ test.skipIf(!hasEditor)("in the window", async () => {
   await desktop.ask({ do: "key", key: "shift+enter" });
   await desktop.ask({ do: "write", text: "- one" });
   await desktop.ask({ do: "key", key: "shift+enter" });
-  await desktop.ask({ do: "write", text: "two" });
+  await desktop.ask({ do: "write", text: hasEditor ? "two" : "- two" }); // Rubric goes on with the list
   await desktop.ask({ do: "key", key: "enter" });
   await sent("**three**\n- one\n- two");
   await desktop.ask({ do: "write", text: "@gur" });
@@ -153,6 +154,7 @@ test.skipIf(!hasEditor)("in the window", async () => {
   await desktop.ask({ do: "key", key: "backspace" });
   await desktop.ask({ do: "key", key: "enter" });
   await sent("@Guri h");
+  if (!hasEditor) return desktop.close(); // what is next is of Rubric
   const letters = async (text) => { for (const letter of text) await desktop.ask({ do: "write", text: letter }); };
   await letters("[[kit");
   await until(() => desktop.said("answer")?.card?.options?.[0]?.title === "Kitchen", () => `the page is offered: ${JSON.stringify(desktop.sent.filter(({ answer, plugin }) => answer || plugin))} ${desktop.text("draft")}`);
@@ -165,4 +167,4 @@ test.skipIf(!hasEditor)("in the window", async () => {
   await desktop.ask({ do: "key", key: "enter" });
   await sent("[[Kitchen#Pots]]");
   desktop.close();
-});
+}, 120_000); // a window without a graphics card is slow
