@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FILES } from "../../plugins/voice/files.js";
-import { createBrowser } from "../browser.js";
+import { MAIN, createBrowser } from "../browser.js";
 import { newFolder } from "../folders.js";
 import { addPlugin, createData, createGateway, until } from "../setup.js";
 
@@ -197,6 +197,14 @@ test("the + and its keys do the same, and the button is out of the way in what h
   await until(() => value("Boolean(window.ear?.got.some((one) => one?.sound))"), "it gets sound");
   await stop();
   await gone("#voice button");
+  await value("window.ear = undefined; 1"); // the one of before has sound already
+  for (const is of ["true", "false"]) {
+    await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "E", code: "KeyE", windowsVirtualKeyCode: 69, modifiers: MAIN | 8 }); // with Shift
+    await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "E", code: "KeyE", windowsVirtualKeyCode: 69 });
+    await until(async () => await isOn() === is, `it is on: ${is}`);
+    await until(() => value(is === "true" ? "Boolean(window.ear?.got.some((one) => one?.sound))" : "window.ear.got.at(-1) === null"), "what hears knows");
+  }
+  await tell({ ended: true });
   expect(errors).toEqual([]);
 });
 
