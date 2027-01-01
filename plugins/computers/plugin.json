@@ -1,10 +1,10 @@
 {
-  "about": { "title": "Computers of people", "help": "Each person can add computers of their own, where their agents run commands", "loses": "The computers that people added are disconnected until you turn it on again. The files of the agents stay in them.", "uses": ["agent/machines/refresh", "person/access", "view/refresh"] },
-  "host/computer/run": { "function": "runFar", "title": "My computer", "help": "run a command of a bot in a computer of its person" },
+  "about": { "title": "Computers of people", "help": "Each person can add computers of their own, where their agents run commands, and the ones of the owner are for the agents of everybody", "loses": "The computers that people added are disconnected until you turn it on again. The files of the agents stay in them.", "uses": ["agent/machines/refresh", "person/access", "view/refresh"] },
+  "host/computer/run": { "function": "runFar", "title": "My computer", "help": "run a command of a bot in a computer of its person, or of the owner" },
   "host/computer/called": { "function": "calledFar", "help": "the names of the computers of each person" },
   "host/computer/list": { "function": "listFar", "help": "the agents that something runs for in the computers" },
   "host/computer/place": { "function": "placeFar", "help": "what a bot has to know of its folder in a computer" },
-  "host/computer/people": { "function": "peopleFar", "help": "who added a computer" },
+  "host/computer/people": { "function": "peopleFar", "help": "who added a computer, or everybody if the owner did" },
   "host/computer/status": { "function": "statusFar", "params": ["load?"], "help": "the computers that joined" },
   "computers/reset": { "function": "reset", "help": "forget the computers of the other people, when guri starts from zero" },
   "person/removed": { "function": "personRemoved" },

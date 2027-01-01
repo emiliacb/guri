@@ -75,7 +75,7 @@ export function createPeople(guri) {
       guri.sessions.onClose([owner, name].flatMap((one) => guri.sessions.list(one).map(({ id }) => id)));
       guri.onSettings();
       const code = guri.sealed && !guri.locks.rowOf(name).gate ? " Get a recovery code in your profile: until then, the one that opens the messages if this computer is lost is the one of an owner before you." : "";
-      guri.dispatch({ channel: guri.channelId(guri.pathOf(`@${BOT}`, name)), author: BOT, content: { text: `${userName(owner)} made you the owner of this guri. You choose now where the agents run and which plugins they use, and only you can give it to somebody else. What a plugin kept with the password of ${userName(owner)} did not come with it: connect it again in the settings.${code}`, system: true, sent: true } });
+      guri.dispatch({ channel: guri.channelId(guri.pathOf(`@${BOT}`, name)), author: BOT, content: { text: `${userName(owner)} made you the owner of this guri. A computer that you connected runs now the agents of everybody who is not a guest. You choose where the agents run and which plugins they use, and only you can give it to somebody else. What a plugin kept with the password of ${userName(owner)} did not come with it: connect it again in the settings.${code}`, system: true, sent: true } });
     },
     /** Whether every guest who reads a channel reads another one too: what an agent says in the first can come from the second. */
     guestsRead: (place, path) => Object.keys(guri.config.roles ?? {}).filter(isGuest).every((name) => !guri.isIn(name, place) || guri.isIn(name, path)),
@@ -149,6 +149,7 @@ export function peoplePaths(guri) {
         if (name === who.person) throw new Fatal("you are the owner already", 409);
         if (!guri.agent(name).password) throw new Fatal(`${userName(name)} cannot log in, so nobody would be the owner`, 409);
         guri.people.handOver(name);
+        await readMachines(guri);
         guri.errors.forget("all"); // the engine of a browser can write there what the one of before was reading
         return `${userName(name)} is the owner now, and you are an admin.`;
       },
