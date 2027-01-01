@@ -98,10 +98,14 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     note.textContent = group.note;
     note.classList.toggle("failed", group.failed);
     list.classList.toggle("rooted", group.root !== undefined);
+    keepRows(list, items, moves, lasts);
+  }
+
+  function keepRows(node, items, moves, lasts) {
     const marked = Object.values(shown).flatMap(({ rows: all, current, chosen, held }) => [{ open: all[current], chosen: all[chosen], held }]);
-    keep(list, items, {
+    keep(node, items, {
       key: keyOf, make: rows.make, moves, lasts,
-      update: (node, row) => rows.update(node, row, { open: marked.some(({ open }) => open === row), chosen: marked.some(({ chosen }) => chosen === row), held: marked.some(({ chosen, held }) => held && chosen === row) }),
+      update: (child, row) => rows.update(child, row, { open: marked.some(({ open }) => open === row), chosen: marked.some(({ chosen }) => chosen === row), held: marked.some(({ chosen, held }) => held && chosen === row) }),
     });
   }
 
@@ -133,16 +137,19 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     drawRows(part, group, itemsOf(group), isSame && moves && !now, part.folding);
   }
 
+  const isWhose = ({ apart }) => phone.matches && apart === "whose"; // on a phone it is below the list, near the thumb
+  const withoutWhose = (group) => ({ ...group, rows: group.rows.filter((row) => !isWhose(row)) });
+
   /** The same part alone, for the hand. */
   function copy(id) {
     const part = newInside();
-    const group = navigation.alone(id);
+    const group = withoutWhose(navigation.alone(id));
     drawHead(part, group, { now: true, wide: sides.wideOf("left"), fade() {} });
     if (!group.folded) drawRows(part, group, itemsOf(group), false);
     return Object.assign(part, { group });
   }
 
-  const groups = () => Object.keys(navs).flatMap((side) => shown[side].groups.map((group) => ({ ...group, side })));
+  const groups = () => Object.keys(navs).flatMap((side) => shown[side].groups.map((group) => ({ ...withoutWhose(group), side })));
 
   /** The places around what is open, in the column beside it. Without room for it they are over it, or in the center, which takes them. */
   function drawColumn() {
@@ -167,6 +174,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
   function drawNow(how) {
     for (const where of Object.keys(lists)) shown[where] = navigation.sidebar(where, where === "column" || visible[where]);
     drawColumn();
+    for (const [where, { below }] of Object.entries(stage.sides)) keepRows(below, shown[where].rows.filter(isWhose));
     const roots = groups().map(({ root }) => root).filter((root) => root !== undefined);
     const isElsewhere = tops.root !== roots[0];
     const { scroller } = stage.sides[groups().find(({ front }) => front === "channels")?.side ?? "left"];
@@ -271,6 +279,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     const scroller = nav.querySelector(".list");
     scroller.addEventListener("scroll", more, { passive: true });
     attendRows(where, scroller);
+    attendRows(where, stage.sides[where].below);
   }
 
   const sideOf = (where) => ({

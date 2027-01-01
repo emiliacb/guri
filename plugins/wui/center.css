@@ -222,11 +222,11 @@
   .agent:hover:not([aria-pressed="true"]) { background: var(--hover); }
 }
 [data-phone] {
-  .agents { gap: 16px; padding: 8px 10px; }
-  .agent { width: 52px; height: 52px; padding: 0; }
+  .agents { gap: 8px; padding: 8px 10px; }
+  .agent { width: 48px; height: 48px; padding: 0; background: var(--s5); }
   .agent[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
   &[data-by="keys"] .agent.chosen { outline-color: var(--accent); }
-  .agent .avatar { width: 52px; height: 52px; }
+  .agent .avatar { width: 48px; height: 48px; }
   .agent .calls { top: -4px; right: -4px; --size: 20px !important; }
 }
 

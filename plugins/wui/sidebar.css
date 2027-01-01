@@ -251,9 +251,11 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   /* A finger holds a row or a title for its menu. Its button is only for the keys and who listens to the page, and the name has its room. */
   #left [aria-label="What to do with it"]:not(:focus-visible, .whose > *) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; opacity: 0; pointer-events: none; }
   #left .row .open { padding-right: 10px; }
-  /* The faces reach the edge, over which the button that closes the drawer is, unseen. */
-  .drawer .part-top.bare + .part-body .whose { margin-right: 0; }
-  .drawer #right:has(.part-top.bare + .part-body .whose) .top { pointer-events: none; }
+  /* The faces are below the list, which begins where the button that closes the drawer is, unseen. */
+  .below .whose { padding: 0; }
+  #right .below .whose { padding-bottom: max(4px, var(--low)); }
+  #right:has(.below .whose) .top { position: absolute; right: 0; pointer-events: none; }
+  #right:has(.below .whose) .list { padding-top: 14px; }
   .row.channel, .row.channel .open { border-radius: 23px; }
   .row.channel .open { gap: 12px; padding-left: 14px; }
   .row.channel.nested .open { padding-left: calc(var(--indent) + var(--depth, 0) * var(--step)); }
