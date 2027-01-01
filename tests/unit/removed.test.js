@@ -17,9 +17,8 @@ test("their turns that run or wait stop, and the ones of others go on", async ()
   guri.create("trip", "emilia");
   guri.join("trip", "ana");
   provider.at = { trip: [new Promise(() => {}), "for emilia"] };
-  const { length } = provider.requests;
   write("@guri first", "trip", "ana");
-  await until(() => provider.requests.length > length); // or the next turn would take its answer, which never ends
+  await until(() => provider.requests.length); // or the next turn would take its answer, which never ends
   write("@guri of emilia", "trip", "emilia");
   write("@guri second", "trip", "ana");
   await Bun.sleep(5); // its time has to be before

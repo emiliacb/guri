@@ -3,7 +3,6 @@ import { afterAll, expect, test } from "bun:test";
 import { Fatal } from "../../src/guri.js";
 import { addPlugin, addRoutine, client, createGateway, createGuri, provider, say, settle, until } from "../setup.js";
 
-// Who is not the owner has no place for commands here, and the channel says it once with a message that notifies nobody.
 /** Why each message of a channel notifies a person, or a - for the ones that do not. */
 const reasons = (guri, path, person = "emilia", after = 0) => guri.find("c.path = ? AND m.id > ? AND m.content ->> '$.text' IS NOT NULL", path, after).map((message) => guri.attention.reasonFor(person, message) ?? "-").join(" ");
 function withHelper(guri = createGuri()) {
