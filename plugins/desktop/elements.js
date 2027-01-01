@@ -38,8 +38,8 @@ export const arrow = (isOpen, props) => icon("chevron-down", { ...props, turn: t
 /** How many there are of something that waits for the person. */
 export const counter = (count) => row({ h: 18, minw: 18, px: 5, radius: 9, round: true, center: true, fill: "text" }, text(count, { size: 11.5, line: 18, weight: 600, tabular: true, color: "back" }));
 
-/** There is something new in what it is over, apart from it by a line of the back. */
-export const badge = (top, right, props) => row({ pin: [top - 2, right - 2, null, null], pad: 2, radius: 6, round: true, fill: "back" }, dot("quiet", props));
+/** Something notifies the person there. */
+export const callsMark = (key, props) => row({ key, label: "For you", role: "status", ...props }, icon("asterisk", { size: 15, color: "accent" }));
 
 /** Pulls a sidebar, in the frame of the window, or the column to make it wider. */
 export const edge = (where) => row({ key: `edge ${where}`, pin: { left: [FRAME, -FRAME, FRAME, null], right: [FRAME, null, FRAME, -FRAME], column: [0, -6, 0, null] }[where], w: FRAME, group: true, pull: ["width", where] }, col({ pin: [0, null, 0, 3], w: 2, fill: "quiet", hovered: true, fades: 150 }));

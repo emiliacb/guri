@@ -2,7 +2,7 @@
 import { element } from "./element.js";
 import { icon } from "./icon.js";
 import { phone } from "./phone.js";
-import { newsDot } from "./news.js";
+import { callsMark } from "./news.js";
 import "./sdk.js";
 
 /** Of a finger that stays: after `ms` it drags what is under it if it moves more than `still` pixels, and after `menu` without that it has its options. */
@@ -71,9 +71,9 @@ function choices(option) {
 }
 
 function itemNode(option) {
-  const { title, key, news, checked, inside, run } = option;
+  const { title, key, notifies, isCurrent, checked, inside, run } = option;
   if (inside) return choices(option);
-  if (checked === undefined) return part("item", "item", [...imageOf(option), element("span", "", title), ...(news ? [newsDot()] : []), element("small", "", key ?? "")], "select", run);
+  if (checked === undefined) return part("item", "item", [...imageOf(option), element("span", "", title), ...(notifies ? [callsMark()] : []), element("small", "", key ?? ""), ...(isCurrent ? [icon("check")] : [])], "select", run);
   const node = marked("checkbox-item", option);
   node.setAttribute("value", title);
   node.addEventListener("checkedchange", run);
@@ -108,7 +108,7 @@ function withMore(option, show) {
 
 /**
  * @param {string} title the name of what it is for
- * @param {any[][]} groups of options, as options.js says them, with an `image` if they have an icon, with `more`, which gives the groups of what can be done with what they are about, and with `follow`, which gets how to change the title of a marked one while the menu is open
+ * @param {any[][]} groups of options, as options.js says them, with an `image` if they have an icon, with `isCurrent` if it is what is open, with `more`, which gives the groups of what can be done with what they are about, and with `follow`, which gets how to change the title of a marked one while the menu is open
  * @param {Element | { x: number, y: number, width: number, height: number }} place where it goes, below, and on a phone to where there is more room
  * @param {{ close: () => void, side?: string, from?: Element, look?: string }} on what to do when it is closed, the node that it was opened from, and another class
  * @returns {{ add: (option: any) => void } | undefined} `add` puts one more at the end, while it is open

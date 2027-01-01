@@ -4,7 +4,7 @@ import { movesIn } from "guri/ui";
 const SHORTCUTS = 9;
 
 /**
- * @typedef {{ name: string, address: string, isFront: boolean, isAway: boolean, isOut: boolean, isNew: boolean, named: number }} Workspace `isOut` says that the person has to log in there, and `named` is how many of the new messages name the person
+ * @typedef {{ name: string, address: string, isFront: boolean, isAway: boolean, isOut: boolean, calls: boolean }} Workspace `isOut` says that the person has to log in there, and `calls` that something there notifies them
  * @param {{ window: any, form: any, workspaces: { list: () => Workspace[], go: (address: string) => void, add: (given: { text: string }) => Promise<string | void>, move: (address: string, step: 1 | -1) => void, leave: (address: string) => void } }} options
  */
 export function createOwn({ window, form, workspaces }) {
@@ -15,12 +15,12 @@ export function createOwn({ window, form, workspaces }) {
   const optionsOf = (one, i, list) => [[{ title: "Move", image: "chevrons-up-down", inside: movesIn(list, i, (step) => workspaces.move(one.address, step)) }, { title: "Leave", image: "x", run: () => leave(one) }]];
 
   return {
-    hasNews: () => workspaces.list().some(({ isFront, isNew }) => !isFront && isNew),
+    isCalled: () => workspaces.list().some(({ isFront, calls }) => !isFront && calls),
     groups() {
       const list = workspaces.list();
       const adding = [{ title: "Add a workspace", image: "plus", run: add }];
       if (!list.some(({ isFront }) => !isFront)) return [adding];
-      return [list.map((one, i) => ({ title: one.name, cut: true, checked: one.isFront, quiet: one.isAway || one.isOut, ...(!one.isFront && { news: one.isNew, named: one.named }), key: one.isAway ? "Does not answer" : one.isOut ? "Log in" : i < SHORTCUTS ? `${window.main === "cmd" ? "⌘" : "Ctrl+"}${i + 1}` : "", run: () => workspaces.go(one.address), more: () => optionsOf(one, i, list) })), adding];
+      return [list.map((one, i) => ({ title: one.name, cut: true, checked: one.isFront, quiet: one.isAway || one.isOut, ...(!one.isFront && { calls: one.calls }), key: one.isAway ? "Does not answer" : one.isOut ? "Log in" : i < SHORTCUTS ? `${window.main === "cmd" ? "⌘" : "Ctrl+"}${i + 1}` : "", run: () => workspaces.go(one.address), more: () => optionsOf(one, i, list) })), adding];
     },
   };
 }

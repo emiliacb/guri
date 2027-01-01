@@ -153,6 +153,14 @@ test("the channels that a message opened are a line that unfolds in its place, a
   await opens("#sales/photos");
 });
 
+test("a ? in the empty field is only written on a phone", async () => {
+  await tap("#field");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "?", code: "Slash", text: "?", windowsVirtualKeyCode: 191 });
+  await until(() => value('document.querySelector("#field").value === "?"'), "it is written");
+  await gone(".keys");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+});
+
 test("going back closes what is open over the page", async () => {
   for (const [what, open] of [
     [".menu .item", () => tap("#header .more")],

@@ -225,9 +225,9 @@ test.skipIf(!hasEditor)("the window has the same bars", async () => {
   await until(() => !bar("short formats"), "the short bar is gone");
   await until(taken, "the menu bar has the key again");
   await key("main+b");
-  await until(() => !desktop.shown().includes("Direct messages"), "without a selection the key is the one of the sidebar");
+  await until(() => !desktop.shown().includes("Team"), "without a selection the key is the one of the sidebar");
   await key("main+b");
-  await sees("Direct messages");
+  await sees("Team");
   await push("Trip");
   await until(() => nodes().some(({ label }) => label === "Edit"), "the page is open");
   await push("channel options");

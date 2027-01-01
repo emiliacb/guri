@@ -12,13 +12,13 @@
 /* Sunk: what is inside of the page as in a tray */
 :where(.code, .text .wide:not(.code *), .dialog .command, .board > section) { --fill: var(--s3); --hover: var(--hover3); --push: var(--push3); --line: var(--line3); --strong: var(--strong3); --selected: var(--s6); }
 /* Lying: what is on the page */
-:where(#where, .goal-card, .opened-go, .entry:not(.thin), .settings, #question) { --fill: var(--s5); --hover: var(--hover5); --push: var(--push5); --line: var(--line5); --strong: var(--strong5); --selected: var(--s6); }
+:where(#where, .need, .idea, .goal-card, .opened-go, .entry:not(.thin), .settings, #question) { --fill: var(--s5); --hover: var(--hover5); --push: var(--push5); --line: var(--line5); --strong: var(--strong5); --selected: var(--s6); }
 /* Raised: what is pressed or written, and what is chosen */
 :where(#box, .button:not(.primary, .danger), .select select, .control .small, ui-field input, .writes textarea, .page-bar, #question .option, .current:is(.row, .view-link), .agent[aria-pressed="true"], .renaming, .row .small, [data-phone] :is(#header .icon-button, #header .find, .filter-button, .whose .agent)) { --fill: var(--s6); --hover: var(--hover6); --push: var(--push6); --line: var(--line6); --strong: var(--strong6); --selected: var(--s5); }
 /* Floating: what is over all, and what is carried */
 :where(.search, .popup, .menu, .tooltip, .column.over, .drawer, .drawer :is(nav, .filters), .dialog, .toast, .did, .away, .selected-bar, .fly, .row-fly, .taken, .held:not(#scroll), .carried, .rubric-options) { --fill: var(--s7); --hover: var(--hover7); --push: var(--push7); --line: var(--line7); --strong: var(--strong7); --selected: var(--s5); }
 /* What is on something that floats goes a depth back, because there is none over it */
-:where(:is(.dialog, .did, .away, .popup) :is(.button:not(.primary, .danger), input, select, button:not([class])), :is(.drawer, .column.over) .current:is(.row, .view-link), .drawer .agent[aria-pressed="true"]) { --fill: var(--s5); --hover: var(--hover5); --push: var(--push5); --line: var(--line5); --strong: var(--strong5); --selected: var(--s6); }
+:where(:is(.dialog, .did, .away, .popup) :is(.button:not(.primary, .danger), input, select, button:not([class])), :is(.drawer, .column.over) .current:is(.row, .view-link), .drawer .agent[aria-pressed="true"], .go-views, .go-home[aria-current]) { --fill: var(--s5); --hover: var(--hover5); --push: var(--push5); --line: var(--line5); --strong: var(--strong5); --selected: var(--s6); }
 
 /* What waits for the person is the only thing that has the accent as its fill, and only the nearest one: a job of a sidebar has it while nothing in the middle asks. */
 :root:not(:has(#question:not([hidden]), .opened.asks, .goal-card.waits)) .job.waits, .drawer .job.waits, .opened.asks > .opened-go, .goal-card.waits {
@@ -28,7 +28,6 @@
   color: var(--text);
 }
 @media (hover: hover) and (pointer: fine) { .opened.asks > .opened-go:hover, .goal-card.waits:hover { background: var(--hover); } }
-.job.waits .news { background: var(--accent); }
 
 .rubric { --rubric-accent: var(--accent); --rubric-quiet: var(--quiet); --rubric-back: var(--fill); --rubric-fill: var(--s3); --rubric-line: var(--strong); --rubric-added: var(--good); --rubric-removed: var(--bad); }
 .rubric.rubric-changes { --rubric-quiet: var(--quiet); }

@@ -112,7 +112,7 @@ const inClock = (code) => value(`(async () => {
 test("what a channel has inside pushes the parts below it, which turn around halfway", async () => {
   await still();
   const tops = await inClock(`
-    const below = document.querySelector(".part-of:has([aria-label='Direct messages'])"), seen = [];
+    const below = document.querySelector(".part-of:has([aria-label='Team'])"), seen = [];
     const press = () => document.querySelector("#left .turn").click();
     press();
     await frames(2_000, 16, () => {
