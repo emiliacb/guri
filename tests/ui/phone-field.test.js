@@ -18,7 +18,7 @@ async function tap(selector, text = "") {
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {
-  guri.create("sales", "emilia");
+  for (const name of ["sales", "other"]) guri.create(name, "emilia");
   await open();
   await login();
   await value('location.hash = "#/channels/sales"');
@@ -47,6 +47,33 @@ test("over the keyboard, a selected text has the formats, and the + waits for th
   await tap(".menu .item", "Images");
   await until(() => value('document.activeElement.id === "field"'), "the field has the focus again");
   await value('{ const field = document.querySelector("#field"); field.value = ""; field.dispatchEvent(new Event("input", { bubbles: true })); field.blur(); }');
+  expect(errors).toEqual([]);
+});
+
+test("the keyboard closes when one goes to another place, and does not come back by itself", async () => {
+  const hasKeys = () => value('document.activeElement.id === "field"');
+  await tap("#field");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "h", code: "KeyH", text: "h", windowsVirtualKeyCode: 72 }); // as the keyboard of a phone
+  await until(hasKeys, "the field has the keys");
+  await value("document.activeElement.blur()"); // it was hidden with its own button
+  guri.send("one more", { channel: guri.channelId("sales"), author: "emilia" });
+  await has("#thread", "one more");
+  await value("location.hash = '#/settings'");
+  await has("#page .sections .open");
+  await value("history.back()");
+  await gone("#page");
+  expect(await hasKeys()).toBe(false);
+  await tap("#field");
+  await until(hasKeys, "the field has the keys");
+  await tap('#header [aria-label="Show the left sidebar"]');
+  await until(async () => !await hasKeys(), "the sidebar is seen whole");
+  await tap("#left .channel .open", "other");
+  await opens("#other");
+  expect(await hasKeys()).toBe(false);
+  await tap("#field");
+  await value('location.hash = "#/channels/sales"');
+  await opens("#sales");
+  expect(await hasKeys()).toBe(false);
   expect(errors).toEqual([]);
 });
 
