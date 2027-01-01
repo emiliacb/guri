@@ -30,8 +30,7 @@ export function drawBoard(node, { path, columns, filters, note }, app) {
   node.board ??= node.appendChild(element("div", "board"));
   const isOther = isNew(node.board, "list", [filters?.key, note]);
   const isMoved = isNew(node.board, "cards", columns.map(({ cards }) => cards.map(({ id }) => id)));
-  if (!node.board.checkVisibility()) node.board.isKnown = false; // one that opens shows what it had, until it has what it asked for
-  const go = isMoved && !isOther && node.board.isKnown ? glide(cardsOf(node.board), 200) : undefined; // one that goes to another column is another node
+  const go = isMoved && !isOther && node.board.isKnown ? glide(cardsOf(node.board), 200) : undefined; // one that opens shows what it had, until it has what it asked for; and one that goes to another column is another node
   node.board.hidden = Boolean(note);
   node.board.classList.toggle("moves", Boolean(filters) || columns.some(({ drop }) => drop));
   keep(node.board, columns, {
