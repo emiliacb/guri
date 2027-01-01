@@ -251,6 +251,7 @@ function openChat(app) {
   /** To the start screen, also from a page. */
   function goHome() {
     navigation.home();
+    if (touch.matches && !keys.are()) document.activeElement.blur(); // the keyboard would be over the home
     sides.close();
     leave();
   }
@@ -505,7 +506,8 @@ function openChat(app) {
   chat.hidden = false; // before the field gets its height
   measure();
   new ResizeObserver(measure).observe(document.getElementById("conversation"));
-  editor.open(state.draft ?? "");
+  editor.set(state.draft ?? "");
+  focusField();
   draw();
 }
 
