@@ -81,7 +81,7 @@ export function createPlaces({ app, navigation, search, anchor, byKeys, close })
   const takes = ({ over }) => !over || byKeys();
   const low = createSheet("Places", { byKeys, leave: () => navigation.leave() });
   low.content.classList.add("places");
-  input.addEventListener("click", () => { if (shown === sheet && input.value === asked.start) input.select(); }); // the finger leaves the cursor in the name that is there
+  input.addEventListener("click", () => { if (shown === sheet && asked.over && input.value === asked.start) input.select(); }); // the finger leaves the cursor in the name that is there
   const sheet = {
     open({ missing, heading, list, over }) {
       low.content.append(finder.node);
