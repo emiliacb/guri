@@ -115,8 +115,11 @@ test("the way to the conversation on the screen is open, and a click on the arro
 
 test("two Backspaces with nothing written leave the channel, and holding it down does not", async () => {
   await cdp("Input.insertText", { text: "abc" });
-  await value("{ const now = Date.now(), { now: clock } = Date; Date.now = () => now; window.goesOn = () => { Date.now = clock; }; }"); // as if it was held down, however long each one takes
-  for (let i = 0; i < 9; i++) await press("Backspace");
+  await value("{ const { now } = Date; let at = now(); Date.now = () => at; window.passes = (ms) => { at += ms; }; window.goesOn = () => { Date.now = now; }; }");
+  for (let i = 0; i < 9; i++) { // as often as a key that is held down, however long each one takes here
+    await value("passes(30)");
+    await press("Backspace");
+  }
   await value("goesOn()");
   expect(await place()).toContain("#terminal");
   for (let i = 0; i < 2; i++) { await Bun.sleep(150); await press("Backspace"); }
