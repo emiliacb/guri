@@ -127,6 +127,7 @@ fn run(windows: &Windows, to: &Sender<String>, presses: &Receiver<()>) -> Option
     windows.opened();
     let mut now = windows.prepare(false, &mut |now| show(&now));
     while now != Now::Ready {
+        while presses.try_recv().is_ok() {} // the second click of a double one is not for the next screen
         show(&now);
         presses.recv().ok()?;
         now = match now {
@@ -145,8 +146,8 @@ fn run(windows: &Windows, to: &Sender<String>, presses: &Receiver<()>) -> Option
         Err(why) => why,
     };
     if started.elapsed() < STEADY {
-        show(&Now::Failed(why));
         app::wait();
+        show(&Now::Failed(why));
         presses.recv().ok()?;
     }
     None
