@@ -35,9 +35,9 @@ const RELOAD_MS = 300; // without more changes in the code
 const SELF = [process.execPath, ...(PACKED ? [] : [import.meta.path])];
 const STEADY_MS = 10_000; // one that ends before was broken from the start, and opening it again would be useless
 
-const { values: { dir: folder, key, help, url, run, died }, positionals: [command, file] } = parseArgs({
+const { values: { dir: folder, key, help, url, run, died, gateway: opens }, positionals: [command, file] } = parseArgs({
   allowPositionals: true,
-  options: { help: { type: "boolean" }, key: { type: "boolean" }, run: { type: "boolean" }, url: { type: "string" }, died: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
+  options: { help: { type: "boolean" }, key: { type: "boolean" }, run: { type: "boolean" }, gateway: { type: "boolean" } /* of the app, own-gateway.js */, url: { type: "string" }, died: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
 });
 const dir = resolve(folder);
 
@@ -173,7 +173,7 @@ async function main() {
   if (command === "run-gateway") return runGateway();
   if (command === "run-plugins") return runPlugins();
   const { openUi, tryOut, messagesKey } = await import("./gateway.js");
-  if (command !== "check") return openUi(command, dir, command === "join" ? file : url);
+  if (command !== "check") return openUi(command, dir, command === "join" ? file : url, undefined, opens);
   const unseen = await tryOut(dir, file && !run ? undefined : await messagesKey(dir), file && resolve(file), run);
   console.log([unseen, "This code works."].filter(Boolean).join("\n"));
   process.exit(0);

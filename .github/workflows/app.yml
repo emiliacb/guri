@@ -1,0 +1,67 @@
+# The app to download. A tag like v0.1.0 makes the release with it. By hand, or when this file changes, it only builds it, and it is in the page of the run.
+name: app
+on:
+  push:
+    tags: ["v[0-9]*"]
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/app.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-26, formats: dmg } # the SQLite of macOS 15 is too old for guri
+          - { on: macos-26-intel, formats: dmg }
+          - { on: ubuntu-22.04, formats: "deb,tar-gz" } # an old one, because the app does not open in a Linux older than the one that builds it
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: 1.5.0 }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: bun build.js
+      - run: cargo build --release --locked --manifest-path plugins/desktop/Cargo.toml --target-dir dist/desktop
+      - name: See that both open
+        run: |
+          dist/guri-full check --dir "$RUNNER_TEMP/guri"
+          if [ "$RUNNER_OS" = Linux ]; then sudo apt-get update && sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers; fi # it has no graphics card
+          echo '{"test":{"id":1,"picture":"dist/window.png"}}' | dist/desktop/release/guri-desktop --headless
+          test -s dist/window.png
+      - name: Pack them
+        env: { FORMATS: "${{ matrix.formats }}" }
+        run: |
+          rune=$(sed -n 's/^rune = .*rev = "\(.*\)".*/\1/p' plugins/desktop/Cargo.toml)
+          cargo install --locked --git https://github.com/anomalyco/rune --rev "$rune" --root "$RUNNER_TEMP/rune" rune-cli
+          icon=plugins/desktop/icon.png
+          if [ "$RUNNER_OS" = macOS ]; then sips -s format icns "$icon" --out dist/icon.icns; icon=dist/icon.icns; fi
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          "$RUNNER_TEMP/rune/bin/rune" bundle --manifest-path plugins/desktop/Cargo.toml --bin-path dist/desktop/release/guri-desktop --icon "$icon" --version "$version" --format "$FORMATS" --out-dir dist/app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.on }}
+          path: |
+            dist/app/*.dmg
+            dist/app/*.deb
+            dist/app/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: app, merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" app/* --verify-tag --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
