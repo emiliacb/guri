@@ -1,7 +1,8 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { sizesIn } from "../../src/gateway.js";
+import { imageOf, readPixels } from "../../src/stickers.js";
 import { PASSWORD, addPlugin, client, createData, createGateway, lastRead, provider, settle, until } from "../setup.js";
 
 const dir = createData();
@@ -52,7 +53,7 @@ test("each path of the core says who can reach it", () => {
     "chat/summary | plugin", "PUT /agents/:name/away | member bot", "agent/forget | member bot /clear clear", "agent/compact | member bot /compact compact", "agent/model | admin bot model", "agent/color | bot color",
     "GET /config | admin bot config", "PATCH /sidebars | guest", "PUT /sidebars | guest", "PATCH /favorites | guest bot", "PATCH /plugins/:name/config | owner", "PUT /plugins/:name/keys/:key | owner", "DELETE /plugins/:name/keys/:key | owner", "GET /settings | guest /settings", "PATCH /config | admin", "PATCH /agents/:name/config | admin", "GET /name | anyone", "PUT /name | admin", "PUT /url | owner", "PUT /keys | guest", "PUT /colors | guest bot",
     "config/save | plugin", "PUT /plugins/:name | admin", "PUT /drafts/:name | owner", "DELETE /drafts/:name | owner", "POST /plugins/:name/back | owner", "DELETE /plugins/:name | owner", "POST /links | member", "POST /encryption | owner",
-    "PUT /encryption | owner", "POST /encryption/key | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "POST /reset | owner", "POST /restart | owner", "PUT /username | guest",
+    "PUT /encryption | owner", "DELETE /encryption | owner", "POST /code | guest", "PUT /code | guest", "DELETE /links/:bridge | guest", "POST /reset | owner", "POST /restart | owner", "PUT /username | guest",
     "GET /guides | bot", "GET /guides/:name | bot", "GET /drafts/:name/files | bot", "PATCH /drafts/:name/files | bot", "POST /channels/:channel/questions | bot", "chat/done | bot", "chat/failed | bot",
     "chat/ask | bot", "chat/wait | bot", "POST /channels/:channel/answers | member", "POST /channels/:channel/progress | member", "POST /channels/:channel/archive | member bot", "program/run | plugin", "program/turn | plugin",
     "program/note | plugin",
@@ -130,7 +131,6 @@ const ROUTES = {
   "POST /links": [{ bridge: "nothing", channel: "terminal" }, 401, 404, 404],
   "POST /encryption": [{ password: PASSWORD }, 401, 403, 200],
   "PUT /encryption": [{ code: "0000" }, 401, 403, 400],
-  "POST /encryption/key": [{ password: PASSWORD }, 401, 403, 409],
   "DELETE /encryption": [{ password: PASSWORD }, 401, 403, 409],
   "POST /code": [{ password: PASSWORD }, 401, 409, 409],
   "PUT /code": [{ code: "0000" }, 401, 409, 409],
@@ -398,6 +398,18 @@ test("a JPEG that somebody made to be slow to measure is not", () => {
   const start = performance.now();
   sizesIn("[image 00000000000000aa.jpg]", guri.images);
   expect(performance.now() - start).toBeLessThan(1500);
+});
+
+test("one that is not a JPEG is reduced in any computer, over white, also after one that cannot be read", async () => {
+  const pixels = Buffer.alloc(1000 * (2000 * 4 + 1)); // transparent, but for a black half
+  for (let y = 0; y < 1000; y++) for (let x = 0; x < 1000; x++) pixels[y * 8001 + 4 + x * 4] = 255;
+  const data = Buffer.from(await imageOf(2000, 1000, pixels).png().bytes()).toString("base64");
+  const [wrong, { text }] = await Promise.allSettled([emilia.ask("POST /images", { data: "AAAA" }), emilia.ask("POST /images", { data })]).then(([one, other]) => [one.reason, other.value]);
+  expect(wrong.status).toBe(400);
+  const made = await readPixels(new Bun.Image(readFileSync(join(guri.images, text.slice(7, -1)))));
+  expect([made.width, made.height]).toEqual([1568, 784]);
+  const colorAt = (x) => [...made.pixels.subarray(400 * 6273 + 1 + x * 4).subarray(0, 4)];
+  expect([colorAt(100), colorAt(1400)]).toEqual([[0, 0, 0, 255], [255, 255, 255, 255]]);
 });
 
 test("an image is only for who can read a message that names it", async () => {

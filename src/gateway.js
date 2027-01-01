@@ -31,7 +31,7 @@ const CHECK_MS = 5_000;
 const ROOMS_MS = 2_000;
 export const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
 const IMAGE_MARK = /\[image ([0-9a-f]{16}\.jpg)\]/g; // how the text of a message names an image of the images folder
-const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
+export const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 
 /** @typedef {(label: string, secret?: boolean) => Promise<string>} Ask */
 /**
@@ -152,9 +152,6 @@ export const keyNameOf = (dir) => ({ service: "guri", name: `messages of ${resol
 /** Keeps the key of the messages of a folder in the keychain. @returns {Promise<boolean>} false if there is none here */
 const keepKey = (dir, key) => Bun.secrets.set({ ...keyNameOf(dir), value: key.toString("base64") }).then(() => true, () => false);
 
-/** Takes the key of a folder away from the keychain. @returns {Promise<boolean>} false if it was not there, or if it could not be taken out */
-const dropKey = (dir) => Bun.secrets.delete(keyNameOf(dir)).catch(() => false);
-
 /**
  * The key that opens the messages, if the owner encrypted them: the one in the keychain, or the one in GURI_KEY on a server that has
  * none. It is never in the folder, and the commands of the bots do not get it. When both are lost, GURI_CODE with the recovery code of
@@ -165,17 +162,20 @@ const dropKey = (dir) => Bun.secrets.delete(keyNameOf(dir)).catch(() => false);
 export async function messagesKey(dir) {
   const { GURI_KEY: given, GURI_CODE: code } = process.env;
   for (const name of ["GURI_KEY", "GURI_CODE"]) delete process.env[name];
-  const saved = given ?? (code ? keyByCode(dir, code) : await Bun.secrets.get(keyNameOf(dir)).catch(() => null));
-  if (code && !given) await keepKey(dir, Buffer.from(saved, "base64"));
+  const byCode = code ? keyByCode(dir, code) : undefined; // first: one that opens gives the right key, and a platform can put a GURI_KEY of its own
+  const saved = byCode || given || await Bun.secrets.get(keyNameOf(dir)).catch(() => null);
+  if (byCode) await keepKey(dir, Buffer.from(byCode, "base64"));
   return saved ? Buffer.from(saved, "base64") : undefined;
 }
 
-/** @returns {string} the key of the messages, from the copy that the recovery code of the owner opens */
+/** @returns {string | undefined} the key of the messages, from the copy that the recovery code of the owner opens. Nothing if it opens none, or if they were never encrypted */
 export function keyByCode(dir, code) {
-  const file = new Database(join(dir, "chat.db"), { readonly: true });
-  const [{ gate } = {}] = file.query("SELECT key ->> '$.gate' AS gate FROM agents WHERE key ->> '$.gate' IS NOT NULL").all();
-  file.close();
-  try { return unseal(codeKey(code), "gateway", gate); } catch { throw new Fatal("GURI_CODE is not the recovery code of the owner"); }
+  let file;
+  try {
+    file = new Database(join(dir, "chat.db"), { readonly: true });
+    const [{ gate }] = file.query("SELECT key ->> '$.gate' AS gate FROM agents WHERE key ->> '$.gate' IS NOT NULL").all();
+    return unseal(codeKey(code), "gateway", gate);
+  } catch { return undefined; } finally { file?.close(); }
 }
 
 /** Runs what the plugins do on their own, without waiting for it. One that breaks runs again after a while, and one that says with a Fatal that it cannot run does not. */
@@ -245,7 +245,7 @@ export async function openGateway(guri, changeKey) {
   for (const { key } of guri.paths.values()) if (key) guri.keys[key.name] ??= await findKey(key, terminal.ask, changeKey);
   terminal.close();
   guri.keepKey = (key) => keepKey(guri.dir, key);
-  guri.dropKey = () => dropKey(guri.dir);
+  guri.hasKeychain = await Bun.secrets.get(keyNameOf(guri.dir)).then(() => true, () => false);
   guri.hasKey = async ({ name, env = "" }) => Boolean(guri.keys[name] || process.env[env] || await Bun.secrets.get({ service: "guri", name }).catch(() => null));
   guri.setKey = async ({ name, env = "" }, value) => {
     const place = { service: "guri", name };
@@ -356,18 +356,16 @@ function runSync(command) {
 /**
  * A reduced copy of an image, as JPEG, with the tools of macOS. It is synchronous so that Enter cannot get ahead of it.
  * @param {string} [path] the clipboard if there is none
- * @param {Buffer} [given] the image itself, instead of a path
  * @returns {Buffer}
  */
-function reduce(path, given) {
+function reduce(path) {
   const base = join(tmpdir(), `guri-${crypto.randomUUID()}`);
   const [copied, reduced] = [`${base}.png`, `${base}.jpg`];
   const source = path ?? copied;
 
   try {
-    if (!Bun.which("sips")) throw new Fatal(path || given ? "this computer cannot reduce an image: send a JPEG that is not large" : "there is no image in the clipboard");
-    if (given) writeFileSync(copied, given, { mode: 0o600 });
-    else if (!path) {
+    if (!Bun.which("sips")) throw new Fatal("there is no image in the clipboard");
+    if (!path) {
       try {
         runSync(["osascript", "-e", "set picture to the clipboard as «class PNGf»", "-e", `set f to open for access POSIX file "${copied}" with write permission`, "-e", "write picture to f", "-e", "close access f"]);
       } catch {
@@ -382,18 +380,6 @@ function reduce(path, given) {
   } finally {
     for (const file of [copied, reduced]) rmSync(file, { force: true });
   }
-}
-
-/**
- * Saves an image that a request brings. Where it was attached reduces it when it can, and otherwise it is done here.
- * @param {string} folder where the images are
- * @param {string} data in base64
- * @returns {string} the mark that names it in a message
- */
-export function keep(folder, data) {
-  const given = Buffer.from(String(data), "base64");
-  const bytes = given.length <= MAX_IMAGE && given.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ? given : reduce(undefined, given);
-  return `[image ${saveImage(folder, bytes, "jpg")}]`;
 }
 
 /** @returns {string} the name of its file, which is of what it has, so the same image is only there once */
@@ -513,7 +499,8 @@ export async function openUi(name, dir, url, secrets = Bun.secrets) {
     }
   }
 
-  if (url || !workspaces.front()) await connect(host).call("GET /health"); // one that is away does not stop the others
+  const { closed } = url || !workspaces.front() ? await connect(host).call("GET /health") : {}; // one that is away does not stop the others
+  if (closed) throw new Fatal(closed);
   let open = await prepare(true);
   let stop = await open();
 
