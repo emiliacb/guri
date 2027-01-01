@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { canEdit } from "../../src/editing.js";
-import { addPlugin, ask, attendRoutines, chatWith, close, createData, createGuri as openGuri, lastRead, provider, ROOT, say, settle, until } from "../setup.js";
+import { addPlugin, ask, attendRoutines, chatWith, close, createData, createGuri as openGuri, lastRead, provider, rest, ROOT, say, settle, until } from "../setup.js";
 
 const at = (text) => setSystemTime(new Date(`${text}Z`));
 const ofPath = (guri, path) => guri.find("c.path = ?", path);
@@ -122,7 +122,7 @@ test("one writes each time in the conversation where it was asked for, after wha
   const thinking = Promise.withResolvers();
   provider.answers = [thinking.promise, "two new ones", "none"];
   guri.send("think", { channel: "@guri", author: "emilia" });
-  await Bun.sleep(5);
+  await until(() => provider.requests.length, "it thinks");
   at("2030-01-01T09:00");
   await attendRoutines(guri);
   await Bun.sleep(5);
@@ -173,11 +173,13 @@ test("where others write it gets nothing of them, and what it said the time befo
   guri.edit(guri.find("m.id = ?", id)[0], { text: "@guri mail SECRET-4", from: 1, by: "ana" });
 
   provider.requests = [];
-  provider.at = { trip: [new Promise((done) => setTimeout(done, 20, reads)), "third"], "routines/look-at-the-prices": [reads, "none"] };
+  const thinking = Promise.withResolvers();
+  provider.at = { trip: [thinking.promise, "third"], "routines/look-at-the-prices": [reads, "none"] };
   at("2030-01-02T09:00");
   await attendRoutines(guri);
-  await Bun.sleep(5);
+  await rest(guri);
   guri.send("SECRET-5", { channel: "trip", author: "ana" });
+  thinking.resolve(reads);
   await settle(guri);
   const got = JSON.stringify(provider.requests);
   expect(provider.requests).toHaveLength(4);
@@ -220,7 +222,7 @@ test("one that waits with a message of its person has a turn of its own, and the
   const thinking = Promise.withResolvers();
   provider.answers = [thinking.promise, "x is done", [["call", { path: "POST /routines", input: JSON.stringify({ first: "10:00", every: "1d", text: "y" }) }]], "saved"];
   guri.send("think", { channel: "@guri", author: "emilia" });
-  await Bun.sleep(5);
+  await until(() => provider.requests.length, "it thinks");
   at("2030-01-01T09:00");
   await attendRoutines(guri);
   guri.send("and y each day at ten", { channel: "@guri", author: "emilia" });
@@ -279,7 +281,7 @@ test("one that the person takes back before the bot reads it is not written agai
   await routine(guri, "09:00 1d x");
   provider.answers = [new Promise(() => {})];
   guri.send("@guri think", { channel: "terminal", author: "emilia" });
-  await Bun.sleep(5);
+  await until(() => provider.requests.length, "it thinks");
   at("2030-01-01T09:00");
   const [{ id }] = ofPath(guri, "routines");
   expect(guri.later.again("routines", { id, name: "x", since: Date.now() })).toBe(true); // nothing reads in the middle
@@ -318,7 +320,7 @@ test("one whose turn before goes on does not start another", async () => {
   provider.answers = [thinking.promise];
   at("2030-01-01T09:00");
   await attendRoutines(guri);
-  await Bun.sleep(5);
+  await until(() => provider.requests.length, "it thinks");
   at("2030-01-01T09:05");
   await attendRoutines(guri);
   const times = () => contents(guri, "routines/x").filter(({ asked }) => asked).length;
@@ -352,11 +354,12 @@ test("without the account of the person the subchannel says it, once", async () 
   guri.unlocked.clear(); // as when the gateway opens again
   at("2030-01-01T09:00");
   await attendRoutines(guri);
-  await Bun.sleep(5);
-  await attend(guri, "2030-01-01T09:01"); // it waited for the login
-  await Bun.sleep(150);
-  await attend(guri, "2030-01-01T09:02");
-  expect(ofPath(guri, inside(guri)[0]).at(-1).content.text).toContain("it can only use the account of emilia after they log in");
+  await until(() => {
+    setSystemTime(Date.now() + 20_000); // it waits for the login, from whenever it asks for it
+    return ofPath(guri, inside(guri)[0]).at(-1).content.text.includes("it can only use the account of emilia after they log in");
+  }, "it says it");
+  await attend(guri, "2030-01-01T20:00");
+  expect(ofPath(guri, inside(guri)[0])).toHaveLength(2);
   expect(inside(guri)).toHaveLength(1);
   expect(provider.requests).toHaveLength(0);
 });
@@ -390,7 +393,7 @@ test("a person can stop the turn that a routine started, and nothing wakes it ag
   provider.answers = [new Promise(() => {})];
   at("2030-01-01T09:00");
   await attendRoutines(guri);
-  await Bun.sleep(20);
+  await until(() => provider.requests.length, "it thinks");
   await guri.call("DELETE /channels/:channel/turn", { channel: inside(guri)[0] }, { person: "emilia" });
   await settle(guri);
   expect(provider.signal.aborted).toBe(true);
