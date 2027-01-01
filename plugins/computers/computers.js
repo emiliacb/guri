@@ -301,9 +301,9 @@ export async function results({ token, events, machines, load }, who) {
 
 /** The computer that has the files of an agent, or for a new one the first that is connected: of its person, and then of the owner. */
 async function choose(who, key) {
-  const all = await withShared(who);
+  const isMine = ({ person }) => person === who.holder;
+  const mine = (await withShared(who)).filter((one) => isMine(one) || one.isShared).toSorted((a, b) => isMine(b) - isMine(a));
   const { places } = memoryOf(who.dir);
-  const mine = [...all.filter(({ person }) => person === who.holder), ...all.filter(({ person, isShared }) => isShared && person !== who.holder)];
   return mine.find(({ id }) => id === places[key]) ?? mine.find(({ id }) => links.get(id)?.send) ?? mine[0];
 }
 
