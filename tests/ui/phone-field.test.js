@@ -49,3 +49,20 @@ test("over the keyboard, a selected text has the formats, and the + waits for th
   await value('{ const field = document.querySelector("#field"); field.value = ""; field.dispatchEvent(new Event("input", { bubbles: true })); field.blur(); }');
   expect(errors).toEqual([]);
 });
+
+test("the keyboard opens only for who touches the field, and closes on the way home", async () => {
+  const hasKeys = () => value('document.activeElement.id === "field"');
+  await value("window.isOld = true");
+  await cdp("Page.reload");
+  await until(() => value("!window.isOld && document.readyState === 'complete'").catch(() => false), "the page is new");
+  await opens("#sales");
+  await still();
+  expect(await hasKeys()).toBe(false);
+  await tap("#field");
+  await until(hasKeys, "the field has the keys");
+  await tap('#header [aria-label="Show the left sidebar"]');
+  await tap("#left .start");
+  await has("#chat.home #box");
+  await until(async () => !await hasKeys(), "the field does not have them");
+  expect(errors).toEqual([]);
+});
