@@ -26,6 +26,8 @@ export async function pictureOf(type, body, largest, moves) {
   let read;
   try { read = await image.metadata(); } catch (error) { // only a Mac has what reads AVIF, and every browser
     if (error.code !== "ERR_IMAGE_FORMAT_UNSUPPORTED" || body.toString("latin1", 4, 12) !== "ftypavif" || body.length > WHOLE) throw error;
+    const sizes = [...body.toString("latin1").matchAll(/ispe/g)].map(({ index }) => body.readUInt32BE(index + 8) * body.readUInt32BE(index + 12)); // the whole picture and each of its parts say theirs
+    if (!sizes.length || Math.max(...sizes) > PIXELS) throw new Error("it is too large");
     return { type: "image/avif", data: body.toString("base64") };
   }
   const { width, height, format } = read;
