@@ -10,7 +10,7 @@ import { callsMark } from "./news.js";
 import { phone } from "./phone.js";
 import { withHint } from "./tooltip.js";
 
-function leadOf(row, app) {
+export function leadOf(row, app) {
   const { name, depth, icon: own } = row;
   if (depth) return "";
   if (own !== undefined) return own ? icon(own, { size: 15 }) : element("span", "dot");

@@ -44,7 +44,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .view-link { display: flex; align-items: center; height: var(--row); border-radius: var(--corner); color: var(--quiet); }
 .view-link .open { flex: 1; padding-left: 8px; }
 
-.list { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+.list { isolation: isolate; flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .note { padding: 6px 8px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .note.failed { color: var(--bad); }
 
@@ -93,7 +93,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 /* ─── The work of the agents ─── */
 
 .whose { display: flex; align-items: center; padding: 4px 0 6px; }
-.whose > .agents { flex: 1; min-width: 0; }
+.whose > .agents { flex: 1; min-width: 0; margin-left: -10px; padding-inline: 10px; } /* to the edges of the sidebar */
+.whose > .agents:last-child { margin-right: -10px; }
 .part-content:has(.whose) { display: flex; flex-direction: column; }
 :is(.part-content, .listing):has(.whose) > .note { order: 1; }
 .row.chat-line { color: var(--text); }
@@ -188,6 +189,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .me { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; padding: 7px 8px; border-radius: var(--corner); }
 .me .name { flex: 1; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .me .icon { color: var(--quiet); }
+html:not([data-phone]) :is(.go-views, .go-home) { display: none; }
 
 @media (hover: hover) and (pointer: fine) {
   .job .acts { position: absolute; inset: 0 0 0 auto; align-items: center; } /* in the place of the clock or the mark, so the text does not move */
@@ -215,7 +217,7 @@ nav:not(.drawer > nav) .hide { display: none; }
   .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars, or of the first title */
 }
 html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
-  .list { margin-top: calc(26px - var(--row) / 2); isolation: isolate; } /* or the parts would be over the button */
+  .list { margin-top: calc(26px - var(--row) / 2); }
   .part-top.first { margin-right: 36px; }
 }
 .drawer #right:has(.part-top.bare + .part-body .whose) .list { padding-top: 0; }
@@ -243,8 +245,14 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   .top b { font-size: 20px; }
   .hide:not(:focus-visible) { opacity: 0; } /* for the keys and who listens to the page: a finger has all what is beside the drawer */
   .list { padding: 0 12px max(12px, var(--low)); }
-  .foot { margin: 0 12px max(6px, var(--low)); }
-  .me { padding: 9px 8px; }
+  .foot { gap: 6px; margin: 0 10px max(12px, var(--low)); padding-top: 8px; }
+  .me { flex: none; justify-content: center; width: 48px; height: 48px; padding: 0; border-radius: 14px; }
+  :is(.me > :not(.avatar), .go-settings) { display: none; }
+  .go-views { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; height: 48px; padding: 0 12px; border-radius: 14px; background: var(--fill); font-weight: 600; }
+  .go-views .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .go-views > .icon { margin-left: auto; color: var(--quiet); }
+  .go-home { --icon-button: 48px; border-radius: 14px; color: var(--quiet); }
+  .go-home[aria-current] { background: var(--fill); color: var(--text); }
   :is(nav, .fly) { --row: 46px; --indent: 50px; }
   :is(.part-tab, .part-end, .fly-pill, .status, .plain h2) { font-size: 15px; }
   nav { -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -252,10 +260,11 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   #left [aria-label="What to do with it"]:not(:focus-visible, .whose > *) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; opacity: 0; pointer-events: none; }
   #left .row .open { padding-right: 10px; }
   /* The faces are below the list, which begins where the button that closes the drawer is, unseen. */
-  .below .whose { padding: 0; }
-  #right .below .whose { padding-bottom: max(4px, var(--low)); }
+  .below .whose { --under: 12px; padding: 0; > :not(.agents) { margin-bottom: calc(var(--under) - 8px); } }
+  #right .below .whose { --under: max(12px, var(--low)); }
+  .below .whose > .agents { margin-inline: 0; padding-bottom: var(--under); box-shadow: inset 0 var(--thick) var(--seam); } /* the drawer ends below them */
   #right:has(.below .whose) .top { position: absolute; z-index: 1; right: 0; pointer-events: none; }
-  #right:has(.below .whose) .list { padding-block: 14px 12px; isolation: isolate; } /* or the parts would be over the button */
+  #right:has(.below .whose) .list { --above: 14px; --below: 12px; padding-block: 14px 12px; isolation: isolate; } /* or the parts would be over the button */
   .row.channel, .row.channel .open { border-radius: 23px; }
   .row.channel .open { gap: 12px; padding-left: 14px; }
   .row.channel.nested .open { padding-left: calc(var(--indent) + var(--depth, 0) * var(--step)); }

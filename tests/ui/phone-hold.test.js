@@ -110,6 +110,7 @@ test("the faces stay below the jobs, which scroll, and reach the edges of the dr
   const [nav, whose, more, list] = [await boxOf("#right"), await boxOf("#right .whose"), await boxOf('#right .whose [aria-label="What to do with it"]'), await boxOf("#right .list")];
   expect([whose.left, whose.right, more.right, whose.top + whose.height]).toEqual([nav.left, nav.right, nav.right, nav.top + nav.height]);
   expect(list.top + list.height).toBe(whose.top);
+  expect((await boxOf("#right .agent")).left).toBe(nav.left + 10);
   expect(await value('(document.querySelector("#right .list").scrollTop = 9999, document.querySelector("#right .list").scrollTop)')).toBeGreaterThan(100);
   expect(await boxOf("#right .whose")).toEqual(whose);
   await tap('#right .whose [aria-label="What to do with it"]');

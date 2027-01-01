@@ -6,6 +6,7 @@ import { colorsOf, keysOf, sidebarsOf } from "./config.js";
 import { SAVED, WORKING, opens } from "./db.js";
 import { viewWith } from "./favorites.js";
 import { sizesIn } from "./gateway.js";
+import { missingKey } from "./reading.js";
 import { CLOSED } from "./sealed.js";
 import { shownName, shownPlace } from "./who.js";
 
@@ -129,14 +130,14 @@ export function seenBy(guri, person) {
 
   const views = () => guri.views().filter(({ path }) => guri.can({ person }, guri.paths.get(path).by));
   const sidebars = () => {
-    const { places, favorites } = sidebarsOf(guri.config, person);
-    return { places, favorites: favorites.filter((one) => typeof one === "number" ? reads(one) : viewWith(views(), one)) };
+    const { places, favorites, usual } = sidebarsOf(guri.config, person);
+    return { places, usual: reads(usual) ? usual : undefined, favorites: favorites.filter((one) => typeof one === "number" ? reads(one) : viewWith(views(), one)) };
   };
 
   return {
     rows: {
       channel,
-      agent: guri.agents().filter(isKnown).map(({ name, fullname, model, color, picture, profile, status, password }, order) => ({ id: name, name, fullname, since: guri.sessions.nameSince(name), model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), colors: colorsOf(guri.config, person), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), additions: guri.additions(person), voice: guri.voiceOf(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
+      agent: guri.agents().filter(isKnown).map(({ name, fullname, model, color, picture, profile, status, password }, order) => ({ id: name, name, fullname, since: guri.sessions.nameSince(name), model, color, picture, profile, status, access: Boolean(password), account: accounts.find(({ bot }) => bot === name), lacks: missingKey(guri, model), ...(name === person && { hosts, host, instead: guri.hosts.instead(person), keys: keysOf(guri.config, person), sidebars: sidebars(), colors: colorsOf(guri.config, person), away: guri.attention.away.of(person), stickers: guri.stickers.of(person), additions: guri.additions(person), voice: guri.voiceOf(person), ways: guri.bridges.waysOf(person).map(({ bridge }) => bridge) }), order })),
       work: work.filter(({ id }) => mine.has(id)),
       view: views().map((view, order) => ({ id: view.path, ...view, order })),
     },
@@ -169,7 +170,7 @@ export function partOf(seen, channel, { after, before, around }, most) {
   return page([["m.id > ?", given(after)], ["m.id < ?", given(before)]], most, given(after) !== undefined);
 }
 
-/** The private conversations of a level: the last one where somebody wrote goes first. The order that a person gives them lasts until the next message. */
+/** What is inside a private conversation, of one level: the last one where somebody wrote goes first. The order that a person gives them lasts until the next message. */
 export function byTime(level) {
   const moved = Math.max(0, ...level.map(({ position = 0 }) => position));
   const isByHand = level.every(({ last }) => last <= moved);

@@ -250,7 +250,7 @@
 .unsaved { align-self: center; color: var(--warn); font-size: 13px; }
 [data-phone] .wiki header h1 { touch-action: manipulation; } /* or two taps make the page bigger */
 .wiki header h1[contenteditable] { cursor: text; outline: none; }
-.of-pages:has(.writable, .writing) { mask: none; scroll-padding-block: calc(var(--over) + var(--top, 0px) + 12px) 64px; }
+.of-pages:has(.writable, .writing) { scroll-padding-block: calc(var(--over) + var(--top, 0px) + 12px) 64px; }
 [data-low] .of-pages:has(.writable, .writing) { scroll-padding-bottom: 12px; } /* or a line would not fit between the two */
 .part { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
 .part.writable > .text, .part:not(.writable) > .writer { display: none; }

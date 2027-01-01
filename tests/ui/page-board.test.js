@@ -98,6 +98,7 @@ test("a card is ordered by hand inside its column", async () => {
   const order = () => value('[...document.querySelectorAll(".board section:nth-child(1) .goal-card b")].map((one) => one.textContent).join()');
   expect(await order()).toBe("prices,header");
   const [from, to] = [await placeOf("header"), await placeOf("prices")];
+  expect([from.x, from.y > to.y]).toEqual([to.x, true]); // one is under the other
   await mouse("mousePressed", from);
   await mouse("mouseMoved", { ...from, y: from.y - 20 });
   await mouse("mouseMoved", { ...to, y: to.y - 5 });

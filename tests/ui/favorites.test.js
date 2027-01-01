@@ -93,7 +93,7 @@ test.each(THINGS)("$name goes to Favorites with the mouse, opens from there and 
   await has(`${FAVORITES} .row`, name);
   expect(kept()).toHaveLength(1);
   await opensFrom(thing);
-  await carry(`${FAVORITES} .row`, name, ".part-top", "Direct messages");
+  await carry(`${FAVORITES} .row`, name, ".part-top", "Team");
   await gone(`${FAVORITES} .row`, name);
   expect(kept()).toEqual([]);
 });
@@ -275,7 +275,7 @@ describe("in the terminal", () => {
     };
     const favorite = () => below("Favorites", name);
     const ways = [
-      [async () => carry(await own(), "Favorites"), async () => carry(await favorite(), "Direct messages")],
+      [async () => carry(await own(), "Favorites"), async () => carry(await favorite(), "Team")],
       [async () => choose(await own(), "Add to favorites"), async () => choose(await favorite(), "Remove from favorites")],
     ];
     for (const [add, takeOut] of ways) {

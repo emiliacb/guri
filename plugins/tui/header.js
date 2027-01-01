@@ -20,7 +20,7 @@ export function headerRow(app, channel, width, { view, column, filters, views, s
   const { parts, goal, asked } = view ? { parts: [{ title: view.title }] } : headOf(app, channel);
   const button = (one) => sides.filter(({ where }) => where === one).map(({ where, calls }) => ({ text: paint(calls ? 35 : 90, ` ${TOGGLES[where]}${calls ? CALLS : ""} `), run: () => toggle(where) }));
   const isShort = width < 60;
-  const options = parts.length && !view ? [{ text: paint(90, " … "), run: menu }] : [];
+  const options = !view ? [{ text: paint(90, " … "), run: menu }] : [];
   const start = [...button("left"), ...(column?.isNarrow && column.goesBack ? [{ text: paint(90, " ‹ "), run: column.turn }] : []), ...(column && !column.isNarrow ? [{ text: paint(column.isBeside ? 0 : 90, ` ${COLUMN} `), run: column.turn }] : [])];
   const end = [...(view?.filters ? filterParts(view.filters, isShort, filters) : []), { text: paint(90, isShort ? " ⌕ " : " ⌕ Search "), run: search }, ...button("right")];
   let room = width - [...start, ...options, ...end].map((one) => Bun.stringWidth(one.text ?? one)).reduce((a, b) => a + b, 0);
