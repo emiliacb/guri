@@ -1,86 +1,98 @@
-/* What scrolls fades at each side where there is more, as much as what is hidden there and up to --fade.
-   A mask is right over any color, but it would also fade a border or a shadow: a box with one has a strip of its own color over each end.
-   A browser without animation-timeline shows everything as it is. */
-@property --fade-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --fade-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --fade-left { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@property --fade-right { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@keyframes fade-start { to { --fade-start: var(--fade); } }
-@keyframes fade-end { from { --fade-end: var(--fade); } }
-@keyframes fade-left { to { --fade-left: var(--fade); } }
-@keyframes fade-right { from { --fade-right: var(--fade); } }
+/* What scrolls gets darker at each side where there is more, as if its surface turned inwards there, and a soft line ends it. Both are of the --fill of each place.
+   A ::before and an ::after of no size stay at the edges and paint it over the content, so it takes no room: --above and --below are the padding, which the edge is
+   out of, and --beside and --between the same of what goes to the side. A browser without animation-timeline shows everything as it is. */
+@keyframes edge { to { opacity: 1; } }
+@keyframes sides { from, to { --thick: 1px; } } /* and not the color, which a browser would keep from the palette of before */
 
 @supports (animation-timeline: scroll()) {
-  :root { --fade: 24px; }
-  :where(#scroll, #start, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #field, ui-toast-title, [data-phone] .views) {
-    --down: linear-gradient(transparent var(--covered, 0px), #000 calc(var(--covered, 0px) + var(--fade-start)), #000 calc(100% - var(--fade-end)), transparent);
-    mask: var(--down);
-    animation: fade-start linear both, fade-end linear both;
-    animation-timeline: scroll(self y);
-    animation-range: 0px var(--fade), calc(100% - var(--fade)) 100%;
-    scroll-padding-block: calc(var(--covered, 0px) + var(--fade)) var(--fade); /* what the keys choose is whole */
+  :root { --long: 40px; }
+  :where(#scroll, #start, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #box, ui-toast-title, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options, .page-bar, .agents, .need-cards, .part-tabs, .formats, .dialog code, .wide, .rubric-wide, .board) {
+    --above: 0px;
+    --below: 0px;
+    --beside: 0px;
+    --between: 0px;
+    &::before, &::after {
+      --seam: color-mix(in srgb, var(--fill), light-dark(#1a0c05, #dcc3b2) 6%);
+      --dip: color-mix(in srgb, var(--fill), #1a0c05 39%);
+      --turn: color-mix(in srgb, var(--dip) 45%, transparent) 0, color-mix(in srgb, var(--dip) 28%, transparent) 25%, color-mix(in srgb, var(--dip) 14%, transparent) 50%, color-mix(in srgb, var(--dip) 4%, transparent) 75%, transparent;
+      content: "";
+      position: sticky;
+      z-index: 2;
+      display: block;
+      opacity: 0;
+      pointer-events: none;
+      animation: edge linear both;
+      animation-timeline: scroll(nearest y);
+      animation-range: 0px 12px;
+    }
+    &::before {
+      top: 0;
+      translate: 0 calc(-1 * var(--above));
+      border-image: linear-gradient(var(--seam) 1px, var(--turn)) fill 0 / 0 / 0 100vw var(--long);
+    }
+    &::after {
+      bottom: 0;
+      translate: 0 var(--below);
+      border-image: linear-gradient(0deg, var(--seam) 1px, var(--turn)) fill 0 / 0 / var(--long) 100vw 0;
+      animation-direction: reverse;
+      animation-range: calc(100% - 12px) 100%;
+    }
   }
-  #page > .page { --above: 44px; --beside: 20px; --below: 44px; mask: none; animation: none; }
-  @media (max-width: 759.98px) { #page > .page { --above: 0px; --beside: 14px; --below: 32px; } }
-  :where(.agents, .need-cards, .part-tabs, .formats, .dialog code, .wide, .rubric-wide, .of-board) {
-    --fade: 16px;
-    scroll-padding-inline: var(--fade);
-    --across: linear-gradient(90deg, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
-    mask: var(--across);
-    animation: fade-left linear both, fade-right linear both;
-    animation-timeline: scroll(self x);
-    animation-range: 0px var(--fade), calc(100% - var(--fade)) 100%;
+  :where(.agents, .need-cards, .part-tabs, .dialog code, .wide) {
+    isolation: isolate; /* or they would be over the message that stays at the top */
+    scroll-padding-inline: var(--long);
+    &::before, &::after { flex: none; order: -1; width: 0; margin-right: calc(-1 * var(--between)); animation-timeline: scroll(nearest x); }
+    &::before { left: 0; translate: calc(-1 * var(--beside)); border-image: linear-gradient(90deg, var(--turn)) fill 0 / 0 / 100vh var(--long) 100vh 0; }
+    &::after { left: 100%; translate: var(--beside); border-image: linear-gradient(270deg, var(--turn)) fill 0 / 0 / 100vh 0 100vh var(--long); }
   }
-  .of-board {
-    --fade: 24px;
-    mask: var(--down), var(--across);
-    mask-composite: intersect;
-    animation-name: fade-start, fade-end, fade-left, fade-right;
-    animation-timeline: scroll(self y), scroll(self y), scroll(self x), scroll(self x);
+  /* What is in a grid would stay in its cell, and take its part of what the formats leave between them: these go out of what scrolls, and over it. */
+  :where(.formats, .rubric-wide, .of-board) { anchor-name: --scrolls; anchor-scope: --scrolls; scroll-timeline: --across x; scroll-padding-inline: var(--long); }
+  :where(.formats, .rubric-wide, .board) {
+    &::before, &::after { position: absolute; inset: anchor(--scrolls top) auto anchor(--scrolls bottom) anchor(--scrolls left); width: var(--long); border-image: none; background: linear-gradient(90deg, var(--turn)); animation-timeline: --across; }
+    &::after { right: anchor(--scrolls right); left: auto; background: linear-gradient(270deg, var(--turn)); }
   }
-  @media (max-width: 759.98px) { .of-board { --fade: 14px; } } /* where its columns rest */
-  :is(.wide, .dialog code):focus-visible { outline-offset: -2px; } /* or the mask would cut it */
-  #field { --fade: 12px; }
-  #scroll { --fade-end: 0px !important; } /* the field cuts the messages */
-  #scroll.held { --fade-start: 0px !important; } /* the message that stays at the top is not faded */
+  /* Without a line over and under it the edge of what goes to the side would be in the air. The others have theirs. */
+  :where(.agents, .need-cards, .part-tabs, .of-board) { --seam: color-mix(in srgb, var(--fill), light-dark(#1a0c05, #dcc3b2) 6%); --thick: 0px; box-shadow: inset 0 var(--thick) var(--seam), inset 0 calc(-1 * var(--thick)) var(--seam); animation: sides linear both; animation-timeline: scroll(self x); }
+  :where(#scroll, #start, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #field, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options) { scroll-padding-block: var(--long); } /* what the keys choose is whole */
 
-  :where(#page > .page, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::before, :where(#page > .page, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::after {
-    content: "";
-    position: sticky;
-    z-index: 1;
-    display: block;
-    height: var(--fade);
-    pointer-events: none;
-    animation: fade-start linear both;
-    animation-timeline: scroll(nearest y);
-    animation-range: 0px var(--fade);
+  #scroll.held::before, .page:has(.page-bar:not(.away))::before, .page-bar::before, [data-phone] .views::before, [data-phone] .views::after, .keys::before, .keys::after { content: none; } /* something else is there */
+  .page-bar::after { --fill: var(--s4); position: absolute; top: 100%; bottom: auto; border-image: linear-gradient(var(--seam) 1px, var(--turn)) fill 0 / 0 / 0 100vw var(--long); animation-direction: normal; animation-range: 0px 12px; }
+  #field { scroll-timeline: --written; }
+  #box {
+    overflow: clip;
+    timeline-scope: --written;
+    &::before, &::after { grid-area: 2 / 1 / 3 / -1; place-self: start stretch; animation-timeline: --written; }
+    &::after { place-self: end stretch; }
   }
-  :where(#page > .page, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::before { /* the margins leave it without a height of its own */
-    top: calc(-1 * var(--above));
-    margin: calc(-1 * var(--above)) calc(-1 * var(--beside)) calc(var(--above) - var(--fade));
-    background: linear-gradient(var(--fill), transparent var(--fade-start));
-  }
-  :where(#page > .page, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options)::after {
-    bottom: calc(-1 * var(--below));
-    margin: calc(var(--below) - var(--fade)) calc(-1 * var(--beside)) calc(-1 * var(--below));
-    background: linear-gradient(to top, var(--fill), transparent var(--fade-end));
-    animation-name: fade-end;
-    animation-range: calc(100% - var(--fade)) 100%;
-  }
-  :where(#page > .page, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options) { scroll-padding-block: var(--fade); }
-  .menu { --above: 5px; --beside: 5px; --below: 5px; }
-  .dialog { --above: 20px; --beside: 20px; --below: 20px; }
-  #question { --above: 14px; --beside: 14px; --below: 14px; }
-  #beside, .column { --ground: var(--fill); }
-  .rubric-options { --ground: var(--rubric-back); --above: 4px; --beside: 4px; --below: 4px; }
-  #beside { --above: 10px; --beside: 20px; --below: 12px; }
-  .column { --above: 10px; --beside: 10px; --below: 20px; }
-  .sheet .filters { --above: 0px; --beside: 14px; --below: calc(20px + env(safe-area-inset-bottom)); }
-  @media (max-width: 759.98px) { #beside { --beside: 14px; } }
-  .keys::before, .keys::after, [data-phone] .views::before, [data-phone] .views::after { content: none; }
+  #door { > *, &::before, &::after { grid-area: 1 / 1; } &::before { place-self: start; } &::after { place-self: end; } }
 
+  .page { --above: 36px; --below: 44px; }
+  .of-pages { --above: var(--over); --below: var(--under); }
+  .of-board { --above: 18px; --below: 18px; }
+  #page > .page { --above: 44px; }
+  .list { --below: 10px; &::before, &::after { z-index: 60; } } /* over the parts, and not over the one that is carried */
+  #start { --above: 10px; --below: 24px; }
+  .options { --above: 5px; --below: 5px; }
+  #question .options { --above: 0px; --below: 0px; }
+  .picker { --above: 6px; --below: 6px; }
+  #door, .dialog { --above: 20px; --below: 20px; }
+  .menu { --above: 5px; --below: 5px; }
+  #question { --above: 14px; --below: 14px; }
+  #beside { --above: 10px; --below: 12px; }
+  .column { --above: 10px; --below: 20px; }
+  .column.over { --above: 6px; --below: 6px; }
+  .rubric-options { --above: 4px; --below: 4px; }
+  .sheet :is(.filters, nav) { --below: calc(20px + env(safe-area-inset-bottom)); }
+  .agents { --between: 2px; --beside: 10px; }
+  .need-cards { --between: 10px; --beside: 14px; }
+  .wide { --beside: 14px; }
+  .code .wide { --beside: 12px; }
+  :is(.code .wide, .agents:not(:last-child))::after { border-image-source: linear-gradient(270deg, var(--seam) 1px, var(--turn)); } /* there is a button after it, on the same surface */
+  @media (max-width: 759.98px) { #page > .page { --above: 0px; --below: 32px; } .of-board { --above: 14px; --below: 14px; } }
   [data-phone] {
-    .menu { --above: 8px; --beside: 8px; --below: 8px; }
+    .list { --below: max(12px, var(--low)); }
+    .menu { --above: 8px; --below: 8px; }
+    .agents { --between: 16px; --beside: 22px; }
   }
 }
 

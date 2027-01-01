@@ -96,6 +96,7 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
 #box .voice { --icon-button: var(--add); grid-column: 3; grid-row: 2; margin: 0 2px calc((46px - var(--add)) / 2) 0; border-radius: var(--inside); }
 #box .voice[aria-pressed="true"] { background: var(--selected); color: var(--accent); }
 #box .send { grid-column: 4; grid-row: 2; margin: 0 calc(var(--edge) - 1px) calc(var(--edge) - 1px) 0; }
+#box :is(.add, .voice, .send) { position: relative; z-index: 3; } /* or the field is over their edge, and its shade over them */
 #box #field { grid-row: 2; }
 /* On the home it is taller: what is written has all the width, from where the name begins, and the buttons go below it. */
 .home #box #field { grid-column: 1 / -1; width: auto; min-height: 58px; margin: 0 6px 0 calc(var(--start) - 1px); padding: 12px 0 0; }
@@ -126,7 +127,7 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
   .chooser, .send { height: 44px; }
   #box .send { width: 44px; margin: 0 1px 1px 0; border: 2px solid transparent; border-radius: 50%; background-clip: padding-box; } /* it is smaller than what a finger can press, or the box would grow with what is around it */
   #box .voice { margin: 0 0 1px; border: 2px solid transparent; border-radius: 50%; background-clip: padding-box; }
-  #box .add { position: relative; z-index: 1; margin-bottom: 1px; border-radius: 50%; } /* or the field is over its edge */
+  #box .add { margin-bottom: 1px; border-radius: 50%; }
   #quoting .icon-button { --icon-button: 44px; }
 
   /* It comes out from behind the field only while one writes. What is on the screen makes room for it at once, so only the box itself moves. */
