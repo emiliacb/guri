@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { seenBy } from "../../src/rows.js";
 import { offerOf } from "../../src/thread.js";
 import { at, openBoat, turnOn } from "../boat.js";
+import { isHere } from "../machine-files.js";
 import { openMachine } from "../machine.js";
 import { addPlugin, chatWith, client, close, createData, createGateway, createGuri, lastRead, provider, settle, until } from "../setup.js";
 
@@ -249,6 +250,8 @@ test("with no place that can be used nothing runs, it answers, and says it once 
   expect([lastRead().includes("hello"), existsSync(mark()), ran]).toEqual([true, false, []]);
   const [notice, ...more] = guri.find("m.content ->> '$.nowhere' IS NOT NULL");
   expect([offerOf(notice), more]).toEqual([{ text: "Open Computers", settings: "machines" }, []]);
+  guri.attention.setLevel("emilia", notice.channel, "all");
+  expect(guri.attention.reasonFor("emilia", notice)).toBeUndefined();
   expect(guri.find("m.content ->> '$.host' IS NOT NULL").at(-1).content.host).toBe("shut");
   expect(said()).toContain("cannot run commands, as Shut server cannot be used now: the key of shut is missing, and there is no other place");
 });
@@ -305,7 +308,7 @@ test("the computer of the gateway is for everybody but the guests, and each one 
   machine.close();
 });
 
-test.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("this Mac is a place, and the one of Auto before one that costs, with what config.json still says of one that is gone", async () => {
+test.skipIf(!isHere)("this computer is a place, and the one of Auto before one that costs, with what config.json still says of one that is gone", async () => {
   const boat = openBoat();
   guri = turnOn(boat);
   guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, machine: {}, containers: {} }, defaults: { ...guri.config.defaults, host: "containers" } });

@@ -60,7 +60,7 @@ func pass(_ from: Int32, _ to: Int32) {
 /// The networks that are not the internet, and the ones where this computer is, with its own addresses.
 func isPublic(_ address: in_addr) -> Bool {
   let ip = UInt32(bigEndian: address.s_addr)
-  let closed: [(UInt32, UInt32)] = [(0, 8), (0x0A00_0000, 8), (0x6440_0000, 10), (0x7F00_0000, 8), (0xA9FE_0000, 16), (0xAC10_0000, 12), (0xC000_0000, 24), (0xC0A8_0000, 16), (0xC612_0000, 15), (0xE000_0000, 3)]
+  let closed: [(UInt32, UInt32)] = [(0, 8), (0x0A00_0000, 8), (0x6440_0000, 10), (0x7F00_0000, 8), (0xA9FE_0000, 16), (0xAC10_0000, 12), (0xC000_0000, 24), (0xC0A8_0000, 16), (0xC612_0000, 15), (0xE000_0000, 3), (0xA83F_8110, 32)] // the last one is the computer that has this one, in Azure
   if closed.contains(where: { ip >> (32 - $0.1) == $0.0 >> (32 - $0.1) }) { return false }
   var first: UnsafeMutablePointer<ifaddrs>?
   guard getifaddrs(&first) == 0 else { return false }
