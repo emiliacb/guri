@@ -12,7 +12,7 @@
 
 @supports (animation-timeline: scroll()) {
   :root { --fade: 24px; }
-  :where(#scroll, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #field, ui-toast-title, [data-phone] .views) {
+  :where(#scroll, .page, .list, .sheet nav, .deeds, .options, .picker, .outline-list, .part-body.rolls, #door, #field, ui-toast-title, [data-phone] .views) {
     --down: linear-gradient(transparent var(--covered, 0px), #000 calc(var(--covered, 0px) + var(--fade-start)), #000 calc(100% - var(--fade-end)), transparent);
     mask: var(--down);
     animation: fade-start linear both, fade-end linear both;

@@ -129,7 +129,7 @@ test("the channels that a message opened are a line that unfolds in its place, a
 
 test("going back closes what is open over the page", async () => {
   for (const [what, open] of [
-    [".menu .item", () => tap("#header .more")],
+    [".sheet .item", () => tap("#header .more")],
     [".places .options", () => tap("#header .find")],
     [".places .options", () => tap("#where .place")],
     ["ui-dialog-content.form", () => tap("#page .setting button", "Change")],

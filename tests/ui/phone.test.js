@@ -80,7 +80,7 @@ test("a drawer is as tall as the screen, also when the window was wide before", 
 test("the field of a new channel stays when the drawer leaves", async () => {
   await openSide("left");
   await hold('#left .part-top:has([aria-label="Channels"])');
-  await tap(".menu .item", "New channel");
+  await tap(".sheet .item", "New channel");
   await gone("#left");
   await Bun.sleep(300); // it closed a moment after the drawer
   await has(".places .option", "sales");
@@ -247,9 +247,9 @@ test("the names fill their list, and a menu does not say keys that a finger does
   await gone(".popup.words");
   await openSide("left");
   await hold("#left .channel .open");
-  await has(".menu .item", "Rename");
-  expect(await value('[...document.querySelectorAll(".menu .item small")].some((one) => one.checkVisibility())')).toBe(false);
-  await tap(".menu .item", "Open");
+  await has(".sheet .item", "Rename");
+  expect(await value('[...document.querySelectorAll(".sheet .item small")].map((one) => one.textContent).join("")')).toBe("As usual: only what is for me"); // no key
+  await tap(".sheet .item", "Open");
   await gone("#left");
 });
 
@@ -344,7 +344,7 @@ test("the title of a change that takes two lines has its room", async () => {
   guri.onChange();
   await visit("sales");
   await tap("#header .more");
-  await tap(".menu .item", "Changes");
+  await tap(".sheet .item", "Changes");
   await has(".change .open", "somebody");
   expect(await value('(({ offsetHeight, firstChild, lastChild }) => offsetHeight - lastChild.offsetHeight)(document.querySelector(".change .open"))')).toBeGreaterThanOrEqual(12);
   await tap(".of-log .small-button", "Back");
@@ -377,20 +377,29 @@ test("a narrow window with a mouse is not a phone", async () => {
   await until(() => value("document.documentElement.matches('[data-phone]')"), "it is a phone again");
 });
 
-test("the menus of a phone have an icon in each row, and grow up from a button that is low", async () => {
+test("what can be done with a row comes from the bottom, with its name over it, Open first and an icon in each one", async () => {
   const id = guri.channelId("place-9");
   await guri.editChannel(id, { description: "the last one" }, "emilia"); // so the menu gets one more option when it is already open
   guri.onChange();
   await openSide("left");
   await value('[...document.querySelectorAll("#left .channel")].find((one) => one.textContent.includes("place-9")).id = "nine"');
   await hold("#nine .open");
-  await has(".menu .item", "Changes");
+  await has(".sheet .item", "Changes");
+  await has(".sheet h2", "place-9");
   await still();
-  const [menu, row] = [await boxOf(".menu"), await boxOf("#nine")];
-  expect(menu.bottom).toBeLessThanOrEqual(row.bottom);
-  expect(menu.top).toBeGreaterThanOrEqual(0);
-  expect(await value('[...document.querySelectorAll(".menu .item")].filter((one) => one.checkVisibility()).map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(9).fill(true));
-  await tap(".menu .item", "Open");
+  const sheet = await boxOf(".sheet:has(.deeds)");
+  expect([sheet.left, sheet.right, sheet.bottom]).toEqual([0, 390, 760]);
+  expect(sheet.top).toBeGreaterThanOrEqual(0);
+  expect(await value('document.querySelector(".sheet .item").textContent')).toBe("Open");
+  expect(await value('[...document.querySelectorAll(".sheet .item")].map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(9).fill(true));
+  await tap(".sheet .item", "Notify me of");
+  await has(".sheet h2", "Notify me of");
+  await has('.sheet [aria-pressed="true"]', "As usual");
+  await tap(".sheet .item", "All messages");
+  await gone(".sheet .deeds");
+  await until(() => guri.attention.levelOf("emilia", "place-9") === "all", "it is saved");
+  await hold("#nine .open");
+  await tap(".sheet .item", "Open");
   await opens("#place-9");
   await gone("#left");
 });
@@ -408,6 +417,11 @@ test("the person is at the bottom of the left sidebar, the last row can leave th
   await tap("#left .view-link .open", "Dates");
   await has("#header .last", "Dates");
   await gone("#left");
+  await tap("#header .more");
+  await has(".sheet h2", "Dates");
+  await has(".sheet .item", "Hide");
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await gone(".sheet .deeds");
   await visit("sales");
 });
 
@@ -415,7 +429,7 @@ test("a name that is written in the sidebar stays over the keyboard", async () =
   await openSide("left");
   await value('document.querySelector("#left .list").scrollTop = 9999');
   await hold("#nine .open");
-  await tap(".menu .item", "Rename");
+  await tap(".sheet .item", "Rename");
   await has("#left .naming .small");
   await size(390, 420);
   await until(async () => (await boxOf("#left .naming .small")).bottom <= (await boxOf("#left .me")).top, "the field is in sight");
@@ -445,10 +459,10 @@ test("a phone, which has no keys, does not speak of them", async () => {
   expect(await value('Boolean(document.querySelector(".keys"))')).toBe(false);
   await tap("#header .more"); // now the page is used with the keys, which is when it said them
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40 });
-  await has(".menu .item", "Rename");
-  expect(await value('[...document.querySelectorAll("kbd, .ways, .item small")].some((one) => one.checkVisibility())')).toBe(false);
+  await has(".sheet .item", "Rename");
+  expect(await value('[...document.querySelectorAll("kbd, .ways")].some((one) => one.checkVisibility())')).toBe(false);
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-  await gone(".menu");
+  await gone(".sheet .deeds");
   await value("location.hash = '#/settings'");
   await has("#page .sections .open", "Profile");
   await gone("#page .sections .open", "Shortcuts");
@@ -500,6 +514,7 @@ test("the buttons of the sidebars and the three dots are big on a phone, and do 
   expect(await sizes("#header .search")).toEqual(["44,44,22"]);
   const [more, side] = [await boxOf("#header .more"), await boxOf('#header [aria-label="Show the right sidebar"]')];
   expect(more.right).toBeLessThanOrEqual(side.left);
+  expect((await boxOf("#header .search")).right).toBeLessThanOrEqual(more.left);
   await openSide("left");
   await tap("#left .hide");
   await gone("#left");

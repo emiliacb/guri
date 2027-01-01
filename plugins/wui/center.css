@@ -189,7 +189,7 @@
   .filter-button:hover, .choice:hover, .date:not(.within, .limit):hover { background: var(--hover); color: var(--text); }
   .filter-button[aria-expanded="true"]:hover { background: var(--selected); }
 }
-.sheet .filters, .sheet nav { max-height: 100%; overflow: hidden auto; padding: 0 max(14px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+.sheet .filters, .sheet nav, .sheet .deeds { max-height: 100%; overflow: hidden auto; padding: 0 max(14px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
 .drawer.sheet { flex-direction: column; width: 100%; max-height: min(80dvh, 100dvh - 60px); padding: 0; border-radius: var(--corner-sheet) var(--corner-sheet) 0 0; background: var(--fill); }
 .sheet .handle { flex: none; width: 36px; height: 4px; margin: 10px auto 6px; border-radius: 2px; background: var(--strong); }
 .sheet-title:empty { display: none; }
