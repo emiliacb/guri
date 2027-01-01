@@ -1,11 +1,13 @@
-/** What the addresses of a page show in the window, with its program where it has the editor. */
+/** What the addresses of a page show in the window, with its program where somebody built it. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createDesktop, hasEditor } from "../desktop.js";
+import { findProgram } from "../../plugins/desktop/window.js";
 import { addPreviews, asked, at } from "../previews.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const desktop = createDesktop(guri, undefined, hasEditor ? ["1000", "900"] : undefined);
+const isMac = process.platform === "darwin";
+const desktop = createDesktop(guri, undefined, findProgram() ? ["1000", "900"] : undefined);
 const { nodes, press, sees, shown } = desktop;
 const mode = async (name) => {
   await press("channel options");
@@ -24,7 +26,9 @@ beforeAll(async () => {
 afterAll(() => desktop.stop());
 
 test("a page that is read has its cards and its pictures, and what does not answer is a link", async () => {
-  await until(() => nodes().filter(({ t, name }) => t === "image" && name?.startsWith("preview ")).length === (process.platform === "darwin" ? 2 : 1), "the pictures"); // only the system of a Mac makes a picture of the SVG
+  const pictures = [at("/file/9-16.png"), ...(isMac ? [at("/file/letters.svg")] : [])].map((address) => `preview ${address}`); // only a Mac has what makes one of an SVG
+  await until(() => nodes().filter(({ t, name }) => t === "image" && name?.startsWith("preview ")).map(({ name }) => name).join() === pictures.join(), "the pictures");
+  if (!isMac) await sees("letters");
   await until(() => shown().includes("the words"), "the link");
   expect(nodes().filter(({ t }) => t === "card").map(({ words, target }) => [words, target])).toEqual([["the pot", at("/card/16-9.png")]]);
   const { runs } = nodes().find(({ runs }) => runs?.some(({ s }) => s === "the words"));

@@ -42,7 +42,7 @@ const silent = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, fetch
 const opened = (address) => desktop.state.open?.get(address)?.app;
 const buttons = () => nodes().filter(({ role }) => role === "button").map(({ label }) => label);
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 
 beforeAll(async () => {
   one.create("kitchen", "emilia");

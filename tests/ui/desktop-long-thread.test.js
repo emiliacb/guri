@@ -1,9 +1,12 @@
 /** A conversation with thousands of messages in the window: only some of them are drawn, wherever the person is. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createDesktop } from "../desktop.js";
+import { findProgram } from "../../plugins/desktop/window.js";
 import { createGateway, until } from "../setup.js";
 
 const N = 2_000;
+const isBuilt = Boolean(findProgram());
+const check = test.skipIf(!isBuilt);
 const guri = createGateway();
 const desktop = createDesktop(guri, undefined, ["1300", "800"]);
 const { ask, shown } = desktop;
@@ -16,6 +19,7 @@ const wheel = async (by) => {
 
 setDefaultTimeout(600_000); // without a graphics card each place takes up to some seconds
 beforeAll(async () => {
+  if (!isBuilt) return;
   guri.create("sales", "emilia");
   const channel = guri.channelId("sales");
   const insert = guri.db.query("INSERT INTO messages (at, channel, author, content) VALUES (?, ?, 'emilia', jsonb(?))");
@@ -28,7 +32,7 @@ beforeAll(async () => {
 });
 afterAll(() => desktop.close());
 
-test("going up, the older ones are asked for and drawn, and never more than some of them", async () => {
+check("going up, the older ones are asked for and drawn, and never more than some of them", async () => {
   expect(drawn()).toBeLessThanOrEqual(150);
   for (let i = 0; i < 400 && Math.min(...numbers()) > N - 900; i++) await wheel(3_000);
   expect(Math.min(...numbers())).toBeLessThanOrEqual(N - 900);
@@ -49,10 +53,10 @@ async function places() {
   return at;
 }
 
-test("what is read stays where it is when more are drawn above it", async () => {
+check("what is read stays where it is when more are drawn above it", async () => {
   const seen = (at) => [...at].find(([, y]) => y > 100 && y < 300);
   let before = await places();
-  while (seen(before)[0] > Math.min(...before.keys()) + 75) { // in the older half of what is drawn, which stays when more are drawn above
+  for (let i = 0; i < 200 && seen(before)[0] > Math.min(...before.keys()) + 75; i++) { // in the older half of what is drawn, which stays when more are drawn above
     await wheel(500);
     before = await places();
   }
@@ -76,16 +80,16 @@ async function reads(by, isOver) {
   return jumps;
 }
 
-test("nothing jumps with the wheel going up, also when more are drawn and asked for", async () => {
+check("nothing jumps with the wheel going up, also when more are drawn and asked for", async () => {
   for (let i = 0; i < 200 && !(await places()).has(N - 1); i++) await wheel(-3_000);
   expect(await reads(200, (at) => Math.min(...at.keys()) < N - 1_000)).toEqual([]);
 });
 
-test("nor going down", async () => {
+check("nor going down", async () => {
   expect(await reads(-200, (at) => at.has(N - 20))).toEqual([]);
 });
 
-test("going down, the end comes back, and a new one is seen there", async () => {
+check("going down, the end comes back, and a new one is seen there", async () => {
   for (let i = 0; i < 600 && !numbers().includes(N - 1); i++) await wheel(-3_000);
   expect(numbers()).toContain(N - 1);
   for (let i = 0; i < 5; i++) await wheel(-3_000);
@@ -94,7 +98,7 @@ test("going down, the end comes back, and a new one is seen there", async () => 
   expect(drawn()).toBeLessThanOrEqual(300);
 });
 
-test("the field keeps the keys while the conversation goes up by them", async () => {
+check("the field keeps the keys while the conversation goes up by them", async () => {
   guri.create("ideas", "emilia");
   for (let i = 0; i < 60; i++) guri.send(`idea ${i}.`, { channel: "ideas", author: "emilia" });
   await until(async () => (await ask({}), shown().includes("ideas")), "the sidebar");

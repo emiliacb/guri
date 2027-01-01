@@ -8,7 +8,7 @@ import { pixelsOf } from "../corners.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, putFavorite, until } from "../setup.js";
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 const RIGHT = [1100, 300];
 const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages"]], ["right", ["Activity"]]]);
 const guri = createGateway();

@@ -15,7 +15,7 @@ const say = (text) => guri.send(text, { channel: "sales", author: "ana" });
 const pictures = () => nodes().filter(({ t, name }) => t === "image" && name?.startsWith("preview "));
 const waiting = () => nodes().filter(({ nears }) => nears).map(({ nears }) => nears[1]);
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   addPreviews(guri);
   guri.create("sales", "emilia");

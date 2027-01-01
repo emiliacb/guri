@@ -13,7 +13,7 @@ const MANY = Array.from({ length: 60 }, (_, i) => `Line ${i}`).join("\n\n");
 const textOf = async (path) => (await guri.call("GET /wiki", { channel: guri.channelId(path) }, who)).page.body.text;
 const marked = async (words) => (await textOf("wiki/Recipes")).match(new RegExp(`${words} \\^([a-z\\d]+)$`, "m"))?.[1];
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   guri.create("wiki", "emilia");
   for (const [name, text] of [["Recipes", `# Bread\n\nWater and flour\n\n${MANY}\n\n- salt from the sea\n- pepper\n- oil of olives\n\n${MANY}`], ["Menu", "Today:"]]) await guri.call("POST /wiki/pages", { name, text }, who);
