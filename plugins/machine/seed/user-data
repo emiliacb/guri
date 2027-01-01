@@ -6,4 +6,4 @@ package_update: false
 bootcmd:
   - systemctl mask systemd-networkd-wait-online.service # there is no network to wait for
 runcmd:
-  - [sh, -c, "mkdir -p /run/seed /run/guest && mount -o ro /dev/disk/by-label/cidata /run/seed && tar -xf /run/seed/guest.tar -C /run/guest --no-same-owner && sh /run/guest/setup.sh || systemctl poweroff"]
+  - [sh, -c, "mkdir -p /run/seed /run/guest && mount -o ro /dev/disk/by-label/cidata /run/seed && tar -xf /run/seed/guest.tar -C /run/guest --no-same-owner && sh /run/guest/setup.sh || systemctl $([ -d /sys/firmware/efi ] && echo poweroff || echo reboot)"]

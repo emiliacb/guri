@@ -1,12 +1,16 @@
-/** The Linux machine of this computer, where all its agents run: what it is made of, and how it opens. machine.swift closes it when nothing runs. */
+/** The Linux machine of this computer, where all its agents run: what it is made of, and how it opens. machine.swift in a Mac, or relay.js in Linux, closes it when nothing runs. */
 import { randomBytes } from "node:crypto";
-import { closeSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { cpus, totalmem } from "node:os";
-import { join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { createInterface } from "node:readline";
-import { downloads, getAll } from "./downloads.js";
+import { asProgram } from "guri";
+import { boot, downloads, getAll } from "./downloads.js";
+import { lacks as lacksKvm, programIn } from "./firecracker.js";
 import { helperIn, offerAgain } from "./helper.js";
+import { writeDisc } from "./iso.js";
+import { unpack } from "./qcow2.js";
 
 const GB = 1_073_741_824;
 const SYSTEM_BYTES = 32 * GB; // the disks only take from this computer what is written in them
@@ -17,9 +21,11 @@ const HELLO_MS = 2_000;
 const SAFE = /^[\w@][\w./@-]*$/;
 const [GUEST, SEED] = ["guest", "seed"].map((name) => join(import.meta.dir, name));
 
+const isMac = () => process.platform === "darwin";
 /** Why there can be no machine here, or nothing. */
 export function lacks() {
-  if (process.platform !== "darwin" || process.arch !== "arm64") return "it cannot run agents yet: for now only a Mac with an Apple processor can";
+  if (process.platform === "linux") return lacksKvm();
+  if (!isMac() || process.arch !== "arm64") return "it cannot run agents: for now only Linux, and a Mac with an Apple processor, can";
 }
 
 const hashOf = (...parts) => parts.reduce((hash, part) => hash.update(part), new Bun.CryptoHasher("sha256")).digest("hex");
@@ -33,41 +39,61 @@ function folderOfSockets() {
   if (!found?.isDirectory() || found.uid !== process.getuid() || found.mode & 0o022) throw new Error("the temporary folder of this person is not only theirs");
   return temporary = path;
 }
-const socketOf = (dir) => join(folderOfSockets(), `guri-${hashOf(realpathSync(dir)).slice(0, 16)}`); // the path of the data can be too long for a socket
+const opened = new Map(); // by the folder of the data, in Linux
+/** Where the machine answers. The path of the data can be too long for a socket, so in Linux this process opens its folder and goes in by its number. */
+function socketOf(dir) {
+  if (isMac()) return join(folderOfSockets(), `guri-${hashOf(realpathSync(dir)).slice(0, 16)}`);
+  if (!opened.has(dir)) opened.set(dir, openSync(dir, "r"));
+  return `/proc/self/fd/${opened.get(dir)}/machine/socket`;
+}
 const filesOf = (folder) => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((one) => one.isFile()).map(({ parentPath, name }) => join(parentPath, name)).sort();
 /** Changes with all that the system is made of. The disk of the homes is another one, so it stays. */
 const version = (programs) => hashOf(JSON.stringify([downloads(programs), programs]), ...[GUEST, SEED].flatMap(filesOf).map((path) => readFileSync(path))).slice(0, 12);
 
-async function sh(command, options) {
-  const ran = Bun.spawn(command, { stdout: "ignore", stderr: "pipe", ...options });
-  const errors = await new Response(ran.stderr).text();
-  if (await ran.exited) throw new Error(`the machine could not be made: ${errors.trim().slice(-300)}`);
-}
+/** The disk of its system, which is there once it started. */
+export const systemOf = (dir, programs) => join(folderOf(dir), `system-${version(programs)}.raw`);
 
 const FRESH = /^(fresh|seed|making)\b/; // of a system that did not end its first start
+
+/** Leaves next to the disks what opens them in Linux: Firecracker, and the kernel and the initrd that are in the disk. */
+async function prepare(folder, disk, id) {
+  const put = (name, bytes) => { // one that runs keeps its own file
+    writeFileSync(join(folder, `making-${name}-${id}`), bytes, { mode: 0o700 });
+    renameSync(join(folder, `making-${name}-${id}`), join(folder, name));
+  };
+  const from = openSync(disk, "r");
+  for (const { name, at, size, sha256 } of boot()) {
+    const bytes = Buffer.alloc(size);
+    readSync(from, bytes, 0, size, at);
+    if (hashOf(bytes) !== sha256) throw new Error(`the machine could not be made: the ${name} of its image is not what was expected`);
+    put(name, bytes);
+  }
+  closeSync(from);
+  put("firecracker", await programIn(join(folder, "downloads", "firecracker.tgz")));
+}
+
 /** Leaves a new disk for the system in `path`, and what it installs from in `seed`. Its Linux says `id` when somebody asks, so nobody takes the disk of another one for the one that started. */
 async function make(folder, path, seed, id, programs) {
-  const making = mkdtempSync(join(folder, "making-"));
-  try {
-    const from = join(folder, "downloads");
-    const { image, node, nono, packages, programs: files } = downloads(programs);
-    const wrong = programs.find(({ name, path }) => !SAFE.test(name) || !SAFE.test(path)); // they go in a script
-    if (wrong) throw new Error(`the machine could not be made: ${JSON.stringify(wrong.name)} cannot be a program of it`);
-    await sh(["/usr/bin/tar", "-xJf", join(from, image.name), "-C", making]);
-    const inside = join(making, "seed");
-    for (const name of ["packages", "programs"]) mkdirSync(join(inside, name), { recursive: true });
-    cpSync(SEED, inside, { recursive: true });
-    writeFileSync(join(making, "programs"), programs.map(({ name, path, sha256 }, i) => `${i} ${sha256} ${name} ${path}\n`).join(""));
-    writeFileSync(join(making, "system"), id);
-    await sh(["/usr/bin/tar", "--no-mac-metadata", "--no-xattrs", "-cf", join(inside, "guest.tar"), "-C", GUEST, ".", "-C", from, nono.name, "-C", making, "programs", "system"]); // a disc changes some names, like the ones with @ or two dots
-    writeFileSync(join(inside, "meta-data"), `instance-id: ${version(programs)}\nlocal-hostname: guri\ndsmode: local\n`);
-    cpSync(join(from, node.name), join(inside, "node.txz"));
-    files.forEach(({ name }, i) => cpSync(join(from, name), join(inside, "programs", `${i}.tgz`)));
-    packages.forEach(({ name }, i) => cpSync(join(from, name), join(inside, "packages", `${i}.deb`)));
-    await sh(["/usr/bin/hdiutil", "makehybrid", "-quiet", "-iso", "-joliet", "-default-volume-name", "cidata", "-o", seed, inside]);
-    truncateSync(join(making, "disk.raw"), SYSTEM_BYTES);
-    renameSync(join(making, "disk.raw"), path);
-  } finally { rmSync(making, { recursive: true, force: true }); }
+  const { image, node, nono, packages, programs: files } = downloads(programs);
+  const wrong = programs.find(({ name, path }) => !SAFE.test(name) || !SAFE.test(path)); // they go in a script
+  if (wrong) throw new Error(`the machine could not be made: ${JSON.stringify(wrong.name)} cannot be a program of it`);
+  const from = (name) => join(folder, "downloads", name);
+  const [disk, guest, about] = ["disk", "guest", "about"].map((name) => join(folder, `making-${name}-${id}`));
+  await unpack(from(image.name), disk);
+  truncateSync(disk, SYSTEM_BYTES);
+  if (!isMac()) await prepare(folder, disk, id);
+  writeFileSync(guest, await new Bun.Archive({ // a disc changes some names, like the ones with @ or two dots
+    ...Object.fromEntries(filesOf(GUEST).map((one) => [relative(GUEST, one), readFileSync(one)])),
+    [nono.name]: readFileSync(from(nono.name)),
+    programs: programs.map(({ name, path, sha256 }, i) => `${i} ${sha256} ${name} ${path}\n`).join(""),
+    system: id,
+  }).bytes());
+  writeFileSync(about, `instance-id: ${version(programs)}\nlocal-hostname: guri\ndsmode: local\n`);
+  await writeDisc(seed, "cidata", {
+    "meta-data": about, "guest.tar": guest, "node.txz": from(node.name),
+    ...Object.fromEntries([...filesOf(SEED).map((one) => [basename(one), one]), ...files.map(({ name }, i) => [`${i}.tgz`, from(name)]), ...packages.map(({ name }, i) => [`${i}.deb`, from(name)])]),
+  });
+  renameSync(disk, path);
 }
 
 /** Connects, and gives the lines that arrive to `heard`. */
@@ -119,9 +145,10 @@ async function open(dir, say, programs) {
   if (found) return keep(dir, found);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const id = `${version(programs)}-${randomBytes(6).toString("hex")}`;
-  const [ready, fresh, seed, homes, errors] = [`system-${version(programs)}.raw`, `fresh-${id}.raw`, `seed-${id}.iso`, "homes.raw", "errors"].map((name) => join(folder, name));
+  const ready = systemOf(dir, programs);
+  const [fresh, seed, homes, errors] = [`fresh-${id}.raw`, `seed-${id}.iso`, "homes.raw", "errors"].map((name) => join(folder, name));
   const isNew = !existsSync(ready);
-  const helper = await helperIn(folder, say); // first, because somebody may have to click
+  const opener = isMac() ? [await helperIn(folder, say)] : asProgram(join(import.meta.dir, "relay.js")); // first, because somebody may have to click
   if (isNew) {
     let said;
     await getAll(downloads(programs), join(folder, "downloads"), (part) => {
@@ -137,9 +164,9 @@ async function open(dir, say, programs) {
     truncateSync(homes, HOMES_BYTES);
   }
   say(isNew ? "starting its Linux for the first time" : "starting its Linux");
-  const settings = { socket, disks: [isNew ? fresh : ready, homes], seed: isNew ? seed : undefined, saved: join(folder, "efi"), processors: cpus().length, memory: Math.max(2, Math.floor(totalmem() / 4 / GB)) * GB, idle: LINUX.idleSeconds };
+  const settings = { socket: isMac() ? socket : basename(socket), disks: [isNew ? fresh : ready, homes], seed: isNew ? seed : undefined, saved: join(folder, "efi"), processors: cpus().length, memory: Math.max(2, Math.floor(totalmem() / 4 / GB)) * GB, idle: LINUX.idleSeconds };
   const to = openSync(errors, "w", 0o600);
-  const program = Bun.spawn([helper, JSON.stringify(settings)], { env: {}, stdin: "ignore", stdout: "ignore", stderr: to, detached: true });
+  const program = Bun.spawn([...opener, JSON.stringify(settings)], { cwd: folder, env: {}, stdin: "ignore", stdout: "ignore", stderr: to, detached: true });
   closeSync(to);
   program.unref(); // it goes on while the gateway opens again
   let now;
@@ -155,7 +182,7 @@ async function open(dir, say, programs) {
 
 const opening = new Map(); // by the folder of the data
 /** Whether the disk of its system is there, so it opens in seconds. */
-const isMade = (dir, programs) => existsSync(join(folderOf(dir), `system-${version(programs)}.raw`));
+const isMade = (dir, programs) => existsSync(systemOf(dir, programs));
 
 /** What the plugin uses of the machine, which the tests change. */
 export const LINUX = {

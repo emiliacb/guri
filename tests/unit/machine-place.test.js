@@ -184,12 +184,18 @@ test("a turn that can only wait for a gateway ends after a while, if none is the
 test("the files of the machine come from addresses that do not change, and one that was changed is not used", async () => {
   const { files } = RELEASE;
   RELEASE.files = REAL.files;
-  const all = downloads(PROGRAMS);
+  const found = [["darwin", "arm64", "arm64", 57], ["linux", "arm64", "arm64", 57], ["linux", "x64", "amd64", 58]].map(([platform, arch, debian, count]) => ({ all: downloads(PROGRAMS, { platform, arch }), arch, debian, count, platform }));
   RELEASE.files = files;
+  for (const { all: { image, node, nono, packages, tools }, arch, debian, count, platform } of found) {
+    expect(packages).toHaveLength(count);
+    expect(packages.filter(({ name }) => !name.endsWith(`_${debian}.deb`) && !name.endsWith("_all.deb"))).toEqual([]);
+    expect([image.url, node.url, nono.url]).toEqual([expect.stringContaining(`-${debian}-`), expect.stringContaining(`-linux-${arch}.`), expect.stringContaining("linux")]);
+    expect(tools.map(({ url }) => url.replace(/.*-/, ""))).toEqual(platform === "darwin" ? [] : [arch === "x64" ? "x86_64.tgz" : "aarch64.tgz"]);
+  }
+  const all = Object.fromEntries(["packages", "tools", "programs", "image", "node", "nono"].map((name) => [name, found.flatMap((one) => one.all[name])]));
   const { packages, programs } = all;
-  expect(packages).toHaveLength(57);
   for (const { url } of packages) expect(url).toMatch(/^https:\/\/snapshot\.debian\.org\/archive\/debian(-security)?\/\d{8}T\d{6}Z\/pool\//);
-  expect(programs.map(({ name }) => name)).toEqual(["claude-code-linux-arm64-2.1.358.tgz"]);
+  expect([...new Set(programs.map(({ name }) => name))]).toEqual([`claude-code-linux-${process.arch}-2.1.358.tgz`]);
   for (const one of allOf(all)) expect(one.sha512?.length ?? one.sha256.length).toBe(one.sha512 ? 128 : 64);
 
   const folder = newFolder();

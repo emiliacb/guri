@@ -3,10 +3,10 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
-import { PROGRAMS, giveFiles, helpersOf } from "../machine-files.js";
+import { PROGRAMS, giveFiles, helpersOf, isHere } from "../machine-files.js";
 import { ROOT, createData, until } from "../setup.js";
 
-const on = test.skipIf(process.platform !== "darwin" || process.arch !== "arm64");
+const on = test.skipIf(!isHere);
 const dirs = [];
 let machine;
 let opener;

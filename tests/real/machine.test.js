@@ -4,11 +4,11 @@ import { readdirSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
-import { PROGRAMS, giveFiles, helpersOf } from "../machine-files.js";
+import { PROGRAMS, giveFiles, helpersOf, isHere } from "../machine-files.js";
 import { close, createData, createGuri, provider, say, settle } from "../setup.js";
 
 const MARK = "made-up-secret";
-const on = test.skipIf(process.platform !== "darwin" || process.arch !== "arm64");
+const on = test.skipIf(!isHere);
 const own = Object.values(networkInterfaces()).flat().filter(({ family, internal }) => family === "IPv4" && !internal).map(({ address }) => address);
 const dir = createData();
 const said = [];
@@ -46,7 +46,7 @@ async function isOff() {
 }
 
 beforeAll(async () => {
-  if (process.platform !== "darwin" || process.arch !== "arm64") return;
+  if (!isHere) return;
   machine = await import("../../plugins/machine/machine.js");
   await giveFiles(dir);
   server = Bun.serve({ port: 0, hostname: "0.0.0.0", fetch: () => {

@@ -1,12 +1,11 @@
 /** The Linux machine of the agents, turned on and off many times with work in its disks, and once cut in the middle of a write. Another Linux then looks at copies of them, and at what the kernel said in each start. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdirSync, openSync, closeSync, readFileSync, readdirSync, truncateSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, copyFileSync, mkdirSync, openSync, readFileSync, readdirSync, truncateSync, writeFileSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { newFolder } from "../folders.js";
-import { PROGRAMS, giveFiles, helpersOf } from "../machine-files.js";
-import { createData, until } from "../setup.js";
+import { PROGRAMS, giveFiles, helpersOf, isHere } from "../machine-files.js";
+import { ROOT, createData, until } from "../setup.js";
 
-const isHere = process.platform === "darwin" && process.arch === "arm64";
 const STARTS = 20;
 const CUT = 10; // the start that is cut
 const SYSTEM_AT = 262_144 * 512; // where the partition of the system begins in its disk
@@ -41,9 +40,13 @@ async function look() {
     const { exitCode, stderr } = Bun.spawnSync(command);
     if (exitCode) throw new Error(`${command[0]}: ${stderr}`);
   };
-  sh("/bin/cp", "-c", join(from, "homes.raw"), join(folder, "homes.raw"));
-  sh("/bin/cp", "-c", join(from, system), join(folder, "system.raw"));
-  sh("/usr/bin/tar", "-xJf", join(from, "downloads", "image.tar.xz"), "-C", folder);
+  const isMac = process.platform === "darwin";
+  const [{ unpack }, { writeDisc }] = await Promise.all([import("../../plugins/machine/qcow2.js"), import("../../plugins/machine/iso.js")]);
+  const copy = isMac ? "-c" : "--sparse=always";
+  sh("/bin/cp", copy, join(from, "homes.raw"), join(folder, "homes.raw"));
+  sh("/bin/cp", copy, join(from, system), join(folder, "system.raw"));
+  await unpack(join(from, "downloads", "image.qcow2"), join(folder, "disk.raw"));
+  if (!isMac) for (const name of ["firecracker", "kernel", "initrd"]) copyFileSync(join(from, name), join(folder, name));
   const disk = openSync(join(folder, "system.raw"), "r+");
   writeSync(disk, Buffer.alloc(34 * 512), 0, 34 * 512, 0); // without its partitions, or it would be started in place of the new one, which has the same names
   closeSync(disk);
@@ -52,8 +55,9 @@ async function look() {
   writeFileSync(join(seed, "meta-data"), "instance-id: look\ndsmode: local\n");
   writeFileSync(join(seed, "network-config"), "version: 2\nethernets: {}\n");
   writeFileSync(join(seed, "look.sh"), `export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-e2fsck -fn /dev/disk/by-id/virtio-homes; echo "homes: $?"
-loop=$(losetup --find --show --read-only --offset ${SYSTEM_AT} /dev/disk/by-id/virtio-system)
+disk() { [ -e "/dev/disk/by-id/virtio-$1" ] && echo "/dev/disk/by-id/virtio-$1" || echo "/dev/$2"; } # Firecracker gives them no name
+e2fsck -fn "$(disk homes vdb)"; echo "homes: $?"
+loop=$(losetup --find --show --read-only --offset ${SYSTEM_AT} "$(disk system vdc)")
 e2fsck -fn "$loop"; echo "system: $?"
 mkdir /run/system; mount -o ro,noload "$loop" /run/system
 said() { journalctl --quiet --no-pager --directory /run/system/var/log/journal "$@"; }
@@ -66,11 +70,12 @@ echo over
 bootcmd:
   - systemctl mask systemd-networkd-wait-online.service
 runcmd:
-  - [sh, -c, "mkdir -p /run/seed && mount -o ro /dev/disk/by-label/cidata /run/seed && sh /run/seed/look.sh > /run/out 2>&1; dd if=/run/out of=/dev/disk/by-id/virtio-out conv=fsync; systemctl poweroff"]
+  - [sh, -c, "mkdir -p /run/seed && mount -o ro /dev/disk/by-label/cidata /run/seed && sh /run/seed/look.sh > /run/out 2>&1; if [ -d /sys/firmware/efi ]; then dd if=/run/out of=/dev/disk/by-id/virtio-out conv=fsync; systemctl poweroff; else dd if=/run/out of=/dev/vdd conv=fsync; systemctl reboot; fi"]
 `);
-  sh("/usr/bin/hdiutil", "makehybrid", "-quiet", "-iso", "-joliet", "-default-volume-name", "cidata", "-o", join(folder, "seed.iso"), seed);
+  await writeDisc(join(folder, "seed.iso"), "cidata", Object.fromEntries(readdirSync(seed).map((name) => [name, join(seed, name)])));
   const { helperIn } = await import("../../plugins/machine/helper.js");
-  const program = Bun.spawn([await helperIn(from), JSON.stringify({ socket: join(folder, "s"), disks: ["disk", "homes", "system", "out"].map((name) => join(folder, `${name}.raw`)), seed: join(folder, "seed.iso"), saved: join(folder, "efi"), processors: 4, memory: 2 * 1_073_741_824, idle: 400 })], { stderr: "pipe" });
+  const opener = isMac ? [await helperIn(from)] : [process.execPath, join(ROOT, "plugins", "machine", "relay.js")];
+  const program = Bun.spawn([...opener, JSON.stringify({ socket: join(folder, "s"), disks: ["disk", "homes", "system", "out"].map((name) => join(folder, `${name}.raw`)), seed: join(folder, "seed.iso"), saved: join(folder, "efi"), processors: 4, memory: 2 * 1_073_741_824, idle: 400 })], { cwd: folder, stderr: "pipe" });
   const stop = setTimeout(() => program.kill("SIGKILL"), 300_000);
   await program.exited;
   clearTimeout(stop);

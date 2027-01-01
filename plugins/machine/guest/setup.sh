@@ -4,10 +4,10 @@ set -eu
 seed=/run/seed guest=/run/guest
 export DEBIAN_FRONTEND=noninteractive PATH=/usr/sbin:/usr/bin:/sbin:/bin
 systemctl disable --now ssh.service ssh.socket 2>/dev/null || true
-dpkg -i "$seed"/packages/*.deb
+dpkg -i "$seed"/*.deb
 tar -xJf "$seed/node.txz" -C /usr/local --strip-components=1 --no-same-owner
 while read -r n hash name path; do
-  tar -xzf "$seed/programs/$n.tgz" --to-stdout "$path" > "/usr/local/bin/$name"
+  tar -xzf "$seed/$n.tgz" --to-stdout "$path" > "/usr/local/bin/$name"
   echo "$hash  /usr/local/bin/$name" | sha256sum --check --quiet
   chmod 755 "/usr/local/bin/$name"
 done < "$guest/programs"
@@ -34,6 +34,7 @@ echo 'install vsock_loopback /bin/false' > /etc/modprobe.d/guri.conf
 rmmod vsock_loopback 2>/dev/null || true
 [ ! -e /sys/module/vsock_loopback ]
 homes=/dev/disk/by-id/virtio-homes
+[ -e "$homes" ] || homes=/dev/vdb # Firecracker gives its disks no name
 blkid "$homes" >/dev/null 2>&1 || mkfs.ext4 -q -L homes "$homes"
 install -d -m 711 /srv/homes
 echo 'LABEL=homes /srv/homes ext4 defaults,nosuid,nodev 0 2' >> /etc/fstab

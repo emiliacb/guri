@@ -25,7 +25,8 @@ if [ "$what" = off ]; then
     if [ "$id" != now ] && held "${name%.by}"; then exit 3; fi
   done
   : > "$run/off"
-  exec systemctl poweroff
+  # The processor of Firecracker, which has no EFI, only ends when it is told to start again.
+  exec systemctl "$([ -d /sys/firmware/efi ] && echo poweroff || echo reboot)"
 fi
 
 case $id in *[!0-9a-f]* | '') exit 1 ;; esac

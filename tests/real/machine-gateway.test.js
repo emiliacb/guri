@@ -8,10 +8,10 @@ import { join } from "node:path";
 import { connect } from "../../src/client.js";
 import { SOCKET } from "../../src/server.js";
 import { newFolder } from "../folders.js";
-import { giveFiles, helpersOf } from "../machine-files.js";
+import { giveFiles, helpersOf, isHere } from "../machine-files.js";
 import { ROOT, newPort, until } from "../setup.js";
 
-const on = test.skipIf(process.platform !== "darwin" || process.arch !== "arm64");
+const on = test.skipIf(!isHere);
 const KEY = "sk-ant-made-up-key";
 const ACCOUNT = "sk-ant-oat01-made-up-account-of-a-test";
 const WORD = "a made up password";
@@ -72,7 +72,7 @@ async function answered(channel, text, ms) {
 }
 
 beforeAll(async () => {
-  if (process.platform !== "darwin" || process.arch !== "arm64") return;
+  if (!isHere) return;
   folder = newFolder();
   dir = join(folder, "data");
   api = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, fetch: answer });

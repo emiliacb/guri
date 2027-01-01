@@ -158,6 +158,7 @@ function watchGateway() {
 async function main() {
   if (!command || help) return console.log(HELP);
   if (command === "gateway") return watchGateway();
+  if (command === "run-file") return void await import(resolve(file)); // of a plugin, as asProgram() in plugins.js says
 
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(0)); // so what a bot was running ends too
   if (command === "run-gateway") return runGateway();
