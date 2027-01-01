@@ -205,8 +205,8 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
   function openUsual() {
     const { usual } = app.me().sidebars;
     const keep = (channel) => app.call("PUT /usual", { channel }).catch(({ message }) => { state.notice = message; }).finally(redraw);
-    const each = { id: "each", title: "Choose each time", help: usual ? "" : "now", run: () => keep() };
-    const all = placesFor(true).map((place) => ({ ...itemOf(place), ...(place.id === usual && { help: "now" }), run: () => keep(place.id) }));
+    const each = { id: "each", title: "Choose each time", help: usual ? "" : "Chosen now", run: () => keep() };
+    const all = placesFor(true).map((place) => ({ ...itemOf(place), ...(place.id === usual && { help: "Chosen now" }), run: () => keep(place.id) }));
     openList((text) => {
       const word = bare(lookedFor(text));
       return [...(word ? [] : [each]), ...all.filter(({ title }) => bare(title).includes(word))];

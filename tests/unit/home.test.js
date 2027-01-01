@@ -1,6 +1,7 @@
 /** The screen where no conversation is open: who the next message goes to, and where it runs. */
 import { afterAll, expect, test } from "bun:test";
 import { join } from "node:path";
+import { deleteChannel } from "../../src/deleting.js";
 import { SOCKET } from "../../src/server.js";
 import { createApp, createNavigation } from "../../src/ui.js";
 import { PASSWORD, createGateway, until } from "../setup.js";
@@ -82,6 +83,36 @@ test("a new channel can be chosen without leaving the screen, and nothing is cho
   navigation.finish("two");
   await until(() => app.placeName(state.channel) === "#two");
   expect(state.to).toBeUndefined();
+});
+
+test("the person can choose where new messages go, in every screen, and until then each one asks for its place", async () => {
+  navigation.open(null);
+  const choose = () => navigation.options(undefined, app.goesTo() ?? null).flat().find(({ is }) => is === "usual").run();
+  const pick = async (title) => { choose(); await navigation.finish(navigation.type(title)); };
+  const isUsual = (name) => until(() => app.titleOf(app.goesTo()) === name, `it goes to ${name}`);
+  expect(app.goesTo()).toBeUndefined();
+  choose();
+  expect(navigation.drawer().items[0]).toMatchObject({ title: "Choose each time", help: "Chosen now" });
+  navigation.leave();
+  await pick("two");
+  await isUsual("#two");
+  expect([state.channel, state.to]).toEqual([null, undefined]);
+  app.aim(guri.channelId("one")); // this time
+  expect(app.titleOf(app.goesTo())).toBe("#one");
+  navigation.home();
+  await isUsual("#two");
+  submit("to the usual one");
+  await until(() => said("two").includes("to the usual one"));
+  navigation.home();
+  expect(app.goesTo()).toBe(guri.channelId("two"));
+  await pick("");
+  await until(() => app.goesTo() === undefined, "it is asked for again");
+  expect(() => guri.call("PUT /usual", { channel: "nowhere" }, { person: "emilia" })).toThrow("there is no channel");
+  await guri.call("PUT /usual", { channel: "a new one" }, { person: "emilia" });
+  await isUsual("#a new one");
+  await deleteChannel(guri, guri.channelId("a new one"), "emilia");
+  await until(() => app.goesTo() === undefined, "the one that is deleted is not it anymore");
+  expect(guri.config.sidebars.emilia.usual).toBeUndefined();
 });
 
 test("a question that was not seen is not answered with what was written before opening its channel", async () => {
