@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addPlugin, addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, clickOn, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
+const { cdp, click, clickOn, close, errors, gone, has, login, open, opens, settled, still, value } = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
 const chats = {};
 const seen = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
 const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(${seen(selector)}.getBoundingClientRect())`);
@@ -456,7 +456,8 @@ test("a phone, which has no keys, does not speak of them", async () => {
   await has("#page .sections .open", "Shortcuts");
   await size(390, 760);
   await value("history.back()");
-  await has("#header");
+  await gone("#page");
+  await settled(); // what comes from another view closes the sidebar that is open
 });
 
 test("whose work it is can be chosen in a row of avatars, the first line of their part, and a finger on it only moves the row", async () => {
