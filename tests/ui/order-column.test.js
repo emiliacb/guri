@@ -129,7 +129,7 @@ describe("with Channels and Favorites among the links", () => {
     await areKept("sales");
     await terminal.press(PRESS(spot("Favorites")), LEAVE(spot("Favorites")));
     await until(() => !spot("#website", wide) && spot("#sales", wide), terminal.seen);
-    await carry(spot("#sales", wide), spot("Direct messages"));
+    await carry(spot("#sales", wide), spot("Team"));
     await areKept("");
     await until(() => !spot("Favorites"), terminal.seen);
     await favor(spot("helper"));
