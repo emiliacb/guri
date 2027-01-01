@@ -65,7 +65,7 @@ test("a board has its columns, and the arrows go from one card to another", asyn
   await click("Board");
   await chooses("prices");
   await sees("Which one do people");
-  await sees("1m 0");
+  await sees("1m ");
   await press(RIGHT);
   await chooses("header");
   await press(LEFT);

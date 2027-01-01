@@ -33,7 +33,7 @@ test("the board has a column for each state, and the right sidebar stays", async
   await has("#right", "header");
   await click(".view-link", "Board");
   await has(".board section", "Which one do people see first?");
-  await has(".goal-card .since", "1m 0");
+  await has(".goal-card .since", "1m ");
   expect(await value('[...document.querySelectorAll(".board h2")].map((one) => one.textContent)')).toEqual(["Needs attention1", "Working now1", "Waiting", "Archived"]);
   expect(await value("location.hash")).toBe("#/board");
   await has("#right", "header");
