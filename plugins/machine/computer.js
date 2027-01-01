@@ -20,8 +20,10 @@ const HERE = ["localhost", "127.0.0.1", "[::1]"];
 const LEAVE_MS = 5_000;
 const ENDING_MS = 10_000; // for the jobs to end
 
+/** One for each gateway, because their channels have the same numbers. */
+export const folderOf = ({ url, plugins }) => join(dirname(plugins.own), "computer", new Bun.CryptoHasher("sha256").update(url).digest("hex").slice(0, 12));
+
 /**
- * join/ui/open
  * @param {object} how with `call`, which asks the gateway in the name of the person, it gets its code by itself, and with `isNew` it always does: the token that is here can be of somebody else. `ended` is told when the gateway disconnects it
  * @returns {Promise<(how?: { off?: boolean }) => Promise<void>>} what closes it. With `off` it leaves the gateway too
  */
@@ -32,7 +34,7 @@ export async function openComputer({ url, unix, plugins, openTerminal, print = c
   if (missing) throw new Error(`this computer cannot be used: ${missing}`);
   if (process.platform === "darwin") await askTools(print); // now that the person is in front of it
   const under = underOf({ plugins });
-  const dir = join(dirname(plugins.own), "computer", new Bun.CryptoHasher("sha256").update(url).digest("hex").slice(0, 12)); // one for each gateway, because their channels have the same numbers
+  const dir = folderOf({ url, plugins });
   const saved = join(dir, call ? "window.json" : "token.json");
   const closed = new AbortController();
   const open = crypto.randomUUID();

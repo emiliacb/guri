@@ -10,5 +10,5 @@
   "host/machine/list": { "function": "list", "help": "the agents that something runs for in this computer" },
   "host/machine/place": { "function": "place", "help": "what a bot has to know of its place" },
   "host/machine/status": { "function": "status", "help": "whether this computer can be used" },
-  "join/ui/open": { "function": "openComputer", "here": { "title": "Use this computer", "help": "Your agents can run commands in it while this window is open, and if you are the owner of this guri, the ones of everybody. It is in a Linux machine apart that is downloaded the first time" }, "help": "lets the agents of a gateway run commands in this computer, each one in its folder" }
+  "join/ui/open": { "function": "joinHere", "here": { "title": "Use this computer", "help": "Your agents can run commands in it while this window is open, and if you are the owner of this guri, the ones of everybody. It is in a Linux machine apart that is downloaded the first time" }, "help": "lets the agents of a gateway run commands in this computer, each one in its folder" }
 }

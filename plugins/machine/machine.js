@@ -191,3 +191,4 @@ export const status = () => ({ places: [{ here: true, missing: lacks(), facts: [
 export const place = () => ({ text: inLinux(`${nameHere()}, where guri is`), commands: `in the machine of the agents in ${nameHere()}, in a place of its own` });
 
 export { openComputer } from "./computer.js";
+export { joinHere } from "./service.js";

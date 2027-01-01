@@ -28,6 +28,6 @@ The first command downloads some 650 MB of fixed files, from Debian, Node, nono 
 - **The connections of the machine in Linux** are 900 to the internet for all, and one agent can take them all. Each one ends whole: Firecracker does not say that only one side ended, so a server that waits for that to answer waits for ever.
 - **What a plugin gives to the commands.** A token of `bash/env`, like the one of GitHub that lasts an hour, is for the commands, so an agent can read it.
 
-`guri join` makes the same machine in the computer of a person, for a gateway in another computer.
+`guri join` makes the same machine in the computer of a person, for a gateway in another computer. In Linux it leaves a service of systemd that keeps it open.
 
 `bun test tests/real/machine.test.js` makes the machine and tries to get out of it, with secrets that it makes up.

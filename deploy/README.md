@@ -18,7 +18,7 @@ One container with 512 MB, and a disk in `/data` with everything that has to sta
 
 **Where the agents run commands.** Never on this server. Without one of these they answer but run nothing, and @claude, which is a program, does not answer:
 
-- **A Mac with an Apple processor**, for the agents of who adds it, or of everybody if it is the owner. Computers, in the settings, gives a code and the `guri join` to leave open there, with guri. [More](../plugins/computers/README.md)
+- **A Mac with an Apple processor, or a Linux that can make virtual machines**, for the agents of who adds it, or of everybody if it is the owner. Computers, in the settings, gives a code and the `guri join` to run there, with guri. [More](../plugins/computers/README.md)
 - **[Boat](../plugins/boat/README.md)**, a paid machine for each agent. Put its key in `BOAT_API_KEY`, turn it on in Plugins, in the settings, and restart.
 - **[Render](../plugins/render/README.md)**, a free and slow service for each person, which loses its files when it sleeps, unless a plugin copies them. @claude does not run there.
 
