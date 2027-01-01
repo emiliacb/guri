@@ -145,7 +145,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.ask({ do: "key", key: "shift+enter" });
   await desktop.ask({ do: "write", text: "- one" });
   await desktop.ask({ do: "key", key: "shift+enter" });
-  await desktop.ask({ do: "write", text: "two" });
+  await desktop.ask({ do: "write", text: hasEditor ? "two" : "- two" }); // Rubric goes on with the list
   await desktop.ask({ do: "key", key: "enter" });
   await sent("**three**\n- one\n- two");
   await desktop.ask({ do: "write", text: "@gur" });
