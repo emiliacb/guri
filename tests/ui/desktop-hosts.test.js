@@ -13,7 +13,7 @@ addPlugin(dir, "shut", 'export const run = () => ({ output: "", errors: "", code
 const guri = createGateway(dir);
 const desktop = createDesktop(guri);
 const { key, press, sees, shown, write, nodes } = desktop;
-const runsIn = (place) => until(() => nodes().some(({ label }) => label?.replace("Auto: ", "Runs in ") === `Runs in ${place}`), `it runs in ${place}`);
+const runsIn = (place) => until(() => nodes().some(({ label }) => label?.replace("Auto. ", "") === `Runs in ${place}`), `it runs in ${place}`);
 
 beforeAll(async () => {
   guri.create("sales", "emilia");
@@ -31,7 +31,7 @@ test("where it runs is next to where they write, only when there is more than on
   guri.readPaths();
   guri.onChange();
   await runsIn("Far server");
-  expect(shown()).toContain("Auto: Far server");
+  expect(nodes().find(({ key }) => key === "value of host").s).toBe("Auto");
   await press("host");
   await sees("Auto runs in Far server now");
   expect(shown()).not.toContain("Run it in");
