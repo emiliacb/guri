@@ -51,6 +51,7 @@ test("a card says what the model wrote, which only gets the last message, as dat
   answer = () => wait.promise;
   await add("trip", done("The hotel is booked"));
   expect(await noteOf(emilia, "trip")).toBe(long("The hotel is booked")); // the board does not wait
+  await until(() => asked.length);
   expect(asked).toHaveLength(1);
   expect(asked[0]).toMatchObject({ model: "haiku", tools: [], effort: "low" });
   expect(asked[0].messages).toHaveLength(1);
@@ -179,7 +180,7 @@ test("when the model cannot, the card stays as it was and it is not asked again 
     answer = wrong;
     await write("trip", `and ${i}?`, done(`hotel ${i}`));
     await cards(emilia);
-    await until(() => errors.mock.calls.length === i + 1);
+    await until(() => errors.mock.calls.filter(([text]) => text.startsWith("the summary of a chat: ")).length === i + 1);
     for (let again = 0; again < 3; again++) expect(await noteOf(emilia, "trip")).toBe(long(`hotel ${i}`));
     expect(asked).toHaveLength(i + 1);
   }

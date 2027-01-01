@@ -1,5 +1,6 @@
 /** A full name has no limit, so each screen cuts a long one in the place where it is drawn. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway } from "../setup.js";
@@ -37,7 +38,7 @@ test("in the page, as the text that it is", async () => {
   expect(browser.errors).toEqual([]);
 });
 
-test("in the window, also in Team", async () => {
+test.skipIf(!findProgram())("in the window, also in Team", async () => {
   await desktop.open();
   await desktop.login();
   await desktop.press(`row ${channel}`);
