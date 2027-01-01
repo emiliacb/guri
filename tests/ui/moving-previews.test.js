@@ -79,9 +79,9 @@ test("a video has the controls of the browser, and nothing of it is read before 
 
 test("a video whose address does not say it has the same player once it is known, outside of a link", async () => {
   say(`![a film](${at("/clip")})`);
-  const LAST = '[...document.querySelectorAll(".message .preview")].at(-1)';
-  await shows(`Boolean(${LAST}?.querySelector(":scope > video"))`, true);
-  expect(await value(`${LAST}.hasAttribute("href")`)).toBe(false);
+  const LAST = 'document.querySelector(\'.message .preview > video[aria-label="a film"]\')'; // and not the one of the message before
+  await shows(`Boolean(${LAST})`, true);
+  expect(await value(`${LAST}.parentElement.hasAttribute("href")`)).toBe(false);
 });
 
 test("a video of a page of the wiki has its player too, where it is read and where it is written", async () => {

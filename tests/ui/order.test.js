@@ -31,7 +31,7 @@ beforeAll(async () => {
   await terminal.open();
   await browser.open();
   await browser.login();
-}, 40_000);
+}, 60_000);
 afterAll(async () => {
   terminal.screen.kill();
   await browser.close();
@@ -155,7 +155,7 @@ test("in the page a row is left in Favorites, which opens under it, Escape leave
   for (const name of ["sales", "helper/emilia"]) putFavorite(guri, guri.channelId(name), false);
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
   guri.onChange();
-}, 15_000);
+}, 60_000);
 
 test("the keys of the terminal do the same", async () => {
   await reset();
@@ -263,13 +263,14 @@ describe.skipIf(!findProgram())("in the window", () => {
   const rows = async () => all((await desktop.ask({ tree: true })).tree).filter(({ role }) => role === "button").map(({ name, bounds: [x, y, w, h] }) => ({ name, x: x + w / 2, y: y + h / 2 })).filter(({ y }) => y > 40); // the home over them is called guri too
   /** Takes the row of that name to where another one is, a bit over its middle or below it. */
   async function pull(name, other, by, at = 0) {
-    await until(async () => !(await desktop.ask({})).moves, "it is still");
+    await desktop.isStill();
     const found = await rows();
     const named = (some, one) => some.filter((row) => row.name === one)[at];
     const { x, y } = named(found, name);
     await desktop.ask({ do: "down", x, y });
     await desktop.ask({ do: "move", x, y: y - 12 });
-    await until(async () => (await rows()).some((row) => row.name === "Favorites") && !(await desktop.ask({ frames: 20 })).moves, "Favorites is there");
+    await until(async () => (await rows()).some((row) => row.name === "Favorites"), "Favorites is there", 60_000);
+    await desktop.isStill();
     const to = named(await rows(), other);
     await desktop.ask({ do: "move", x, y: to.y + by });
     if (process.env.SHOTS) await desktop.ask({ picture: `${process.env.SHOTS}/window-${name}-${at}.png` });
@@ -282,7 +283,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     await desktop.open();
     await desktop.login();
     await until(async () => (await rows()).some(({ name }) => name === "helper"), desktop.shown);
-  }, 20_000);
+  }, 180_000);
   afterAll(() => {
     desktop.stop();
     desktop.close();
@@ -361,7 +362,8 @@ describe.skipIf(!findProgram())("in the window", () => {
     const from = row(await rows());
     await desktop.ask({ do: "down", x: from.x, y: from.y });
     await desktop.ask({ do: "move", x: from.x, y: from.y - 12 });
-    await until(async () => title(await rows()) && !(await desktop.ask({ frames: 20 })).moves, "Favorites is there");
+    await until(async () => title(await rows()), "Favorites is there", 60_000);
+    await desktop.isStill();
     const to = title(await rows());
     await desktop.ask({ do: "move", x: to.x, y: to.y });
     await until(() => desktop.shown().includes("Leave it here"), desktop.shown);
@@ -381,7 +383,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     await desktop.press("undo");
     await are("sales helper/emilia");
     await until(async () => (await rows()).filter(({ name }) => name === "#sales").length === 1, desktop.shown);
-    await until(async () => !(await desktop.ask({})).moves, "it is still");
+    await desktop.isStill();
     const taken = (await rows()).find(({ name }) => name === "#sales");
     await desktop.ask({ do: "down", x: taken.x, y: taken.y });
     await desktop.ask({ do: "move", x: taken.x + 12, y: taken.y });
@@ -390,7 +392,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     await Bun.sleep(100);
     expect(favorites()).toBe("sales helper/emilia"); // the conversation takes nothing, so it goes back
     const places = JSON.stringify(guri.config.sidebars.emilia.places);
-    await until(async () => !(await desktop.ask({})).moves, "it is still");
+    await desktop.isStill();
     const all = await rows();
     const [sales, ana] = ["#sales", "ana"].map((name) => all.find((one) => one.name === name));
     await desktop.ask({ do: "down", x: sales.x, y: sales.y });
@@ -400,7 +402,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     await desktop.ask({ do: "up", x: ana.x, y: ana.y });
     await Bun.sleep(100);
     expect([favorites(), JSON.stringify(guri.config.sidebars.emilia.places)]).toEqual(["sales helper/emilia", places]);
-  }, 15_000);
+  }, 180_000);
 });
 
 test("nothing failed in the page", () => expect(browser.errors).toEqual([]));

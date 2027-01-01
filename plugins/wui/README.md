@@ -6,6 +6,8 @@ guri in a browser. The gateway serves it, on http://127.0.0.1:4821.
 
 Chrome and Edge install it from the address bar or their menu, and Safari on an iPhone with Share, Add to Home Screen. There you log in once more, inside of the app. It stays logged in until you log out or do not use it for 30 days. From another device it needs HTTPS.
 
+An iPhone needs iOS 18.2 or later.
+
 ## Notifications with guri closed
 
 Turn on "Notify me when guri is closed" in the menu of your name, in each browser where you want it. It says who wrote and where, never what they said. On an iPhone only the app of the Home Screen can. Log out ends it in that browser: closing the tab does not. For Chrome, Firefox, Safari and Edge the gateway has to reach the internet, and its key for them is in `push.json`, in the folder of the data.

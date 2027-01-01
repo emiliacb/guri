@@ -8,21 +8,20 @@ import { pixelsOf } from "../corners.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, putFavorite, until } from "../setup.js";
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(600_000); // without a graphics card each frame takes up to half a second
 const RIGHT = [1100, 300];
 const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages"]], ["right", ["Activity"]]]);
 const guri = createGateway();
 const desktop = createDesktop(guri, undefined, ["1240", "760"]);
-const { ask, hear, key, nodes, press, sees } = desktop;
+const { ask, hear, isStill, key, nodes, press, sees } = desktop;
 
 const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
 const drawn = async (name) => all((await ask({ tree: true })).tree).filter((node) => node.name === name).map(({ bounds: [x, y, w, h] }) => [x + w / 2, y + h / 2]);
-const mouse = (what, [x, y], frames = 1) => ask({ do: what, x, y, frames });
+const mouse = (what, [x, y], frames = 1) => ask({ do: what, x, y, pass: frames * 1000 / 60 });
 /** Where each part is: the ones that are together have a + between them. */
 const sides = () => nodes().filter(({ t }) => t === "places").map(({ side, in: groups }) => [side, groups.map(({ in: heads }) => heads.filter(({ t }) => t === "head").map(({ label }) => label).join("+"))]);
 const on = (where) => Object.fromEntries(sides())[where] ?? [];
 const isThere = (where, name) => until(() => on(where).includes(name), () => `${name} at the ${where} in ${JSON.stringify(sides())}`);
-const settle = () => until(async () => !(await ask({ frames: 20 })).moves, "it is still");
 
 async function take(name) {
   const [from] = await drawn(name);
@@ -57,7 +56,7 @@ if (findProgram()) {
     await guri.call("PUT /sidebars", {}, { person: "emilia" });
     guri.onChange();
     await until(() => JSON.stringify(sides()) === FIRST, () => JSON.stringify(sides()));
-    await settle();
+    await isStill();
   });
 
   test("the sidebars and the center have the same four round corners", async () => {
@@ -83,7 +82,7 @@ if (findProgram()) {
     await sees("Favorites: at the end of the right sidebar");
     await press("Undo");
     await isThere("left", "Favorites");
-    await settle();
+    await isStill();
   });
 
   test("a part that is alone has no title, and the menu of its first line empties its sidebar", async () => {
@@ -94,13 +93,13 @@ if (findProgram()) {
     await hear({ act: line.alt, x: 1000, y: 60 });
     await press("To the left sidebar");
     await until(() => !sides().some(([side]) => side === "right"));
-    await settle();
+    await isStill();
     expect(await field()).not.toEqual(before);
   });
 
   test("a sidebar comes and goes in less than 250 ms, turns around halfway, and is there at once with the keys", async () => {
     const at = async () => (await drawn("Wiki"))[0]?.[0] ?? -Infinity;
-    await ask({ frames: 60 }); // while a part flies to its place a sidebar goes at its pace
+    await ask({ pass: 1000 }); // while a part flies to its place a sidebar goes at its pace
     const first = await at();
     /** The mouse on the button, and then the frames that it moves. */
     const toggle = async (says, next, frames) => {
@@ -115,13 +114,13 @@ if (findProgram()) {
     expect(await at()).toBe(-Infinity);
     await toggle("Show", "Hide", 15);
     expect(await at()).toBeCloseTo(first, 0);
-    await settle();
+    await isStill();
     await toggle("Hide", "Show", 4);
     const halfway = await at();
     expect(halfway).toBeLessThan(first - 10);
     await toggle("Show", "Hide", 1);
     expect(Math.abs(await at() - halfway)).toBeLessThan(90); // it goes on from there: a frame at its fastest, and not all the way
-    await settle();
+    await isStill();
     expect(await at()).toBe(first);
     for (const isThere of [false, true]) {
       await key("cmd+b");
@@ -135,7 +134,7 @@ if (findProgram()) {
     const from = await take("Favorites");
     await carry(from, [660, 280], 8);
     await mouse("up", [660, 280]);
-    await settle();
+    await isStill();
     expect(on("left")).toContain("Favorites");
   });
 
@@ -143,7 +142,7 @@ if (findProgram()) {
     putFavorite(guri, guri.channelId("beta"), false);
     await guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: "direct" }, { person: "emilia" });
     await until(() => on("left").join() === "Board,Routines,Files,Channels,Wiki,Direct messages");
-    await settle();
+    await isStill();
     const [before, places] = [sides(), JSON.stringify(guri.config.sidebars.emilia.places)];
     const from = await take("Wiki");
     await carry(from, [660, 400], 20);
@@ -151,7 +150,7 @@ if (findProgram()) {
     expect(on("left").slice(-3)).toEqual(["Channels", "Wiki", "Direct messages"]);
     await mouse("up", [660, 400]);
     await until(() => !on("left").includes("Favorites"));
-    await settle();
+    await isStill();
     expect(sides()).toEqual(before);
     expect(JSON.stringify(guri.config.sidebars.emilia.places)).toBe(places);
     putFavorite(guri, guri.channelId("beta"));
@@ -162,7 +161,7 @@ if (findProgram()) {
     await carry(from, [500, 280], 12);
     await mouse("move", [500, 280], 30);
     await mouse("up", [500, 280]);
-    await settle();
+    await isStill();
     expect(on("left")).toContain("Favorites");
   });
 
@@ -171,7 +170,7 @@ if (findProgram()) {
     const from = await take("Direct messages");
     await carry(from, title, 4);
     await mouse("up", title);
-    await settle();
+    await isStill();
     expect(on("left").filter((name) => name.includes("+"))).toEqual([]);
   });
 
@@ -185,8 +184,8 @@ if (findProgram()) {
       await mouse("move", to, 30);
       await mouse("up", to);
       await until(() => on("left").slice(0, 4).join() === wanted, () => `${title} ${by}: ${wanted}, and not ${on("left")}`);
-      await settle();
-      await ask({ frames: 60 });
+      await isStill();
+      await ask({ pass: 1000 });
     }
   });
 
@@ -199,8 +198,8 @@ if (findProgram()) {
       await mouse("move", [x, y + by], 30);
       await mouse("up", [x, y + by]);
       await until(() => on("left").slice(0, 5).join() === "Board,Routines,Files,Wiki,Favorites" && titled() === isList, () => `${by}: ${titled()} ${on("left")}`);
-      await settle();
-      await ask({ frames: 60 });
+      await isStill();
+      await ask({ pass: 1000 });
     }
   });
 
@@ -211,7 +210,7 @@ if (findProgram()) {
     async function cross(name, id, by) {
       expect(await divider()).toBeUndefined();
       const from = await take(name);
-      await ask({ frames: 30 });
+      await ask({ pass: 500 });
       const near = [from[0], await divider() - 40 * Math.sign(by)];
       await carry(from, near, 12);
       await mouse("move", near, 40);
@@ -220,20 +219,20 @@ if (findProgram()) {
       await mouse("move", to, 30);
       await mouse("up", to);
       await until(() => isLink(id) === by < 0, () => JSON.stringify(guri.config.sidebars.emilia));
-      await settle();
+      await isStill();
       expect(await divider()).toBeUndefined();
     }
     await cross("Files", "GET /files", 8);
     await cross("Files", "GET /files", -8);
     for (const one of ["board", "wiki", "routines", "files"]) await guri.call("PATCH /sidebars", { part: `GET /${one}`, side: "hidden" }, { person: "emilia" });
     await until(() => on("left").length === 3);
-    await settle();
+    await isStill();
     await cross("Channels", "channels", -8);
     await cross("Channels", "channels", 8);
     await cross("Channels", "channels", -8);
     for (const part of ["favorites", "direct"]) await guri.call("PATCH /sidebars", { part, side: "hidden" }, { person: "emilia" });
     await until(() => on("left").length === 1);
-    await settle();
+    await isStill();
     await cross("Channels", "channels", 8);
   });
 
@@ -241,11 +240,11 @@ if (findProgram()) {
     await desktop.ask({ do: "size", x: 1440, y: 760 }); // with room for the column
     await guri.call("PATCH /sidebars", { part: "channels", side: "left", before: "GET /wiki" }, { person: "emilia" });
     await until(() => on("left")[1] === "Channels");
-    await settle();
+    await isStill();
     expect(await drawn("#alpha")).toEqual([]);
     await press("Channels");
     await until(() => nodes().some(({ label }) => label === "#alpha"), () => desktop.shown());
-    await settle();
+    await isStill();
     const [[link]] = (await drawn("Channels")).toSorted(([one], [other]) => one - other);
     expect((await drawn("#alpha"))[0][0]).toBeGreaterThan(link + 150);
     await press("#alpha");
@@ -282,7 +281,7 @@ if (findProgram()) {
     for (const part of ["favorites", "direct", "channels"]) await guri.call("PATCH /sidebars", { part, side, before: null, ...(part !== "direct" && { folded: true }) }, { person: "emilia" });
     const lists = () => on(side).filter((name) => /Favorites|Channels|Direct/.test(name)).join();
     await until(() => lists() === "Favorites,Direct messages,Channels", lists);
-    await settle();
+    await isStill();
     const [[, top]] = await drawn("Favorites");
     const right = await rightOf("Favorites");
     const [x, y] = await take("Channels");
@@ -309,7 +308,7 @@ if (findProgram()) {
     await mouse("move", below, 30);
     expect(lists()).toBe("Favorites,Channels,Direct messages");
     await mouse("up", below);
-    await settle();
+    await isStill();
     expect(lists()).toBe("Favorites,Channels,Direct messages");
   });
 
@@ -317,7 +316,7 @@ if (findProgram()) {
     for (const input of [{ part: "favorites", side: "left", before: null, folded: true }, { part: "direct", side: "left", before: null }, { part: "channels", with: "direct" }]) await guri.call("PATCH /sidebars", input, { person: "emilia" });
     const lists = () => on("left").slice(4).join();
     await until(() => lists() === "Favorites,Direct messages+Channels", lists);
-    await settle();
+    await isStill();
     const [[, y]] = await drawn("Favorites");
     const [[x, from]] = await drawn("Channels");
     await mouse("move", [x, from]);
@@ -328,7 +327,7 @@ if (findProgram()) {
       seen.add(lists());
     }
     await mouse("up", [x, y - 10]);
-    await settle();
+    await isStill();
     expect([...seen]).toEqual(["Favorites,Direct messages+Channels", "Favorites,Channels,Direct messages", "Channels,Favorites,Direct messages"]);
   });
 
@@ -337,7 +336,7 @@ if (findProgram()) {
     const from = await take("Favorites");
     await carry(from, RIGHT, 20);
     await key("escape");
-    await settle();
+    await isStill();
     await mouse("up", RIGHT);
     expect(sides()).toEqual(before);
   });
@@ -377,7 +376,7 @@ if (findProgram()) {
       expect(i).toBeLessThan(80);
       await key("tab");
     }
-    await settle();
+    await isStill();
     if (process.env.SHOTS) await ask({ picture: `${process.env.SHOTS}/border.png` });
     for (const [arrow, rows] of [["up", count - 1], ["down", undefined], ["down", undefined], ...Array(count).fill(["up"])]) {
       await key(arrow);
@@ -405,7 +404,7 @@ if (findProgram()) {
       await press("Choose: Channels");
       await press(name);
       await isKept(side, "channels");
-      await settle();
+      await isStill();
     }
     await press("Put back: Put all as at first");
     await press("save");

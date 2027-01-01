@@ -31,7 +31,7 @@ beforeAll(async () => {
   guri.create("sales", "emilia");
   await open();
   await login();
-}, 30_000);
+}, 60_000);
 afterAll(close);
 
 const mode = async (name) => {

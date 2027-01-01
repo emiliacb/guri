@@ -2,7 +2,7 @@
  * Start from zero: what was said, and who else was there, goes. The owner stays, with their settings. The gateway opens again right
  * after, so nothing of before stays in memory. A screen knows that it happened by `first` in the hello of its stream.
  */
-import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { RESET, writeConfig, writeWhole } from "./config.js";
 import { Fatal } from "./db.js";
@@ -11,6 +11,7 @@ import { BOT } from "./guri.js";
 import { needOpens, reopen } from "./restart.js";
 
 const FOLDERS = ["images", "workspace"];
+const PLUGIN_MS = 30_000; // for each one to forget. Meanwhile guri is closed
 
 /** The folder of the next copy. None is written over. */
 function copyOf(dir) {
@@ -46,9 +47,6 @@ export function resetOption(guri) {
 /** Copies the database and the files that are rewritten, takes the folders there, then changes the ones of the core. The database and the folders, all or none. */
 function wipe(guri, owner, agents, copy) {
   const { dir } = guri;
-  mkdirSync(copy, { mode: 0o700 });
-  guri.sql("VACUUM INTO ?", join(copy, "chat.db"));
-  for (const file of readdirSync(dir)) if (file.endsWith(".json")) copyFileSync(join(dir, file), join(copy, file)); // the core's, and what plugins keep
   const [last] = guri.sql("SELECT (SELECT coalesce(max(id), 0) FROM messages) AS message, (SELECT coalesce(max(id), 0) FROM channels) AS channel");
   // No id is used again: machines, copies and files of the plugins are named by the one of their channel.
   const [channel, message] = [last.channel + 1, last.message + 1];
@@ -79,7 +77,10 @@ function wipe(guri, owner, agents, copy) {
     links = existsSync(guri.bridges.path) && guri.bridges.read().links.filter((link) => link.person === owner).map((link) => ({ ...link, channel }));
   });
 
+  mkdirSync(copy, { mode: 0o700 });
   try {
+    guri.sql("VACUUM INTO ?", join(copy, "chat.db"));
+    for (const file of readdirSync(dir)) if (file.endsWith(".json")) copyFileSync(join(dir, file), join(copy, file)); // the core's, and what plugins keep
     // Before the delete: a gateway that ends in the middle must not leave the files of before to the new agents.
     for (const folder of FOLDERS) {
       if (!existsSync(join(dir, folder))) continue;
@@ -92,6 +93,7 @@ function wipe(guri, owner, agents, copy) {
     change();
   } catch (error) {
     for (const folder of moved) renameSync(join(copy, folder), join(dir, folder));
+    rmSync(copy, { recursive: true }); // after: if one of them cannot go back, it is only here
     throw error;
   }
   // Only once the database changed: with the old channels back, a config without them would make the private ones public.
@@ -125,7 +127,7 @@ async function reset(guri, name, person) {
 
     const failed = [];
     for (const path of [...guri.paths.keys()].filter((one) => RESET.test(one))) {
-      await guri.call(path, { owner: guri.holderOf(owner), agents, copy }, { person }).catch((error) => failed.push(`${path}: ${error.message}`));
+      await Promise.race([guri.call(path, { owner: guri.holderOf(owner), agents, copy }, { person }), Bun.sleep(PLUGIN_MS).then(() => { throw new Error("it did not answer"); })]).catch((error) => failed.push(`${path}: ${error.message}`));
     }
     if (failed.length) console.error(`start from zero: ${failed.join(". ")}`);
     return { text: `Started from zero. The copy is in ${copy}.${machinesOf(guri)}${failed.length ? ` A plugin kept what it had: ${failed.join(". ")}` : ""}` };
