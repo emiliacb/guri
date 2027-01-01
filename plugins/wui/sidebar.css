@@ -262,7 +262,7 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   /* The faces are below the list, which begins where the button that closes the drawer is, unseen. */
   .below .whose { --under: 12px; padding: 0; > :not(.agents) { margin-bottom: calc(var(--under) - 8px); } }
   #right .below .whose { --under: max(12px, var(--low)); }
-  .below .whose > .agents { margin-inline: 0; padding-bottom: var(--under); box-shadow: inset 0 var(--thick) var(--seam); } /* the drawer ends below them */
+  .below .whose > .agents { margin: -1px 0 0; padding-block: 9px var(--under); box-shadow: inset 0 var(--thick) var(--seam); } /* the line over them is the one that ends the list, and the drawer ends below them */
   #right:has(.below .whose) .top { position: absolute; z-index: 1; right: 0; pointer-events: none; }
   #right:has(.below .whose) .list { --above: 14px; --below: 12px; padding-block: 14px 12px; isolation: isolate; } /* or the parts would be over the button */
   .row.channel, .row.channel .open { border-radius: 23px; }
