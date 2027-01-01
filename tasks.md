@@ -20,7 +20,7 @@ De la conversación del 31/12/2026. Cada una se hace por separado; si necesita o
 22. [x] Poder sumar computadoras desde Ajustes → Computers, con un interruptor para el dueño, que viene prendido y avisa si al apagarlo se desconecta alguna. Hoy hay que escribir `"computers": {}` dentro de `plugins`, en `config.json`.
 23. [x] Botón "Usar esta computadora" en la app de escritorio, por workspace, que muestre si está conectada. Hoy hay que correr `guri join` aparte.
 24. [x] Publicar una app de escritorio para descargar, sin necesitar el repo, Bun ni Rust.
-26. [ ] Probar TinyASR, que pasa la voz a texto en tu máquina, con 20 o 30 frases reales y spanglish, con y sin Haiku. Haiku corrige mirando solo los últimos mensajes. Si no mejora claramente, no se sigue.
+26. [x] Probar TinyASR, que pasa la voz a texto en tu máquina, con 20 o 30 frases reales y spanglish, con y sin Haiku. Haiku corrige mirando solo los últimos mensajes. Si no mejora claramente, no se sigue. Haiku quedó puesto sin probarlo, por decisión del dueño.
 27. [x] Escribir hablando en la web. El texto queda para revisarlo y no se envía solo. Necesita la 26.
 28. [x] Escribir hablando en la app de escritorio. Necesita la 26.
 29. [x] Corregir `deploy/README.md`: dice que los agentes pueden leer los datos y la clave de guri, y ya no es así. Explicar ahí qué hace falta para que ejecuten comandos.
