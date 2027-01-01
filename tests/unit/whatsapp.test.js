@@ -198,15 +198,17 @@ test("a message that Meta sends again is read once, also after the gateway opens
   expect(texts()).toEqual(["ok"]);
 });
 
-test("what guri could not take is not lost", async () => {
+test("what guri could not take, when who wrote it cannot be told either, is not lost", async () => {
   const guri = await linked();
   const { receive } = guri.bridges;
   guri.bridges.receive = () => { throw new Error("the disk is full"); };
+  graph.fail = () => ({ status: 500, code: 131016, message: "not now" });
   expect((await deliverMessages(guri.webhook, messageFrom(ME, "one"), messageFrom(ME, "two"))).status).toBe(200);
   await until(() => guri.notices.some((text) => text.includes("the disk is full")));
   await guri.stop();
   close(guris.pop());
   guri.bridges.receive = receive;
+  graph.fail = () => undefined;
 
   const again = await openOn(guri.dir);
   await until(() => said(again).length === 2);
