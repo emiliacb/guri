@@ -182,7 +182,7 @@ impl Drawing<'_> {
         let is_coming = part.coming.as_deref() == Some(tab.id.as_str());
         let is_pressed = self.ui.places.pressed.as_ref().is_some_and(|(id, _)| *id == tab.id);
         let is_held = is_many && self.ui.places.held.as_deref() == Some(tab.id.as_str());
-        let color = if is_coming || is_pressed || is_held || (is_many && is_front) { "text" } else if is_many { "faint" } else { "quiet" };
+        let color = if is_coming || is_pressed || is_held || (is_many && is_front) || is(head, "news") { "text" } else if is_many { "faint" } else { "quiet" };
         let made = at_once(rune::row()).key(string(head, "key").to_string()).pin(Some(tab.x), Some(0.0), None, None).w(tab.w).h(ROW).items_center().center().hover_group_pointer();
         let mut made = if tab.is_icon {
             made.child(self.icon(head, 15.0, color)).help(string(head, "label").to_string())

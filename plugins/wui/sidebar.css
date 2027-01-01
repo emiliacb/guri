@@ -98,6 +98,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 :is(.part-content, .listing):has(.whose) > .note { order: 1; }
 .row.chat-line { color: var(--text); }
 .chat-line b { flex: none; max-width: 50%; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.chat-line.unseen b { font-weight: 600; }
 .chat-line small { flex: 1; min-width: 0; overflow: hidden; color: var(--quiet); font-size: 12.5px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
 .job { height: auto; min-height: 48px; color: var(--text); }
 .job .open { flex: 1; gap: 10px; height: auto; min-height: 48px; padding-block: 6px; padding-right: 8px; }

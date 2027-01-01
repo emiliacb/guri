@@ -70,14 +70,14 @@ const rootRow = ({ id, name, title, alert, notifies }, how, side) => row({ key: 
 
 /** The work of everybody, or of one. Where its part has no title, it has the options of the part. */
 const onlyRow = (app, { id, tabs, leads }, how, side) => row({ key: "agents", h: ONLY, pt: 4, pb: 6, ...(how.over && { pr: 32 }), wide: true, group: true, chosen: how.chosen },
-  row({ key: "whose work", grow: 1, basis: 0, shrink: true, scroll: "x", drags: true, gap: 2, role: "navigation", label: "Whose work" }, tabs.map(({ title, path, current, news }) => row({
+  row({ key: "whose work", grow: 1, basis: 0, shrink: true, scroll: "x", drags: true, gap: 2, role: "navigation", label: "Whose work" }, tabs.map(({ title, path, current, notifies }) => row({
     key: `agent ${path ?? "all"}`, h: 36, minw: 36, radius: 36 * CORNER.avatar, center: true, hover: current ? "back" : "hover", role: "tab", label: path ?? "Everybody", help: path ?? "Everybody", checked: Boolean(current), do: ["only", path ?? ""], ...(current && { fill: "raised", shadow: LOW, ...ringed(how) }),
-  }, path ? avatar(app, path, 30) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), news && callsMark(`needs ${path}`, { label: `${path} needs you`, pin: [1, 1, null, null] })))),
+  }, path ? avatar(app, path, 30) : text(title, { size: 13, weight: 500, color: current ? "text" : "quiet" }), notifies && callsMark(`needs ${path}`, { label: `${path} needs you`, pin: [1, 1, null, null] })))),
   leads && row({ hovered: true }, act("more", "What to do with it", optionsOf({ id }, "more whose", side), { key: "more whose" })));
 
 /** The conversation with an agent, in one line. */
-const talkRow = ({ id, title, text: said, notifies }, how, side) => row({ key: `work ${id}`, enter: "line", h: ROW, px: SIDE, gap: 8, radius: CORNER.medium, wide: true, role: "button", label: `${title}: ${said}`, hover: how.current ? "back" : "hover", ...(how.current && { fill: "raised", shadow: LOW }), ...ringed(how), do: ["row", id, side], alt: optionsOf({ id }, undefined, side) },
-  text(title, { size: 14, weight: 500, cut: true, shrink: true, help: title }), notifies && callsMark(`yours ${id}`), text(said, { size: 12.5, color: "quiet", cut: true, help: said, grow: 1, basis: 0, shrink: true }));
+const talkRow = ({ id, title, text: said, fresh, notifies }, how, side) => row({ key: `work ${id}`, enter: "line", h: ROW, px: SIDE, gap: 8, radius: CORNER.medium, wide: true, role: "button", label: `${title}: ${said}`, hover: how.current ? "back" : "hover", ...(how.current && { fill: "raised", shadow: LOW }), ...ringed(how), do: ["row", id, side], alt: optionsOf({ id }, undefined, side) },
+  text(title, { size: 14, weight: fresh ? 600 : 500, cut: true, shrink: true, help: title }), notifies && callsMark(`yours ${id}`), text(said, { size: 12.5, color: "quiet", cut: true, help: said, grow: 1, basis: 0, shrink: true }));
 
 /** The work of an agent in a channel. What it asks for has two lines. */
 function jobRow(app, { id, title, text: said, live, fresh, notifies, agent, progress }, how, side) {

@@ -4,7 +4,7 @@ import { movesIn } from "guri/ui";
 const SHORTCUTS = 9;
 
 /**
- * @typedef {{ name: string, address: string, isFront: boolean, isAway: boolean, isOut: boolean, calls: boolean }} Workspace `isOut` says that the person has to log in there, and `named` is how many of the new messages name the person
+ * @typedef {{ name: string, address: string, isFront: boolean, isAway: boolean, isOut: boolean, calls: boolean }} Workspace `isOut` says that the person has to log in there, and `calls` that something there notifies them
  * @param {{ window: any, form: any, workspaces: { list: () => Workspace[], go: (address: string) => void, add: (given: { text: string }) => Promise<string | void>, move: (address: string, step: 1 | -1) => void, leave: (address: string) => void } }} options
  */
 export function createOwn({ window, form, workspaces }) {

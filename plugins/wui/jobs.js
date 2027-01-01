@@ -12,11 +12,12 @@ export const partNode = ({ heading }) => element("div", "row plain", element("h2
 /** The conversation with an agent, in one line. */
 export const talkNode = () => element("div", "row chat-line", button("open", "open", element("b"), callsMark(), element("small")));
 
-export function updateTalk(node, { title, text, notifies }) {
+export function updateTalk(node, { title, text, fresh, notifies }) {
   const [name, mark, said] = node.firstChild.children;
   node.firstChild.whole = [title, text].filter(Boolean).join(" · ");
   name.textContent = title;
   said.textContent = text;
+  node.classList.toggle("unseen", fresh);
   hide(mark, !notifies);
 }
 

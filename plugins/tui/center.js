@@ -59,7 +59,7 @@ const fieldRows = (indent, width, { asked, small }) => [paint(36, `${indent}${as
 
 /** One thing in two rows: its name, and what it says with what else can be done with it. */
 function itemLines(row, width, on, wide) {
-  const { id, title, text, actions, header, notifies, depth, icon } = row;
+  const { id, title, text, actions, header, news, notifies, depth, icon } = row;
   const { chosen, run, menu, asked, dragged } = on;
   const does = actions?.length ? { run: () => run(id), menu: () => menu(id), drag: { where: "center", into: true, id, row: on.rowOf(id) } } : {};
   if (icon) return { index: id, rows: [oneLine(row, width, wide, on, does), ...(asked?.row === id ? fieldRows(" ".repeat(3 + 2 * depth), width, on) : [])] };
@@ -68,7 +68,7 @@ function itemLines(row, width, on, wide) {
   const others = actions.slice(1).map((action) => ({ text: paint(4, short(clean(action.title), 20)), run: () => run(id, action.key) }));
   const room = width - 2 - others.map((one) => sizeOf(one) + 2).reduce((a, b) => a + b, 0);
   return { index: id, rows: [
-    rowOf({ text: paint(id === chosen ? 7 : 1, fit(`${indent}${clean(title)}`, width - 3)) + (dragged?.id === id ? " ↔" : notifies ? paint(35, ` ${CALLS}`) : ""), ...does }),
+    rowOf({ text: paint(id === chosen ? 7 : news ? 1 : 39, fit(`${indent}${clean(title)}`, width - 3)) + (dragged?.id === id ? " ↔" : notifies ? paint(35, ` ${CALLS}`) : ""), ...does }),
     rowOf({ text: paint(90, fit(`${indent}${clean(text)}`, Math.max(1, room))), ...does }, ...others.flatMap((one) => ["  ", one])),
     ...(asked?.row === id ? fieldRows(indent, width, on) : []),
   ] };

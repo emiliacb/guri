@@ -45,8 +45,8 @@ function sideButton(where, isSeen, calls, isEmpty) {
 
 /**
  * @param {any} app
- * @param {{ left: boolean, right: boolean, calls: { left: boolean, right: boolean }, center?: any, empty: { left: boolean, right: boolean }, naming?: any, filters?: any, search: any }} how whether each sidebar is seen, has something
- *   new or has no part, the view that is in the center, the field of another name, the filters of that view, and what searchTree() gives
+ * @param {{ left: boolean, right: boolean, calls: { left: boolean, right: boolean }, center?: any, empty: { left: boolean, right: boolean }, naming?: any, filters?: any, search: any }} how whether each sidebar is seen, notifies
+ *   the person or has no part, the view that is in the center, the field of another name, the filters of that view, and what searchTree() gives
  */
 export function headerTree(app, { left, right, calls, empty, center, naming, filters, search }) {
   const isPage = center?.kind === "pages" && !app.state.center;

@@ -35,7 +35,7 @@ export function tabsRow(tabs, width) {
   while (first < at && sizeOf(titles.slice(first, at + 1)) + (first ? 1 : 0) + (at < tabs.length - 1 ? 1 : 0) > width) first++;
   let last = at;
   while (last < tabs.length - 1 && sizeOf(titles.slice(first, last + 2)) + (first ? 1 : 0) + (last < tabs.length - 2 ? 1 : 0) <= width) last++;
-  const styleOf = ({ front, chosen, isOver }) => chosen ? 7 : isOver ? "7;36" : front ? 1 : 90;
+  const styleOf = ({ front, chosen, isOver, news }) => chosen ? 7 : isOver ? "7;36" : front || news ? 1 : 90;
   const more = (i, text) => tabs[i] ? [{ text: paint(90, text), ...tabs[i].does }] : [];
   const row = rowOf(...more(first - 1, "‹"), ...tabs.slice(first, last + 1).map((tab, i) => ({ text: paint(styleOf(tab), titles[first + i]), ...tab.does })), ...more(last + 1, "›"));
   return { row, room: Math.max(0, width - Bun.stringWidth(row.text)) };

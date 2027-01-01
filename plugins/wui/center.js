@@ -45,6 +45,7 @@ function updateItem(node, row) {
   node.style.setProperty("--depth", row.depth);
   const others = row.actions.slice(1);
   if (isNew(node, "acts", others)) acts.replaceChildren(...others.map(({ title, key }) => Object.assign(button("run", "button small-button", capital(title)), { key })));
+  node.classList.toggle("unseen", row.news);
   hide(mark, !row.notifies);
 }
 

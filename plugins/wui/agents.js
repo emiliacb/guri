@@ -35,10 +35,10 @@ export function createAgents(app, choose) {
         return hinted;
       }));
       const all = [...node.children].map((one) => one.firstChild);
-      for (const [i, { current, news }] of tabs.entries()) {
+      for (const [i, { current, notifies }] of tabs.entries()) {
         all[i].ariaPressed = String(current);
         all[i].classList.toggle("chosen", current && chosen);
-        hide(all[i].lastChild, !news);
+        hide(all[i].lastChild, !notifies);
       }
       const shown = tabs.findIndex(({ current }) => current);
       if (shown >= 0 && isNew(node, "shown", [shown, node.clientWidth])) node.scrollLeft = all[shown].offsetLeft - (node.clientWidth - all[shown].offsetWidth) / 2;

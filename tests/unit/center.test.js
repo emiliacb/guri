@@ -22,7 +22,7 @@ const press = (...keys) => keys.map((key) => center.press(key)).at(-1);
 test("a list covers the conversation, with the rows of each status together", () => {
   expect([center.shown(), press("down")]).toEqual([undefined, undefined]);
   center.open("GET /list");
-  expect(center.shown()).toMatchObject({ kind: "list", title: "Notes", note: "", rows: [{ title: "now" }, { header: "doing" }, { title: "later", notifies: true }] });
+  expect(center.shown()).toMatchObject({ kind: "list", title: "Notes", note: "", rows: [{ title: "now" }, { header: "doing" }, { title: "later", news: true, notifies: true }] });
   expect([center.covers(), center.chosen(), center.ways().map(({ text }) => text).join(" · ")]).toEqual([true, 2, "Enter open · s stop · Ctrl+O options · Escape goes back"]);
   press("s", "down", "enter", "x", "#");
   expect(did).toEqual(["stop true", "open false", "seek #"]);

@@ -85,13 +85,13 @@ const partLines = (items, width) => items.flatMap((item, i) => [
 ]);
 
 /** The conversation with an agent, in one line. */
-function talkRow({ title, text, notifies }, { chosen, current }, width, on) {
+function talkRow({ title, text, fresh, notifies }, { chosen, current }, width, on) {
   const marks = `${notifies ? ` ${CALLS}` : ""}${current || chosen ? ` ${OPTIONS}` : ""} `;
   const room = width - 1 - Bun.stringWidth(marks);
   const name = ` ${short(clean(title), Math.floor(room / 2))}  `;
   const said = fit(clean(text).replace(/\n/g, " "), Math.max(1, room - Bun.stringWidth(name)));
   const does = { run: on.open, menu: on.menu, drag: on.drag };
-  return rowOf(...(chosen ? [{ text: paint(7, name + said), ...does }] : [{ text: paint(1, name), ...does }, { text: paint(90, said), ...does }]), { text: paint(chosen ? 7 : notifies ? 35 : 39, marks), ...does, ...((current || chosen) && { run: on.menu }) });
+  return rowOf(...(chosen ? [{ text: paint(7, name + said), ...does }] : [{ text: paint(fresh || current ? 1 : 39, name), ...does }, { text: paint(90, said), ...does }]), { text: paint(chosen ? 7 : notifies ? 35 : 39, marks), ...does, ...((current || chosen) && { run: on.menu }) });
 }
 
 /** The part of some lines that fits. It follows what is chosen, or else what is open, and stays where the wheel left it until that changes. */
