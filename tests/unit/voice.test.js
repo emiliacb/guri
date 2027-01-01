@@ -106,6 +106,29 @@ test("nothing is asked or kept between two people, where every agent gets nothin
   expect(await correct("The ploy.", "#sales")).toBe("Deploy."); // there it gets the ones that name it
 });
 
+test("a guest dictates too, only where they are, and with only their own words and language", async () => {
+  guri.create("plans", "emilia", "emilia");
+  await learn([["the ploy", "deploy"]]);
+  await emilia.ask("PUT /voice/language", { language: "pt" });
+  guri.people.give("ana", "guest", "emilia");
+  guri.join("sales", "ana"); // who becomes a guest is in no channel until somebody adds them
+  try {
+    answer = () => said("Deploy.");
+    expect(await correct("The ploy.", "#plans", ana)).toBe("The ploy.");
+    await learn([["pul", "pull"]], "#plans", ana);
+    expect([asked, await wordsOf(ana), await ana.ask("GET /voice/language")]).toEqual([[], [], {}]);
+    expect(await correct("The ploy.", "#sales", ana)).toBe("Deploy.");
+    expect(asked.map(({ mistakes }) => mistakes)).toEqual([[]]);
+    await learn([["pul", "pull"]], "#sales", ana);
+    await ana.ask("DELETE /voice/words", { heard: "the ploy" });
+    expect([await wordsOf(ana), await wordsOf(emilia)]).toEqual([[{ heard: "pul", written: "pull" }], [{ heard: "the ploy", written: "deploy" }]]);
+  } finally {
+    guri.people.give("ana", "member", "emilia");
+    guri.join("quiet", "ana");
+    await emilia.ask("PUT /voice/language", { language: "" });
+  }
+});
+
 test("the new one takes the place of the old one, what is too long is not kept, and each person has their own", async () => {
   for (const words of [["pul", "pool"], ["Pul", "pull"], ["get hub", "GitHub"]]) await learn([words]);
   await learn([["a b c d e", "x"], ["x", "a b c d e"], ["y".repeat(61), "y"], ["", "z"], ["z", " "], [7, "z"]]);
@@ -136,6 +159,7 @@ test("the last five hundred are kept, and the model gets a hundred: first the on
 
 test("a person who has not logged in again with their password is told that nothing is kept, and is corrected without their words", async () => {
   const who = { person: "ana" };
+  guri.keepAccount("ana", "voice/dictionary", null); // with one that is locked the gateway waits 15 seconds for them
   const key = guri.unlocked.get("ana");
   const locked = (does) => {
     guri.unlocked.delete("ana");

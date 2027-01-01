@@ -218,6 +218,14 @@ const ROUTES = {
   "PATCH /routines/999999": [{ paused: true }, 401, 404, 404],
   "POST /routines/999999/runs": [{}, 401, 404, 404],
   "DELETE /routines/999999": [undefined, 401, 404, 404],
+  "GET /voice/files/nothing": [undefined, 401, 404, 404], // the name of a real one would download it
+  "GET /voice/language": [undefined, 401, 200, 200],
+  "PUT /voice/language": [{ language: "es" }, 401, 200, 200],
+  "POST /voice/corrections": [{ channel: "terminal", text: " " }, 401, 200, 200], // without words no model is asked
+  "POST /voice/words": [{ channel: "terminal", corrections: [] }, 401, 200, 200],
+  "PUT /voice/words": [{ heard: "pul", written: "pull" }, 401, 200, 200],
+  "DELETE /voice/words": [{ heard: "pul" }, 401, 200, 200],
+  "GET /voice/settings": [undefined, 401, 200, 200],
   "GET /wiki": [undefined, 401, 200, 200],
   "GET /wiki/pages": [undefined, 401, 200, 200],
   "GET /wiki/search": [undefined, 401, 400, 400],
