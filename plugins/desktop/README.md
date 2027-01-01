@@ -8,6 +8,8 @@ From the source it is built once, with Rust: without it, `guri desktop` says the
 
 In a workspace that is in another computer, Use this computer, in Computers of its settings, lets your agents run commands here while the window is open, and the ones of everybody who is not a guest if you are the owner of that guri. Each workspace has its own, and turning it off, logging out or leaving the workspace takes the computer away from it.
 
+What you say is written in the field as in the page, and plugins/voice says how. macOS asks the first time if guri can use the microphone. Windows does not ask, and can have it off for all the desktop apps. In Linux it comes from PulseAudio, PipeWire or ALSA.
+
 ## In Windows
 
 Only the window runs in Windows 11. The rest of guri is in a Linux of its own, called `guri-desktop`, in the WSL2 that Windows brings: the first time it asks with a button, and then it installs what is missing and can need a restart. It changes no other Linux that you have. The commands of its agents run in a machine inside that Linux, which needs virtualization inside virtualization: without it the agents answer and run nothing, and Computers, in the settings, says why. It does not work yet with an Arm processor.

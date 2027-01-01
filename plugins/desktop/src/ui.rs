@@ -9,7 +9,7 @@ use crate::files::pick;
 use crate::places::Places;
 use crate::draw::ends;
 use crate::reading::reveal;
-use crate::{app, base64, draw};
+use crate::{app, base64, draw, microphone};
 use rune::rune_json::{Value, json, parse_owned};
 use rubric_window::field::{self, HasField};
 use rubric_window::{HAS_CORE, markdown, options};
@@ -97,6 +97,12 @@ pub struct Ui {
     pub headless: bool,
     /// What the plugin was told the last time of the formats.
     formats: RefCell<String>,
+    /// Where the plugin was told the last time that the cursor of the messages is.
+    pub cursor: Cell<usize>,
+    /// What the plugin wrote while a letter was half written.
+    pub waits: Vec<Value>,
+    /// While it is open.
+    microphone: Option<microphone::Microphone>,
     /// Where the last thing selected in the field of Rubric started.
     pub selected: Cell<[f32; 4]>,
     /// How wide the window was the last time that the plugin was told.
@@ -162,11 +168,11 @@ pub fn string<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
-fn utf16_of(text: &str, byte: usize) -> usize {
+pub fn utf16_of(text: &str, byte: usize) -> usize {
     text[..byte.min(text.len())].encode_utf16().count()
 }
 
-fn byte_of(text: &str, utf16: usize) -> usize {
+pub fn byte_of(text: &str, utf16: usize) -> usize {
     let mut seen = 0;
     for (at, letter) in text.char_indices() {
         if seen >= utf16 {
@@ -192,7 +198,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, composing: false, parts: HashMap::new(), compared: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, over_link: None, on_link: None, near: false, over: String::new(), line: None, ghost: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, composing: false, parts: HashMap::new(), compared: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, over_link: None, on_link: None, near: false, over: String::new(), line: None, ghost: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), cursor: Cell::default(), waits: Vec::new(), microphone: None, selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 
@@ -237,7 +243,7 @@ impl HasField for Ui {
 }
 
 /// The text of a field where each line break is one letter, as its places count them.
-fn plain(field: &field::Field) -> String {
+pub fn plain(field: &field::Field) -> String {
     field.note.lines.iter().map(|line| line.text.as_str()).collect::<Vec<_>>().join("\n")
 }
 
@@ -355,23 +361,19 @@ impl Ui {
         self.shows_draft = shows;
     }
 
-    pub fn typed(&mut self, name: &str) {
-        let Some(field) = self.fields.get_mut(name) else { return };
-        field.typed += 1;
-        let text = &field.edit.text;
-        say(json!({ "typed": name, "text": text.as_str(), "before": utf16_of(text, field.edit.focus) as i64, "n": field.typed as i64 }));
-    }
-
-    /// Does what a line of the plugin says.
     /// One frame of the parts of the sidebars. Says whether the window has to be drawn again.
     pub fn frame(&mut self, clock: f64, tx: &mut Tx) -> bool {
         if let (Some(ghost), Some(drag)) = (&self.ghost, tx.active_app_drag()) {
             ghost.follow(&self.places, &drag);
         }
+        for value in std::mem::take(&mut self.waits) {
+            self.set(&value, tx); // it goes on waiting if the letter is not written yet
+        }
         let changed = self.places.frame(clock, tx);
         changed || (self.is_late.get() && self.places.last.is_none())
     }
 
+    /// Does what a line of the plugin says.
     pub fn hear(&mut self, line: &str, tx: &mut Tx) {
         let message = match parse_owned(line) {
             Ok(message) => message,
@@ -425,6 +427,7 @@ impl Ui {
                     }
                 },
                 "set" => self.set(value, tx),
+                "hear" => self.microphone = (value.as_bool() == Some(true)).then(|| microphone::open(self.headless)),
                 "note" if HAS_CORE => {
                     self.note.note = Note::new(string(value, "text"));
                     self.note.hint = "Write".into();
@@ -460,11 +463,15 @@ impl Ui {
                     let [from, to] = ["from", "to"].map(|side| byte_of(&text, value.get(side).and_then(Value::as_u64).unwrap_or(0) as usize));
                     field::replace(self, from, to, string(value, "text"), tx);
                 },
-                "forget" if HAS_CORE && value.as_str() == Some(DRAFT) => {
-                    self.draft.open("", tx);
-                    self.typed = 0;
+                "forget" => {
+                    self.waits.clear();
+                    if HAS_CORE && value.as_str() == Some(DRAFT) {
+                        self.draft.open("", tx);
+                        self.typed = 0;
+                    } else {
+                        self.gone.extend(self.fields.remove_entry(value.as_str().unwrap_or("")));
+                    }
                 }
-                "forget" => self.gone.extend(self.fields.remove_entry(value.as_str().unwrap_or(""))),
                 "focus" => {
                     let key = value.as_str().unwrap_or("");
                     // Rune says it a frame later, when nothing moves any more.
@@ -528,31 +535,6 @@ impl Ui {
             }
             self.images.insert(name.to_string(), image);
         }
-    }
-
-    fn set(&mut self, value: &Value, tx: &mut Tx) {
-        if HAS_CORE && string(value, "field") == DRAFT {
-            let text = string(value, "text");
-            if value.get("n").and_then(Value::as_u64).is_some_and(|n| n < self.typed) {
-                return;
-            }
-            if text.is_empty() {
-                return self.draft.open("", tx);
-            }
-            let head = value.get("before").and_then(Value::as_u64).map_or(text.len(), |before| byte_of(text, before as usize));
-            return self.draft.amend(text, head, tx);
-        }
-        let Some(field) = self.fields.get_mut(string(value, "field")) else { return };
-        if value.get("n").and_then(Value::as_u64).is_some_and(|n| n < field.typed) {
-            return;
-        }
-        let text = string(value, "text");
-        let at = value.get("before").and_then(Value::as_u64).map_or(text.len(), |before| byte_of(text, before as usize));
-        if field.edit.text != text {
-            field.edit.amend_text(text);
-        }
-        field.edit.anchor = at;
-        field.edit.focus = at;
     }
 }
 

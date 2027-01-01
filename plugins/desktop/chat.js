@@ -41,12 +41,12 @@ const MOVES_MS = 200; // what motion.rs says that the slowest line of a list tak
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
- * @param {{ app: any, window: any, image: (path: string) => string, saveDownload: (file: any) => Promise<string>, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void, workspaces: any, giveBack: (text: string) => void }} options `giveBack` keeps what comes back to the field once this is closed, when the field is of another workspace
+ * @param {{ app: any, window: any, image: (path: string) => string, saveDownload: (file: any) => Promise<string>, address: { url: string, unix?: string }, saved: any, save: (changes: any) => void, workspaces: any, microphone: any, giveBack: (text: string) => void }} options `giveBack` keeps what comes back to the field once this is closed, when the field is of another workspace
  * @returns {{ hear: (said: any, focused: boolean) => void, close: () => void }}
  */
-export function createChat({ app, window, image, saveDownload, address, saved, save, workspaces, giveBack }) {
+export function createChat({ app, window, image, saveDownload, address, saved, save, workspaces, microphone, giveBack }) {
   const { state } = app;
-  const field = createDraft({ window, isClosed: () => closed, giveBack });
+  const field = createDraft({ window, isClosed: () => closed, giveBack, redraw });
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
@@ -56,7 +56,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     window.send({ mark: basename(where) });
     return where;
   }
-  const navigation = createNavigation({ app, sends: () => drawn.toEnd(), field, adds: () => ({ images: () => actions.images(), stickers: () => stickers.act("toggle") }), cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, pickPicture: (id) => window.send({ pick: { title: "Change picture", do: ["picture", id] } }), hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
+  const navigation = createNavigation({ app, sends: () => drawn.toEnd(), field, adds: () => ({ images: () => actions.images(), stickers: () => stickers.act("toggle") }), listener: () => microphone.listenerOf(app), cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, pickPicture: (id) => window.send({ pick: { title: "Change picture", do: ["picture", id] } }), hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
     sure: ({ title, confirm, run }) => form.open({ title: confirm, label: title, danger: true, save: async () => run() }),
     form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
@@ -174,6 +174,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const draw = () => app.part("the window", drawAll, ({ message }) => window.show("over", noticeTree(`Something broke in the window: ${message}`, { isDone: false })));
 
   function drawAll() {
+    if (!navigation.dictation.isOn()) microphone.close(); // also if the person left before it opened
     wear();
     const isOpen = (where) => isSeen(where) && navigation.sidebar(where).groups.length > 0;
     const beside = { left: isOpen("left"), right: isOpen("right") && !isNarrow() };
@@ -191,6 +192,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     if (title !== shownTitle) window.send({ title: shownTitle = title });
     if (channel !== state.channel || (!isLog && place !== shownView?.path)) {
       [channel, place, far] = [drawn.of(state.channel), shownView?.path, false];
+      navigation.dictation.leave();
       edits.leave();
       writing.leave();
       naming.leave();
@@ -228,7 +230,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     breadth = Math.min(isHome ? HOME : wide, room - taken - around);
     window.show("place", placeTree(app, choosing()));
     const goal = !center.isAlone() && goalTree(app, wide);
-    const composer = navigation.center.hasInput() && composerTree(app, { computer: navigation.computer(), ways: navigation.ways(), hint: navigation.placeholder() || undefined, quoted: navigation.quoting.now(), over: asked ? questionTree(app, asked) : telling && tellingTree(telling), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide, tall: isHome });
+    const composer = navigation.center.hasInput() && composerTree(app, { computer: navigation.computer(), ways: navigation.ways(), hint: navigation.placeholder() || undefined, dictation: navigation.dictation, quoted: navigation.quoting.now(), over: asked ? questionTree(app, asked) : telling && tellingTree(telling), written: field.text(), words: drawer.items.length && !small?.place ? drawer : undefined, waiting: queue, far, away: left.focused || chats.focused, wide: isHome ? HOME : wide, tall: isHome });
     const conversation = (room) => [goal, isHome ? startTree(navigation.greeting, composer) : [!shownView && center.beside(), shownView ? app.part("the center", () => center.tree(shownView, room, moves())) : threadTree({ ...inMessages(), isOpenRow: Boolean(center.beside()) }, messages.map((one) => ({ ...one, waiting: queue.some(({ id }) => id === one.id) })), { busyWith: work.busyWith, wide, picked: navigation.picked(), chosen: navigation.center.chosen(), ...drawn.how(), far, top: goal ? 84 : 52, edits, opened: navigation.opened }), composer]];
     const listing = (width) => placesRows(app, shift, navigation.sidebar("column", true), width);
     window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, column ? withColumn(column.id, { isOpen: column.isBeside, width: edges.width("column"), room, draw: conversation, inside: () => listing(taken), corner: (!state.isNarrow || navigation.center.goesBack()) && listingButton(column), menu: column.isOver && listingMenu(room, listing) }) : conversation(room))); // apart, so what moves in the sidebars does not send the conversation again
@@ -411,6 +413,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     send,
     stickers: (...what) => stickers.act(...what),
     add: () => menu.open("", () => [navigation.additions().map((one) => ({ ...one, key: one.key && signs(one.key) }))], { key: "add", side: "top" }),
+    voice: navigation.dictation.toggle,
+    "what was heard": () => navigation.dictation.line()?.back?.(),
     images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),
     "center message": (id) => window.send({ center: `around message ${id}` }),
     end: drawn.toEnd,
@@ -497,6 +501,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     if (said.asks) void previews.answer(said.asks);
     if (said.format) format.hear(said.format);
     if (said.typed === NOTE) writing.wrote();
+    if (said.late) field.late(said.late);
     if (said.within !== undefined) writer.keys(said.within);
     if (said.typed === "draft") {
       keepName();
@@ -534,6 +539,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     hear,
     close() {
       closed = true;
+      navigation.dictation.leave();
+      microphone.close();
       for (const one of [places.close, form.close, edits.leave, writing.leave]) one(); // what is written and not saved is of this person
       if (settings.isOpen()) settings.act("leave");
       clearInterval(clock);

@@ -122,8 +122,8 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | GET /board | member | All their chats with agents that are not archived, in four columns: To do, In progress, Blocked and Done, as the `column` in the `progress` of GET /channels says, with a summary of each one. Of the plugin board, like the next two |
 | GET /board/settings | admin | Which model writes those summaries, and the ones that can |
 | PATCH /board/settings | admin | summaries, the name of a model, or off |
-| PUT, DELETE /voice/words | guest | How something that the person says is written, when what hears them in the browser writes it wrong: `heard` and `written`, up to 4 words each. Of the plugin voice, like the next one |
-| PUT /voice/language | guest | The `language` that they speak: en, es, it or pt, or empty for the one of their browser |
+| PUT, DELETE /voice/words | guest | How something that the person says is written, when what hears them writes it wrong: `heard` and `written`, up to 4 words each. Of the plugin voice, like the next one |
+| PUT /voice/language | guest | The `language` that they speak: en, es, it or pt, or empty for the one of their computer or browser |
 | GET /wiki | member | channel, the one of a page. The tree of the pages, and that one. Of the plugin wiki, like the next four |
 | POST /wiki/pages | member, bot | name, and inside, the page where it goes, and its text. Returns its channel in `join` |
 | PATCH /wiki/pages | member, bot | channel, text, all of it, and from, as it came with the page. If somebody saved it since, it is a 409 and nothing is saved |

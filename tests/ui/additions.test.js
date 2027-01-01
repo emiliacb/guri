@@ -69,7 +69,7 @@ test("in the window too", async () => {
   await desktop.press("add");
   await desktop.sees("Roll a die");
   const items = desktop.nodes().filter(({ role }) => role === "menuitem").map((one) => partsOf(one).filter(Boolean));
-  expect(items).toEqual([["image", "Images", "⌘⇧A"], ["sticker", "Stickers"], ["target", "Roll a die", "⌥J"], ["Taken keys"], ["Of the owner"], ["Pressed keys"]]);
+  expect(items).toEqual([["image", "Images", "⌘⇧A"], ["sticker", "Stickers"], ["microphone", "Write by voice", "⌘⇧E"], ["target", "Roll a die", "⌥J"], ["Taken keys"], ["Of the owner"], ["Pressed keys"]]);
   await desktop.press("Roll a die");
   await until(() => desktop.text("draft") === "rolled nowhere", "it is written");
   await desktop.key("alt+j");

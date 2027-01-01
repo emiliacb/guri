@@ -1,4 +1,4 @@
-/** macOS only lets an app notify, and gives it a name in the menu bar, if its program is inside a signed .app. */
+/** macOS only lets an app notify or hear, and gives it a name in the menu bar, if its program is inside a signed .app. */
 import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
@@ -10,6 +10,7 @@ const plist = (program) => `<?xml version="1.0" encoding="UTF-8"?>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>${program}</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>guri writes what you say. Your voice never leaves your computer.</string>
 </dict></plist>
 `;
 

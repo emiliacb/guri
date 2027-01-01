@@ -11,7 +11,7 @@ function begin(draft = "|", { corrected, language = "es" } = {}) {
   const state = { channel: 1 };
   const me = { voice: VOICE };
   const answers = [corrected].flat();
-  const given = { stops: [], free: true, refuses: undefined };
+  const given = { opened: 0, stops: [], free: true, refuses: undefined };
   const dictation = createDictation({
     app: { state, me: () => me, call: async (path, input) => {
       asked.push([path, input]);
@@ -26,6 +26,8 @@ function begin(draft = "|", { corrected, language = "es" } = {}) {
     listener: () => given.none ? undefined : async (heard) => {
       if (given.refuses) throw new Error(given.refuses);
       given.heard = heard;
+      given.opened++;
+      await given.opening;
       return { stop: (drops) => { given.stops.push(drops); } };
     },
     isFree: () => given.free,
@@ -180,10 +182,24 @@ test("without a microphone it says what to do, and an error keeps what was writt
   expect([one.state.notice, one.text(), one.dictation.isOn()]).toEqual(["It broke", "Hello.", false]);
 });
 
-test("pressing it again while the microphone opens closes it", async () => {
+test("pressing it again before the microphone is asked for opens none, and a third time only one", async () => {
   const one = begin();
   one.dictation.toggle();
   one.dictation.toggle();
+  await new Promise((done) => setImmediate(done));
+  expect([one.given.heard, one.given.stops, one.dictation.isOn()]).toEqual([undefined, [], false]);
+  for (let i = 0; i < 3; i++) one.dictation.toggle();
+  await new Promise((done) => setImmediate(done));
+  expect([one.given.opened, one.dictation.isOn()]).toEqual([1, true]);
+});
+
+test("pressing it again while the microphone opens closes it", async () => {
+  const one = begin();
+  const { promise, resolve } = Promise.withResolvers();
+  one.given.opening = promise;
+  await one.listens();
+  one.dictation.toggle();
+  resolve();
   await new Promise((done) => setImmediate(done));
   expect([one.given.stops, one.dictation.isOn()]).toEqual([[true], false]);
 });
