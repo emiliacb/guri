@@ -3,7 +3,7 @@ import { afterAll, expect, spyOn, test } from "bun:test";
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readlinkSync, renameSync, writeFileSync } from "node:fs";
 import dns from "node:dns/promises";
 import { connect, createServer } from "node:net";
-import { networkInterfaces } from "node:os";
+import { networkInterfaces, userInfo } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { RELEASE } from "../../src/nono.js";
@@ -12,8 +12,8 @@ import { PROGRAMS } from "../machine-files.js";
 import { REAL } from "../nono.js";
 import { ROOT, addPlugin, close, createGateway, until } from "../setup.js";
 
-const { answer, isPublic } = await import("../../plugins/machine/internet.js");
-const { configOf } = await import("../../plugins/machine/firecracker.js");
+const { answer, isPublic, pass } = await import("../../plugins/machine/internet.js");
+const { configOf, lacks } = await import("../../plugins/machine/firecracker.js");
 const { systemOf } = await import("../../plugins/machine/linux.js");
 const { writeDisc } = await import("../../plugins/machine/iso.js");
 const { unpack } = await import("../../plugins/machine/qcow2.js");
@@ -25,7 +25,7 @@ const { connect, createServer } = require("node:net");
 appendFileSync("ran", JSON.stringify({ pid: process.pid, args: process.argv.slice(2), env: Object.keys(process.env) }) + "\\n");
 if (existsSync("broken")) { console.error("Error: it cannot boot"); process.exit(1); }
 setInterval(() => existsSync("ran") || process.exit(), 500); // the folder of the test is gone
-createServer({ allowHalfOpen: true }, (socket) => socket.once("data", (data) => {
+createServer((socket) => socket.once("data", (data) => {
   const [first, ...rest] = String(data).split("\\n");
   if (first !== "CONNECT 1024" || existsSync("deaf")) return socket.destroy();
   socket.write("OK 1073741824\\nhello\\n");
@@ -39,7 +39,7 @@ createServer({ allowHalfOpen: true }, (socket) => socket.once("data", (data) => 
     connect("vsock_1025").on("data", (said) => socket.write(said)).write(text.slice(4));
   };
   if (rest.join("\\n")) hear(rest.join("\\n"));
-  socket.on("data", (more) => hear(String(more))).on("end", () => socket.end("the end\\n"));
+  socket.on("data", (more) => hear(String(more)));
 })).listen("vsock");`;
 
 const opened = [];
@@ -60,19 +60,19 @@ const isAlive = (pid) => { try { return Boolean(readlinkSync(`/proc/${pid}/cwd`)
 /** What arrives after a line is said, until it has `text` or the connection ends. */
 const says = (folder, line, text) => new Promise((done) => {
   let said = "";
-  const socket = connect({ path: join(folder, "socket"), allowHalfOpen: true }, () => line === undefined ? socket.end() : socket.write(line));
-  socket.on("error", () => {}).on("end", () => socket.end()).on("close", () => done(said)).on("data", (data) => {
+  const socket = connect(join(folder, "socket"), () => socket.write(line));
+  socket.on("error", () => {}).on("close", () => done(said)).on("data", (data) => {
     said += data;
     if (text && said.includes(text)) socket.destroy();
   });
 });
 const isOpen = (folder) => until(async () => (await says(folder, "x", "x")).includes("heard x"), "it is open", 20_000);
 
-on("it passes what each side says, also after one ended, and turns off when nobody is there", async () => {
+on("it passes what each side says, and turns off when nobody is there", async () => {
   const folder = newMachine();
   const relay = open(folder, 1);
   await isOpen(folder);
-  expect(await says(folder, undefined)).toBe("hello\nthe end\n");
+  expect(await says(folder, "x", "heard x")).toBe("hello\nheard x");
   const [{ args, env }] = ranIn(folder);
   expect(args).toEqual(["--no-api", "--config-file", "firecracker.json", "--level", "off"]);
   expect(env.filter((name) => !["PWD", "SHLVL", "_"].includes(name))).toEqual([]);
@@ -136,6 +136,8 @@ on("the machine does not reach this computer through its way to the internet", a
   const own = Object.values(networkInterfaces()).flat().filter(({ family }) => family === "IPv4").map(({ address }) => address);
   for (const host of [...own, "0.0.0.0", "169.254.169.254", "::1", "::ffff:127.0.0.1", "localhost"]) expect(await says(folder, `ask tcp ${host} ${port}\n`, "no\n")).toBe("hello\nno\n");
   expect(await says(folder, "ask name localhost\n", "hello\n\n")).toBe("hello\n\n");
+  for (const line of ["tcp 1.1.1.1 80.5", "tcp 1.1.1.1 99999", "tcp 1.1.1.1 -1", "tcp 1.1.1.1", "tcp", "what"]) expect([line, await says(folder, `ask ${line}\n`, "\nno\n")]).toEqual([line, "hello\nno\n"]);
+  await isOpen(folder); // nothing that it is asked for ends the one of all
   server.close();
   expect(asked).toBe(0);
 }, 60_000);
@@ -150,7 +152,7 @@ test("a name that changes after it was looked at does not lead to this computer"
   let asked = 0;
   const server = createServer((socket) => socket.end(`${++asked}`)).listen(0, "127.0.0.1");
   const path = join(newFolder(), "s");
-  const outside = createServer({ allowHalfOpen: true }, (socket) => void answer(socket)).listen(path);
+  const outside = createServer((socket) => void answer(socket)).listen(path);
   const ask = (line) => new Promise((done) => {
     let said = "";
     const socket = connect(path, () => socket.write(`${line}\n`));
@@ -166,6 +168,50 @@ test("a name that changes after it was looked at does not lead to this computer"
     server.close();
     outside.close();
   }
+});
+
+test("what the machine asks for does not keep a place after it is answered", async () => {
+  const path = join(newFolder(), "s");
+  const closed = [];
+  const outside = createServer((socket) => void answer(socket.on("error", () => {}).on("close", () => closed.push(socket)))).listen(path);
+  for (const line of ["tcp 127.0.0.1 80\nx", "name localhost\nx", "x".repeat(400)]) {
+    const socket = connect(path, () => socket.write(line));
+    const before = closed.length;
+    socket.on("error", () => {}).resume();
+    await until(() => closed.length > before, `it closes after ${line.slice(0, 20)}`);
+  }
+  outside.close();
+});
+
+test("a connection whose side in the machine closed ends outside too, with all that it said, also if the other side is silent", async () => {
+  const [said, paths] = [[], ["a", "b"].map((name) => join(newFolder(), name))];
+  let isOver = false;
+  const silent = createServer({ allowHalfOpen: true }, (socket) => socket.on("error", () => {}).on("data", (data) => said.push(data)).on("end", () => { isOver = true; })).listen(paths[0]);
+  const closed = [];
+  const between = createServer((socket) => {
+    const there = connect(paths[0], () => pass(socket, there));
+    for (const one of [socket, there]) one.on("error", () => {}).on("close", () => closed.push(one));
+  }).listen(paths[1]);
+  const agent = connect(paths[1], () => agent.end("x".repeat(300_000)));
+  agent.on("error", () => {});
+  await until(() => closed.length === 2 && isOver, "both closed");
+  expect(Buffer.concat(said).length).toBe(300_000);
+  silent.close();
+  between.close();
+});
+
+test("a computer that cannot make the machine says why, and what to do", () => {
+  const kvm = join(newFolder(), "kvm");
+  writeFileSync(kvm, "");
+  const fails = (code) => () => { throw Object.assign(new Error(code), { code }); };
+  const why = (code) => lacks({ arch: "x64", kvm, make: fails(code) });
+  expect(lacks({ arch: "riscv64" })).toContain("needs a processor of x86-64 or Arm64");
+  expect(why("GLIBC")).toContain("needs a Linux with glibc");
+  for (const text of [why("ENOENT"), lacks({ arch: "x64", make: () => false })]) expect(text).toContain("turn on virtualization in its BIOS");
+  chmodSync(kvm, 0o600);
+  expect(why("EACCES")).toBe(`guri needs permission to use ${kvm}. An administrator has to let ${userInfo().username} read and write it`);
+  chmodSync(kvm, 0o660);
+  if (process.platform === "linux" && process.getgid()) expect(why("EACCES")).toMatch(/An administrator runs once: sudo usermod -aG \S+ \S+\. Then sign out, sign in and open guri again$/);
 });
 
 test("the machine has only its files, writes what Linux says that is saved, and has no serial port", () => {

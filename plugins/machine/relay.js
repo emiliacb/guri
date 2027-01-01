@@ -32,12 +32,12 @@ let [open, reaching, used, isEnding] = [0, 0, Date.now(), false];
 const clean = () => { for (const path of [socket, "vsock", OUTSIDE]) rmSync(path, { force: true }); };
 clean();
 writeFileSync("firecracker.json", JSON.stringify(configOf(settings)), { mode: 0o600 });
-const listen = (path, heard) => createServer({ allowHalfOpen: true }, (one) => heard(one.on("error", () => {}))).listen(path);
+const listen = (path, heard) => createServer((one) => heard(one.on("error", () => {}))).listen(path);
 listen(OUTSIDE, (one) => {
   if (reaching >= MAX_OUTSIDE) return one.destroy();
   reaching++;
   one.on("close", () => reaching--);
-  void answer(one);
+  answer(one).catch(() => one.destroy());
 });
 
 const machine = Bun.spawn(["./firecracker", "--no-api", "--config-file", "firecracker.json", "--level", "off"], { env: {}, stdin: "ignore", stdout: "ignore", stderr: "pipe" }); // what the machine writes in its serial port goes to its output
@@ -52,7 +52,7 @@ void machine.exited.then(async (code) => {
 
 /** A connection with the service of the machine, or nothing if its Linux does not listen yet. */
 async function dial() {
-  const one = connect({ path: "vsock", allowHalfOpen: true }).on("error", () => {});
+  const one = connect("vsock").on("error", () => {});
   one.write(`CONNECT ${PORT}\n`);
   if ((await firstLine(one)).startsWith("OK ")) return one;
   one.destroy();

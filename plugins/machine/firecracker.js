@@ -22,30 +22,33 @@ export async function programIn(path) {
 }
 
 /** What an administrator has to do once for this person to use it. */
-function howToEnter() {
-  const { gid, mode } = statSync(KVM);
+function howToEnter(kvm) {
+  const { gid, mode } = statSync(kvm);
   const { username } = userInfo();
   const group = gid && (mode & 0o060) === 0o060 && readFileSync("/etc/group", "utf8").split("\n").map((line) => line.split(":")).find(([, , id]) => Number(id) === gid)?.[0];
   return group ? `An administrator runs once: sudo usermod -aG ${group} ${username}. Then sign out, sign in and open guri again` : `An administrator has to let ${username} read and write it`;
 }
 
-let can; // once it can it is not looked at again: it is asked for each command
-/** Why there can be no machine here, or nothing. It makes one that has nothing, because the file is there also where the processor cannot. */
-export function lacks() {
-  if (can) return;
-  if (!FILES[process.arch]) return "it cannot run agents: it needs a processor of x86-64 or Arm64";
+/** Makes one that has nothing: the file is there also where the processor cannot. @returns whether it could */
+function makeOne(kvm) {
   let libc;
-  try { libc = dlopen("libc.so.6", { ioctl: { args: ["i32", "u64", "u64"], returns: "i32" } }); } catch { return "it cannot run agents: it needs a Linux with glibc"; }
-  let made = -1;
-  try {
-    const kvm = openSync(KVM, "r+");
-    made = libc.symbols.ioctl(kvm, CREATE_VM, 0);
-    closeSync(kvm);
-    if (made >= 0) closeSync(made);
-  } catch ({ code }) {
-    if (code === "EACCES" || code === "EPERM") return `guri needs permission to use ${KVM}. ${howToEnter()}`;
-  } finally { libc.close(); }
-  can = made >= 0;
+  try { libc = dlopen("libc.so.6", { ioctl: { args: ["i32", "u64", "u64"], returns: "i32" } }); } catch { throw Object.assign(new Error("no glibc"), { code: "GLIBC" }); }
+  const file = openSync(kvm, "r+");
+  const made = libc.symbols.ioctl(file, CREATE_VM, 0);
+  for (const one of [file, made]) if (one >= 0) closeSync(one);
+  libc.close();
+  return made >= 0;
+}
+
+let can; // once it can it is not looked at again: it is asked for each command
+/** Why there can be no machine here, or nothing. The tests say another computer. */
+export function lacks({ arch = process.arch, kvm = KVM, make = makeOne } = {}) {
+  if (can) return;
+  if (!FILES[arch]) return "it cannot run agents: it needs a processor of x86-64 or Arm64";
+  try { can = make(kvm); } catch ({ code }) {
+    if (code === "GLIBC") return "it cannot run agents: it needs a Linux with glibc";
+    if (code === "EACCES" || code === "EPERM") return `guri needs permission to use ${kvm}. ${howToEnter(kvm)}`;
+  }
   if (!can) return "this computer cannot make virtual machines: turn on virtualization in its BIOS, or in the settings of the server that it runs in";
 }
 

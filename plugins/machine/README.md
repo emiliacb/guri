@@ -25,7 +25,7 @@ The first command downloads some 650 MB of fixed files, from Debian, Node, nono 
 - **The kernel of Linux** is one for all the agents. A fault in it would let one reach the others, not the computer.
 - **The processor, the memory and the disk of the machine** are of all: one agent can leave the others without them.
 - **The program that opens it, in Linux.** Firecracker runs as the person, with no environment and only the files of the machine open. Its `jailer`, which would close it more, needs root, so guri does not use it.
-- **The connections of the machine in Linux** are 900 to the internet for all.
+- **The connections of the machine in Linux** are 900 to the internet for all. Each one ends whole: Firecracker does not say that only one side ended, so a server that waits for that to answer waits for ever.
 - **What a plugin gives to the commands.** A token of `bash/env`, like the one of GitHub that lasts an hour, is for the commands, so an agent can read it.
 
 Only the owner can use the computer of the gateway.

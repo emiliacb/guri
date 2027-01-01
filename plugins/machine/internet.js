@@ -4,6 +4,7 @@ import { BlockList, connect, isIPv4 } from "node:net";
 import { networkInterfaces } from "node:os";
 
 const MAX_LINE = 300;
+const LINE_MS = 10_000; // for the first line: one that says nothing would keep its place from the others
 // The networks that are not the internet. The last one is not private, but in Azure it is the computer that has this one.
 const CLOSED = ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/24", "192.168.0.0/16", "198.18.0.0/15", "224.0.0.0/3", "168.63.129.16/32"];
 
@@ -34,17 +35,17 @@ export const firstLine = (socket) => new Promise((done) => {
   socket.on("data", hear).on("end", none).on("close", none);
 });
 
-/** Passes what comes from each side to the other. When one side ends the other still says the rest. */
+/** Passes what comes from each side to the other. When one ends, the other gets what was left and ends too, also if it says nothing. */
 export function pass(one, other) {
   for (const [from, to] of [[one, other], [other, one]]) {
-    from.on("close", () => from.errored ? to.destroy() : to.end());
+    from.on("close", () => from.errored ? to.destroy() : to.end(() => to.destroy()));
     from.pipe(to);
   }
 }
 
 const reach = (host, port) => new Promise((done) => {
-  if (!isPublic(host) || !(port > 0 && port < 65_536)) return done(undefined);
-  const socket = connect({ host, port, allowHalfOpen: true }, () => done(socket)).on("error", () => done(undefined));
+  if (!isPublic(host) || !(Number.isInteger(port) && port > 0 && port < 65_536)) return done(undefined);
+  const socket = connect({ host, port }, () => done(socket)).on("error", () => done(undefined));
 });
 
 /**
@@ -53,12 +54,14 @@ const reach = (host, port) => new Promise((done) => {
  * @param {import("node:net").Socket} socket
  */
 export async function answer(socket) {
+  socket.setTimeout(LINE_MS, () => socket.destroy());
   const [what, host, port] = (await firstLine(socket)).split(" ");
-  if (what === "name") return socket.end(`${(await dns.lookup(host, { family: 4, all: true }).catch(() => [])).map(({ address }) => address).filter(isPublic).join(" ")}\n`);
+  socket.setTimeout(0);
+  if (what === "name") return socket.resume().end(`${(await dns.lookup(host, { family: 4, all: true }).catch(() => [])).map(({ address }) => address).filter(isPublic).join(" ")}\n`);
   const there = what === "tcp" ? await reach(host, Number(port)) : undefined;
   if (!there || socket.destroyed) {
     there?.destroy();
-    return socket.end("no\n");
+    return socket.resume().end("no\n"); // what nobody reads would keep it open
   }
   socket.write("ok\n");
   pass(socket, there);
