@@ -24,6 +24,7 @@ While it is off nothing runs in them. `guri join` keeps trying, and they come ba
 - To take it out, disconnect it in the settings, or run there the command that `guri join` says at the end. Do it before you delete guri, or the service stays and tries for ever.
 - After you move guri or bring a new version, run `guri join` again, without a code. What runs there at that moment is cut.
 - Without systemd, or with `su` if the systemd of that person does not answer, it lasts while the terminal is open, and it says so.
+- With `sudo`, if guri or its data are in a folder of another person, it lasts while the terminal is open too: who can change what a service of root runs would be root.
 - If nobody may leave programs running there without being signed in, it goes on only while that person is, and it says the command for an administrator.
 - If it says that it cannot make virtual machines, turn on virtualization in its BIOS. A rented server is often a virtual one, and many cannot: ask its company for nested virtualization.
 - If it asks for permission for `/dev/kvm` and works in the terminal after that, but not in the service, restart that computer once: what was open keeps the permissions of before.

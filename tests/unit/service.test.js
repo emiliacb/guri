@@ -125,6 +125,26 @@ on("without the systemd of the person it stays in the terminal, and says so", as
   await until(() => first.said.includes("It ends when you close this"), "it says it", 30_000);
   expect(first.said).toContain("Connected. Agents can run commands in this computer while this is open.");
   expect([unitsIn(data), (await places()).map(({ away }) => away)]).toEqual([[], [false]]);
+
+  const [saved] = readdirSync(join(data, "computer"), { recursive: true }).filter((name) => name.endsWith("token.json"));
+  const { token } = JSON.parse(readFileSync(join(data, "computer", saved), "utf8"));
+  const other = await fetch(`${guri.url}/computers/stream`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, open: "other", jobs: [], machines: [] }) }); // the gateway cuts the one of before
+  await until(() => /trying again in 1 s[^]*\nConnected\. /.test(first.said), "it says that it came back");
+  await other.body.cancel();
+  first.program.kill();
+  await first.ended;
+  await until(async () => (await places())[0].away);
+  await disconnectAll();
+}, 60_000);
+
+on("root leaves no service of what somebody else can change", async () => {
+  const system = systemd();
+  writeFileSync(join(system.folder, "root.js"), "process.getuid = () => 0;");
+  const preload = [join(ROOT, "tests", "can-join.js"), join(system.folder, "root.js")].map((path) => `--preload ${path}`).join(" ");
+  const data = newFolder();
+  const first = run(system, data, { code: await code(), env: { BUN_OPTIONS: preload } });
+  await until(() => first.said.includes("Run this again without sudo."), "it says it", 30_000);
+  expect([unitsIn(data), system.unit(), system.asked()]).toEqual([[], "", ""]);
   first.program.kill();
   await first.ended;
   await until(async () => (await places())[0].away);

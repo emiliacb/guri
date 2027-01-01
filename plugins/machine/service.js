@@ -1,5 +1,5 @@
 /** Keeps `guri join` open in a Linux with systemd: a service of the person, without root, which goes on when they sign out and after a restart, until this computer is disconnected. */
-import { rmSync, writeFileSync } from "node:fs";
+import { rmSync, statSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { folderOf, openComputer } from "./computer.js";
@@ -18,10 +18,14 @@ function ask(...command) {
 }
 const systemctl = (...words) => ask("systemctl", "--user", ...words);
 
-const unitOf = ({ url, plugins }) => `[Unit]
-Description=guri join, for ${new URL(url).host}
+const programOf = ({ plugins }) => [process.execPath, ...(plugins.packed ? [] : [Bun.main])];
+/** Whether only root can change it: one of its folders is enough to put another thing in its place. */
+const isOfRoot = (path) => !statSync(path).uid && (path === "/" || isOfRoot(dirname(path)));
+
+const unitOf = (how) => `[Unit]
+Description=guri join, for ${new URL(how.url).host}
 [Service]
-ExecStart=:${[process.execPath, ...(plugins.packed ? [] : [Bun.main]), "join", url, "--dir", dirname(plugins.own)].map((word) => JSON.stringify(word).replaceAll("%", "%%")).join(" ")}
+ExecStart=:${[...programOf(how), "join", how.url, "--dir", dirname(how.plugins.own)].map((word) => JSON.stringify(word).replaceAll("%", "%%")).join(" ")}
 Environment=GURI_STAYS=1
 NotifyAccess=all
 Restart=on-failure
@@ -65,8 +69,17 @@ async function stay(how, print, unit, path) {
 /** What the terminal does: it connects, and then the service goes on in its place. */
 async function handOver(how, print, unit, path) {
   const connected = Promise.withResolvers();
-  const stop = await openComputer({ ...how, ended: () => end(unit, path, 1), print: (text) => isOn(text) ? connected.resolve(text) : print(text) });
+  let isHeard;
+  const stop = await openComputer({ ...how, ended: () => end(unit, path, 1), print: (text) => {
+    if (isHeard || !isOn(text)) return print(text);
+    isHeard = true;
+    connected.resolve(text);
+  } });
   const said = await connected.promise;
+  if (!process.getuid() && ![dirname(path), ...programOf(how)].every(isOfRoot)) { // who can change what the service of root runs is root
+    print(`${said} It ends when you close this, because root does not leave running what somebody else can change: guri or its data are in a folder of another person. Run this again without sudo.`);
+    return stop;
+  }
   const { username } = userInfo();
   const lasts = ask("loginctl", "--no-ask-password", "enable-linger", username) !== undefined;
   writeFileSync(path, unitOf(how));
