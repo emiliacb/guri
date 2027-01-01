@@ -94,6 +94,17 @@ test("what is dropped writes nothing, and closes the microphone once", async () 
   expect([microphone.closed, got.words, got.ended]).toEqual([2, [], [undefined]]);
 });
 
+test("what is still coming stops when it is dropped, and nothing of it is kept", async () => {
+  const cut = Promise.withResolvers();
+  answers = [new Response(new ReadableStream({ start: (to) => to.enqueue(bytesOf[0].slice(0, 2)), cancel: cut.resolve }))];
+  const { stop } = await open();
+  await until(() => existsSync(folder) && readdirSync(folder).some((name) => name.includes(".")), "it is coming");
+  stop(true);
+  await cut.promise;
+  await until(() => readdirSync(folder).every((name) => !name.includes(".")), "the half is not kept");
+  expect([readdirSync(folder).includes(names[0]), got.ended]).toEqual([false, []]);
+});
+
 test("a microphone that is taken away before it could hear writes what was said, and then says why", async () => {
   await open();
   speak(0.5);

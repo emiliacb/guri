@@ -11,12 +11,15 @@ Object.assign(globalThis, { sampleRate: 16_000, AudioWorkletProcessor: class { p
 await import("./mic.js");
 
 /** The files of this computer, unpacked. The first time they come from the gateway. */
-async function bringAll({ ask, folder, loads }) {
+async function bringAll({ ask, folder, loads, signal }) {
   const pathOf = ({ name }) => join(folder, name);
   async function bring({ name }) {
     let response;
-    while ((response = await ask("GET /voice/files/:name", { name })).status === 202) await Bun.sleep(AGAIN_MS);
-    return response;
+    while ((response = await ask("GET /voice/files/:name", { name })).status === 202) {
+      await Bun.sleep(AGAIN_MS);
+      signal.throwIfAborted();
+    }
+    return new Response(response.body.pipeThrough(new TransformStream(), { signal }));
   }
   const missing = FILES.filter((one) => !existsSync(pathOf(one)));
   if (missing.length) loads(`${Math.round(missing.reduce((sum, { size }) => sum + size, 0) / 1e6)} MB come to this computer, only this time`);
@@ -29,10 +32,11 @@ async function bringAll({ ask, folder, loads }) {
 export async function listen({ language, languages, words, sound, loads, ended, microphone, ask, folder }) {
   const ear = new Worker(new URL("./ear.js", import.meta.url));
   const pieces = new Pieces();
+  const dropped = new AbortController(); // by the person, and then what is still coming stops. When only one file fails the others are kept
   let close;
   let why; // it was taken away
 
-  function stop(drops) {
+  function end(drops) {
     if (drops) ear.terminate();
     if (!close) return;
     close();
@@ -40,7 +44,7 @@ export async function listen({ language, languages, words, sound, loads, ended, 
     if (!drops) ear.postMessage(null);
   }
   function over(error) {
-    stop(true);
+    end(true);
     ended(error);
   }
 
@@ -59,13 +63,18 @@ export async function listen({ language, languages, words, sound, loads, ended, 
       sound: (samples) => pieces.process([[samples]]),
       ended(error) {
         why = error;
-        stop();
+        end();
       },
     });
   } catch (error) {
     ear.terminate();
     throw error;
   }
-  bringAll({ ask, folder, loads }).then((files) => ear.postMessage({ language: language || languageOf(languages), files }, [files.program, files.model, files.voices].map(({ buffer }) => buffer))).catch(over);
-  return { stop };
+  bringAll({ ask, folder, loads, signal: dropped.signal }).then((files) => ear.postMessage({ language: language || languageOf(languages), files }, [files.program, files.model, files.voices].map(({ buffer }) => buffer))).catch((error) => dropped.signal.aborted || over(error));
+  return {
+    stop(drops) {
+      if (drops) dropped.abort();
+      end(drops);
+    },
+  };
 }

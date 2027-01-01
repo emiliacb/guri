@@ -60,6 +60,7 @@ beforeAll(async () => {
   await desktop.open();
   desktop.window().languages = ["pt-BR"];
   await desktop.login();
+  await desktop.isHome();
   await hear({ act: ["go", guri.channelId("sales")] });
   await sees("#sales");
 });
@@ -145,6 +146,7 @@ const LEAVES = [
     await sees("Log in");
   }, async () => {
     await desktop.login();
+    await desktop.isHome();
     await go("sales");
   }],
 ];
