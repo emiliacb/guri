@@ -81,9 +81,9 @@ test("a message is for the only other one, or for who it names", () => {
 
 test("a huge text does not stop it", () => {
   find("hi", NOW); // it learns the first time
-  const start = performance.now();
+  const start = process.cpuUsage(); // and not the time of what else runs there
   for (const piece of ["\n", " ", '"a ', "“", "a, ", "x? "]) find(piece.repeat(20_000), NOW);
-  expect(performance.now() - start).toBeLessThan(1_000);
+  expect(process.cpuUsage(start).user).toBeLessThan(1_000_000);
 });
 
 let guri;

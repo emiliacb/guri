@@ -122,7 +122,7 @@ test("one writes each time in the conversation where it was asked for, after wha
   const thinking = Promise.withResolvers();
   provider.answers = [thinking.promise, "two new ones", "none"];
   guri.send("think", { channel: "@guri", author: "emilia" });
-  await Bun.sleep(5);
+  await until(() => provider.requests.length, "it thinks");
   at("2030-01-01T09:00");
   await attendRoutines(guri);
   await Bun.sleep(5);
@@ -220,7 +220,7 @@ test("one that waits with a message of its person has a turn of its own, and the
   const thinking = Promise.withResolvers();
   provider.answers = [thinking.promise, "x is done", [["call", { path: "POST /routines", input: JSON.stringify({ first: "10:00", every: "1d", text: "y" }) }]], "saved"];
   guri.send("think", { channel: "@guri", author: "emilia" });
-  await Bun.sleep(5);
+  await until(() => provider.requests.length, "it thinks");
   at("2030-01-01T09:00");
   await attendRoutines(guri);
   guri.send("and y each day at ten", { channel: "@guri", author: "emilia" });

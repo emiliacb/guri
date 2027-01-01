@@ -32,9 +32,9 @@ test("the neighbours of this computer are not on the internet, also with address
 test("a site that sends the worst that it can does not stop the gateway", async () => {
   const PAGE = 512 * 1024;
   const soon = async (does) => {
-    const start = performance.now();
+    const start = process.cpuUsage(); // and not the time of what else runs there
     await does();
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(process.cpuUsage(start).user).toBeLessThan(500_000);
   };
   for (const size of [200_000, 1_000_000, 10_000_000]) await soon(() => expect(pictureOf("image/svg+xml", Buffer.from("<svg ".repeat(size / 5)), 100)).rejects.toThrow("not a picture"));
   for (const root of [' width="', " viewBox='1 ", " width=\"1".padEnd(1_000), " ".repeat(1_000)]) await soon(() => pictureOf("image/svg+xml", Buffer.from(`<svg${root.repeat(1_000_000 / root.length)}>`), 100));
@@ -81,13 +81,14 @@ test("a card has its picture small and made again, and who reads it says nothing
 
 test("a picture of any kind keeps its proportions", async () => {
   const read = reader();
-  for (const name of ["16-9.png", "9-16.png", "wide.png", "tall.png", "dot.png", "moving.gif", "still.avif", "still.webp"]) {
+  for (const name of ["16-9.png", "9-16.png", "wide.png", "tall.png", "dot.png", "moving.gif", "still.webp", ...(process.platform === "darwin" ? ["still.avif"] : [])]) { // only the system of a Mac reads AVIF
     const { width, height } = await new Bun.Image(await Bun.file(join(FILES, name)).bytes()).metadata();
     const { isPicture, picture } = await read(at(`/file/${name}`));
     expect([name, isPicture, picture.type]).toEqual([name, true, name.endsWith(".gif") ? "image/gif" : "image/webp"]);
     expect(Math.max(picture.width, picture.height)).toBeLessThanOrEqual(1280);
     expect(Math.abs(picture.width - picture.height * width / height)).toBeLessThanOrEqual(Math.max(1, width / height));
   }
+  if (process.platform !== "darwin") expect(await read(at("/file/still.avif"))).toBeNull();
   expect((await read(at("/file/letters.svg"))).picture).toMatchObject({ type: "image/svg+xml", width: 120, height: 63 });
   expect((await read(at("/card/letters.svg"))).picture.type).toBe("image/svg+xml");
 });
