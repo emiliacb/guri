@@ -4,7 +4,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { seenBy } from "../../src/rows.js";
 import { offerOf } from "../../src/thread.js";
-import { openBoat, turnOn } from "../boat.js";
+import { at, openBoat, turnOn } from "../boat.js";
+import { openMachine } from "../machine.js";
 import { addPlugin, chatWith, client, close, createData, createGateway, createGuri, lastRead, provider, settle, until } from "../setup.js";
 
 const ran = globalThis.ranForTests = [];
@@ -44,7 +45,7 @@ const progressOf = (name) => guri.chats.rowOf(guri.channelId(`guri/emilia/${name
 
 test("a person chooses where each message runs, and without it a plugin goes first", async () => {
   createFar();
-  expect([hostsOf("emilia").sort(), hostsOf("ana")]).toEqual([["far", "near"], ["far"]]);
+  expect([hostsOf("emilia").sort(), hostsOf("ana").sort()]).toEqual([["far", "near"], ["far", "near"]]);
   expect(await bash("near")).toBe("from here");
   expect(ran).toEqual([]);
   expect(provider.requests.at(-1).system).toContain("Your commands run near.");
@@ -53,17 +54,19 @@ test("a person chooses where each message runs, and without it a plugin goes fir
   expect(await bash()).toBe("from far");
   setHost("near");
   expect(await bash()).toBe("from here");
-  expect(await bash(undefined, "x", "ana")).toBe("from far"); // the one of the settings is not for ana
-  expect(ran).toHaveLength(3);
+  expect(await bash(undefined, undefined, "ana")).toBe("from here");
+  expect(ran).toHaveLength(2);
 });
 
-test("a place that somebody cannot use is refused, and nobody but the owner gets one that is only for the owner", async () => {
+test("a place that somebody cannot use is refused", async () => {
   createFar();
-  await expect(post("@guri run it", "near", "ana")).rejects.toThrow("only emilia can use");
+  guri.paths.set("host/near/people", { path: "host/near/people", run: () => ["emilia"] });
+  await guri.hosts.readPeople();
+  await expect(post("@guri run it", "near", "ana")).rejects.toThrow("ana has nothing in Near computer");
   await expect(post("@guri run it", "moon")).rejects.toThrow("moon is not there");
   expect(guri.find("m.author = 'ana'")).toEqual([]);
-  await expect(guri.call("bash/run", { command: `touch ${mark()}` }, { bot: "guri", person: "ana", channel: guri.channelId("terminal"), host: "near" })).rejects.toThrow("only emilia can use");
-  await expect(guri.call("bash/run", { command: `touch ${mark()}` }, { bot: "guri", person: "emilia", starter: "ana", channel: guri.channelId("terminal"), host: "near" })).rejects.toThrow("only emilia can use");
+  await expect(guri.call("bash/run", { command: `touch ${mark()}` }, { bot: "guri", person: "ana", channel: guri.channelId("terminal"), host: "near" })).rejects.toThrow("ana has nothing in Near computer");
+  await expect(guri.call("bash/run", { command: `touch ${mark()}` }, { bot: "guri", person: "emilia", starter: "ana", channel: guri.channelId("terminal"), host: "near" })).rejects.toThrow("ana has nothing in Near computer");
   expect(existsSync(mark())).toBe(false);
 });
 
@@ -159,6 +162,7 @@ test("Auto goes where it can run, and nowhere without a place", async () => {
   createFar();
   expect(guri.hosts.choose("auto", "emilia", { id: guri.channelId("terminal"), path: "/terminal/" })).toBe("far");
   setFar(undefined);
+  guri.paths.delete("host/near/run");
   expect(guri.hosts.choose("auto", "ana", { id: guri.channelId("terminal"), path: "/terminal/" })).toBeUndefined();
 });
 
@@ -190,7 +194,7 @@ test("Auto takes the computer of a person after the other places, if the agents 
   createBoth({ ...FACTS, "host/far/people": { function: "people", help: "who has one", when: "far" } });
   guri.saveConfig(guri.config = { ...guri.config, defaults: { ...guri.config.defaults, in_machine: "commands" } });
   await guri.hosts.readPeople();
-  expect([autoIn("terminal"), autoIn("terminal", "ana")]).toEqual(["near", "far"]);
+  expect([autoIn("terminal"), autoIn("terminal", "ana")]).toEqual(["near", "near"]);
   await bash("far");
   expect(autoIn("terminal")).toBe("far");
 });
@@ -211,7 +215,7 @@ test("a paid machine that only talked is not chosen", async () => {
   provider.answers = ["hello"];
   await post("@guri hello", "far");
   await settle(guri);
-  expect([autoIn("terminal"), autoIn("terminal", "ana")]).toEqual(["near", "far"]); // ana has no other one
+  expect([autoIn("terminal"), autoIn("terminal", "ana")]).toEqual(["near", "near"]);
 });
 
 test("Auto takes one that is free before one that costs, also where the agents worked", async () => {
@@ -275,6 +279,30 @@ test("what was saved for a place that does not exist takes what Auto takes", asy
   await until(() => ran.length);
   await settle(guri);
   expect(ran).toEqual(["guri emilia echo old"]);
+});
+
+test("the computer of the gateway is for everybody but the guests, and each one only gets their own place", async () => {
+  guri = createGuri();
+  const machine = openMachine((await guri.plugins.load("machine")).LINUX);
+  guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, machine: {} } });
+  guri.readPaths();
+  guri.paths.delete("host/near/run");
+  await guri.hosts.readPeople();
+  expect([guri.hosts.usual("emilia"), guri.hosts.usual("ana")]).toEqual(["machine", "machine"]);
+  const runs = async (person, script) => (await guri.call("program/run", { command: ["/bin/sh", "-c", `cd && ${script}`], seconds: 20, own: true }, at(guri, "guri", "terminal", person))).output;
+  await runs("emilia", "echo hers > note");
+  expect(await runs("ana", "ls; echo theirs > note")).toBe("");
+  expect([await runs("emilia", "cat note"), await runs("ana", "cat note")]).toEqual(["hers\n", "theirs\n"]);
+
+  const both = ["emilia", "ana"].map((person) => runs(person, "sleep 2"));
+  await until(() => guri.machines.length === 2, "the two run");
+  const seen = (person) => seenBy(guri, person).rows.channel.find(({ name }) => name === "#terminal").machines.length;
+  expect([seen("emilia"), seen("ana")]).toEqual([1, 1]);
+  await Promise.all(both);
+
+  guri.people.give("ana", "guest", "emilia");
+  await expect(runs("ana", "true")).rejects.toThrow("only a member");
+  machine.close();
 });
 
 test.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("this Mac is a place, and the one of Auto before one that costs, with what config.json still says of one that is gone", async () => {

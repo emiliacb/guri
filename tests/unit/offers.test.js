@@ -32,6 +32,8 @@ async function enter({ uses, dir = createData() } = {}) {
   guri = createGateway(dir);
   const { comesWithGuri } = guri.plugins;
   guri.plugins.comesWithGuri = (name) => name === "ears" || comesWithGuri(name);
+  if (!guri.plugins.isOwn("task-finder")) guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, "task-finder": { enabled: false } } }); // it hears too, and a message has only one offer
+  guri.readPaths();
   guri.saveAgent({ name: "leo", model: null, password: guri.agent("ana").password });
   return { emilia: await client(guri).login("emilia"), ana: await client(guri).login("ana"), leo: await client(guri).login("leo") };
 }

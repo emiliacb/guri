@@ -39,7 +39,7 @@ export class Locks {
 
   /**
    * @param {import("./db.js").Db} db
-   * @param {Buffer} [key] the one of the gateway, which a sealed database always has
+   * @param {Buffer} [key] the one of the gateway, which a sealed database always has. One in clear can have it too, to be sealed with it
    */
   constructor(db, key) {
     this.db = db;
@@ -47,7 +47,7 @@ export class Locks {
     if (!db.sealed) return;
     try {
       for (const { id, key: kept } of db.sql("SELECT id, key FROM channels WHERE key LIKE '%.%'")) this.open.set(id, Buffer.from(unseal(key, `key ${id}`, kept), "base64"));
-    } catch { throw new Fatal("that is not the key of the messages of this folder"); }
+    } catch { throw new Fatal("that is not the key of the messages of this folder", 423); }
   }
 
   /** The id of the channel whose key a path is sealed with. The file says it, and not config.json, which can change by hand while the keys are closed: move() follows it when they open. */
@@ -353,7 +353,6 @@ export class Locks {
   forget() {
     for (const kept of [this.open, this.people, this.roots]) kept.clear();
     this.late = false;
-    this.key = undefined;
   }
 
   /** Whether some channels have something sealed. */
@@ -443,7 +442,7 @@ export function convert(db, key, copy, then = () => {}) {
 
 /**
  * Leaves everything in clear again, with nothing lost: all of it, or none if something is closed or does not open. The keys and the
- * recovery codes of everybody end. After it the one of the gateway has to go from where it is kept, or the next gateway does not open.
+ * recovery codes of everybody end.
  * @param {import("./db.js").Db} db
  */
 export function revert(db) {

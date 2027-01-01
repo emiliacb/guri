@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
-import { DOWN, ESCAPE, LEFT, createTerminal } from "../terminal.js";
+import { DOWN, ESCAPE, LEFT, createTerminal, inkOf } from "../terminal.js";
 
 const guri = createGateway();
 const browser = createBrowser(guri);
@@ -29,7 +29,7 @@ test("while there is no channel, its place over the field is gray", async () => 
   await shot("label-none");
   await terminal.sees("Choose a place");
   expect(terminal.shown().split("\n").at(-3)).toContain("Message…");
-  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-3)[1]).toMatch(/\x1b\[(38;5;244|90)m ?Choose a place ▾/);
+  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-3)[1]).toMatch(new RegExp(`\\x1b\\[(38;5;244|90|${inkOf("quiet")})m ?Choose a place ▾`)); // the prompt of who runs this has its own gray
   await browser.write("#terminal");
   await browser.opens("#terminal");
   await browser.still(); // it changes its color little by little
@@ -135,13 +135,13 @@ test("in the browser a click on the place finds another one, or creates it", asy
   expect(await field()).toBe("a draft");
 
   await browser.cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: 2 });
-  await Bun.sleep(100);
+  await browser.settled();
   await isClosed(); // it has no shortcut
   await browser.click(".find");
   await fieldHas("");
   await browser.cdp("Input.insertText", { text: "terminal/a new place" });
   await lists(">Create #terminal/a new place");
-  await Bun.sleep(200); // an Enter before the search answers creates nothing
+  await browser.settled(); // an Enter before the search answers creates nothing
   await browser.press("Enter", "\r");
   await browser.opens("#terminal/a new place");
   expect([guri.exists("terminal/a new place"), await field()]).toEqual([true, "a draft"]);

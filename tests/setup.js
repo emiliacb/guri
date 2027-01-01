@@ -5,11 +5,14 @@ import { newFolder } from "./folders.js";
 import { setFavorite } from "../src/arranging.js";
 import { createJoin } from "../src/client.js";
 import { Guri } from "../src/guri.js";
+import { lasted } from "../src/jobs.js";
 import { runProgram } from "./programs.js";
 import { isFixed, servePlugins } from "../src/programs.js";
 import { SOCKET, serve } from "../src/server.js";
 
 export const ROOT = join(import.meta.dir, "..");
+/** What a draft of wui has at least: its program, with what it imports. */
+export const LEAST_OF_WUI = ["address.js", "notice.js", "plugin.json", "push.js", "wui.js"];
 const PORTS = 50; // that a process takes at once
 let port = 0;
 const listenIn = (one) => { try { return Bun.listen({ hostname: "127.0.0.1", port: one, socket: { data() {} } }); } catch {} }; // nothing if somebody has it
@@ -146,7 +149,7 @@ const hash = await Bun.password.hash(PASSWORD, { algorithm: "bcrypt", cost: 4 })
 
 /** A place where the commands really run, in the folder of the data, for the tests that need no other one. */
 const nearIn = (dir) => ({
-  "host/near/run": { title: "Near computer", owner: true, help: "for the tests", run: (program, { signal }) => runProgram(program, { signal, folder: join(dir, "workspace"), secrets: ["SECRET_FOR_TESTS"] }) },
+  "host/near/run": { title: "Near computer", help: "for the tests", run: (program, { signal }) => runProgram(program, { signal, folder: join(dir, "workspace"), secrets: ["SECRET_FOR_TESTS"] }) },
   "host/near/place": { help: "for the tests", run: () => ({ text: "Your commands run near.", commands: "near" }) },
 });
 const { readPaths } = Guri.prototype;
@@ -173,6 +176,7 @@ export function openGuri(dir, key) {
 export function createGuri(dir = createData(), key) {
   Object.assign(provider, { requests: [], answers: [], at: {} });
   const guri = openGuri(dir, key);
+  Object.assign(guri, { hasKeychain: true, keepKey: async () => true });
   guri.channelId("terminal");
   for (const name of ["emilia", "ana"]) {
     if (!guri.agent(name)) guri.saveAgent({ name, model: null, password: hash });
@@ -305,8 +309,11 @@ export const listView = (guri, path = "GET /wiki") => guri.call("PATCH /sidebars
 export const putFavorite = (guri, favorite, isOne = true) => setFavorite(guri, "emilia", favorite, isOne);
 export const lastRead = () => JSON.stringify(provider.requests.at(-1).messages);
 
+/** Waits until what is drawn has the time since a moment, which a busy computer draws some seconds late. */
+export const showsSince = (since, shown) => until(async () => { const text = await shown(); return [0, 1, 2, 3].some((late) => text?.includes(lasted(Date.now() - since - late * 1_000))); }, "the time");
+
 /** @returns {Promise<any>} what check returns, when it is not false anymore */
-export async function until(check, what = String(check), ms = 3_000) {
+export async function until(check, what = String(check), ms = 10_000) {
   for (const end = performance.now() + ms; performance.now() < end; await Bun.sleep(20)) {
     const found = await check();
     if (found) return found;

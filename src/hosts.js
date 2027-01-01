@@ -1,6 +1,6 @@
 /**
  * Where the programs of the bots run. Each environment is a host: `host/<name>/run`, which any plugin can add, with its `title`, and next to it
- * `people`, who can use it now, if it is not everybody, `called`, the name of its computer, or the one of each person, `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, `wake`, `list` and `status` (src/overview.js) if it has machines that start and stop, `made` if the first time takes long, and `room` if only some agents can work there at once. The core has none: nothing that an agent runs is on the computer of the gateway itself.
+ * `people`, who can use it now, if it is not everybody, `called`, the name of its computer, or the one of each person, who without one has the one of the owner, `place`, what a bot has to know of it, `turn`, which runs a program without a limit of time, so the whole turn of a bot can be there, `wake`, `list` and `status` (src/overview.js) if it has machines that start and stop, `made` if the first time takes long, and `room` if only some agents can work there at once. The core has none: nothing that an agent runs is on the computer of the gateway itself.
  *
  * What a message asks for runs in the host that it says, in `content.host`, and so does all that comes from it. If that host fails nothing runs: it
  * never goes to another one by itself. One that is not there anymore is as if the message said none.
@@ -14,7 +14,7 @@ const ROOM = /^host\/([^/]+)\/room$/;
 const TRIES = 3; // of what is done before a computer stops
 const LOOK_MS = 15_000;
 
-/** @typedef {{ name: string, title: string, owner?: boolean, people?: string[], missing?: string }} Host `owner` if only the owner can use it, `people` who can if it is not everybody, and `missing` why it cannot be used now */
+/** @typedef {{ name: string, title: string, people?: string[], missing?: string }} Host `people` who can use it if it is not everybody, and `missing` why it cannot be used now */
 
 /** The name of the computer of an agent: the channel by its id, because its name can change, its person by their holder, which is what is the `person` of computerOf(), and when they were removed, because who has that name after is somebody else. */
 export function computerKey({ bot, channel, holder, starter, person, removed }) {
@@ -39,15 +39,15 @@ export function createHosts(guri) {
   let looking; // the timer that asks it again
   const personOf = ({ starter, person }) => starter ?? person;
   /** @returns {Host[]} */
-  const all = (person = guri.owner()) => [...guri.paths.values()].filter(({ path }) => NAME.test(path)).map(({ path, title, owner, key }) => {
+  const all = (person = guri.owner()) => [...guri.paths.values()].filter(({ path }) => NAME.test(path)).map(({ path, title, key }) => {
     const [, name] = path.match(NAME);
     const its = called.get(name);
-    return { name, title: (typeof its === "string" ? its : its?.[guri.holderOf(person)]) || (title ?? name), owner, people: people.has(name) || !guri.paths.has(`host/${name}/people`) ? people.get(name) : [], missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
+    return { name, title: (typeof its === "string" ? its : its?.[guri.holderOf(person)] ?? its?.[guri.holderOf(guri.owner())]) || (title ?? name), people: people.has(name) || !guri.paths.has(`host/${name}/people`) ? people.get(name) : [], missing: key && !guri.keys[key.name] ? `the ${key.title} is missing` : absent.get(name) };
   });
   const find = (name, person) => all(person).find((one) => one.name === name);
   const titleOf = (name, person) => find(name, person)?.title ?? name;
   /** The ones that a person can use. */
-  const of = (person) => guri.can({ person }, "member") ? all(person).filter(({ owner, people: some }) => (!owner || person === guri.owner()) && (!some || some.includes(person))) : [];
+  const of = (person) => guri.can({ person }, "member") ? all(person).filter(({ people: some }) => !some || some.includes(person)) : [];
 
   /** The place where the last tool of an agent of a channel ran for a person, while its computer is there: it has their repository and their files. */
   function workedIn(person, { id }) {
@@ -66,7 +66,7 @@ export function createHosts(guri) {
     if (usable.length < 2) return usable[0]?.name;
     const whole = guri.setting("in_machine", place.path) === "agent";
     const worked = workedIn(person, place);
-    const rank = ({ name, people: some }) => (guri.paths.get(`host/${name}/run`).key ? 8 : 0) + (name === worked ? 0 : 1 + (api.rooms[name]?.starts === 0 ? 4 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 2 : 0) + (some ? 1 : 0));
+    const rank = ({ name }) => (guri.paths.get(`host/${name}/run`).key ? 8 : 0) + (name === worked ? 0 : 1 + (api.rooms[name]?.starts === 0 ? 4 : 0) + (whole && !guri.paths.has(`host/${name}/turn`) ? 2 : 0) + (guri.paths.has(`host/${name}/people`) ? 1 : 0));
     return usable.toSorted((a, b) => rank(a) - rank(b))[0]?.name;
   }
 
@@ -82,11 +82,9 @@ export function createHosts(guri) {
   /** @returns {string} the name of one that a person can use now */
   function check(name, person) {
     const found = find(name, person);
-    if (!guri.can({ person }, "member")) throw new Fatal("only a member can make an agent run something", 403);
+    if (!guri.can({ person }, "member")) throw new Fatal("only a member can make an agent run something. An admin can make a guest one, in Team of the settings", 403);
     if (!name) throw new Fatal("there is no isolated place that can be used now, so nothing runs. The computers of the settings say how to have one");
     if (!found) throw new Fatal(`${name} is not there anymore, so nothing runs. Choose another place to run it, and write it again`);
-    // Everything there can be read by any program, so two people never share it.
-    if (found.owner && person !== guri.owner()) throw new Fatal(`only ${guri.owner()} can use the agents that run programs here, in ${found.title}. For more people, turn on a plugin that gives each one another machine`);
     if (found.people && !found.people.includes(person)) throw new Fatal(`${person} has nothing in ${found.title} to run it now, so nothing runs. Look at the computers of your settings, or choose another place next to where you write`);
     if (found.missing) throw new Fatal(`${found.title} cannot be used now: ${found.missing}`);
     return name;
@@ -309,7 +307,7 @@ export function hostsPaths(guri) {
       help: "what a bot has to know of where it runs, for its prompt, and the same in a few words",
       /** It must not change during a turn. */
       async run(_, who) {
-        if (!isMember(who)) return { text: "Nothing runs here: who asks is a guest. You can talk, and read and look for what was said in the channels where they are. For anything else, tell them to ask a member.", commands: "nowhere" };
+        if (!isMember(who)) return { text: "Nothing runs here: who asks is a guest. You can talk, and read and look for what was said in the channels where they are. For anything else, tell them that an admin can make them a member, in Team of the settings.", commands: "nowhere" };
         const host = guri.hosts.hostOf(who);
         if (!guri.hosts.isUsable(host, who.starter ?? who.person)) {
           const { title = host, missing } = guri.hosts.find(host, who.starter ?? who.person) ?? {};

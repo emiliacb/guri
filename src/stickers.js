@@ -31,13 +31,26 @@ export function stillOf(bytes) {
   return still;
 }
 
-/** The pixels of an image, as a PNG has them: before each row, a byte that says how the row is written. Bun writes every PNG with 8 bits of red, green, blue and alpha. */
+/** The pixels of an image: before each row a 0, as a PNG has the ones that are written as they are, and then 8 bits of red, green, blue and alpha for each one, as Bun writes every PNG. */
 export async function readPixels(image) {
   const png = Buffer.from(await image.png().bytes());
   const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
   const parts = [];
   for (let at = 8; at < png.length; at += 12 + png.readUInt32BE(at)) if (png.toString("latin1", at + 4, at + 8) === "IDAT") parts.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
-  return { width, height, pixels: inflateSync(Buffer.concat(parts)) };
+  const pixels = inflateSync(Buffer.concat(parts));
+  const row = width * 4 + 1;
+  let over = Buffer.alloc(row); // each row is written from the one over it
+  for (let y = 0; y < height; y++) {
+    const line = pixels.subarray(y * row, (y + 1) * row);
+    for (let x = 1; x < row; x++) {
+      const [a, b, c] = [x > 4 ? line[x - 4] : 0, over[x], x > 4 ? over[x - 4] : 0];
+      const [pa, pb, pc] = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
+      line[x] += [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][line[0]];
+    }
+    line[0] = 0;
+    over = line;
+  }
+  return { width, height, pixels };
 }
 
 /** The image that has these pixels. */

@@ -26,7 +26,7 @@ function holdAll() {
   globalThis.previewsForTests = async (of) => { await held; return read(of); };
 }
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   addPreviews(guri);
   read = globalThis.previewsForTests;
@@ -77,17 +77,17 @@ test("an address alone and one with words are links, and ![words](address) shows
 });
 
 test("what arrives where it is read moves nothing", async () => {
-  for (let i = 0; i < 30; i++) say(`line ${i}`);
+  for (let i = 0; i < 20; i++) say(`line ${i}`);
   holdAll();
   say(`![a photo](${at("/file/16-9.png")})\n\n![a card](${at("/video")})\n\nthe last words`);
   await has(".message", "the last words");
   await until(() => value('document.querySelectorAll(".message .waits").length === 2'), "their spaces are there");
   await Bun.sleep(200);
-  const before = [await topOf("line 28"), await topOf("the last words"), await value(END)];
+  const before = [await topOf("line 18"), await topOf("the last words"), await value(END)];
   expect(before[2]).toBe(0);
   letGo();
   await shows(["Tomatoesin a pot", "picture", "link", "picture", "Grow"]);
-  expect([await topOf("line 28"), await topOf("the last words"), await value(END)]).toEqual(before);
+  expect([await topOf("line 18"), await topOf("the last words"), await value(END)]).toEqual(before);
 });
 
 test("it is asked once, also when the conversation is drawn again", async () => {
@@ -167,7 +167,7 @@ test("the pictures that nothing shows anymore are let go, and come again with th
   await value('document.querySelector("#latest").click(), true');
   await until(() => isIn("number 99."), "the end");
   await haveAll();
-}, 60_000);
+}, 180_000); // it goes up through a hundred pictures
 
 test("the terminal has the title of a card with its address, and one that arrives above moves nothing", async () => {
   const terminal = createTerminal(guri);

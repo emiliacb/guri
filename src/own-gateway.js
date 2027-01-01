@@ -2,6 +2,7 @@
 import { join } from "node:path";
 import { connect } from "./client.js";
 import { Fatal } from "./db.js";
+import { SELF } from "./programs.js";
 import { SOCKET } from "./server.js";
 
 /**
@@ -11,7 +12,7 @@ import { SOCKET } from "./server.js";
  */
 export async function openOwn(dir) {
   if (await connect({ unix: join(dir, SOCKET) }).call("GET /health").then(() => true, () => false)) return undefined;
-  const gateway = Bun.spawn([process.execPath, ...(typeof FILES === "undefined" ? [join(import.meta.dir, "main.js")] : []), "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "inherit" });
+  const gateway = Bun.spawn([...SELF, "gateway", "--dir", dir], { stdin: "ignore", stdout: "pipe", stderr: "inherit" });
   process.on("exit", () => gateway.kill());
   const { promise, resolve, reject } = Promise.withResolvers();
   void (async () => {

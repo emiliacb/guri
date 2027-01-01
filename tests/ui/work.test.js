@@ -1,6 +1,6 @@
 /** The work of the agents in the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { addChats, createGateway, until } from "../setup.js";
+import { addChats, createGateway, showsSince, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal } from "../terminal.js";
 
 const guri = createGateway();
@@ -47,7 +47,8 @@ test("the right sidebar says that nothing needs the person, and then has each ch
     days: { agent: "guri", state: "archived" },
   });
   await sees("Needs attention");
-  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "▾ To do", "▾ Done", "▾ Archived"]) await sees(text);
+  for (const text of ["Which price do pe", "Working now", "Using bash", "▾ To do", "▾ Done", "▾ Archived"]) await sees(text);
+  await showsSince(at - 65_000, seen);
   expect(terminal.listed().join()).not.toContain("prices"); // they are not with the conversations
 });
 

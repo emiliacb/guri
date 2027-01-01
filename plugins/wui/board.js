@@ -19,8 +19,6 @@ function updateCard(node, { title, text, note, agent, mark, since, live, needs, 
   node.replaceChildren(element("span", "line-one", agent ? avatar(app, agent) : "", element("b", "", title), end), ...(text ? [element("span", "goal", text)] : []), ...(note ? [element("span", "says", plainText(note))] : []), ...(image ? [node.picture] : []), ...(link ? [element("span", "goes", link)] : []));
 }
 
-const ASKED_MS = 1000; // a board that opens shows what it had, until it has what it asked for
-
 /** The cards by their id, without the one that a hand takes: carry.js moves that one. */
 function cardsOf(board) {
   const { stop } = document.querySelector(".goal-card.carried") ?? {};
@@ -28,12 +26,11 @@ function cardsOf(board) {
 }
 
 /** @param {any} view what createCenter() has in shown() */
-export function drawBoard(node, { columns, filters, note }, app) {
+export function drawBoard(node, { columns, filters, note, isKnown }, app) {
   node.board ??= node.appendChild(element("div", "board"));
   const isOther = isNew(node.board, "list", [filters?.key, note]);
   const isMoved = isNew(node.board, "cards", columns.map(({ cards }) => cards.map(({ id }) => id)));
-  if (!node.board.opened || !node.board.checkVisibility()) node.board.opened = performance.now();
-  const go = isMoved && !isOther && performance.now() > node.board.opened + ASKED_MS ? glide(cardsOf(node.board), 200) : undefined; // one that goes to another column is another node
+  const go = isMoved && !isOther && node.board.isKnown ? glide(cardsOf(node.board), 200) : undefined; // one that opens shows what it had, until it has what it asked for; and one that goes to another column is another node
   node.board.hidden = Boolean(note);
   node.board.classList.toggle("moves", Boolean(filters) || columns.some(({ drop }) => drop));
   keep(node.board, columns, {
@@ -47,4 +44,5 @@ export function drawBoard(node, { columns, filters, note }, app) {
     },
   });
   go?.(cardsOf(node.board));
+  node.board.isKnown ||= isKnown;
 }

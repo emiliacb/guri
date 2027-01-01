@@ -124,8 +124,10 @@ export class Guri extends Db {
   keys = {};
   /** Keeps the key of the messages outside the folder, in the keychain. False if it cannot, and then the owner has to. */
   keepKey = async (_key) => false;
-  /** Takes it away from there. */
-  dropKey = async () => false;
+  /** Whether there is a keychain. */
+  hasKeychain = false;
+  /** @type {boolean | undefined} whether the key of the messages is the one of GURI_KEY, which the next gateway takes before the one of the keychain. Nothing if there is no GURI_KEY */
+  given;
   /** The keys that plugins ask for: whether there is one, and to keep or forget it. */
   hasKey = async ({ name }) => Boolean(this.keys[name]);
   setKey = async (_key, _value) => false;
@@ -135,8 +137,6 @@ export class Guri extends Db {
   check = async () => undefined;
   /** @type {string | undefined} the recovery code that the owner got to encrypt the messages, until they write it again */
   sealing;
-  /** Whether the key of the messages is only in this process, and the next gateway would not have it. */
-  unkept = false;
   /** @type {string | undefined} what config.json said of the channels when their keys were last put where they have to be */
   settled;
 

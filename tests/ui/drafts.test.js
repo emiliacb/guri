@@ -23,7 +23,8 @@ function propose(version) {
   guri.onSettings();
 }
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
+const TRIED = 20_000; // guri tries each one in a process apart before it uses it
 beforeAll(async () => {
   guri.create("sales", "emilia");
   propose("1");
@@ -46,18 +47,20 @@ test("in the page", async () => {
   expect(existsSync(own)).toBe(false);
   await page.value("globalThis.isBefore = true");
   await page.click(".dialog button", "Use it");
-  await until(() => existsSync(own), "it is used");
-  await until(() => page.value("!globalThis.isBefore"), "the page opens again, as with each change of a plugin");
+  await until(() => existsSync(own), "it is used", TRIED);
+  await until(() => page.value("!globalThis.isBefore"), "the page opens again, as with each change of a plugin", TRIED);
   await until(() => page.value('document.querySelector("#left").textContent.includes("Weather")'), "it is in the sidebar");
   await page.click('[aria-label="Options of Weather"]');
   await page.click(".setting button", "Take it away");
+  await page.value("globalThis.isBefore = true");
   await page.click(".dialog button", "Take it away");
   await until(() => existsSync(used) && !existsSync(own), "it is kept");
+  await until(() => page.value("!globalThis.isBefore"), "the page opens again", TRIED);
   await page.has("button", "Go back to it");
   expect(await page.value('document.body.textContent.includes("Waiting for your yes")')).toBe(false);
   await page.click("button", "Go back to it");
   await page.click(".dialog button", "Go back to it");
-  await until(() => existsSync(own) && !existsSync(used), "it is used again");
+  await until(() => existsSync(own) && !existsSync(used), "it is used again", TRIED);
   propose("2");
   await Bun.sleep(1_000); // the terminal opens again too
   expect(page.errors).toEqual([]);
@@ -65,7 +68,7 @@ test("in the page", async () => {
 
 test("in the terminal, which has to be tall enough to read all of it", async () => {
   await terminal.press("/settings plugins\r");
-  await terminal.sees("[Use it]");
+  await until(() => terminal.shown().includes("[Use it]"), "the settings", TRIED);
   await terminal.screen.terminal.resize(80, 12);
   await terminal.press("\r", "\r"); // Use it, and not Refuse
   await terminal.sees("make the terminal taller");
@@ -78,13 +81,13 @@ test("in the terminal, which has to be tall enough to read all of it", async () 
   await terminal.press("\r", "\r");
   await terminal.sees("Its code runs");
   await terminal.press("\r");
-  await until(() => isUsed("2") && !existsSync(draft), "it is used, and does not wait");
-  await terminal.sees("What guri has besides its core"); // it opened again, at the start of the list
+  await until(() => isUsed("2") && !existsSync(draft), "it is used, and does not wait", TRIED);
+  await until(() => terminal.shown().includes("What guri has besides its core"), "the settings", TRIED); // it opened again, at the start of the list
   for (let i = 0; i < 60 && !terminal.shown().includes("[Go back to it]"); i++) await terminal.press(DOWN);
   await terminal.click("[Go back to it]");
   await terminal.sees("Its code runs");
   await terminal.press("\r");
-  await until(() => isUsed("1"), "the one from before is used");
+  await until(() => isUsed("1"), "the one from before is used", TRIED);
 });
 
 test("in the window", async () => {
@@ -94,9 +97,9 @@ test("in the window", async () => {
   await desktop.sees("Waiting for your yes");
   await desktop.press("Use it: Weather");
   await desktop.press("save");
-  await until(() => isUsed("3"), "it is used");
+  await until(() => isUsed("3"), "it is used", TRIED);
   await until(() => desktop.shown().includes("Used before") && !desktop.shown().includes("Waiting for your yes"), "nothing waits");
   await desktop.press("Go back to it: Weather");
   await desktop.press("save");
-  await until(() => isUsed("1"), "the one from before is used");
+  await until(() => isUsed("1"), "the one from before is used", TRIED);
 });

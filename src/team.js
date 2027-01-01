@@ -12,9 +12,9 @@ const titleOf = (role) => role[0].toUpperCase() + role.slice(1);
 const lostBy = (guri) => guri.sealed ? `If they had a password before, ${ALONE}` : undefined;
 const rolesFor = (guri, person) => (person === guri.owner() ? ["admin", "member", "guest"] : ["member", "guest"]).map((value) => ({ value, title: titleOf(value) }));
 /** What the owner loses when another person is. */
-function lostWith(guri, me, name) {
-  const [who, here] = [shownName(guri, name), guri.hosts.all(me).filter(({ owner, missing }) => owner && !missing).map(({ title }) => title).join(", ")];
-  return `You will not choose anymore where agents run or which new plugins are used, nor encrypt the messages, give new passwords or start from zero, and only ${who} can give it back. Your keys, your accounts and your private conversations stay yours, so ${who} has to connect again what a plugin kept with your password${here && `. Your agents stop running programs in ${here}, and the ones of ${who} can read what yours left there`}`;
+function lostWith(guri, name) {
+  const who = shownName(guri, name);
+  return `You will not choose anymore where agents run or which new plugins are used, nor encrypt the messages, give new passwords or start from zero, and only ${who} can give it back. Your keys, your accounts and your private conversations stay yours, so ${who} has to connect again what a plugin kept with your password`;
 }
 const inviting = (input) => change("POST /invites", input);
 
@@ -94,7 +94,7 @@ function personGroups(guri, who, { name }) {
     ] },
     { title: "Access", options: canChange ? [
       (me === guri.owner() || (!password && !salt)) && action(`person.${name}.invite`, password ? "Give a new password" : "Invite again", password ? "For who lost theirs. With it they lose the accounts that they connected, and their computers are disconnected" : "What they wrote is still there", { label: "Get a link", confirm: role === "guest" ? undefined : [RISK, lostBy(guri)].filter(Boolean).join(". "), change: inviting({ name }) }),
-      password && me === guri.owner() && action(`person.${name}.owner`, "Make them the owner", "They get the last word in this guri, and you become an admin", { label: "Transfer", danger: true, confirm: lostWith(guri, me, name), fields: [MINE], change: change("PUT /owner", { name }) }),
+      password && me === guri.owner() && action(`person.${name}.owner`, "Make them the owner", "They get the last word in this guri, and you become an admin", { label: "Transfer", danger: true, confirm: lostWith(guri, name), fields: [MINE], change: change("PUT /owner", { name }) }),
       password && ending(`person.${name}.remove`, "Remove", "They cannot log in anymore, and what the agents do for them stops. What they wrote stays", "Remove", `${shownName(guri, name)} loses their access now: their screens close, their computers are disconnected, and what they write from other services does not arrive. Only another invitation of the owner gives it back${guri.sealed ? `, and ${ALONE}` : ""}. Invited again, they do not get back their private conversations or what they added`, change("DELETE /agents/:name/password", { name })),
     ] : [] },
   ];

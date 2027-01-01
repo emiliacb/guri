@@ -258,9 +258,10 @@ function hostSwitches(guri) {
 }
 
 async function plugins(guri, who, _isWanted, views) {
-  const from = (parent, is, label, path, refuse) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem }) => {
+  const from = (parent, is, label, path, refuse) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem, trying, why }) => {
+    if (trying) return text(`${is}.${name}`, title, "guri is trying it. This can take a minute");
     const [remove, wrong, where] = [refuse?.(name), `It cannot be used: ${problem}`, `It is in ${folder}.`];
-    if (!problem) return action(`${is}.${name}`, title, help, { label, confirm: asks, folder: where, change: change(path, { name, version }), remove });
+    if (!problem) return action(`${is}.${name}`, title, why ? `It was not used: ${why}` : help, { label, confirm: asks, folder: where, change: change(path, { name, version }), remove });
     return remove ? action(`${is}.${name}`, title, wrong, { ...remove, folder: where, danger: true }) : text(`${is}.${name}`, title, wrong, { value: folder });
   });
   const drafts = from(guri.plugins.drafts, "draft", "Use it", "PUT /drafts/:name", (name) => ({ label: "Refuse", confirm: REFUSES, change: change("DELETE /drafts/:name", { name }) }));
@@ -331,14 +332,14 @@ const advanced = (guri, who) => [
 function encryption(guri) {
   const copy = join(guri.dir, COPY);
   if (guri.sealed) return [{ options: [text("encryption.state", "The messages are encrypted", "Whoever gets the file of the database, or a copy of it, cannot read what they say", { value: "On", note: existsSync(copy) ? `The copy from before is still in clear, in ${copy}` : undefined }),
-    guri.unkept && action("encryption.key", "The key of the messages", "This computer has no keychain. Put the key in GURI_KEY, in the environment of the server", { note: "Without it guri does not open again, also after a new version or a restart of the server", label: "Get the key", fields: [MINE], change: change("POST /encryption/key") }),
     action("encryption.stop", "Leave them in clear again", "No message is lost. The recovery codes of everybody stop working. If a channel is closed, nothing changes until one of its people logs in", { label: "Decrypt", danger: true, confirm: "Whoever gets the folder of the data, or a copy of it, reads all of the messages again, also the ones of the channels where you are not", fields: [MINE], change: change("DELETE /encryption") }),
   ] }];
   return [{ options: [
     text("encryption.state", "The messages are not encrypted", "Whoever has the folder of the data, or a copy of it, reads all of them", { value: "Off" }),
     text("encryption.protects", "What it protects", "What each message says, the goal and the description of each channel, what they said before each change, and what the agents did, from whoever gets the file of the database or a copy of it"),
     text("encryption.not", "What it does not", "Anybody with the file still reads the names, which can have the first words of a goal, the dates and who wrote. With the folder, also the pictures, the files of the agents, what waits in the bridges and the copies from before. What an agent reads goes to the provider of its model, and this computer opens by itself every channel where an agent reads. The others too, until one of their people logs in: from then on, only with the password or the recovery code of one of them. After an invitation gives somebody another password, whoever has the one from before and a copy of the file from then can also open what comes after, until that person uses their recovery code or gets a new one. And it does not stop whoever can change the files of this computer"),
-    action("encryption.code", "Encrypt the messages", `First you get a recovery code, to keep outside this computer. ${LOSS}`, { label: "Get the code", fields: [MINE], change: change("POST /encryption") }),
+    !(guri.given ?? guri.hasKeychain) ? action("encryption.code", "Encrypt the messages", "This computer has no keychain, so first it needs a key in GURI_KEY, in the environment of the server", { label: "Get the key", fields: [MINE], change: change("POST /encryption") })
+    : action("encryption.code", "Encrypt the messages", `First you get a recovery code, to keep outside this computer. ${LOSS}`, { label: "Get the code", fields: [MINE], change: change("POST /encryption") }),
     guri.sealing && action("encryption.start", "Encrypt now", `First a copy of the database as it is stays in ${copy}, in clear. Then every message is encrypted, which takes some seconds`, { label: "Encrypt", confirm: LOSS, fields: [{ name: "code", title: "The recovery code, again", type: "write" }], change: change("PUT /encryption") }),
   ] }];
 }
@@ -409,6 +410,12 @@ async function settingsFor(guri, who, wanted) {
     return { ...section, help, groups: withOptions(guri, who, groups) };
   }));
   return { sections: [...sections.filter(({ groups }) => groups.length), ...views.filter(({ name }) => !wanted || name === wanted)] };
+}
+
+/** The key for the environment of the server. It is only in the memory until it comes in GURI_KEY. */
+function toGive(guri) {
+  const copy = (guri.locks.key ??= newKey()).toString("base64");
+  return { text: `Put this key in GURI_KEY, in the environment of the server, and come back to encrypt: ${copy}`, copy };
 }
 
 function passOf(guri, who) {
@@ -495,11 +502,13 @@ export const settingsPaths = (guri, ways) => ({
     },
   },
   "POST /encryption": {
-    by: "owner", params: ["password"], help: "get the recovery code that encrypting the messages asks for: it starts when you write it again",
+    by: "owner", params: ["password"], help: "get the recovery code that encrypting the messages asks for: it starts when you write it again. Without a keychain it is first the key to put in GURI_KEY",
     async run({ password }, who) {
       if (guri.sealed) throw new Fatal("the messages are encrypted already", 409);
       await guri.sessions.verify(who.person, password, who);
       guri.people.needOwner(who);
+      if (guri.locks.key && guri.locks.key.length !== 32) throw new Fatal("what GURI_KEY has is not a whole key. Take it out of the environment of the server, and when guri opens again get one here", 409);
+      if (!(guri.given ?? guri.hasKeychain)) return toGive(guri);
       guri.sealing = newCode();
       guri.onSettings();
       return { text: `Write this code down outside this computer, and then write it again in Encrypt now: ${guri.sealing}`, copy: guri.sealing };
@@ -511,28 +520,19 @@ export const settingsPaths = (guri, ways) => ({
       const { person } = who;
       const digits = (written) => String(written).replace(/[^0-9a-f]/gi, "").toLowerCase();
       if (!guri.sealing || digits(code) !== digits(guri.sealing)) throw new Fatal("that is not the code that you got. Get it again, and write it down", 400);
-      const [key, copy] = [newKey(), join(guri.dir, COPY)];
+      const copy = join(guri.dir, COPY);
+      const { sealing } = guri;
+      const key = guri.locks.key ??= newKey(); // the same one if this is asked twice at once
+      if (!(guri.given ?? await guri.keepKey(key))) throw new Fatal(`nothing changed. ${toGive(guri).text}`, 409);
+      guri.people.needOwner(who);
       openOf(guri, who); // or the code would be of nobody
       convert(guri, key, copy, () => {
         for (const [name, { key: pass }] of guri.unlocked) guri.locks.unlock(name, pass);
-        guri.locks.code(person, { code: guri.sealing });
+        guri.locks.code(person, { code: sealing });
       });
-      const kept = await guri.keepKey(key); // after: if it fails in between, the code of the owner opens the copy of the key that their row has
-      guri.unkept = !kept;
       guri.sealing = undefined;
       guri.onSettings();
-      const where = kept ? "Its key is in the keychain of this computer" : `This computer has no keychain: before the gateway opens again, put this key in GURI_KEY, in its environment, or it will not open: ${key.toString("base64")}`;
-      return { text: `The messages are encrypted. The copy from before is in clear, in ${copy}: take it somewhere safe, or delete it. ${where}`, copy: kept ? undefined : key.toString("base64") };
-    },
-  },
-  "POST /encryption/key": {
-    by: "owner", params: ["password"], help: "get the key of the messages, while there is no keychain that has it and guri does not open again without it",
-    async run({ password }, who) {
-      if (!guri.unkept) throw new Fatal("the key of the messages is kept already", 409);
-      await guri.sessions.verify(who.person, password, who);
-      guri.people.needOwner(who);
-      const key = guri.locks.key.toString("base64");
-      return { text: `Put this key in GURI_KEY, in the environment of the server: ${key}`, copy: key };
+      return { text: `The messages are encrypted. The copy from before is in clear, in ${copy}: take it somewhere safe, or delete it. Their key is in ${guri.given ? "GURI_KEY: without it guri does not open again" : "the keychain of this computer"}` };
     },
   },
   "DELETE /encryption": {
@@ -542,13 +542,10 @@ export const settingsPaths = (guri, ways) => ({
       await guri.sessions.verify(who.person, password, who);
       guri.people.needOwner(who);
       revert(guri);
-      guri.unkept = false;
-      const dropped = await guri.dropKey();
       guri.onSettings();
       guri.onChange();
-      const left = dropped ? "Their key is not in the keychain anymore. If it is also in GURI_KEY" : `Their key could not be taken out of the keychain. If it is there, as "messages of ${guri.dir}", or in GURI_KEY`;
       const copy = join(guri.dir, COPY);
-      return { text: `The messages are in clear again. ${left}, take it out before the gateway opens again, or it will not open.${existsSync(copy) ? ` The copy from when you encrypted them is still in ${copy}: take it away before you encrypt them again` : ""}` };
+      return { text: `The messages are in clear again.${existsSync(copy) ? ` The copy from when you encrypted them is still in ${copy}: take it away before you encrypt them again` : ""}` };
     },
   },
   "POST /code": {

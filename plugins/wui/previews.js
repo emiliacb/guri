@@ -157,6 +157,7 @@ function create(app) {
     options,
     /** Of the field of a page. */
     inPage: { ...options, request: (_, path) => ask(path, true), drawn: (path) => drawnOf(path, { inPage: true }) },
+    known: previews.known,
     /** That field was closed. */
     leavePage: () => written.clear(),
     /** Goes to a page, from what is shown of another one. */
