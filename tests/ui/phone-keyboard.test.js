@@ -31,6 +31,9 @@ beforeAll(async () => {
   guri.editChannel(guri.channelId(path), { goal: "the page has the prices" });
   guri.create("sales", "emilia");
   for (let i = 0; i < 30; i++) guri.send(`line ${i}`, { channel: guri.channelId("sales"), author: "emilia" });
+  guri.create("wiki", "emilia");
+  guri.create("wiki/long", "emilia");
+  guri.send(Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\n\n"), { channel: guri.channelId("wiki/long"), author: "emilia" });
   await open();
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await size(WIDE, HIGH);
@@ -76,6 +79,23 @@ for (const [phone, keyboard] of Object.entries(KEYBOARDS)) test(`on its side wit
   await tap("#thread form button", "Cancel");
   await gone("#thread textarea");
   await keyboard(HIGH);
+});
+
+test("the line of a page of the wiki that is written is over the keyboard, and under its tools", async () => {
+  await value("location.hash = '#/channels/wiki/long'");
+  await tap('[aria-label^="Edit"]');
+  await has(".writer .rubric", "line 29");
+  await value(`(() => {
+    const line = [...document.querySelectorAll(".writer .rubric *")].findLast((one) => one.textContent.trim() === "line 15");
+    getSelection().collapse(document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode(), 2);
+  })()`);
+  await KEYBOARDS.iPhone(180);
+  await until(() => value(`(() => {
+    const { top, bottom } = getSelection().getRangeAt(0).getBoundingClientRect();
+    const tools = [...document.querySelectorAll(".format-bar")].find((one) => one.checkVisibility());
+    return bottom <= 180 && top >= tools.getBoundingClientRect().bottom;
+  })()`), "the line of the cursor is seen");
+  await KEYBOARDS.iPhone(HIGH);
 });
 
 test("the last field of a page of the settings is over the keyboard, and what stays covered after it is not one", async () => {

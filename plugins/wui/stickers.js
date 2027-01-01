@@ -68,7 +68,6 @@ export function createStickers({ app, send, remove, close }) {
     if (pressed.act === "remove") remove(name);
     else send(`:${name}:`);
   });
-  addEventListener("hashchange", () => popover.api.close());
   popover.addEventListener("openchange", ({ detail }) => { if (!detail.value && detail.reason !== "imperative") close(); });
 
   return { isOpen: () => popover.api.isOpen(), toggle: (anchor) => popover.api.isOpen() ? leave() : open(anchor), update };

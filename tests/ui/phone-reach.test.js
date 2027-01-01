@@ -133,17 +133,36 @@ test("going back closes what is open over the page", async () => {
     [".places .options", () => tap("#header .find")],
     [".places .options", () => tap("#where .place")],
     ["ui-dialog-content.form", () => tap("#page .setting button", "Change")],
+    [".shader", () => tap("#page .setting button", "Another")],
   ]) {
     await value("location.hash = '#/channels/prices-of-all'");
     await opens("#prices-of-all");
-    await value(`location.hash = '${what.includes("form") ? "#/settings/profile" : "#/channels/sales"}'`);
-    await has(what.includes("form") ? "#page .setting button" : "#thread .message");
+    await value(`location.hash = '${/Change|Another/.test(open) ? "#/settings/profile" : "#/channels/sales"}'`);
+    await has(/Change|Another/.test(open) ? "#page .setting button" : "#thread .message");
     await open();
     await has(what);
     await value("history.back()");
     await gone(what);
     await opens("#prices-of-all");
   }
+});
+
+test("on a computer a notification, which changes the address, leaves what is half written", async () => {
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await value("location.hash = '#/settings/profile'");
+  await has("#page .setting button", "Change");
+  await value('[...document.querySelectorAll("#page .setting button")].find((one) => one.textContent === "Change").click()');
+  await has("ui-dialog-content.form");
+  await cdp("Input.insertText", { text: "half" });
+  await value("location.hash = '#/channels/sales'");
+  await opens("#sales");
+  expect(await value('document.querySelector("ui-dialog-content.form input").value')).toBe("half");
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await gone("ui-dialog-content.form");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await size(390, 760);
+  await gone("#left");
 });
 
 test("a phone on its side reads how loaded a computer is, and the name of a routine", async () => {

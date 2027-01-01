@@ -264,8 +264,9 @@ function openChat(app) {
   });
 
   followCodes(copied);
-  const address = createAddress(() => { // a phone goes back also with the search open
+  const address = createAddress(() => { // a phone goes back also with something open
     navigation.leave();
+    for (const one of document.querySelectorAll("ui-menu, ui-popover")) one.api.close();
     redraw();
   });
   const following = createFollowing({ app, navigation, address });

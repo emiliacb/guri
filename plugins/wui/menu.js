@@ -138,10 +138,8 @@ export function openMenu(title, groups, place, { close, side, from, look = "" })
   content.setAttribute("final-focus", "none");
   const opener = from?.closest("[aria-haspopup]");
   opener?.setAttribute("aria-expanded", "true");
-  const shut = () => menu.api.close();
   menu.addEventListener("openchange", ({ detail }) => {
-    if (detail.value) return addEventListener("hashchange", shut);
-    removeEventListener("hashchange", shut);
+    if (detail.value) return;
     if (isLeft) return;
     opener?.setAttribute("aria-expanded", "false");
     close();
