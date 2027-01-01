@@ -74,10 +74,11 @@ export function correctionsIn(heard, kept, sent) {
 export function createDictation({ app, field, listener, isFree, redraw }) {
   const { state } = app;
   let now; // the one that is on the line over the field
-  let all = []; // the ones since the last message, with what was `heard` and what was `kept`
+  let all = []; // the ones since the last message of each conversation, with what was `heard` and what was `kept`
 
   const isHere = (one) => state.channel === one.channel && isFree();
   const channel = () => state.channel ?? state.to;
+  const isOn = () => ["opening", "on"].includes(now?.is);
   const can = () => Boolean(listener() && app.me().voice && isFree());
 
   function leave(one) {
@@ -165,13 +166,13 @@ export function createDictation({ app, field, listener, isFree, redraw }) {
 
   return {
     can,
-    isOn: () => ["opening", "on"].includes(now?.is),
-    /** Begins, or ends and writes what is left. While it writes it, nothing. */
+    isOn,
+    /** Begins, or ends and writes what is left. While it writes it, nothing. Before it can hear there is nothing to write, and what is downloaded stops. */
     toggle() {
-      if (now?.is === "on") {
+      if (now?.is === "on" && !now.loads) {
         now.is = "writing";
         now.microphone.stop();
-      } else if (now?.is === "opening") leave(now);
+      } else if (isOn()) leave(now);
       else if (now?.is !== "writing" && can()) void start();
       redraw();
     },
@@ -182,13 +183,13 @@ export function createDictation({ app, field, listener, isFree, redraw }) {
       const one = now;
       return { text: said, ...(one.is === "corrected" && { back() { change(one, one.heard); leave(one); } }) };
     },
-    /** A message goes: it ends, and what the person corrected is kept. */
-    sent(message) {
-      const corrections = all.flatMap(({ heard, kept }) => heard ? correctionsIn(heard, kept, message) : []);
-      const { paths } = all.at(-1)?.voice ?? {};
-      if (corrections.length) app.call(paths.save, { channel: channel(), corrections }).catch(() => {}); // the settings say why it is not kept
+    /** A message goes: it ends, and what the person corrected is kept. What they dictated in another conversation waits for the message of that one. @param {any} from the channel where it was written, or null if none was open */
+    sent(message, from) {
+      const here = all.filter(({ channel: where }) => where === from);
+      const corrections = here.flatMap(({ heard, kept }) => heard ? correctionsIn(heard, kept, message) : []);
+      if (corrections.length) app.call(here[0].voice.paths.save, { channel: channel(), corrections }).catch(() => {}); // the settings say why it is not kept
       for (const one of all) if (one.is !== "over") leave(one);
-      all = [];
+      all = all.filter((one) => !here.includes(one));
     },
   };
 }
