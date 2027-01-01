@@ -90,6 +90,7 @@ test("the field of a new channel stays when the drawer leaves", async () => {
 
 test("with the keyboard open the lists fit above it, with what is written in sight", async () => {
   await visit("sales");
+  await tap("#field");
   await tap("#where .place");
   await has(".places .option", "sales");
   await size(390, 400);
@@ -185,6 +186,7 @@ test("the keyboard of an iPhone, which goes over the page, leaves the header and
 });
 
 test("a phone does not change the names that are written, or make the page bigger to write them", async () => {
+  await tap("#field");
   await tap("#where .place");
   await has(".places input");
   expect(await value(`(({ autocapitalize, attributes }) => [autocapitalize, attributes.autocorrect?.value])(${seen(".places input")})`)).toEqual(["none", "off"]);
