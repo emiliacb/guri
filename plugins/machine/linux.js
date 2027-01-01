@@ -21,7 +21,7 @@ const SAFE = /^[\w@][\w./@-]*$/;
 const [GUEST, SEED] = ["guest", "seed"].map((name) => join(import.meta.dir, name));
 
 const isMac = () => process.platform === "darwin";
-const HELLO_MS = isMac() ? 2_000 : 30_000; // in Linux, Firecracker drops a connection that nobody takes in 2 s, so one that stays open is of a slow one that is awake
+const HELLO_MS = isMac() ? 2_000 : 30_000; // in Linux, one that nobody listens for inside is closed at once, so only a slow or a frozen one takes this long
 /** Why there can be no machine here, or nothing. */
 export function lacks() {
   if (process.platform === "linux") return lacksKvm();
@@ -104,7 +104,7 @@ export function dial(path, heard, ended) {
   return { say: (line) => socket.write(`${JSON.stringify(line)}\n`), close: () => socket.destroy() };
 }
 
-/** What Linux says there of itself, or nothing if it does not answer. In a Mac nobody closes a connection while it starts. @returns {Promise<{ system?: string } | undefined>} */
+/** What Linux says there of itself, or nothing if it does not answer. While it starts nobody closes a connection. @returns {Promise<{ system?: string } | undefined>} */
 export const answers = (path) => new Promise((done) => {
   const late = setTimeout(() => line.close(), HELLO_MS);
   const line = dial(path, ({ hello, system }) => {
