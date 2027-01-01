@@ -34,6 +34,8 @@ const LATE_MS = 60_000; // that a person waits for the first answer to what thei
 const LOOP_MS = 5_000; // for a program to hear that it has to stop, or it is in a loop
 const KEEP_MS = 15 * 60_000; // more than the ten minutes that a login of another service lasts
 const PAGE = "guri-page"; // the header of an answer that is not JSON, but a page for a browser
+/** What opens guri again in another process. */
+export const SELF = [process.execPath, ...(typeof FILES === "undefined" ? [join(import.meta.dir, "main.js")] : [])];
 let sockets = 0;
 /** The name of the plugin is not in it, because the path of a socket fits in 104 characters. */
 const newSocket = () => `plugins-${sockets++}.sock`;
@@ -137,7 +139,7 @@ export function createPrograms(guri) {
   function start(name) {
     const { promise, resolve, reject } = Promise.withResolvers();
     const secrets = guri.secrets(({ plugin }) => programOf(plugin) !== name);
-    const program = Bun.spawn([process.execPath, ...(guri.plugins.packed ? [] : [join(import.meta.dir, "main.js")]), "run-plugins", newSocket(), "--dir", guri.dir], {
+    const program = Bun.spawn([...SELF, "run-plugins", newSocket(), "--dir", guri.dir], {
       stdio: ["ignore", "inherit", "inherit"],
       env: Object.fromEntries(Object.entries(process.env).filter(([variable]) => !secrets.includes(variable))),
       ipc: ({ failed, ...place }) => failed ? guri.errors.note(errorOf(failed)) : resolve(place),
@@ -170,7 +172,7 @@ export function createPrograms(guri) {
         const { unix, token } = await me.open(plugin, name);
         const response = await fetch(`http://guri/?${new URLSearchParams({ file })}`, { unix, headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5_000) }).catch(() => { throw new Fatal("its code did not end loading"); });
         const output = await response.json();
-        if (!response.ok) throw new Fatal(output.error);
+        if (!response.ok) throw Object.assign(new Fatal(output.error), { stack: output.stack });
         return output;
       } finally { me.forget(name); }
     },

@@ -5,32 +5,62 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { EMPTY, Fatal } from "./db.js";
-import { MAX_IMAGE, keep, saveImage } from "./gateway.js";
+import { IMAGE_SIDE, MAX_IMAGE, saveImage } from "./gateway.js";
 import { seenBy } from "./rows.js";
 import { MAX_SIDE, imageOf, readPixels, stillOf } from "./stickers.js";
 import { viewOf } from "./view.js";
 
 const IMAGE = /^[0-9a-f]{16}\.(jpg|webp)$/;
 const SIDE = 256; // pixels
+const MOST = 50_000_000; // pixels of a JPEG that a message brings, as the largest photo of a phone. Bun reads one already small, in 50 MB, and the rest whole, so those have MAX_SIDE
 const LONGEST = 16; // times longer than wide, at most: all of it is in memory before it is cut
 
-/** The square in the middle. Bun cannot cut an image, and in a PNG each row is written from the one over it, so all of them are read. */
+const isJpeg = (bytes) => bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+
+/** Paints what is transparent over white, as the page does, because a JPEG would have it in black. */
+async function onWhite(image) {
+  const { width, height, pixels } = await readPixels(image);
+  for (let y = 0, at = 1; y < height; y++, at++) {
+    for (let x = 0; x < width; x++, at += 4) {
+      const alpha = pixels[at + 3];
+      for (let i = at; i < at + 3; i++) pixels[i] = 255 + (pixels[i] - 255) * alpha / 255;
+      pixels[at + 3] = 255;
+    }
+  }
+  return imageOf(width, height, pixels);
+}
+
+async function reduce(bytes) {
+  try {
+    const image = new Bun.Image(stillOf(bytes), { maxPixels: isJpeg(bytes) ? MOST : MAX_SIDE ** 2 }).resize(IMAGE_SIDE, IMAGE_SIDE, { fit: "inside", withoutEnlargement: true });
+    return await (isJpeg(bytes) ? image : await onWhite(image)).jpeg({ quality: 85 }).bytes();
+  } catch ({ message }) { throw new Fatal(`that image cannot be read: ${message}`, 400); }
+}
+
+let turn = Promise.resolve(); // one is reduced at a time, because two large ones do not fit in the memory of a small server
+
+/**
+ * Saves an image that a request brings. Where it was attached reduces it when it can, and otherwise it is done here.
+ * @param {string} folder where the images are
+ * @param {string} data in base64
+ * @returns {Promise<string>} the mark that names it in a message
+ */
+export async function keep(folder, data) {
+  let bytes = Buffer.from(String(data), "base64");
+  if (bytes.length > MAX_IMAGE || !isJpeg(bytes)) {
+    const reduced = turn.then(() => reduce(bytes));
+    turn = reduced.catch(() => {});
+    bytes = await reduced;
+  }
+  return `[image ${saveImage(folder, bytes, "jpg")}]`;
+}
+
+/** The square in the middle. Bun cannot cut an image. */
 async function middleOf(image) {
   const { width, height, pixels } = await readPixels(image);
-  const row = width * 4 + 1;
   const [left, top] = [(width - SIDE) >> 1, (height - SIDE) >> 1];
   const square = Buffer.alloc(SIDE * (SIDE * 4 + 1));
-  let over = Buffer.alloc(row);
-  for (let y = 0; y < top + SIDE; y++) {
-    const line = pixels.subarray(y * row, (y + 1) * row);
-    for (let x = 1; x < row; x++) {
-      const [a, b, c] = [x > 4 ? line[x - 4] : 0, over[x], x > 4 ? over[x - 4] : 0];
-      const [pa, pb, pc] = [Math.abs(b - c), Math.abs(a - c), Math.abs(a + b - 2 * c)];
-      line[x] += [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][line[0]];
-    }
-    if (y >= top) line.copy(square, (y - top) * (SIDE * 4 + 1) + 1, 1 + left * 4, 1 + (left + SIDE) * 4);
-    over = line;
-  }
+  for (let y = 0; y < SIDE; y++) pixels.copy(square, y * (SIDE * 4 + 1) + 1, (top + y) * (width * 4 + 1) + 1 + left * 4, (top + y) * (width * 4 + 1) + 1 + (left + SIDE) * 4);
   return imageOf(SIDE, SIDE, square);
 }
 

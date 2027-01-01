@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-import { keep } from "../../src/gateway.js";
+import { keep } from "../../src/pictures.js";
 import { createDesktop, createSecrets } from "../desktop.js";
 import { MARKDOWN } from "../markdown.js";
 import { PASSWORD, createGateway, provider, say, settle, until } from "../setup.js";
@@ -192,7 +192,7 @@ test("an image that the gateway does not give is drawn as one that cannot be rea
   const real = spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 404 }));
   const before = said("image");
   try {
-    guri.send(keep(guri.images, desktop.image), { channel: desktop.app.state.channel, author: "emilia" });
+    guri.send(await keep(guri.images, desktop.image), { channel: desktop.app.state.channel, author: "emilia" });
     await until(() => said("image") !== before);
     expect(said("data")).toBe("");
   } finally { real.mockRestore(); }
