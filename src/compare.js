@@ -11,7 +11,7 @@ const segmenter = new Intl.Segmenter("en", { granularity: "word" });
 const wordsOf = (line) => Array.from(segmenter.segment(line), ({ segment }) => segment);
 
 /** The places of what two lists have in common, in order: the most that there can be. */
-function common(some, others) {
+export function common(some, others) {
   const [pairs, last] = [[], []];
   let from = 0;
   let [end, otherEnd] = [some.length, others.length];
