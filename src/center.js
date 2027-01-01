@@ -244,7 +244,7 @@ export function createCenter({ app, column, favorite, askPage, changes, act, for
     board(view) {
       const { all, seen } = boardOf(view);
       const [cards, { length }] = [all, seen].map((columns) => columns.flatMap((column) => column.cards));
-      return [{ columns: seen, filters: view.filters && filtering.shown(cards, length) }, cards.length, length ? "" : HIDDEN];
+      return [{ columns: seen, filters: view.filters && filtering.shown(cards, length), isKnown: !view.asked && !view.stale }, cards.length, length ? "" : HIDDEN];
     },
     pages({ path, pages, page }) {
       if (page?.channel !== state.channel) return [{ pages, page: undefined }]; // the one of another channel can be there until this one comes

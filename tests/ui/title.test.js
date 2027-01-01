@@ -154,10 +154,11 @@ test("two clicks on the title of a page that is read give it another name, in th
   await terminal.press(ESCAPE);
   await desktop.hear({ act: ["go", guri.channelId("wiki/notes")] });
   const clock = spyOn(Date, "now").mockReturnValue(Date.now()); // two clicks are of the same moment, however long the window takes
-  await desktop.press("Rename this page");
-  expect(desktop.focus()).not.toBe("small name");
-  await desktop.press("Rename this page");
-  clock.mockRestore();
+  try {
+    await desktop.press("Rename this page");
+    expect(desktop.focus()).not.toBe("small name");
+    await desktop.press("Rename this page");
+  } finally { clock.mockRestore(); }
   await until(() => desktop.focus() === "small name");
   await desktop.key("escape");
 });
