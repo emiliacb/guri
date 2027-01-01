@@ -4,7 +4,7 @@ import { button, element, hide } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
 import { phone } from "./phone.js";
-import { newsDot } from "./news.js";
+import { callsMark } from "./news.js";
 import { withHint } from "./tooltip.js";
 
 /**
@@ -29,7 +29,7 @@ export function createAgents(app, choose) {
     update(tabs, chosen = false) {
       if (isNew(node, "tabs", [phone.matches, ...tabs.map(({ title, path }) => [title, path, path && app.colorOf(path)])])) node.replaceChildren(...tabs.map(({ title, path }) => {
         const name = path ? `The work of ${title}` : "The work of everybody";
-        const tab = button("agent", "agent", path ? avatar(app, path) : phone.matches ? icon("users", { size: 20 }) : title, newsDot());
+        const tab = button("agent", "agent", path ? avatar(app, path) : phone.matches ? icon("users", { size: 20 }) : title, callsMark());
         const hinted = withHint(tab, path ? title : "Everybody");
         Object.assign(tab, { agent: path, ariaLabel: name });
         return hinted;

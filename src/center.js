@@ -239,7 +239,7 @@ export function createCenter({ app, column, favorite, askPage, changes, act, for
       const items = nested(into.placed(all), inside?.id).filter((one) => !isInColumn(one));
       const rows = [...new Set([undefined, ...items.map(({ status }) => status)])].flatMap((header) => [...(header ? [{ header }] : []), ...items.filter(({ status }) => status === header)]);
       const adds = actionsOf(app.views().find((one) => one.path === path)?.adds);
-      return [{ ...(inside && { title: inside.title }), rows: into.marked(rows).map((one) => one.header ? one : { ...one, news: app.unseen(channelIn(one)) > 0 }), about: inside ? "" : about, adds: inside ? [] : adds }, inside || !all.some(isInColumn) ? rows.length : all.length, rows.length ? "" : CHOOSE];
+      return [{ ...(inside && { title: inside.title }), rows: into.marked(rows).map((one) => one.header ? one : { ...one, notifies: app.notifies(channelIn(one)) }), about: inside ? "" : about, adds: inside ? [] : adds }, inside || !all.some(isInColumn) ? rows.length : all.length, rows.length ? "" : CHOOSE];
     },
     board(view) {
       const { all, seen } = boardOf(view);

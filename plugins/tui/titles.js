@@ -4,7 +4,7 @@ import { rowOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, fit, short } from "./text.js";
 
-export const NEWS = "●"; // there is something new for the person
+export const CALLS = "*"; // something notifies the person
 export const OPTIONS = "…";
 export const HELD = "↕";
 const SIGNS = { bell: "!", board: "╥", book: "¶", bot: "@", clock: "○", hash: "#", link: "∞", star: "*", users: "@" }; // of the links, by their icon: only what the oldest fonts have, one cell wide
@@ -29,7 +29,7 @@ export function targetOf(parts, { id, seen }, over) {
 /** Some tabs in one row, from the first one that lets the `chosen` one be seen, or the one in `front`. The marks at the ends go to the ones that do not fit. */
 export function tabsRow(tabs, width) {
   const at = [tabs.findIndex(({ chosen }) => chosen), tabs.findIndex(({ front }) => front)].find((one) => one >= 0) ?? 0;
-  const titles = tabs.map(({ title, news, held }) => ` ${short(clean(title), Math.max(1, width - (held || news ? 6 : 4)))}${held ? ` ${HELD}` : news ? ` ${NEWS}` : ""} `);
+  const titles = tabs.map(({ title, notifies, held }) => ` ${short(clean(title), Math.max(1, width - (held || notifies ? 6 : 4)))}${held ? ` ${HELD}` : notifies ? ` ${CALLS}` : ""} `);
   const sizeOf = (list) => Bun.stringWidth(list.join(""));
   let first = 0;
   while (first < at && sizeOf(titles.slice(first, at + 1)) + (first ? 1 : 0) + (at < tabs.length - 1 ? 1 : 0) > width) first++;
@@ -67,10 +67,10 @@ export function titleRow({ heads, front, folded, titled, ids }, { isChosen, isCu
     const { row, room: left } = tabsRow(heads.map((head) => ({ ...head, chosen: head === chosen, held: isHeld(head.id), front: head === main, isOver, does: doesOn(head) })), room);
     return rowOf(row, { text: " ".repeat(left), ...does(main) }, ...tail);
   }
-  const mark = isHeld(main.id) ? ` ${HELD}` : main.news ? ` ${NEWS}` : "";
+  const mark = isHeld(main.id) ? ` ${HELD}` : main.notifies ? ` ${CALLS}` : "";
   const sign = titled ? "" : `${SIGNS[main.icon] ?? "·"} `;
   const name = ` ${sign}${short(clean(main.title), room - 1 - sign.length - Bun.stringWidth(mark))}${mark}`;
-  const is = chosen ? 7 : isOver ? "7;36" : isCurrent(main.id) ? 1 : main.news ? 39 : titled ? "1;90" : 90;
+  const is = chosen ? 7 : isOver ? "7;36" : isCurrent(main.id) || main.news ? 1 : titled ? "1;90" : 90;
   return rowOf({ text: paint(is, name), ...doesOn(main) }, { text: paint(style, fit("", room - Bun.stringWidth(name))), ...does(main) }, ...tail);
 }
 

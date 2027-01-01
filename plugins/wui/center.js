@@ -1,7 +1,7 @@
 /** What is in the place of the conversation: what a view of a plugin shows. What there is, and what the keys do, is in createCenter(). */
 import { ADDS } from "/ui.js";
 import { avatar } from "./avatar.js";
-import { button, capital, element, named } from "./element.js";
+import { button, capital, element, hide, named } from "./element.js";
 import { drawBoard } from "./board.js";
 import { createCarry } from "./carry.js";
 import { drawChanges } from "./changes.js";
@@ -10,7 +10,7 @@ import { icon } from "./icon.js";
 import { imageData } from "./images.js";
 import { createInto } from "./into.js";
 import { isNew, keep } from "./keep.js";
-import { newsDot } from "./news.js";
+import { callsMark } from "./news.js";
 import { createWiki, listNode } from "./wiki.js";
 
 const HOLD = { ms: 450, still: 9 }; // of a finger on a line, which scrolls the page until then
@@ -34,18 +34,18 @@ function updateLine(node, { title, icon: kind, facts, at, depth, held, aimed }) 
 function itemNode({ header, icon: kind }) {
   if (header) return element("h2", "", header);
   if (kind) return lineNode();
-  return element("div", "stop entry", button("run", "open"), element("span", "acts"), newsDot());
+  return element("div", "stop entry", button("run", "open"), element("span", "acts"), callsMark());
 }
 
 function updateItem(node, row) {
   if (row.header) return;
   if (row.icon) return updateLine(node, row);
-  const [open, acts, dot] = node.children;
+  const [open, acts, mark] = node.children;
   if (isNew(node, "words", [row.title, row.text])) open.replaceChildren(element("b", "", row.title), element("small", "", row.text));
   node.style.setProperty("--depth", row.depth);
   const others = row.actions.slice(1);
   if (isNew(node, "acts", others)) acts.replaceChildren(...others.map(({ title, key }) => Object.assign(button("run", "button small-button", capital(title)), { key })));
-  dot.hidden = !row.news;
+  hide(mark, !row.notifies);
 }
 
 const DRAW = {

@@ -7,6 +7,7 @@ import { areaRows, lineRow } from "./line.js";
 import { blockAt, codeRows, headingsAt, markdownRows, paint, wrap } from "./markdown.js";
 import { face, scrolled } from "./sidebar.js";
 import { clean, fit, short } from "./text.js";
+import { CALLS } from "./titles.js";
 
 const COLUMN = 22; // the narrowest column of a board, and with less they go one below the other
 const LIST = 30; // the same for the lists below a page
@@ -58,7 +59,7 @@ const fieldRows = (indent, width, { asked, small }) => [paint(36, `${indent}${as
 
 /** One thing in two rows: its name, and what it says with what else can be done with it. */
 function itemLines(row, width, on, wide) {
-  const { id, title, text, actions, header, news, depth, icon } = row;
+  const { id, title, text, actions, header, notifies, depth, icon } = row;
   const { chosen, run, menu, asked, dragged } = on;
   const does = actions?.length ? { run: () => run(id), menu: () => menu(id), drag: { where: "center", into: true, id, row: on.rowOf(id) } } : {};
   if (icon) return { index: id, rows: [oneLine(row, width, wide, on, does), ...(asked?.row === id ? fieldRows(" ".repeat(3 + 2 * depth), width, on) : [])] };
@@ -67,7 +68,7 @@ function itemLines(row, width, on, wide) {
   const others = actions.slice(1).map((action) => ({ text: paint(4, short(clean(action.title), 20)), run: () => run(id, action.key) }));
   const room = width - 2 - others.map((one) => sizeOf(one) + 2).reduce((a, b) => a + b, 0);
   return { index: id, rows: [
-    rowOf({ text: paint(id === chosen ? 7 : 1, fit(`${indent}${clean(title)}`, width - 3)) + (dragged?.id === id ? " ↔" : news ? " ●" : ""), ...does }),
+    rowOf({ text: paint(id === chosen ? 7 : 1, fit(`${indent}${clean(title)}`, width - 3)) + (dragged?.id === id ? " ↔" : notifies ? paint(35, ` ${CALLS}`) : ""), ...does }),
     rowOf({ text: paint(90, fit(`${indent}${clean(text)}`, Math.max(1, room))), ...does }, ...others.flatMap((one) => ["  ", one])),
     ...(asked?.row === id ? fieldRows(indent, width, on) : []),
   ] };
@@ -133,7 +134,7 @@ function cardLines({ id, title, text, note, agent, mark, needs, since, live, hel
   const name = fit(` ${clean(title)}`, Math.max(1, width - 5 - clock.length - (mark ? 2 : 0)));
   const says = wrap(clean(note || text), width - 2);
   const rows = [
-    `${agent ? face(agent, colorOf(agent)) : "   "}${paint(id === chosen ? 7 : 1, name)}${needs ? paint(35, " ●") : mark ? " ●" : ""}${paint(33, clock)}`,
+    `${agent ? face(agent, colorOf(agent)) : "   "}${paint(id === chosen ? 7 : 1, name)}${needs || mark ? paint(35, ` ${CALLS}`) : ""}${paint(33, clock)}`,
     ...says.slice(0, NOTE_ROWS).map((row, i) => paint(note ? 39 : 90, i === NOTE_ROWS - 1 && says.length > NOTE_ROWS ? fit(`${row}…`, width - 2) : row)),
     ...(image ? [paint(90, "▣ An image")] : link ? [paint(90, short(clean(link), width - 2))] : []),
   ];

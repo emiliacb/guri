@@ -1,7 +1,7 @@
 /** What is in the center: a list or a board of a plugin, or what was changed before. */
 import { ADDS, linesOf as changedLines, foldedText, isChange, lasted, partId, plainText } from "guri/ui";
 import { linesOf } from "./chats.js";
-import { CORNER, FLOATING, LOW, SPACE, act, arrow, avatar, button, col, dot, icon, row, text } from "./elements.js";
+import { CORNER, FLOATING, LOW, SPACE, act, arrow, avatar, button, callsMark, col, icon, row, text } from "./elements.js";
 import { imageNode, markdownNodes } from "./markdown.js";
 
 const COLUMN = 140; // of a board, at least. A narrower window goes through them
@@ -13,12 +13,12 @@ export const WIDTH = 640; // as .page in the browser
 const PAGE = { scroll: "y", grow: 1, basis: 0, wide: true, middle: true, px: 20, pt: 36, pb: 44 };
 
 /** The first action is a click, and the others have a button. All of them are in one box. */
-function rowNode({ id, title, text: about, actions, news, depth }, first, last, isChosen, moves) {
+function rowNode({ id, title, text: about, actions, notifies, depth }, first, last, isChosen, moves) {
   const radius = [first, first, last, last].map((is) => is ? CORNER.large - 1 : 0);
-  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: news ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { ...moves, hover: "hover", role: "button", label: title, do: ["center", "run", id, 0], alt: ["options", id, undefined, "center"] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
+  return row({ key: `row ${id}`, radius, minh: last ? 56 : 57, pt: 9, pb: last ? 9 : 10, pl: 14, pr: notifies ? 14 : 10, wide: true, ...(!last && { sides: [0, 0, 1, 0] }), ...(actions.length && { ...moves, hover: "hover", role: "button", label: title, do: ["center", "run", id, 0], alt: ["options", id, undefined, "center"] }) }, isChosen && col({ pin: [0, 0, last ? 0 : 1, 0], radius, ring: true }),
     col({ gap: 2, grow: 1, basis: 0, shrink: true, ...(depth && { pl: 18 * depth }) }, text(title, { weight: 500, cut: true }), about && text(about, { size: 13, tabular: true, color: "quiet", wrap: true })),
-    row({ gap: 6, pl: 14, pr: news ? 10 : 0 }, actions.slice(1).map((action, i) => button(titled(action.title), ["center", "run", id, i + 1], "", { small: true, key: `${action.title} ${id}` }))),
-    news && dot("quiet", { label: "Something new", role: "status" }));
+    row({ gap: 6, pl: 14, pr: notifies ? 10 : 0 }, actions.slice(1).map((action, i) => button(titled(action.title), ["center", "run", id, i + 1], "", { small: true, key: `${action.title} ${id}` }))),
+    notifies && callsMark());
 }
 
 /** A row that is a single line, with its columns at the right and its menu, which a press with the other button opens too. The mouse `moves` it into another one, or to the favorites. */
@@ -46,7 +46,7 @@ export function listTree({ title, rows, about, adds, ...view }, chosen, movesOf)
 
 function cardNode(app, { id, title, text: about, note, agent, mark, since, live, needs, held, image, link, actions }, isChosen, isDone, carries) {
   return col({ key: `card ${id}`, wide: true, px: 13, pt: 11, pb: 12, gap: 6, radius: CORNER.large, fill: needs ? "waits" : "lying", hover: "hover", ring: isChosen, shadow: held ? FLOATING : LOW, ...(carries && { carries }), role: "button", label: title, ...(actions.length && { do: ["center", "run", id, 0] }) },
-    row({ gap: 8, wide: true }, agent && avatar(app, agent, 20, isDone && { opacity: 0.55 }), text(title, { line: 19.6, weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(isDone && { color: "quiet" }) }), live && since ? text(lasted(app.now() - since), { size: 12, line: 16.8, tabular: true, color: "quiet" }) : mark && dot("quiet", { label: "It needs you", role: "status" })),
+    row({ gap: 8, wide: true }, agent && avatar(app, agent, 20, isDone && { opacity: 0.55 }), text(title, { line: 19.6, weight: 500, cut: true, grow: 1, basis: 0, shrink: true, ...(isDone && { color: "quiet" }) }), live && since ? text(lasted(app.now() - since), { size: 12, line: 16.8, tabular: true, color: "quiet" }) : mark && callsMark()),
     about && text(about, { size: 13, line: 18.2, color: "quiet", wrap: true, anywhere: true, pretty: true }),
     note && text(plainText(note), { size: 13, line: 18.2, wrap: true, anywhere: true, pretty: true, lines: 3 }),
     image && imageNode(app, image.name, image.size, `image ${id}`, PICTURE), link && text(link, { size: 13, line: 18.2, color: "quiet", cut: true }));

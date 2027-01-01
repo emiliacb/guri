@@ -108,7 +108,7 @@ test("a sidebar has what is inside a row below it, and the way to the conversati
   const state = { channel: 3, person: "emilia" };
   const names = { 1: "#a", 2: "#a/b", 3: "#a/b/c", 4: "#z" };
   const places = () => Object.entries(names).map(([id, name]) => ({ id: Number(id), name, usual: "mentions" }));
-  const app = { state, views: () => [], me: () => ({}), agents: () => [{ name: "guri", model: "one" }, { name: "ana", model: null }], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [] };
+  const app = { state, views: () => [], me: () => ({}), agents: () => [{ name: "guri", model: "one" }, { name: "ana", model: null }], places, placeName: (id) => names[id] ?? "", work() {}, unseen: () => 0, notifies: () => false, hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [] };
   const sides = createSidebars({ app, go() {}, edit: async () => {} });
   const seen = () => sides.sidebar("left").rows.filter(({ name }) => name.startsWith("#")).map(({ title, depth }) => "·".repeat(depth) + title).join();
   expect(seen()).toBe("#a,·b,··c,#z");

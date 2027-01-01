@@ -1,4 +1,8 @@
-import { element } from "./element.js";
+import { icon } from "./icon.js";
 
-/** The only mark of the sidebars: there is something new here for the person. */
-export const newsDot = () => Object.assign(element("span", "news"), { role: "img", ariaLabel: "Something new" });
+/** The only mark of the sidebars: something here notifies the person. What is only new has its name in bold. */
+export const callsMark = () => {
+  const mark = Object.assign(icon("asterisk", { size: 15 }), { role: "img", ariaLabel: "For you" });
+  mark.classList.add("calls");
+  return mark;
+};

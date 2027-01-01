@@ -3,19 +3,19 @@ import { movesIn, nameFor } from "guri/ui";
 import { hitsOf, rowOf, textOf } from "./hits.js";
 import { paint } from "./markdown.js";
 import { clean, short } from "./text.js";
-import { NEWS } from "./titles.js";
+import { CALLS } from "./titles.js";
 
 const ACROSS = { left: -1, right: 1 };
 const NAME = 24;
 const NUMBERS = 9; // Alt and a number, because a terminal does not get the main key with one
 
-const says = ({ name }, i, { isNew, named }) => ` ${i < NUMBERS ? `${i + 1} ` : ""}${short(clean(name), NAME)}${isNew ? ` ${NEWS}${named || ""}` : ""} `;
+const says = ({ name }, i, calls) => ` ${i < NUMBERS ? `${i + 1} ` : ""}${short(clean(name), NAME)}${calls ? ` ${CALLS}` : ""} `;
 
 /**
  * @param {object} options
  * @param {() => { name: string, address: string }[]} options.list
  * @param {string} options.front the address of the one that is open
- * @param {(address: string) => { isNew: boolean, named: number }} options.newsOf `named` is how many of the new messages name the person
+ * @param {(address: string) => boolean} options.callsFrom whether something there notifies the person
  * @param {(address: string) => void} options.go
  * @param {() => { notice: string, address: string } | undefined} options.missed the one that did not answer the last time, with what was said of it
  * @param {() => void} options.add
@@ -23,7 +23,7 @@ const says = ({ name }, i, { isNew, named }) => ` ${i < NUMBERS ? `${i + 1} ` : 
  * @param {(address: string, step: 1 | -1) => void} options.move
  * @param {(options: { title: string, run?: () => void, inside?: any[] }[]) => void} options.offer shows what to choose from
  */
-export function createRow({ list, front, newsOf, go, missed, add, leave, move, offer }) {
+export function createRow({ list, front, callsFrom, go, missed, add, leave, move, offer }) {
   let all = list();
   let chosen; // the address of the one that has the keys
   let drawn; // what is on the screen
@@ -73,7 +73,7 @@ export function createRow({ list, front, newsOf, go, missed, add, leave, move, o
     },
     /** @param {number} width what does not fit at the left goes out, so the one that has the keys, or else the one in front, is always seen */
     draw(width) {
-      const items = all.map((one, i) => ({ address: one.address, text: says(one, i, one.address === front ? {} : newsOf(one.address)) }));
+      const items = all.map((one, i) => ({ address: one.address, text: says(one, i, one.address !== front && callsFrom(one.address)) }));
       const at = items.findIndex(({ address }) => address === (chosen ?? front));
       let first = at;
       for (let used = 0; first >= 0 && (used += Bun.stringWidth(items[first].text) + 1) <= width; first--);

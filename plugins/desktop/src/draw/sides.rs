@@ -189,8 +189,8 @@ impl Drawing<'_> {
         } else {
             made.child(self.name(head, color).group_color(self.color("text")))
         };
-        if is(head, "news") {
-            made = made.child(at_once(rune::el()).pin(None, Some(6.0), Some(1.0), None).size(6.0, 6.0).radius(3.0).fill(self.color("quiet")).role("status").label("Something new"));
+        if is(head, "calls") {
+            made = made.child(self.calls().pin(None, Some(9.0), Some(-5.0), None));
         }
         if is(head, "ring") && self.ui.by_keys {
             made = made.radius(PAD).continuous_corners().border(2.0, self.color("accent"));
@@ -219,7 +219,7 @@ impl Drawing<'_> {
             Some(icon) => at_once(rune::icon(icon, 13.0)).color(self.color("quiet")).pin(Some(0.0), Some(0.0), None, None).live_rotation(&part.seen.turn),
             None => rune::el(),
         };
-        let beside = if count.is_some() && is(front, "news") { 5.0 } else { 0.0 }; // the dot of what is new is there
+        let beside = if count.is_some() && is(front, "calls") { 9.0 } else { 0.0 }; // its mark is there
         let mut made = at_once(rune::el()).pin(Some(x - 4.0 + beside), Some(0.0), None, None).w(34.0).h(ROW).inert();
         if let Some(count) = count {
             made = made.child(at_once(rune::text(count)).font(TextStyle::new(12.0, 500.0).lh(18.0).features("'tnum' 1")).color(self.color("quiet")).pin(Some(0.0), Some(7.0), None, None).live_opacity(&part.seen.folded));
@@ -237,10 +237,16 @@ impl Drawing<'_> {
         let here = is(head, "here");
         let name = at_once(rune::text(string(head, "label").to_string())).font(TextStyle::new(14.0, if here { 500.0 } else { 400.0 }).lh(21.0)).color(self.color(if here { "text" } else { "quiet" })).group_color(self.color("text")).truncate();
         let made = made.px(PAD).gap(PAD).child(at_once(rune::row()).w(20.0).center().child(self.icon(head, 16.0, "faint"))).child(name);
-        if !is(head, "news") {
-            return made;
+        if is(head, "calls") { made.child(self.calls()) } else { made }
+    }
+
+    /// Something notifies the person there.
+    fn calls(&self) -> El {
+        let mark = at_once(rune::el()).size(15.0, 15.0).role("status").label("For you");
+        match self.ui.icons.get("asterisk") {
+            Some(icon) => mark.child(at_once(rune::icon(icon, 15.0)).color(self.color("accent"))),
+            None => mark,
         }
-        made.child(rune::el().size(7.0, 7.0).radius(4.0).fill(self.color("quiet")).role("status").label("Something new"))
     }
 
     fn border(&self, part: &Part) -> El {

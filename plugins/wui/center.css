@@ -20,10 +20,10 @@
 .thin small { flex: none; overflow: hidden; white-space: nowrap; text-align: right; text-overflow: ellipsis; }
 .thin .facts small { width: 84px; }
 .thin .thin-at { width: 104px; }
-.entry .news { margin-right: 14px; }
+.entry .calls { margin-right: 14px; }
 .entry.dragged { opacity: 0.4; }
 .row-fly .entry { margin: 0; border: 0; border-radius: var(--corner); background: var(--fill); box-shadow: var(--floating); }
-.row-fly.narrow :is(small, .acts, .extra, .news) { display: none; }
+.row-fly.narrow :is(small, .acts, .extra, .calls) { display: none; }
 @media (max-width: 759.98px) { /* the buttons go below the text, which would have no room next to more than one */
   .entry:has(.acts > :nth-child(2)) { flex-wrap: wrap; }
   .entry:has(.acts > :nth-child(2)) .open { flex-basis: 100%; }
@@ -214,7 +214,7 @@
 .agent { position: relative; display: grid; flex: none; place-items: center; min-width: 46px; height: 46px; border-radius: var(--corner-avatar); color: var(--quiet); font-size: 13px; font-weight: 500; }
 .agent[aria-pressed="true"] { background: var(--fill); box-shadow: var(--shadow); color: var(--text); }
 .agent .avatar { width: 32px; height: 32px; }
-.agent .news { position: absolute; top: 5px; right: 5px; box-shadow: 0 0 0 2px var(--fill); }
+.agent .calls { position: absolute; top: 2px; right: 2px; }
 @media (hover: hover) and (pointer: fine) {
   .whose .agent { min-width: 36px; height: 36px; }
   .whose .agent .avatar { width: 30px; height: 30px; }
@@ -226,7 +226,7 @@
   .agent[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
   &[data-by="keys"] .agent.chosen { outline-color: var(--accent); }
   .agent .avatar { width: 52px; height: 52px; }
-  .agent .news { top: -3px; right: -3px; width: 12px; height: 12px; }
+  .agent .calls { top: -4px; right: -4px; --size: 20px !important; }
 }
 
 /* ─── A page of the wiki ─── */
