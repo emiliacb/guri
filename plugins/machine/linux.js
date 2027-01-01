@@ -17,11 +17,11 @@ const SYSTEM_BYTES = 32 * GB; // the disks only take from this computer what is 
 const HOMES_BYTES = 256 * GB;
 const START_MS = 120_000; // the first time it installs what it has
 const LOOK_MS = 200;
-const HELLO_MS = 2_000;
 const SAFE = /^[\w@][\w./@-]*$/;
 const [GUEST, SEED] = ["guest", "seed"].map((name) => join(import.meta.dir, name));
 
 const isMac = () => process.platform === "darwin";
+const HELLO_MS = isMac() ? 2_000 : 30_000; // in Linux, one that nobody listens for inside is closed at once, so only a slow or a frozen one takes this long
 /** Why there can be no machine here, or nothing. */
 export function lacks() {
   if (process.platform === "linux") return lacksKvm();
