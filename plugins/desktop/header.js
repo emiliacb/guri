@@ -59,6 +59,7 @@ export function headerTree(app, { left, right, calls, empty, center, naming, fil
       iconButton("more", "What to do with it", ["options", channel.id, "channel options"], { key: "channel options", pt: 2 })),
     about && !naming && text(about, { size: 13, color: "quiet", pl: 6, cut: true, grow: 1, basis: 0, shrink: true, help: about }),
     !channel && (center || !left) && text(center?.title ?? "guri", { pl: 6, size: 15, weight: 600, track: -0.01 }),
+    !channel && !center && iconButton("more", "What to do with it", ["options", null, "channel options"], { key: "channel options", pt: 2 }),
     (!about || naming) && space(),
     { t: "tools", in: [filters, search,
     sideButton("right", right, calls.right, empty.right)].filter(Boolean) });

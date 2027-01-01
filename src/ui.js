@@ -392,7 +392,7 @@ export function createApp(where, { state, quit }) {
       if (error.status !== 404 || /^@[^/]*$/.test(place)) return offer(error);
     }
     try {
-      return await gateway.call("POST /channels", { channel: place, goal, mine, host: app.host(state.channel ?? state.to)?.name });
+      return await gateway.call("POST /channels", { channel: place, goal, mine, host: app.host(app.goesTo())?.name });
     } catch (error) {
       if (error.needs !== "goal" || !app.onGoal) return offer(error);
       app.onGoal(place, stays);
@@ -453,6 +453,8 @@ export function createApp(where, { state, quit }) {
     },
     /** Gets the `text` and the `quoted` of a message that send() gave back, when it is known that it had arrived. */
     onArrived: () => {},
+    /** Where what is written goes: to the conversation on the screen or, while none is open, to the place that was picked for it, or else to the usual one of the person. */
+    goesTo: () => state.channel ?? (rows.channel.has(state.to) ? state.to : app.me().sidebars?.usual),
     /** Picks the place that the next message goes to. What was chosen before there was one goes with it. */
     aim(channel) {
       if (state.hosts[""]) state.hosts[channel] = state.hosts[""];
