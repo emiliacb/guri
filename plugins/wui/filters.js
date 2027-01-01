@@ -6,7 +6,7 @@ import { button, element } from "./element.js";
 import { icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
 import { glide } from "./motion.js";
-import "./sdk.js";
+import { createSheet } from "./sheet.js";
 
 function calendarNode() {
   const turn = (by, name, text) => Object.assign(button("turn", "icon-button", icon(name, { size: 15 })), { by, ariaLabel: text });
@@ -56,31 +56,18 @@ export function createFilters({ board, app, center, on }) {
   const bar = element("div", "filter-bar", seen, clear, press);
   const panel = Object.assign(element("div", "filters"), { id: "filters" });
   const column = createColumn({ conversation, name: "Filters" });
-  const content = element("ui-drawer-content", "drawer sheet");
-  const drawer = element("ui-drawer", "", element("ui-drawer-backdrop", "backdrop"), content);
-  const handle = element("div", "handle");
+  const sheet = createSheet("Filters", { byKeys: on.byKeys, leave: () => center.filter(false) });
   let view; // the filters that are drawn
   let was; // the board that was there
 
   press.setAttribute("aria-controls", panel.id);
-  drawer.setAttribute("side", "bottom");
-  content.setAttribute("keep-mounted", "");
-  content.setAttribute("initial-focus", "none");
-  content.setAttribute("final-focus", "none");
-  content.ariaLabel = "Filters";
-  drawer.addEventListener("openchange", ({ detail }) => {
-    if (detail.value || detail.reason === "imperative") return;
-    center.filter(false);
-  });
-  content.append(handle);
-  document.body.append(drawer);
 
   function put() {
     if (NARROW.matches) {
       column.show();
-      content.append(panel);
+      sheet.content.append(panel);
     } else {
-      drawer.api.close();
+      sheet.show(false);
       column.node.append(panel);
     }
   }
@@ -141,14 +128,8 @@ export function createFilters({ board, app, center, on }) {
         for (const one of [press, clear]) one.classList.toggle("chosen", one.stop === chosen);
         if (is) drawPanel(chosen);
       }
-      if (NARROW.matches) {
-        if (is !== drawer.api.isOpen()) {
-          drawer.physics = on.byKeys() ? { response: 0.001 } : undefined;
-          drawer.setAttribute("modal", on.byKeys() ? "false" : "trap-focus");
-          if (is) drawer.api.open();
-          else drawer.api.close();
-        }
-      } else column.show(is ? "beside" : undefined, Boolean(was) && path === was);
+      if (NARROW.matches) sheet.show(is);
+      else column.show(is ? "beside" : undefined, Boolean(was) && path === was);
       was = filters && path;
     },
   };
