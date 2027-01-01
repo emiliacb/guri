@@ -44,7 +44,7 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then sips -s format icns "$icon" --out dist/icon.icns; icon=dist/icon.icns; fi
           version=0.0.0
           if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
-          "$RUNNER_TEMP/rune/bin/rune" bundle --manifest-path plugins/desktop/Cargo.toml --bin-path dist/desktop/release/guri-desktop --icon "$icon" --version "$version" --format "$FORMATS" --out-dir dist/app
+          "$RUNNER_TEMP/rune/bin/rune" bundle --manifest-path plugins/desktop/Cargo.toml --bin-path dist/desktop/release/guri-desktop --icon "$icon" --version "$version" --format "$FORMATS" --resource dist/guri-full:guri --out-dir dist/app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.on }}
@@ -53,15 +53,61 @@ jobs:
             dist/app/*.deb
             dist/app/*.tar.gz
           if-no-files-found: error
+      - name: Make the Linux that guri has in Windows
+        if: runner.os == 'Linux'
+        run: |
+          docker build --tag guri-wsl --file plugins/desktop/linux/Dockerfile .
+          bun test tests/real/windows-linux.test.js
+          docker export "$(docker create guri-wsl)" | gzip -9 > dist/guri.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Linux'
+        with: { name: wsl, path: dist/guri.tar.gz, if-no-files-found: error }
+
+  windows:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: wsl, path: dist }
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: See that guri installs its Linux, opens, updates and goes away
+        run: |
+          "$SYSTEMROOT/System32/wsl.exe" --update
+          rustc --edition 2024 --test tests/windows.rs -o dist/windows-test.exe
+          dist/windows-test.exe --nocapture
+      - run: cargo build --release --locked --manifest-path plugins/desktop/Cargo.toml --target-dir dist/desktop
+      - name: Pack it
+        run: |
+          rune=$(sed -n 's/^rune = .*rev = "\(.*\)".*/\1/p' plugins/desktop/Cargo.toml)
+          cargo install --locked --git https://github.com/anomalyco/rune --rev "$rune" --root "$RUNNER_TEMP/rune" rune-cli
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          "$RUNNER_TEMP/rune/bin/rune" bundle --manifest-path plugins/desktop/Cargo.toml --bin-path dist/desktop/release/guri-desktop.exe --icon plugins/desktop/icon.png --version "$version" --format win-setup --resource dist/guri.tar.gz:guri.tar.gz --out-dir dist/app
+      - name: See that it installs and uninstalls
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $folder = "$env:LOCALAPPDATA\Programs\guri"
+          $setup = Start-Process (Get-Item dist/app/*-setup.exe) "--quiet","--no-launch" -Wait -PassThru
+          if ($setup.ExitCode -or !(Test-Path "$folder\guri.tar.gz")) { Get-ChildItem "$env:LOCALAPPDATA\Programs"; throw "it did not install: $($setup.ExitCode)" }
+          Start-Process "$folder\guri-desktop.exe" "--uninstall","--quiet" -Wait
+          for ($i = 0; (Test-Path $folder) -and $i -lt 60; $i++) { Start-Sleep 1 }
+          if (Test-Path $folder) { throw "it is still there" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: windows-2025, path: dist/app/*-setup.exe, if-no-files-found: error }
 
   release:
     if: github.event_name == 'push'
-    needs: build
+    needs: [build, windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { path: app, merge-multiple: true }
+        with: { path: app, pattern: "*-*", merge-multiple: true } # not the Linux of Windows, which is inside its app
       - run: gh release create "$GITHUB_REF_NAME" app/* --verify-tag --generate-notes
         env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }

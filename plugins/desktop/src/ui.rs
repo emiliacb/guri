@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use crate::compared::{self, Compared};
 use crate::drag::Ghost;
+use crate::files::pick;
 use crate::places::Places;
 use crate::draw::ends;
 use crate::reading::reveal;
@@ -15,7 +16,7 @@ use rubric_window::{HAS_CORE, markdown, options};
 use rubric_window::note::{Note, styles};
 use rubric_window::style::{Colors, Style, Theme};
 use rune_notify::Notification;
-use rune::{AppHandle, Color, El, ElementInfo, FileDialogOptions, FileDialogRequest, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
+use rune::{AppHandle, Color, El, ElementInfo, Icon, IconSource, Image, ImageCache, MenuItem, TextEdit, Tx};
 
 /// A text that the person writes.
 pub struct Field {
@@ -507,6 +508,10 @@ impl Ui {
                 "open" => { let _ = tx.open_url(value.as_str().unwrap_or("")); }
                 "title" => tx.set_title(value.as_str().unwrap_or("guri")),
                 "notify" => { rune_notify::post(&Notification::new(string(value, "id"), string(value, "title")).body(string(value, "text")).info("channel", string(value, "id"))); }
+                #[cfg(windows)]
+                "mark" => if !crate::windows::mark(value.as_str().unwrap_or("")) {
+                    say(json!({ "act": ["unmarked", value.clone()] }));
+                },
                 "front" => rune_notify::bring_to_front(),
                 "pick" => pick(value.clone(), tx),
                 _ => {}
@@ -531,21 +536,6 @@ impl Ui {
             self.images.insert(name.to_string(), image);
         }
     }
-}
-
-/// Asks for files with the dialog of the system.
-fn pick(what: Value, tx: &mut Tx) {
-    let options = FileDialogOptions { title: string(&what, "title").to_string(), ..Default::default() };
-    tx.show_file_dialog(FileDialogRequest::open_files(options), move |_: &mut Ui, choice, _| {
-        if let Ok(Some(choice)) = choice {
-            files(&what, &choice.paths);
-        }
-    });
-}
-
-pub fn files(what: &Value, paths: &[std::path::PathBuf]) {
-    let paths: Vec<Value> = paths.iter().map(|path| Value::from(path.to_string_lossy().into_owned())).collect();
-    say(json!({ "act": what.get("do").cloned().unwrap_or_default(), "files": Value::Array(paths) }));
 }
 
 /// As cursorIn() of src/editing.js, in bytes.

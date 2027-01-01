@@ -1,4 +1,6 @@
 /** What is seen after the login: it draws the window again when something changes, and does what the person asks for. */
+import { existsSync } from "node:fs";
+import { basename } from "node:path";
 import { MODES, canEdit, createNavigation, createRetitle, createWork, createWriting, embeddedImages, embedsOf, isAddress, linkText, optionsHere, FRAME, framed, pagesOf, pagesPath, renameOf, threadOf, createDrawn } from "guri/ui";
 import { accountForm } from "./account.js";
 import { createCenter } from "./center.js";
@@ -48,7 +50,13 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
-  const navigation = createNavigation({ app, sends: () => drawn.toEnd(), field, adds: () => ({ images: () => actions.images(), stickers: () => stickers.act("toggle") }), listener: () => microphone.listenerOf(app), cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, pickPicture: (id) => window.send({ pick: { title: "Change picture", do: ["picture", id] } }), hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
+  /** In Windows the program says that it came from the internet, because guri is in a Linux, which cannot. */
+  async function keeps(file) {
+    const where = await saveDownload(file);
+    window.send({ mark: basename(where) });
+    return where;
+  }
+  const navigation = createNavigation({ app, sends: () => drawn.toEnd(), field, adds: () => ({ images: () => actions.images(), stickers: () => stickers.act("toggle") }), listener: () => microphone.listenerOf(app), cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, pickPicture: (id) => window.send({ pick: { title: "Change picture", do: ["picture", id] } }), hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
     sure: ({ title, confirm, run }) => form.open({ title: confirm, label: title, danger: true, save: async () => run() }),
     form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
@@ -439,6 +447,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       navigation.open(id);
     },
     quiet: () => { state.notice = ""; },
+    unmarked: (name) => { state.notice = `Windows will not warn you before it opens ${name}. Open it only if you trust who sent it`; },
     retry: () => app.retry(),
   };
 
@@ -459,7 +468,8 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
 
   /** What brings more than its name. */
   function takeMore({ act: [name, , words, where], x, y, files, data, far: isFar, ...more }, id) {
-    if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
+    if (process.env.WSL_DISTRO_NAME && files?.some((path) => !existsSync(path))) state.notice = "guri can only take files from the disks of this computer. Copy it to one first";
+    else if (name === "options" && x !== undefined) openOptions(id, where, { x, y });
     else if (name === "attach" && files?.length) attach(() => images.attach(files));
     else if (name === "sticker" && files?.length) stickers.make(files);
     else if (name === "picture" && files?.length) changePicture(id, files[0]);

@@ -13,13 +13,20 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958
 rubric-window = { path = "rubric" }
 rune-notify = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75" }
 
-# The app to download, which `rune bundle` packs with the guri of build.js inside.
+# Makes a setup.exe out of this program, with its entry in the Start menu and its Uninstall.
+[target.'cfg(windows)'.dependencies]
+rune-update = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false, features = ["win-install"] }
+
+[target.'cfg(windows)'.build-dependencies]
+rune-update = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a32d66958d3ecad4645197ae2c75", default-features = false, features = ["win-resources"] }
+
+# The app to download. app.yml says which guri `rune bundle` packs inside.
 [package.metadata.rune.bundle]
 name = "guri"
 id = "guri.desktop"
 copyright = "guri"
+publisher = "guri"
 min_macos = "26.0"
-resources = ["../../dist/guri-full:guri"]
 
 # What macOS asks for, as in bundle.js.
 [package.metadata.rune.bundle.usage]
