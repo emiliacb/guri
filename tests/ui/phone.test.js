@@ -392,13 +392,6 @@ test("what can be done with a row comes from the bottom, with its name over it, 
   expect(sheet.top).toBeGreaterThanOrEqual(0);
   expect(await value('document.querySelector(".sheet .item").textContent')).toBe("Open");
   expect(await value('[...document.querySelectorAll(".sheet .item")].map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(9).fill(true));
-  await tap(".sheet .item", "Notify me of");
-  await has(".sheet h2", "Notify me of");
-  await has('.sheet [aria-pressed="true"]', "As usual");
-  await tap(".sheet .item", "All messages");
-  await gone(".sheet .deeds");
-  await until(() => guri.attention.levelOf("emilia", "place-9") === "all", "it is saved");
-  await hold("#nine .open");
   await tap(".sheet .item", "Open");
   await opens("#place-9");
   await gone("#left");
@@ -417,11 +410,6 @@ test("the person is at the bottom of the left sidebar, the last row can leave th
   await tap("#left .view-link .open", "Dates");
   await has("#header .last", "Dates");
   await gone("#left");
-  await tap("#header .more");
-  await has(".sheet h2", "Dates");
-  await has(".sheet .item", "Hide");
-  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-  await gone(".sheet .deeds");
   await visit("sales");
 });
 

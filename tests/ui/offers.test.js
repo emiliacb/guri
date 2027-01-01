@@ -84,7 +84,7 @@ test("a phone has the same, large enough for a finger", async () => {
   expect(await value('Math.min(...[...document.querySelectorAll(".offer-act")].filter((one) => one.checkVisibility()).flatMap((one) => [one.offsetWidth, one.offsetHeight]))')).toBeGreaterThanOrEqual(44);
   await inThemes("phone-offer");
   await click('#header [aria-label="What to do with it"]');
-  await click(".menu .item", "Task finder");
+  await click(".sheet .item", "Task finder");
   await has(".explains", "nothing leaves it");
   await inThemes("phone-switch");
   expect(errors).toEqual([]);

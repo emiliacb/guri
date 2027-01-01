@@ -44,6 +44,11 @@ test("a tap on Wiki opens the list of its pages and takes the drawer away, and o
   await openSide("left");
   await tap("#left .view-link .open", "Wiki");
   await gone("#left");
+  await tap("#header .more"); // a view has the options of its part
+  await has(".sheet h2", "Wiki");
+  await has(".sheet .item", "Hide");
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await gone(".sheet");
   await tap(".listing .open", "Menu");
   await has(".wiki");
   await tap(".listing-button");

@@ -63,6 +63,16 @@ test("a row and a title that are held have their menu, and lifting the finger le
   }
 });
 
+test("an option with several ways opens them in the same sheet, and the one that is chosen closes it", async () => {
+  await hold("#left .row.channel .open", "sales");
+  await tap(".sheet .item", "Notify me of");
+  await has(".sheet h2", "Notify me of");
+  await has('.sheet [aria-pressed="true"]', "As usual");
+  await tap(".sheet .item", "All messages");
+  await gone(".sheet .deeds");
+  await until(() => guri.attention.levelOf("emilia", "sales") === "all", "it is saved");
+});
+
 test("a row that is held and moved is carried, and one that is moved at once is not", async () => {
   const at = await middle("#left .row.channel .open", "sales");
   await touch("touchStart", at);

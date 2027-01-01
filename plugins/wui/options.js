@@ -1,6 +1,6 @@
 /** What can be done with a row, or with what is open, in a sheet from the bottom of a phone. In a window it is a menu, which is in menu.js. */
 import { button, element } from "./element.js";
-import { icon } from "./icon.js";
+import { arrow, icon } from "./icon.js";
 import { imageFor } from "./menu.js";
 import { createSheet } from "./sheet.js";
 
@@ -11,7 +11,7 @@ export function createOptions() {
   let now;
 
   function itemNode({ title, text, key, is, image = imageFor({ is }), checked, inside, about, run }) {
-    const node = button("option", "item", ...(image ? [icon(image, { size: 20 })] : []), element("span", "", title, ...(text ? [element("i", "", text)] : [])), ...(inside ? [element("small", "", key ?? inside.find(({ checked }) => checked)?.title ?? ""), icon("chevron-down", { size: 14 })] : checked ? [icon("check")] : []));
+    const node = button("option", "item", ...(image ? [icon(image, { size: 20 })] : []), element("span", "", title, ...(text ? [element("i", "", text)] : [])), ...(inside ? [element("small", "", key ?? inside.find(({ checked }) => checked)?.title ?? ""), arrow()] : checked ? [icon("check")] : []));
     if (checked !== undefined) node.ariaPressed = String(checked);
     node.addEventListener("click", () => {
       if (inside) return draw(title, [inside], about);
