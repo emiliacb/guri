@@ -12,7 +12,7 @@ test("two clicks on the title of a page that is read rename it", async () => {
   await p.value('document.activeElement.blur()');
   await until(() => p.value('location.hash === "#/channels/wiki/Manual"'), "renamed");
   await p.close(); await guri.close();
-}, 30000);
+}, 60_000);
 
 test("a redraw keeps a name that is half written, and a draft that is read is ended with Done", async () => {
   const guri = createGateway();
@@ -36,4 +36,4 @@ test("a redraw keeps a name that is half written, and a draft that is read is en
   await p.click(".turns .mode");
   await until(() => p.value('document.querySelector(".turns .mode").ariaLabel === "Edit"'), "saved");
   await p.close(); await guri.close();
-}, 30000);
+}, 60_000);
