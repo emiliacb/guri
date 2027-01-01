@@ -31,6 +31,7 @@ createServer((socket) => socket.once("data", (data) => {
   socket.write("OK 1073741824\\nhello\\n");
   const hear = (text) => {
     if (text.includes('"off"')) {
+      appendFileSync("asked", "x");
       if (existsSync("busy")) return socket.end('{"busy":true}\\n');
       socket.end();
       return process.exit(0);
@@ -85,7 +86,7 @@ on("it stays while Linux says that it is busy, and ends when it is told to", asy
   writeFileSync(join(folder, "busy"), "");
   const relay = open(folder, 1);
   await isOpen(folder);
-  await Bun.sleep(4_000);
+  await until(() => existsSync(join(folder, "asked")) && readFileSync(join(folder, "asked"), "utf8").length > 2, "it hears that it is busy, and asks again later", 12_000);
   expect(relay.exitCode).toBe(null);
   renameSync(join(folder, "busy"), join(folder, "free"));
   relay.kill();

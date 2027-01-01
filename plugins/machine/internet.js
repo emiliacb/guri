@@ -32,7 +32,7 @@ export const firstLine = (socket) => new Promise((done) => {
     over(said.toString("utf8", 0, at));
     if (at + 1 < said.length) socket.unshift(said.subarray(at + 1));
   };
-  socket.on("data", hear).on("end", none).on("close", none);
+  socket.on("data", hear).on("end", none).on("close", none).resume(); // it is paused if another line was read before
 });
 
 /** Passes what comes from each side to the other. When one ends, the other gets what was left and ends too, also if it says nothing. */
