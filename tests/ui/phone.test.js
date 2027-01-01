@@ -32,6 +32,16 @@ async function visit(name) {
   await gone("#left");
 }
 
+/** A finger that goes from one point to another. `held` is waited for before it leaves. */
+async function drag([x, y], [toX, toY], held) {
+  const move = (type, i) => cdp("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: x + (toX - x) * i / 8, y: y + (toY - y) * i / 8 }] });
+  await move("touchStart", 0);
+  for (let i = 1; i <= 8; i++) await move("touchMove", i);
+  await held?.();
+  await move("touchEnd");
+  await still();
+}
+
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: 12 }, (_, i) => `place-${i}`)]) guri.create(name, "emilia");
@@ -43,7 +53,7 @@ afterAll(close);
 
 test("the button to log in can be reached on a phone that is on its side, with the keyboard", async () => {
   await size(740, 200);
-  await cdp("Input.synthesizeScrollGesture", { x: 60, y: 150, yDistance: -140, gestureSourceType: "touch" });
+  await drag([60, 150], [60, 5]);
   expect((await boxOf("#door .primary")).bottom).toBeLessThanOrEqual(200);
   await size(1300, 760);
   await login();
@@ -254,14 +264,7 @@ test("a table or a code that goes on at the right shows it, and the date of a ro
   expect(await value(`(${seen(".entry small")}).scrollWidth <= (${seen(".entry small")}).clientWidth`)).toBe(true);
 });
 
-async function swipe(from, to, { y = 400, until: held } = {}) {
-  const move = (type, x) => cdp("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-  await move("touchStart", from);
-  for (let i = 1; i <= 8; i++) await move("touchMove", from + (to - from) * i / 8);
-  await held?.();
-  await move("touchEnd");
-  await still();
-}
+const swipe = (from, to, { y = 400, until: held } = {}) => drag([from, y], [to, y], held);
 test("a finger on the conversation takes out the sidebar of its side, which follows it", async () => {
   await visit("sales");
   await still();
