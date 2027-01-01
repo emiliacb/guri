@@ -49,7 +49,6 @@ let registrationId;
 let browser;
 const write = (text, path = "sales") => guri.send(text, { channel: path, author: "ana" });
 const value = (expression) => browser.value(expression);
-const shown = () => value("navigator.serviceWorker.ready.then((tray) => tray.getNotifications()).then((all) => all.map(({ title, body }) => [title, body]))");
 const inBrowser = () => value('JSON.parse(localStorage.getItem("test.push") ?? "null")?.endpoint.split("/").at(-1) ?? null');
 const pushes = () => guri.sql("SELECT agent, push FROM sessions WHERE push IS NOT NULL").map(({ agent, push }) => `${agent} ${JSON.parse(push).to.endpoint.split("/").at(-1)}`);
 const isDoor = () => value('Boolean(document.querySelector("#door input[type=password]"))');
@@ -138,8 +137,8 @@ test("nobody is asked for permission before they press, and then this browser is
 
 test("what the page shows is not told again by the gateway, and it goes on being told", async () => {
   const { id } = write("@emilia with the page open");
-  await until(async () => (await shown()).length, "it is shown");
-  expect(await shown()).toEqual([["ana named you in #sales", "@Emilia with the page open"]]);
+  await until(async () => (await browser.notices()).length, "it is shown");
+  expect(await browser.notices()).toEqual([["ana named you in #sales", "@Emilia with the page open"]]);
   await until(() => JSON.parse(guri.sql("SELECT push FROM sessions WHERE push IS NOT NULL")[0].push).told === id, "the gateway knows it");
   expect(await isOn()).toBe(true);
   await leave();
@@ -153,16 +152,16 @@ test("with guri closed it is shown, without what they said, and a click opens th
   expect(notice).toMatchObject({ to: "1", title: "ana named you in #sales", data: { address: "channels/sales" } });
   expect(JSON.stringify(notice)).not.toContain("SECRET");
   await arrives(notice);
-  await until(async () => (await shown()).some(([title, body]) => title === notice.title && !body), "it takes the place of the one of the page");
-  expect(await shown()).toHaveLength(1);
+  await until(async () => (await browser.notices()).some(([title, body]) => title === notice.title && !body), "it takes the place of the one of the page");
+  expect(await browser.notices()).toHaveLength(1);
   const click = (more) => worker(`registration.getNotifications().then(([notification]) => { ${more}; const event = new NotificationEvent("notificationclick", { notification }); let work; event.waitUntil = (one) => { work = one; }; dispatchEvent(event); return Promise.resolve(work).then(() => globalThis.opened, () => globalThis.opened); })`);
   expect(await click("clients.openWindow = async (url) => { globalThis.opened = url; }")).toBe("/#/channels/sales");
-  await until(async () => !(await shown()).length, "it is closed");
+  await until(async () => !(await browser.notices()).length, "it is closed");
 
   await openTab({ name: "emilia" });
   await value("window.isSame = true");
   await arrives(notice);
-  await until(async () => (await shown()).length, "it is shown again");
+  await until(async () => (await browser.notices()).length, "it is shown again");
   await click("");
   await browser.opens("#sales");
   expect(await value("window.isSame")).toBe(true); // it was not loaded again
@@ -182,9 +181,9 @@ test("the same person in a new tab goes on being told, once, and Log out in the 
   await arrives(sent[0]);
 
   await openTab({ kept: first });
-  await until(async () => (await shown()).length, "it is still there");
+  await until(async () => (await browser.notices()).length, "it is still there");
   await logOut();
-  expect([await inBrowser(), await shown()]).toEqual([null, []]);
+  expect([await inBrowser(), await browser.notices()]).toEqual([null, []]);
 });
 
 test("whoever logs in after is not told of the one before, nor is that one told there", async () => {
@@ -197,7 +196,7 @@ test("whoever logs in after is not told of the one before, nor is that one told 
   await arrives(notice);
   await openTab({ name: "ana" });
   await until(async () => await inBrowser() === null, "the browser has nothing");
-  expect([pushes().filter((one) => one.endsWith("2")), await isOn(), await shown()]).toEqual([[], false, []]);
+  expect([pushes().filter((one) => one.endsWith("2")), await isOn(), await browser.notices()]).toEqual([[], false, []]);
   await logOut();
 });
 

@@ -170,18 +170,43 @@ test("the terminal notifies of what is not in front, and a message cannot write 
 });
 
 test("the browser notifies when the person allowed it, and it goes away when it is read in the terminal", async () => {
-  const shown = () => browser.value("navigator.serviceWorker.ready.then((tray) => tray.getNotifications()).then((all) => all.map(({ title, body }) => [title, body]))");
   write("sales", "@emilia first");
   await until(() => unseen("sales") >= 3);
   await Bun.sleep(200);
-  expect(await shown()).toEqual([]);
+  expect(await browser.notices()).toEqual([]);
   await browser.cdp("Browser.grantPermissions", { permissions: ["notifications"] });
   write("sales", "@emilia <b>second</b>");
-  await until(async () => (await shown()).length);
-  expect(await shown()).toEqual([["ana named you in #sales", "@Emilia <b>second</b>"]]);
+  await until(async () => (await browser.notices()).length);
+  expect(await browser.notices()).toEqual([["ana named you in #sales", "@Emilia <b>second</b>"]]);
   await terminal.press("#sales\r", FOCUS);
-  await until(async () => !(await shown()).length, "it goes away");
+  await until(async () => !(await browser.notices()).length, "it goes away");
   await terminal.press(BLUR);
+});
+
+test("the page does not ask for the notifications while one is on its way, because Chrome would forget it", async () => {
+  await browser.value(`(() => {
+    const { showNotification, getNotifications } = ServiceWorkerRegistration.prototype;
+    window.did = [];
+    Object.assign(ServiceWorkerRegistration.prototype, {
+      async showNotification(...all) {
+        did.push("shows");
+        await new Promise((done) => { window.goOn = done; });
+        await showNotification.apply(this, all);
+        did.push("shown");
+      },
+      getNotifications() {
+        did.push("asks");
+        return getNotifications.call(this);
+      },
+    });
+  })()`);
+  write("sales", "@emilia third");
+  await until(() => browser.value("window.goOn && true"), "it is on its way");
+  await Bun.sleep(600); // the page asks 300 ms after it changed
+  expect(await browser.value("did")).toEqual(["shows"]);
+  await browser.value("goOn()");
+  await until(() => browser.value("did.length >= 3"), "it asks for them");
+  expect(await browser.value("did.slice(0, 3)")).toEqual(["shows", "shown", "asks"]);
 });
 
 test("a narrow terminal says that there is something new in the sidebar that it hides", async () => {
