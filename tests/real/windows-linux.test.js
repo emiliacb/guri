@@ -1,12 +1,13 @@
 /** The Linux that guri has in Windows, in a container: with no network, no virtual machines and no Windows. It needs the image guri-wsl, which app.yml makes. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { SPEAKS } from "../../plugins/desktop/window.js";
 
 const docker = (...args) => Bun.spawnSync(["docker", ...args], { stdout: "pipe", stderr: "pipe" });
 const isHere = Boolean(process.env.CI) || Boolean(Bun.which("docker")) && docker("image", "inspect", "guri-wsl").exitCode === 0;
 const on = test.skipIf(!isHere);
 
 const FIRST = "You are the first one here";
-const READY = `{"ready":true,"speaks":24,"rubric":false}`;
+const READY = JSON.stringify({ ready: true, speaks: SPEAKS, rubric: false });
 let box;
 /** What a script says there, which has to go well. */
 function run(user, script) {
