@@ -1,6 +1,6 @@
 /** A plugin of the folder of the data that is wrong never stops guri: it opens without it, and /safe has the page that comes with guri. */
 import { afterAll, expect, test } from "bun:test";
-import { cpSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openUi, tellLeft } from "../../src/gateway.js";
 import { serve } from "../../src/server.js";
@@ -75,16 +75,16 @@ test("a copy of an included plugin that is turned off gives its place back, and 
   closing.push(() => guri.close());
   const emilia = await client(guri).login("emilia");
   cpSync(join(ROOT, "plugins", "wui"), join(dir, "plugins", "wui"), { recursive: true });
-  writeFileSync(join(dir, "plugins", "wui", "page.html"), "mine");
+  appendFileSync(join(dir, "plugins", "wui", "page.html"), "<!-- mine -->"); // a page that works, or it could not come back
   guri.readPaths();
   const page = async () => (await fetch(guri.url)).text();
-  expect(await page()).toStartWith("mine");
+  expect(await page()).toContain("<!-- mine -->");
   expect((await optionOf(emilia, "plugin.wui")).confirm).toContain("comes with guri is used again");
   await emilia.ask("PUT /plugins/wui", { on: false });
-  expect(await page()).toContain("/plugins/wui/page.js");
+  expect(await page()).not.toContain("<!-- mine -->");
   expect(await optionOf(emilia, "plugin.wui")).toMatchObject({ value: true });
   await emilia.ask("POST /plugins/wui/back", (await optionOf(emilia, "used.wui")).change.input);
-  expect(await page()).toStartWith("mine");
+  expect(await page()).toContain("<!-- mine -->");
 });
 
 test("/safe has the page that comes with guri, and changes no path for anybody", async () => {
