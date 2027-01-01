@@ -152,7 +152,9 @@ test.each([["in the gateway", false], ["in the bucket", true]])("nobody reaches 
   }
   let restarts = 0;
   guri.restart = () => restarts++;
-  const { text } = await emilia.ask("POST /reset", { name: "emilia" });
+  const typed = { BOAT_API_KEY: guri.keys["boat-api-key"], FILES_SECRET_KEY: guri.keys["files-secret-key"] }; // without them in the environment it would not open again
+  Object.assign(process.env, inBucket ? typed : { BOAT_API_KEY: typed.BOAT_API_KEY });
+  const { text } = await emilia.ask("POST /reset", { name: "emilia" }).finally(() => { for (const name of Object.keys(typed)) delete process.env[name]; });
   expect(text).not.toContain("A plugin kept");
   await until(() => restarts);
   const { dir, keys } = guri;
