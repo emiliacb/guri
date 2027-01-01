@@ -66,7 +66,7 @@ test("what is imported from another file is there, also in the tests that only r
     const file = join(path, "..", from);
     if (made(file)) return [];
     const given = files.find((one) => one.path === file)?.code ?? "";
-    return names.split(",").map((name) => name.trim().split(" as ")[0]).filter((name) => !new RegExp(`^export .*\\b${name}\\b`, "m").test(given)).map((name) => `${path}: ${name}`);
+    return names.split(",").map((name) => name.trim().split(" as ")[0]).filter((name) => !new RegExp(`^export [^(\\n]*\\b${name}\\b`, "m").test(given)).map((name) => `${path}: ${name}`);
   }));
   expect(missing).toEqual([]);
 });
