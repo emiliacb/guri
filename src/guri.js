@@ -451,5 +451,6 @@ export { LOAD, LOAD_MS, loadHere, loadOf } from "./load.js";
 export { both } from "./machines.js";
 export { RELEASE } from "./nono.js";
 export { programsOf, underOf } from "./outside.js";
+export { asProgram } from "./plugins.js";
 export { CLEAN, WORKSPACE, nodeOf, quote, ranOf, scriptOf } from "./shell.js";
 export { Fatal, computerKey, computerOf, fold, inLinux, need, readJson, writeWhole };

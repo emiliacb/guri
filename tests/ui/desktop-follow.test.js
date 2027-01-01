@@ -21,6 +21,7 @@ beforeAll(async () => {
 }, 60_000);
 afterAll(async () => {
   await desktop.stop();
+  desktop.close();
   await guri.close();
 });
 

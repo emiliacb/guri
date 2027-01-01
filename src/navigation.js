@@ -460,10 +460,11 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   function submit(text) {
     if (!secrets.asking()) Object.assign(state, { notice: "", scroll: 0 });
     if (secrets.submit(text)) return;
-    if (editing.now()) return void (dictation.sent(text), editing.save(text));
+    if (editing.now()) return void (dictation.sent(text, state.channel), editing.save(text));
     if (text === "/quit") return app.quit();
     if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
     if (app.link && text) return void (field.set(text), redraw()); // it waits in the field for the gateway
+    const from = state.channel;
     try {
       const place = readPlace(text);
       const quoted = text && !place && !text.startsWith("/") ? quoting.take() : undefined;
@@ -473,9 +474,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
           return seek(undefined, true);
         }
         go(state.to);
-        if (question.shown()) return void (field.set(text), redraw()); // nobody answers what they have not seen
+        if (question.shown()) return void (dictation.moved(), field.set(text), redraw()); // nobody answers what they have not seen
       }
-      if (text) dictation.sent(text);
+      if (text) dictation.sent(text, from);
       if (text && !place && !text.startsWith("/") && !quoted && (telling.submit(text) || question.submit(text))) return redraw();
       if (text) send(text, quoted);
     } catch (error) {
@@ -556,7 +557,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const api = {
     ...drawn,
     /** Tab in the search. @returns {boolean} whether it completed an operator */
-    complete: () => seeker.complete() && (redraw(), true),
+    complete: () => { const isDone = seeker.complete(); if (isDone) redraw(); return isDone; },
     /**
      * @param {string} pressed up, down, left, right, enter, tab, escape, a combination like ctrl+k, or anything else for what is typed
      * @returns {boolean} false if it is for the text

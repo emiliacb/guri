@@ -1,6 +1,7 @@
 /** The service worker: what the browser shows when the page is opened and guri cannot be reached, and the notifications. It keeps no copy of the app, nor anything of a person. */
 import { isOffline, nameFor, problemAt } from "/client.js";
 import { paletteOf } from "/palette.js";
+import { inTurn } from "./notice.js";
 
 const POLICY = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const { light, dark } = paletteOf(); // the usual colors: a worker cannot read the ones that the person chose
@@ -42,7 +43,7 @@ onfetch = (event) => {
 /** It always shows it, or Safari would take the permission away. */
 onpush = (event) => {
   const { title, ...notice } = event.data.json();
-  event.waitUntil(registration.showNotification(title, notice));
+  event.waitUntil(inTurn(() => registration.showNotification(title, notice)));
 };
 /** Of the ones of the page too. It goes there in a page that is open, or in a new one. */
 onnotificationclick = (event) => {

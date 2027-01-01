@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { FILES } from "../../plugins/voice/files.js";
-import { createBrowser } from "../browser.js";
+import { MAIN, createBrowser } from "../browser.js";
 import { newFolder } from "../folders.js";
 import { addPlugin, createData, createGateway, until } from "../setup.js";
 
@@ -101,6 +101,18 @@ test("what is heard goes where the cursor is, is corrected and can be brought ba
   expect(errors).toEqual([]);
 });
 
+test("what is heard does not take the keys, which would open the keyboard of a phone", async () => {
+  await start();
+  await value("document.activeElement.blur()");
+  await tell({ words: "Here it is." });
+  await writes("Here it is.");
+  expect(await value("document.activeElement === document.body")).toBe(true);
+  await value('document.querySelector("#field").focus()');
+  await cdp("Input.insertText", { text: " And more." });
+  await writes("Here it is. And more.");
+  await stop();
+});
+
 test("a word that is being composed stays, and the cursor after it", async () => {
   await value('document.querySelector("#field").focus()');
   await cdp("Input.insertText", { text: "So " });
@@ -185,7 +197,29 @@ test("the + and its keys do the same, and the button is out of the way in what h
   await until(() => value("Boolean(window.ear?.got.some((one) => one?.sound))"), "it gets sound");
   await stop();
   await gone("#voice button");
+  await value("window.ear = undefined; 1"); // the one of before has sound already
+  for (const is of ["true", "false"]) {
+    await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "E", code: "KeyE", windowsVirtualKeyCode: 69, modifiers: MAIN | 8 }); // with Shift
+    await cdp("Input.dispatchKeyEvent", { type: "keyUp", key: "E", code: "KeyE", windowsVirtualKeyCode: 69 });
+    await until(async () => await isOn() === is, `it is on: ${is}`);
+    await until(() => value(is === "true" ? "Boolean(window.ear?.got.some((one) => one?.sound))" : "window.ear.got.at(-1) === null"), "what hears knows");
+  }
+  await tell({ ended: true });
   expect(errors).toEqual([]);
+});
+
+test("on the home of a phone on its side, with its keyboard, the line is seen", async () => {
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 740, height: 200, deviceScaleFactor: 2, mobile: true });
+  await value('location.hash = ""');
+  await until(browser.isHome, "the home");
+  await value('document.querySelector("#field").focus()');
+  await start();
+  await says("I hear you…");
+  await until(() => value('document.querySelector("#voice").getBoundingClientRect().bottom <= 200'), "it fits");
+  await stop();
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
 });
 
 test("a file that came wrong is not kept in the browser, and it says it", async () => {

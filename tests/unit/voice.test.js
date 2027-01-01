@@ -1,9 +1,9 @@
 /** What the plugin that writes by voice does in the gateway, with a model that is not real and without a network. */
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from "bun:test";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { FILES } from "../../plugins/voice/files.js";
-import { ROOT, addPlugin, client, close, createData, createGateway, createGuri, until } from "../setup.js";
+import { addPlugin, client, close, createData, createGateway, createGuri, until } from "../setup.js";
 
 let asked = []; // what the model got
 let answer;
@@ -107,7 +107,7 @@ test("nothing is asked or kept between two people, where every agent gets nothin
 });
 
 test("the new one takes the place of the old one, what is too long is not kept, and each person has their own", async () => {
-  await Promise.all([learn([["pul", "pool"]]), learn([["Pul", "pull"]]), learn([["get hub", "GitHub"]])]);
+  for (const words of [["pul", "pool"], ["Pul", "pull"], ["get hub", "GitHub"]]) await learn([words]);
   await learn([["a b c d e", "x"], ["x", "a b c d e"], ["y".repeat(61), "y"], ["", "z"], ["z", " "], [7, "z"]]);
   expect(await wordsOf(emilia)).toEqual([{ heard: "get hub", written: "GitHub" }, { heard: "Pul", written: "pull" }]);
   expect(await wordsOf(ana)).toEqual([]);
@@ -116,6 +116,11 @@ test("the new one takes the place of the old one, what is too long is not kept, 
   await emilia.ask("DELETE /voice/words", { heard: "get hub" });
   expect(await wordsOf(emilia)).toEqual([{ heard: "doctor", written: "Docker" }, { heard: "Pul", written: "pull" }]);
   for (const file of readdirSync(guri.dir).filter((name) => name.includes(".db"))) expect(readFileSync(join(guri.dir, file)).includes("Docker"), file).toBe(false);
+});
+
+test("words that are learnt at once are all kept", async () => {
+  await Promise.all([learn([["pul", "pull"]]), learn([["doctor", "Docker"]]), learn([["get hub", "GitHub"]])]);
+  expect((await wordsOf(emilia)).map(({ written }) => written).toSorted()).toEqual(["Docker", "GitHub", "pull"]);
 });
 
 test("the last five hundred are kept, and the model gets a hundred: first the ones of what was heard", async () => {
@@ -130,13 +135,20 @@ test("the last five hundred are kept, and the model gets a hundred: first the on
 });
 
 test("a person who has not logged in again with their password is told that nothing is kept, and is corrected without their words", async () => {
-  const dir = createData();
-  const before = createGuri(dir);
-  close(before);
-  const again = createGateway(dir);
-  again.unlocked.delete("emilia");
-  await expect(again.call("PUT /voice/words", { heard: "doctor", written: "Docker" }, { person: "emilia" })).rejects.toMatchObject({ status: 401 });
-  again.close();
+  const who = { person: "ana" };
+  const key = guri.unlocked.get("ana");
+  const locked = (does) => {
+    guri.unlocked.delete("ana");
+    return does().finally(() => guri.unlocked.set("ana", key));
+  };
+  await expect(locked(() => guri.call("PUT /voice/words", { heard: "pul", written: "pull" }, who))).rejects.toMatchObject({ status: 401 });
+  await learn([["doctor", "Docker"]], "@guri", ana);
+  answer = () => said("Run it in Docker.");
+  const [{ options }, corrected] = await locked(() => Promise.all([guri.call("GET /voice/settings", {}, who), guri.call("POST /voice/corrections", { channel: "@guri", text: "Run it in doctor." }, who)]));
+  expect(options).toContainEqual(expect.objectContaining({ name: "words", value: "Locked" }));
+  expect(corrected).toEqual({ text: "Run it in Docker." });
+  await correct("Run it in doctor.", "@guri", ana);
+  expect(asked.map(({ mistakes }) => mistakes)).toEqual([[], [["doctor", "Docker"]]]);
 });
 
 test("the language is of each person, and only one that it knows", async () => {
@@ -151,14 +163,13 @@ test("the language is of each person, and only one that it knows", async () => {
   expect(await emilia.ask("GET /voice/language")).toEqual({});
 });
 
-test("only a plugin that comes with guri listens in the page of everybody, and its files are there", async () => {
+test("only a plugin that comes with guri listens in the page of everybody", async () => {
   expect(guri.voiceOf("emilia")).toEqual({ path: "POST /voice/corrections", file: "/plugins/voice/page.js", paths: { language: "GET /voice/language", save: "POST /voice/words" } });
   const dir = createData();
   addPlugin(dir, "voice", "export const hear = () => {};", { "POST /voice/corrections": { function: "hear", by: "guest", help: "hears", voice: "page.js", paths: {} } });
   const other = createGuri(dir);
   expect(other.voiceOf("emilia")).toBe(undefined);
   close(other);
-  for (const name of ["page.js", "ear.js", "cuts.js", "tiny.js", "files.js", "mic.js"]) expect(existsSync(join(ROOT, "plugins", "voice", name))).toBe(true);
 });
 
 /** Gives what the plugin downloads, in place of the network. */
@@ -203,5 +214,60 @@ test("a file is downloaded once, also for two people at once, and only the right
   } finally {
     net.stop();
     Object.assign(one, before);
+  }
+});
+
+/** A program with the functions of the recognizer: it opens with a model that begins with M, voices with V and the language en, and hears "Hola." in a sound that is 0.5 after half a second. */
+const PROGRAM = "AGFzbQEAAAABKAZgAX8Bf2ACf38AYAZ/f39/f38Bf2AFf39/f38Bf2ADf39/AGABfwADCQgAAQIDBAUABQUDAQABBgwCfwFBgAgLfwFBAAsHoAEJBm1lbW9yeQIADXRpbnlhc3JfYWxsb2MAAA90aW55YXNyX2RlYWxsb2MAAQx0aW55YXNyX2xvYWQAAhB0aW55YXNyX2ZpbGVfbmV3AAMRdGlueWFzcl9maWxlX3B1c2gABBN0aW55YXNyX2ZpbGVfZmluaXNoAAURdGlueWFzcl9maWxlX25leHQABhF0aW55YXNyX2ZpbGVfZnJlZQAHCnAIJQEBfyMAIQEjACAAakEHakF4cSQAIwBBEHZBAWo/AGtAABogAQsCAAsVACAALQAAQc0ARiACLQAAQdYARnELCwAgAS0AAEHlAEYLEQAgASoCgPoBQwAAAD9bJAELAgALCwAjAUEQbEEAJAELAgALCy8BAEEQCylbeyJ0ZXh0IjoiSG9sYS4iLCJzdGFydCI6MC41LCJlbmQiOjAuOH1dAA==";
+
+test("what hears gets its files from the gateway while they come, keeps them in the browser, and hears what was said meanwhile", async () => {
+  const before = FILES.map((one) => ({ ...one }));
+  const contents = [Buffer.from(PROGRAM, "base64"), Bun.gzipSync("Model"), Bun.gzipSync("Voices")];
+  FILES.forEach((one, i) => Object.assign(one, { name: new Bun.CryptoHasher("sha256").update(contents[i]).digest("hex"), size: contents[i].length }));
+  const wait = Promise.withResolvers();
+  const net = serveFiles(async (url) => { await wait.promise; return new Response(contents[FILES.findIndex(({ from }) => from === url)]); });
+  const inNet = globalThis.fetch;
+  const statuses = [];
+  const told = [];
+  const kept = new Map([["/voice/files/old", "old"]]);
+  const browser = {
+    async fetch(path, options) {
+      if (!path.startsWith?.("/")) return inNet(path, options);
+      const response = await inNet(`${guri.url}${path}`, options);
+      statuses.push(response.status);
+      if (response.status === 202) wait.resolve();
+      return response;
+    },
+    postMessage: (one) => told.push(one),
+    caches: { open: async () => ({
+      keys: async () => [...kept.keys()].map((path) => ({ url: `https://guri.example${path}` })),
+      match: async (path) => kept.has(path) ? new Response(kept.get(path)) : undefined,
+      put: async (path, response) => { kept.set(path, await response.arrayBuffer()); },
+      delete: async (url) => kept.delete(new URL(url).pathname),
+    }) },
+    onmessage: undefined,
+  };
+  const own = Object.fromEntries(Object.keys(browser).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+  for (const [name, one] of Object.entries(browser)) Object.defineProperty(globalThis, name, { value: one, writable: true, configurable: true });
+  try {
+    await import("../../plugins/voice/ear.js");
+    const hear = globalThis.onmessage;
+    const piece = (loud) => ({ data: { sound: new Float32Array(1_600).fill(loud), loud, is: loud > 0 } });
+    const speaks = () => Promise.all([0.5, 0.5, 0.5, 0, 0, 0, 0, 0, 0].map((loud) => hear(piece(loud))));
+    const opens = hear({ data: { language: "en", token: emilia.token } });
+    await speaks();
+    expect(told.filter((one) => "words" in one)).toEqual([]);
+    await opens;
+    await hear({ data: null });
+    expect(told).toEqual([{ loads: expect.stringContaining("MB come") }, { loads: "" }, { words: "Hola." }, { ended: true }]);
+    expect([statuses.includes(202), [...kept.keys()].toSorted()]).toEqual([true, FILES.map(({ name }) => `/voice/files/${name}`).toSorted()]);
+    statuses.length = told.length = 0;
+    await hear({ data: { language: "en", token: emilia.token } });
+    await speaks();
+    expect([told, statuses]).toEqual([[{ loads: "" }, { words: "Hola." }], []]);
+  } finally {
+    for (const [name, one] of Object.entries(own)) if (one) Object.defineProperty(globalThis, name, one); else delete globalThis[name];
+    net.stop(); // after them, or the false fetch would stay
+    FILES.forEach((one, i) => Object.assign(one, before[i]));
   }
 });

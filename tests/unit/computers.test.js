@@ -56,9 +56,9 @@ test("a computer that cannot keep the agents apart says so, and does not join", 
   const guri = createGateway();
   const { openComputer } = await guri.plugins.load("machine");
   const { platform } = process;
-  Object.defineProperty(process, "platform", { value: "linux" });
+  Object.defineProperty(process, "platform", { value: "win32" });
   try {
-    await expect(openComputer({ url: guri.url, plugins: { own: newFolder() } })).rejects.toThrow("this computer cannot be used: it cannot run agents yet");
+    await expect(openComputer({ url: guri.url, plugins: { own: newFolder() } })).rejects.toThrow("this computer cannot be used: it cannot run agents");
   } finally { Object.defineProperty(process, "platform", { value: platform }); }
   end(guri);
 });

@@ -48,6 +48,7 @@ function begin(draft = "|", { corrected, language = "es" } = {}) {
     },
   };
 }
+const savedOf = (one) => one.asked.filter(([path]) => path === VOICE.paths.save).map(([, input]) => input);
 /** Pieces of a tenth of a second. */
 const sounds = ({ sound }, is, count) => { for (let i = 0; i < count; i++) sound(is); };
 
@@ -187,6 +188,15 @@ test("pressing it again while the microphone opens closes it", async () => {
   expect([one.given.stops, one.dictation.isOn()]).toEqual([[true], false]);
 });
 
+test("pressing it again while it downloads what hears stops it, and then it begins again", async () => {
+  const one = begin();
+  (await one.listens()).loads("35 MB come");
+  one.dictation.toggle();
+  expect([one.given.stops, one.line(), one.dictation.isOn()]).toEqual([[true], undefined, false]);
+  await one.listens();
+  expect(one.dictation.isOn()).toBe(true);
+});
+
 test("there is none without a plugin that listens, a microphone or where to write", () => {
   const one = begin();
   expect(one.dictation.can()).toBe(true);
@@ -206,11 +216,47 @@ test("what the person corrected is kept when it is sent, of each dictation of th
   await one.ends();
   (await one.listens()).words("and run the linter in doctor.");
   await one.ends();
-  one.dictation.sent("Merge the pull request and run the linter in Docker.");
-  const saved = () => one.asked.filter(([path]) => path === VOICE.paths.save).map(([, input]) => input);
+  one.dictation.sent("Merge the pull request and run the linter in Docker.", 1);
+  const saved = () => savedOf(one);
   expect(saved()).toEqual([{ channel: 1, corrections: [{ heard: "doctor", written: "Docker" }] }]);
-  one.dictation.sent("Docker");
+  one.dictation.sent("Docker", 1);
   expect(saved()).toHaveLength(1);
+});
+
+test("what was corrected in a conversation waits for its message, and another one with the same words does not keep it", async () => {
+  const one = begin();
+  (await one.listens()).words("Run it in doctor.");
+  await one.ends();
+  one.state.channel = 2;
+  one.dictation.sent("Run it in Docker.", 2);
+  expect(savedOf(one)).toEqual([]);
+  one.state.channel = 1;
+  one.dictation.sent("Run it in Docker.", 1);
+  expect(savedOf(one)).toEqual([{ channel: 1, corrections: [{ heard: "doctor", written: "Docker" }] }]);
+});
+
+test("what was dictated with no conversation is of the one that its message goes to, and not of another where the person writes", async () => {
+  const one = begin();
+  Object.assign(one.state, { channel: null, to: 3 });
+  (await one.listens()).words("Run it in doctor.");
+  await one.ends();
+  one.state.channel = 2;
+  one.dictation.sent("Run it in Docker.", 2);
+  expect(savedOf(one)).toEqual([]);
+  one.state.channel = 3; // as the message leaves the home
+  one.dictation.sent("Run it in Docker.", null);
+  expect(savedOf(one)).toEqual([{ channel: 3, corrections: [{ heard: "doctor", written: "Docker" }] }]);
+});
+
+test("what was dictated with no conversation goes on in the one whose field gets it, and its corrections are kept there", async () => {
+  const one = begin();
+  one.state.channel = null;
+  (await one.listens()).words("Run it in doctor.");
+  one.state.channel = 3;
+  one.dictation.moved();
+  await one.ends();
+  one.dictation.sent("Run it in Docker.", 3);
+  expect(savedOf(one)).toEqual([{ channel: 3, corrections: [{ heard: "doctor", written: "Docker" }] }]);
 });
 
 test("with no conversation yet, it is for the one that the next message goes to", async () => {
