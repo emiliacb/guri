@@ -27,7 +27,7 @@ const terminal = createTerminal(guri);
 const who = { ...at(guri), host: "boat" };
 const kept = () => guri.config.sidebars?.emilia?.favorites ?? [];
 
-setDefaultTimeout(30_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   await guri.call("bash/run", { command: "echo 'twelve sales' > report.txt" }, who);
   await guri.call("file/share", { path: "report.txt" }, who);

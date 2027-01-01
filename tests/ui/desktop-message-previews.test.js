@@ -66,4 +66,4 @@ test("a GIF moves, and for less motion it is still until it is pressed", async (
   expect(await moves("window-gif-still.png")).toBe(false);
   await desktop.press(bird().key);
   expect(await moves("window-gif-played.png")).toBe(true);
-});
+}, 180_000); // each picture of a window without a graphics card takes some seconds

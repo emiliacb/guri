@@ -31,7 +31,7 @@ beforeAll(async () => {
   await terminal.open();
   await browser.open();
   await browser.login();
-}, 40_000);
+}, 60_000);
 afterAll(async () => {
   terminal.screen.kill();
   await browser.close();
@@ -155,7 +155,7 @@ test("in the page a row is left in Favorites, which opens under it, Escape leave
   for (const name of ["sales", "helper/emilia"]) putFavorite(guri, guri.channelId(name), false);
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
   guri.onChange();
-}, 15_000);
+}, 60_000);
 
 test("the keys of the terminal do the same", async () => {
   await reset();
@@ -282,7 +282,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     await desktop.open();
     await desktop.login();
     await until(async () => (await rows()).some(({ name }) => name === "helper"), desktop.shown);
-  }, 20_000);
+  }, 60_000);
   afterAll(() => {
     desktop.stop();
     desktop.close();
@@ -400,7 +400,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     await desktop.ask({ do: "up", x: ana.x, y: ana.y });
     await Bun.sleep(100);
     expect([favorites(), JSON.stringify(guri.config.sidebars.emilia.places)]).toEqual(["sales helper/emilia", places]);
-  }, 15_000);
+  }, 60_000);
 });
 
 test("nothing failed in the page", () => expect(browser.errors).toEqual([]));

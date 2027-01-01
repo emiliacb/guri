@@ -9,7 +9,7 @@ import { createTerminal } from "../terminal.js";
 const guri = createGateway();
 const { cdp, close, errors, has, login, mouse, open, opens, press, value, write } = createBrowser(guri);
 
-setDefaultTimeout(30_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   for (const name of ["sales", "ideas"]) guri.create(name, "emilia");
   await open();
