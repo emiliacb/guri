@@ -98,7 +98,7 @@ test("the agents have a status too, the same ones as the channels", async () => 
   expect(guri.agent("guri").status).toBeUndefined();
 });
 
-test("the last private conversation goes first, and by hand until the next message", async () => {
+test("the private conversations stay where they are when somebody writes, and where a person leaves them", async () => {
   const guri = createChannels();
   for (const name of ["helper", "writer"]) guri.saveAgent({ name, model: "mine", password: null });
   const id = (name) => guri.channelId(`${name}/emilia`);
@@ -106,17 +106,18 @@ test("the last private conversation goes first, and by hand until the next messa
   const moves = async (name, before) => { await Bun.sleep(2); guri.editChannel(id(name), { before: before && id(before) }, "emilia"); };
   const order = () => guri.channelsOf("emilia").filter(({ path }) => /^[a-z]+\/emilia$/.test(path)).map(({ path }) => path.split("/")[0]).join(" ");
   for (const name of ["guri", "ana", "helper", "writer"]) await says(`${name}/emilia`);
-  expect(order()).toBe("writer helper ana guri");
+  const first = order();
   await says("guri/emilia/trip");
-  expect(order()).toBe("guri writer helper ana");
+  await says("writer/emilia");
+  expect(order()).toBe(first);
 
+  await moves("writer", "guri");
   await moves("ana", "writer");
-  expect(order()).toBe("guri ana writer helper");
+  expect(order()).toBe("ana writer guri helper");
   guri.create("music", "emilia");
   guri.editChannel(guri.channelId("music"), { before: null }, "emilia");
-  expect(order()).toBe("guri ana writer helper");
   await says("helper/emilia");
-  expect(order()).toBe("helper guri writer ana");
+  expect(order()).toBe("ana writer guri helper");
 });
 
 test("the order of the private conversations is of each person", async () => {

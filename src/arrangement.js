@@ -7,7 +7,7 @@
 const OWN = [
   { id: "favorites", title: "Favorites", icon: "star", list: true, side: "left" },
   { id: "channels", title: "Channels", icon: "hash", list: true, side: "left" },
-  { id: "direct", title: "Direct messages", icon: "users", list: true, side: "left" },
+  { id: "direct", title: "Team", icon: "users", list: true, side: "left" },
   { id: "agents", title: "Activity", icon: "bot", list: true, side: "right" },
 ];
 const isList = (id) => OWN.some((one) => one.id === id);

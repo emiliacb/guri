@@ -29,7 +29,7 @@ test("a wrong password says so, and the right one opens the channels", async () 
   await write(PASSWORD);
   await key("enter");
   await desktop.isHome();
-  for (const name of ["Channels", "sales", "Direct messages", "ana", "helper"]) expect(shown()).toContain(name);
+  for (const name of ["Channels", "sales", "Team", "ana", "helper"]) expect(shown()).toContain(name);
 });
 
 test("the session is in the keychain, and the next window opens with it", async () => {
