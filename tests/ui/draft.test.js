@@ -1,8 +1,7 @@
 /** The field of the messages, which shows its Markdown as it is written, in the page and in the window. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { findProgram } from "../../plugins/desktop/window.js";
 import { MAIN, createBrowser } from "../browser.js";
-import { createDesktop } from "../desktop.js";
+import { createDesktop, hasEditor } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
@@ -134,7 +133,7 @@ test("what is written goes on when the page is loaded again, and in the field of
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));
 
-test.skipIf(!findProgram())("in the window", async () => {
+test.skipIf(!hasEditor)("in the window", async () => {
   const desktop = createDesktop(guri, undefined, ["1000", "700"]);
   await desktop.open();
   await desktop.login();

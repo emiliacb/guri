@@ -1,8 +1,7 @@
 /** The bars that give a format to what is written: the one of a page, and the short one over what is selected in a message. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { findProgram } from "../../plugins/desktop/window.js";
 import { MAIN, createBrowser } from "../browser.js";
-import { createDesktop } from "../desktop.js";
+import { createDesktop, hasEditor } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
@@ -191,7 +190,7 @@ test("on a phone all of them are over the title of the page and stay there, and 
 });
 
 /** Only the program knows what is selected. */
-test.skipIf(!findProgram() || process.platform !== "darwin" || process.arch !== "arm64")("the window has the same bars", async () => {
+test.skipIf(!hasEditor)("the window has the same bars", async () => {
   const desktop = createDesktop(guri, undefined, ["1100", "700"]);
   const { ask, key, nodes, press: push, sees } = desktop;
   const bar = (name) => nodes().find((node) => node.key === name);
