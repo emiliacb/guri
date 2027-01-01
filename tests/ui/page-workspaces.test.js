@@ -64,7 +64,7 @@ test("with one there is only how to add another, in the menu of the person", asy
   await value('document.querySelector("#field").value = ""');
   await click(".me");
   await has(".menu .item", THEIRS);
-  expect((await items()).filter((one) => !/Settings|notifications|Log out/.test(one))).toEqual([MINE, THEIRS, "Add a workspace"]);
+  expect((await items()).filter((one) => !/Settings|notifications|Notify me|Log out/.test(one))).toEqual([MINE, THEIRS, "Add a workspace"]);
 });
 
 test("the menu of its row moves one, and only the one that is open can be left", async () => {

@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, makes, ofPart, open, opens, press, settled, value, write } = createBrowser(guri);
+const { cdp, click, close, control, errors, gone, has, login, makes, ofPart, open, opens, press, settled, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const names = async (text) => {
   await has("#left .small");
@@ -238,10 +238,9 @@ test("a chat that was asked for in a page is at its end until it is done", async
 });
 
 test("the keys are in the page", async () => {
-  const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
   await press("ArrowLeft"); // to the pages, which are at the left
   await until(async () => { await press("ArrowUp"); return value('document.querySelector("#left .row.chosen")?.textContent.includes("Lisbon trip")'); }, "Lisbon trip is chosen");
-  await control("o", 79);
+  await control("o");
   await until(() => value('Boolean(document.querySelector(".menu .item"))'), "the options of the chosen one");
   await click(".menu .item", "Rename");
   await until(() => value('document.querySelector("#left .small")?.value === "Lisbon trip"'), "its name");

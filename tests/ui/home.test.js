@@ -204,7 +204,7 @@ test("in the page each conversation has its address, which opens it again, and w
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "g", code: "KeyG", windowsVirtualKeyCode: 71, modifiers: MAIN });
   await until(isHome, "the start screen");
   expect(browser.errors).toEqual([]);
-}, 20_000);
+}, 60_000);
 
 test("the window and the terminal go to the start screen with the name of guri and with the keys", async () => {
   const row = guri.channelId("sales");

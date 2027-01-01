@@ -113,6 +113,13 @@ export function createBrowser(guri, more = [], there = {}) {
     await press("Enter", "\r");
   }
 
+  /** A letter with Ctrl. */
+  async function control(key) {
+    const code = key.toUpperCase();
+    for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${code}`, windowsVirtualKeyCode: code.charCodeAt(0), modifiers: 2 });
+    await settled(); // the next key is for what this one shows
+  }
+
   const mouse = (type, { x, y }, button = "left") => cdp("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mouseReleased" || button === "none" ? 0 : button === "right" ? 2 : 1, clickCount: button === "none" ? 0 : 1 });
   const boxOf = (text) => value(`(() => { const { x, y, height } = [...document.querySelectorAll("#left .row")].find((row) => ${TITLE}(row) === "${text}").getBoundingClientRect(); return { x: x + 30, y: y + height / 2 }; })()`);
   /** Clicks on the first one that starts with a text. */
@@ -222,5 +229,5 @@ export function createBrowser(guri, more = [], there = {}) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, click, clickOn, close, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, makes, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, tap, unfold, value, write };
+  return { boxOf, cdp, click, clickOn, close, control, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, makes, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, tap, unfold, value, write };
 }

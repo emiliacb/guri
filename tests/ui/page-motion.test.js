@@ -200,7 +200,7 @@ const search = (part) => value(`(() => {
 const goesOn = () => value('document.querySelector(".search").getAnimations().forEach((one) => one.play())');
 const isBetween = (now, field, panel, least = 0) => now.size.every((size, i) => size > field.size[i] + least * (panel.size[i] - field.size[i]) && size < panel.size[i] - least * (panel.size[i] - field.size[i]));
 const command = async (key, code, modifiers = 0) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code, modifiers }); };
-const openSearch = { mouse: () => clickNow("#header .find"), keys: () => command("k", 75, 4) };
+const openSearch = { mouse: () => clickNow("#header .find"), keys: () => command("k", 75, MAIN) };
 const escape = () => command("Escape", 27);
 
 for (const how of ["mouse", "keys"]) test(`the field of Search grows from its place with the ${how}, has the letters that are typed at once, and turns around halfway`, async () => {
