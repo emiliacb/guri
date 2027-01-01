@@ -1,11 +1,15 @@
 /** The window of guri without the program that draws it: it keeps the trees that the program would get, with a person that clicks and writes. */
 import { join } from "node:path";
+import { findProgram } from "../plugins/desktop/window.js";
 import { goOut } from "../src/out.js";
 import { Plugins } from "../src/plugins.js";
 import { SOCKET } from "../src/server.js";
 import { createWorkspaces } from "../src/workspaces.js";
 import "./settled.js";
 import { PASSWORD, ROOT, until } from "./setup.js";
+
+/** Whether its program is built and has the editor of Rubric, which there is only for a Mac with Apple silicon. */
+export const hasEditor = Boolean(findProgram()) && process.platform === "darwin" && process.arch === "arm64";
 
 /** A keychain in memory. The one of who runs this is never read. */
 export function createSecrets() {

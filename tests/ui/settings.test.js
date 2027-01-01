@@ -297,7 +297,8 @@ test("where to be told of what is not seen is chosen once there is a service, al
   await title("Settings › Accounts");
   await go("notifications");
   guri.bridges.save({ links: [{ bridge: "pigeon", from: "7", name: "Emi", person: "emilia", channel: guri.channelId("terminal"), to: 7, at: Date.now() }] });
-  await sees("At once if no screen of yours is open");
+  await sees("Besides the browsers where you turned it on");
+  await sees("and after a minute if one is"); // the line is cut in two before it
   await press("\r");
   await chooses("✓ Nowhere");
   await press(DOWN, "\r");

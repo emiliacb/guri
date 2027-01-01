@@ -89,8 +89,7 @@ test("the search is over the conversation, and the person is a row of the sideba
 
 test("two Backspaces with nothing written leave the channel, and holding it down does not", async () => {
   await press("abc");
-  for (let i = 0; i < 9; i++) { terminal.screen.terminal.write("\x7f"); await Bun.sleep(30); }
-  await Bun.sleep(300);
+  await press("\x7f".repeat(9));
   expect(shown()).not.toContain("Message…");
   for (const key of ["a", "\x7f", "\x7f"]) { await Bun.sleep(150); await press(key); }
   expect(shown()).not.toContain("Message…");
