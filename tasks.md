@@ -4,7 +4,7 @@ De la conversación del 31/12/2026. Cada una se hace por separado; si necesita o
 
 1. [x] Que los agentes ejecuten comandos en Linux, dentro de una máquina virtual creada con Firecracker. Hoy solo pueden en una Mac con chip de Apple o en Boat, que es pago. Incluye procesadores comunes (x86) y ARM, y descargar solo todo lo que necesita. Si la máquina no puede crear la máquina virtual, queda desactivada. (`lacks()` en `plugins/machine/linux.js`, y `plugins/machine/guest`)
 3. [x] Que ande en Windows 11: guri prepara WSL2, el Linux que trae Windows, y se instala solo ahí. Pide permiso con un botón. Necesita la 1.
-4. [ ] Conectar una compu con Linux usando `guri join`. Necesita la 1.
+4. [x] Conectar una compu con Linux usando `guri join`. Necesita la 1.
 5. [x] Que en la Mac no haya que instalar nada a mano. Hoy pide `xcode-select --install`.
 8. [x] Que los agentes trabajen en una máquina gratis de Render, separada de guri, que la despierta cuando hace falta. Solo guri puede mandarle comandos. Es lenta (0,1 CPU, 512 MB), tarda cerca de un minuto en despertar y hay 750 horas gratis por mes en total. Una máquina por persona, y adentro nono para separar a los agentes.
 9. [x] Que esa máquina gratis recupere los archivos al despertar, con el plugin Files y un bucket, porque al dormirse se borra todo. Necesita la 8.
