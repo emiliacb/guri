@@ -13,9 +13,11 @@ const listed = async (guri, person) => (await guri.call("GET /settings", {}, { p
 const who = (guri, person, bot = "guri") => ({ bot, person, channel: guri.channelId("terminal"), wrote: true });
 const post = (guri, path, body) => fetch(`${guri.url}${path}`, { method: "POST", body: JSON.stringify(body) });
 
+const join = async (guri, person) => (await (await post(guri, "/computers", { code: await codeOf(guri, person), name: "fake" })).json()).token;
+
 /** A computer that says what the test wants. */
-async function fake(guri, person) {
-  const { token } = await (await post(guri, "/computers", { code: await codeOf(guri, person), name: "fake" })).json();
+async function fake(guri, person, token) {
+  token ??= await join(guri, person);
   const stream = await post(guri, "/computers/stream", { token, open: "a", jobs: [], machines: [] });
   const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
   let text = "";
@@ -191,18 +193,40 @@ test("the computer of the owner is for everybody but the guests, each one with t
   end(guri);
 });
 
+test("what another person waits for never goes to the computer of who is not the owner anymore", async () => {
+  const guri = createGateway();
+  const token = await join(guri, "emilia");
+  const waits = guri.call("host/computer/run", run, who(guri, "ana")).catch(({ message }) => message);
+  await Bun.sleep(300); // it waits for the computer, which is away
+  const give = (from, name) => guri.call("PUT /owner", { name, password: PASSWORD }, { person: from });
+  await give("emilia", "ana");
+  const first = await fake(guri, "emilia", token);
+  expect(await waits).toContain("you have no computer connected");
+  expect((await orderOf(guri, first, "emilia")).person).toBe("emilia"); // and it is the first one that it gets
+
+  await give("ana", "emilia");
+  const sent = guri.call("host/computer/run", run, who(guri, "ana")).catch(({ message }) => message);
+  expect((await first.order()).person).toBe("ana");
+  await give("emilia", "ana");
+  const again = await fake(guri, "emilia", token); // it did not get that order, so it would be sent again
+  expect(await sent).toContain("is not of the owner anymore");
+  expect((await orderOf(guri, again, "emilia")).person).toBe("emilia");
+  await Promise.all([first.close(), again.close()]);
+  end(guri);
+});
+
 test("who has a computer uses theirs before the one of the owner, which is for when theirs is away", async () => {
   const guri = createGateway();
-  const [hers, theirs] = [await fake(guri, "emilia"), await fake(guri, "ana")];
-  expect((await orderOf(guri, theirs, "ana")).person).toBe("ana");
-  await theirs.close();
-  await until(async () => (await listed(guri, "ana"))[0].help === "Away");
-  const other = guri.call("host/computer/run", run, who(guri, "ana", "helper")); // with no files in the one that is away
-  const { job, bot, person } = await hers.order();
-  expect([bot, person]).toEqual(["helper", "ana"]);
-  await hers.say([{ job, n: 1, ran: { code: 0 } }]);
-  await other;
-  await hers.close();
+  const hers = await fake(guri, "emilia");
+  await join(guri, "ana"); // it never connects
+  expect((await orderOf(guri, hers, "ana")).person).toBe("ana");
+  const theirs = await fake(guri, "ana");
+  const ran = guri.call("host/computer/run", run, who(guri, "ana", "helper"));
+  const { job, bot } = await theirs.order();
+  await theirs.say([{ job, n: 1, ran: { code: 0 } }]);
+  expect([bot, (await ran).code]).toEqual(["helper", 0]);
+  expect((await orderOf(guri, hers, "ana")).person).toBe("ana"); // the files of this one are there
+  await Promise.all([hers.close(), theirs.close()]);
   end(guri);
 });
 

@@ -41,11 +41,9 @@ function linkOf(id) {
   return links.get(id);
 }
 
-/** The computers, each with whether it `isShared`: it is of who is the owner now, so it is for everybody. */
-async function withShared({ dir, owner, call }) {
-  const { holder } = await call("person/access", { name: owner });
-  return memoryOf(dir).computers.map((one) => ({ ...one, isShared: one.person === holder }));
-}
+/** Whether a computer is for everybody: it is of who is the owner now. The `owner` of a request is who was when it began, and one can wait for minutes. */
+const isShared = async ({ call }, { person: holder }) => (await call("person/access", { holder })).role === "owner";
+const withShared = (who) => Promise.all(memoryOf(who.dir).computers.map(async (one) => ({ ...one, isShared: await isShared(who, one) })));
 
 /** Changes what is saved of a computer. */
 const update = (dir, id, changes) => save(dir, { computers: memoryOf(dir).computers.map((one) => one.id === id ? { ...one, ...changes } : one) });
@@ -220,8 +218,10 @@ function hear(link) {
 
 /** POST /computers/stream. `open` changes each time that the program of the computer opens, and `jobs` are the ones that it has. */
 export async function stream({ token, open, jobs, machines, load }, who) {
-  const { id } = await computerOf(who, token);
+  const computer = await computerOf(who, token);
   check(machines);
+  const isOfAll = await isShared(who, computer);
+  const { id } = computer;
   const link = linkOf(id);
   link.cut?.();
   heardLoad(link, load);
@@ -252,6 +252,11 @@ export async function stream({ token, open, jobs, machines, load }, who) {
       write(": hello\n\n");
       for (const job of link.jobs.values()) {
         clearTimeout(job.late);
+        if (!isOfAll && job.order.person !== computer.person) {
+          link.stops.add(job.id);
+          job.fail(new Fatal(`${computer.name} is not of the owner anymore, so it only runs the agents of its person`));
+          continue;
+        }
         if (jobs.includes(job.id)) continue;
         if (job.sent && job.sent !== open) job.fail(lostIn(who.dir, id)); // it closed in the middle, and doing it again could do it twice
         else sendTo(link, job, open);
