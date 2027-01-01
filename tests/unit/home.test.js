@@ -87,7 +87,7 @@ test("a new channel can be chosen without leaving the screen, and nothing is cho
 
 test("the person can choose where new messages go, in every screen, and until then each one asks for its place", async () => {
   navigation.open(null);
-  const choose = () => navigation.options(undefined, app.goesTo() ?? null).flat().find(({ is }) => is === "usual").run();
+  const choose = () => navigation.options(undefined, null).flat().find(({ is }) => is === "usual").run();
   const pick = async (title) => { choose(); await navigation.finish(navigation.type(title)); };
   const isUsual = (name) => until(() => app.titleOf(app.goesTo()) === name, `it goes to ${name}`);
   expect(app.goesTo()).toBeUndefined();
@@ -97,6 +97,10 @@ test("the person can choose where new messages go, in every screen, and until th
   await pick("two");
   await isUsual("#two");
   expect([state.channel, state.to]).toEqual([null, undefined]);
+  const { hosts } = app;
+  app.hosts = (channel) => [{ title: `for ${app.titleOf(channel)}`, run() {} }];
+  expect(navigation.options(undefined, null).flat().map(({ title, inside }) => inside?.[0].title ?? title)).toEqual(["New messages go to…", "for #two"]);
+  app.hosts = hosts;
   app.aim(guri.channelId("one")); // this time
   expect(app.titleOf(app.goesTo())).toBe("#one");
   navigation.home();

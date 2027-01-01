@@ -406,7 +406,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     } else if (key === "ctrl+x") center.pick();
     else if (key === "ctrl+o" && !covers) {
       if (menu) menu();
-      else sides.menu(undefined, app.goesTo());
+      else sides.menu(undefined, state.channel);
     } else return pressText(key);
     return true;
   }
