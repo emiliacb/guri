@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import { canEdit } from "../../src/editing.js";
-import { addPlugin, ask, attendRoutines, chatWith, close, createData, createGuri as openGuri, lastRead, provider, ROOT, say, settle, until } from "../setup.js";
+import { addPlugin, ask, attendRoutines, chatWith, close, createData, createGuri as openGuri, lastRead, provider, rest, ROOT, say, settle, until } from "../setup.js";
 
 const at = (text) => setSystemTime(new Date(`${text}Z`));
 const ofPath = (guri, path) => guri.find("c.path = ?", path);
@@ -173,11 +173,13 @@ test("where others write it gets nothing of them, and what it said the time befo
   guri.edit(guri.find("m.id = ?", id)[0], { text: "@guri mail SECRET-4", from: 1, by: "ana" });
 
   provider.requests = [];
-  provider.at = { trip: [new Promise((done) => setTimeout(done, 20, reads)), "third"], "routines/look-at-the-prices": [reads, "none"] };
+  const thinking = Promise.withResolvers();
+  provider.at = { trip: [thinking.promise, "third"], "routines/look-at-the-prices": [reads, "none"] };
   at("2030-01-02T09:00");
   await attendRoutines(guri);
-  await until(() => provider.requests.length >= 2, "both read");
+  await rest(guri);
   guri.send("SECRET-5", { channel: "trip", author: "ana" });
+  thinking.resolve(reads);
   await settle(guri);
   const got = JSON.stringify(provider.requests);
   expect(provider.requests).toHaveLength(4);

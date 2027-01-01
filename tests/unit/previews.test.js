@@ -34,7 +34,8 @@ test("a site that sends the worst that it can does not stop the gateway", async 
   const soon = async (does) => {
     const start = process.cpuUsage(); // and not the time of what else runs there
     await does();
-    expect(process.cpuUsage(start).user).toBeLessThan(500_000);
+    const { user, system } = process.cpuUsage(start);
+    expect(user + system).toBeLessThan(500_000);
   };
   for (const size of [200_000, 1_000_000, 10_000_000]) await soon(() => expect(pictureOf("image/svg+xml", Buffer.from("<svg ".repeat(size / 5)), 100)).rejects.toThrow("not a picture"));
   for (const root of [' width="', " viewBox='1 ", " width=\"1".padEnd(1_000), " ".repeat(1_000)]) await soon(() => pictureOf("image/svg+xml", Buffer.from(`<svg${root.repeat(1_000_000 / root.length)}>`), 100));

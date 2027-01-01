@@ -83,7 +83,8 @@ test("a huge text does not stop it", () => {
   find("hi", NOW); // it learns the first time
   const start = process.cpuUsage(); // and not the time of what else runs there
   for (const piece of ["\n", " ", '"a ', "“", "a, ", "x? "]) find(piece.repeat(20_000), NOW);
-  expect(process.cpuUsage(start).user).toBeLessThan(1_000_000);
+  const { user, system } = process.cpuUsage(start);
+  expect(user + system).toBeLessThan(1_000_000);
 });
 
 let guri;
