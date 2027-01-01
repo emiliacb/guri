@@ -91,6 +91,8 @@ export function createBrowser(guri, more = [], there = {}) {
   /** The value of an expression in the page. */
   const value = async (expression) => (await cdp("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result?.value;
   const settled = () => value("settled()");
+  /** The notifications that there are. In the turn of inTurn(), or Chrome would forget the one that is on its way. */
+  const notices = () => value('navigator.locks.request("guri.notices", async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(({ title, body }) => [title, body]))');
   /** What is seen, with the row that the keys chose after a >, and a · for each one that a row is inside of. The titles are not rows. The private conversations of the left are apart, in "direct". */
   const rows = (side) => value(`[...document.querySelectorAll("#${side === "right" ? "right" : "left"} .row")].filter(({ row }) => (!row.view && (row.name ?? "").startsWith("@")) === ${side === "direct"}).map((row) => (row.classList.contains("chosen") ? ">" : "") + "·".repeat(row.row.depth ?? 0) + ${TITLE}(row)).join()`);
   const shows = (side, text) => {
@@ -229,5 +231,5 @@ export function createBrowser(guri, more = [], there = {}) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, click, clickOn, close, control, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, makes, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, tap, unfold, value, write };
+  return { boxOf, cdp, click, clickOn, close, control, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, makes, mouse, notices, open, opens, place, press, ofPart, rows, settled, shows, still, tap, unfold, value, write };
 }

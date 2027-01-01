@@ -178,7 +178,10 @@ test("nothing failed in the page", () => expect(errors).toEqual([]));
 /** In the window, with its program where somebody built it. */
 const isBuilt = Boolean(findProgram());
 const desktop = createDesktop(guri, undefined, isBuilt ? ["1000", "900"] : undefined);
-afterAll(() => desktop.stop?.());
+afterAll(async () => {
+  await desktop.stop?.();
+  desktop.close();
+});
 
 test.skipIf(!isBuilt)("in the window, in a page that is read and in a message", async () => {
   await desktop.open();
