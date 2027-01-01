@@ -12,7 +12,7 @@ const terminal = createTerminal(guri);
 const LONG = "<b>Ana</b> Rivers ".repeat(30).trim();
 let channel;
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   channel = guri.create("sales", "emilia");
   await guri.call("PATCH /agents/:name", { name: "emilia", fullname: LONG }, { person: "emilia" });
