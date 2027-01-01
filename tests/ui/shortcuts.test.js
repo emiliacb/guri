@@ -1,13 +1,12 @@
 /** The keys that do the same from anywhere on the page. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { createBrowser } from "../browser.js";
+import { MAIN, createBrowser } from "../browser.js";
 import { setKeys } from "../../src/config.js";
 import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
 const [ALT, SHIFT] = [1, 8];
-const MAIN = process.platform === "darwin" ? 4 : 2; // Cmd or Ctrl
 const CODES = { ArrowUp: 38, ArrowDown: 40, k: 75, b: 66 };
 const type = (text) => cdp("Input.insertText", { text });
 const draft = () => value('document.querySelector("#field").value');

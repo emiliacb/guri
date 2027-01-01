@@ -1,8 +1,8 @@
 /** The field of the messages, which shows its Markdown as it is written, in the page and in the window. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { findProgram } from "../../plugins/desktop/window.js";
-import { createBrowser } from "../browser.js";
-import { createDesktop } from "../desktop.js";
+import { MAIN, createBrowser } from "../browser.js";
+import { createDesktop, hasEditor } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
@@ -65,7 +65,7 @@ test("a name is completed in the middle of a text, and that can be undone", asyn
   await press("Tab");
   expect(await draft()).toStartWith("tell @Guri ");
   expect(await draft()).toEndWith(" of it");
-  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: MAIN });
   expect(await draft()).toBe("tell @guri of it");
   await put("");
 });
@@ -102,13 +102,13 @@ test("where nothing can be written, no key changes the draft", async () => {
   await type(" two");
   await value('document.querySelector("#field").readOnly = true');
   await value('document.querySelector("#field").setSelectionRange(0, 3)');
-  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
-  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "x", code: "KeyX", windowsVirtualKeyCode: 88, modifiers: 4, commands: ["cut"] });
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: MAIN });
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "x", code: "KeyX", windowsVirtualKeyCode: 88, modifiers: MAIN, commands: ["cut"] });
   await enter({ modifiers: 8 });
   await value('document.querySelector("#field").dispatchEvent(new ClipboardEvent("cut", { clipboardData: new DataTransfer(), cancelable: true, bubbles: true }))');
   expect(await draft()).toBe("one two");
   await value('document.querySelector("#field").readOnly = false');
-  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: MAIN });
   expect(await draft()).not.toBe("one two");
   await put("");
 });
@@ -145,7 +145,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.ask({ do: "key", key: "shift+enter" });
   await desktop.ask({ do: "write", text: "- one" });
   await desktop.ask({ do: "key", key: "shift+enter" });
-  await desktop.ask({ do: "write", text: "two" });
+  await desktop.ask({ do: "write", text: hasEditor ? "two" : "- two" }); // Rubric goes on with the list
   await desktop.ask({ do: "key", key: "enter" });
   await sent("**three**\n- one\n- two");
   await desktop.ask({ do: "write", text: "@gur" });
@@ -154,6 +154,7 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.ask({ do: "key", key: "backspace" });
   await desktop.ask({ do: "key", key: "enter" });
   await sent("@Guri h");
+  if (!hasEditor) return desktop.close(); // what is next is of Rubric
   const letters = async (text) => { for (const letter of text) await desktop.ask({ do: "write", text: letter }); };
   await letters("[[kit");
   await until(() => desktop.said("answer")?.card?.options?.[0]?.title === "Kitchen", () => `the page is offered: ${JSON.stringify(desktop.sent.filter(({ answer, plugin }) => answer || plugin))} ${desktop.text("draft")}`);
@@ -166,4 +167,4 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.ask({ do: "key", key: "enter" });
   await sent("[[Kitchen#Pots]]");
   desktop.close();
-});
+}, 120_000); // a window without a graphics card is slow

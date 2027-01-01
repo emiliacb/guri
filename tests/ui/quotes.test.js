@@ -4,8 +4,7 @@ import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, press, still, value, write } = createBrowser(guri);
-const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
+const { cdp, click, close, control, errors, gone, has, login, open, opens, press, still, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const quoteOf = (text) => guri.find("m.content ->> '$.text' = ?", text)[0]?.content.quote;
 const say = (text, author = "ana") => guri.send(text, { channel: "sales", author }).id;
@@ -45,13 +44,13 @@ test("a message is quoted with its button, and a click on the quote goes to it",
 
 test("the keys do the same, and a Backspace takes the quote away", async () => {
   await click("#field");
-  await control("x", 88);
+  await control("x");
   await press("q", "q");
   await has("#quoting", "emilia when?");
   await press("Backspace");
   await gone("#quoting");
   await opens("#sales");
-  await control("x", 88);
+  await control("x");
   await press("g", "g");
   await has(".message.chosen", "the plan is ready");
 });

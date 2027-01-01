@@ -110,7 +110,7 @@ test("the message of a person stays at the top, and what it does when small goes
 
 test("Enter sends, and what the agent does is seen until it answers", async () => {
   let answer;
-  provider.answers = [new Promise((done) => { answer = done; })];
+  provider.at = { terminal: [new Promise((done) => { answer = done; })] }; // #sales has a turn to answer too
   await write("@guri work");
   await key("enter");
   await sees("Thinking");
@@ -122,7 +122,7 @@ test("Enter sends, and what the agent does is seen until it answers", async () =
 
 test("Stop ends the work, with a click and with Escape", async () => {
   for (const stop of [() => press("Stop"), () => key("escape")]) {
-    provider.answers = [new Promise(() => {})];
+    provider.at = { terminal: [new Promise(() => {})] };
     await write("@guri work more");
     await key("enter");
     await sees("Thinking");
