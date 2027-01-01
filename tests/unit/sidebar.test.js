@@ -10,10 +10,10 @@ const withGoals = (...chats) => chats.map((one) => ({ goal: "done", ...one }));
 beforeEach(() => {
   did = [];
   const places = [{ id: 1, name: "#sales" }, { id: 2, name: "#sales/may" }, { id: 3, name: "#wiki" }, { id: 4, name: "#wiki/trip" }, { id: 5, name: "#zoo" }, { id: 6, name: "@guri" }].map((one) => ({ usual: "all", ...one }));
-  const fresh = new Set();
+  const [fresh, quiet] = [new Set(), new Set()];
   app = {
-    state: { channel: 5, person: "emilia" }, now: Date.now, can: () => true, known: places, fresh, views: () => views, view: () => ({ items: [], loaded: true }), me: () => ({ sidebars: { favorites: [] } }), agents: () => [{ name: "emilia", model: null }, { name: "ana", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }],
-    places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
+    state: { channel: 5, person: "emilia" }, now: Date.now, can: () => true, known: places, fresh, quiet, views: () => views, view: () => ({ items: [], loaded: true }), me: () => ({ sidebars: { favorites: [] } }), agents: () => [{ name: "emilia", model: null }, { name: "ana", model: null }, { name: "guri", model: "one" }, { name: "claude", model: "two" }],
+    places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", work() {}, unseen: (id) => Number(fresh.has(id)), notifies: (id) => fresh.has(id) && !quiet.has(id), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); return Promise.resolve(); };
   sides = createSidebars({ app, go: say("go"), edit: (path, input) => say(path)(JSON.stringify(input)), seek: say("seek"), view: say("view"), mine: () => [[{ title: "Log out", run: say("quit") }]] });
@@ -27,7 +27,7 @@ const chosen = () => { const { rows, chosen: at } = sides.sidebar("left"); retur
 test("what is new in the channels that a view shows is a mark in its title", () => {
   app.fresh.add(4);
   expect(sides.sidebar("left").rows.filter(({ news }) => news).map(({ title }) => title)).toEqual(["Wiki"]);
-  expect(sides.news()).toEqual({ left: true, right: false });
+  expect(sides.calls()).toEqual({ left: true, right: false });
 });
 
 test("a row has the mark of what is new by its messages, also in what it hides, and a chat by its state", () => {
@@ -37,13 +37,22 @@ test("a row has the mark of what is new by its messages, also in what it hides, 
   expect([marked("left"), marked("right")]).toEqual([["#sales"], ["prices"]]);
 });
 
+test("what is new and does not notify has no mark, and the button of its side says nothing", () => {
+  for (const id of [2, 5]) app.fresh.add(id);
+  app.quiet.add(2);
+  const on = (what) => rowsOf().filter((row) => row[what]).map(({ title }) => title);
+  expect([on("fresh"), on("notifies"), sides.calls().left]).toEqual([["#sales", "#zoo"], ["#zoo"], true]);
+  app.quiet.add(5);
+  expect([on("fresh"), on("notifies"), sides.calls().left]).toEqual([["#sales", "#zoo"], [], false]);
+});
+
 test("what the other person writes in a chat marks it, and it is the next one that waits", () => {
   app.known.push(...withGoals({ id: 8, name: "@ana/contract", usual: "all", progress: chat("ana", "working", { waits: [] }) }, { id: 9, name: "@guri/texts", usual: "all", progress: chat("guri", "working", { waits: [] }) }));
   app.fresh.add(9);
   const marked = () => rowsOf("right").filter(({ fresh }) => fresh).map(({ title }) => title);
-  expect([marked(), sides.near(1, true), sides.news().right]).toEqual([[], undefined, false]);
+  expect([marked(), sides.near(1, true), sides.calls().right]).toEqual([[], undefined, false]);
   app.fresh.add(8);
-  expect([marked(), sides.near(1, true), sides.news().right]).toEqual([["contract"], 8, true]);
+  expect([marked(), sides.near(1, true), sides.calls().right]).toEqual([["contract"], 8, true]);
 });
 
 test("Favorites is not there while it is empty, and comes for what can go there", () => {
@@ -60,7 +69,7 @@ test("the chats are at the right by their part, and not with the conversations",
   expect(titles()).toEqual(["#sales", "#zoo", "ana", "guri"]);
   expect(titles("right")).toEqual(["prices", "Waiting", "Archived"]);
   app.fresh.add(7);
-  expect(sides.news()).toEqual({ left: false, right: true });
+  expect(sides.calls()).toEqual({ left: false, right: true });
 
   sides.enter("right", "/waiting");
   sides.press("down");
@@ -168,11 +177,11 @@ test("a subchannel without a goal is with the conversations, also if it was a ch
   expect(titles()).not.toContain("june");
   expect(sides.options("left", 9).flat().map(({ is }) => is)).toContain("rename");
   app.fresh.add(9);
-  expect([sides.news(), rowsOf("right")[1].news]).toEqual([{ left: true, right: false }, undefined]);
+  expect([sides.calls(), rowsOf("right")[1].news]).toEqual([{ left: true, right: false }, undefined]);
   app.fresh.delete(9);
   app.state.channel = 8;
   app.fresh.add(8);
-  expect([sides.news(), rowsOf("right")[0].news]).toEqual([{ left: false, right: true }, true]);
+  expect([sides.calls(), rowsOf("right")[0].news]).toEqual([{ left: false, right: true }, true]);
   app.state.channel = 7;
   expect(sides.near(1, true)).toBe(8);
   app.fresh.delete(8);
@@ -182,7 +191,7 @@ test("a subchannel without a goal is with the conversations, also if it was a ch
   sides.press("right");
   expect(titles()).toContain("chat");
   app.fresh.add(7);
-  expect(sides.news()).toEqual({ left: true, right: false });
+  expect(sides.calls()).toEqual({ left: true, right: false });
 });
 
 test("over the chats of an agent is its conversation, the same one as at the left", async () => {

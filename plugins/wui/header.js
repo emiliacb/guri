@@ -5,7 +5,6 @@ import { button, element, named } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { newsDot } from "./news.js";
 import { ON_ITS_SIDE } from "./phone.js";
 
 const NARROW = matchMedia(`(max-width: 759.98px), ${ON_ITS_SIDE}`);
@@ -25,7 +24,7 @@ export function createHeader({ header, goal, app, navigation, search, presses, o
   const title = element("h1");
   const about = element("p");
   const sides = Object.entries({ left: "the left sidebar", right: "the right sidebar" }).map(([where, text]) => {
-    const press = Object.assign(button("side", "icon-button side", icon(`panel-${where}`, { size: 17 }), newsDot()), { where });
+    const press = Object.assign(button("side", "icon-button side", icon(`panel-${where}`, { size: 17 })), { where });
     return { where, press, text };
   });
   const more = named(button("menu", "icon-button", icon("more", { size: 17 })), "What to do with it");
@@ -119,12 +118,15 @@ export function createHeader({ header, goal, app, navigation, search, presses, o
       const renaming = naming.small();
       search.hint();
       more.hidden = !channel;
-      const news = navigation.news();
+      const calls = navigation.calls();
       for (const { where, press, text } of sides) {
         const hint = empty[where] ? `The ${where} sidebar is empty` : `${visible[where] ? "Hide" : "Show"} ${text}`;
         if (empty[where]) press.setAttribute("aria-haspopup", "menu");
         else press.removeAttribute("aria-haspopup");
-        press.querySelector(".news").hidden = visible[where] || !news[where];
+        const called = !visible[where] && calls[where];
+        if (isNew(press, "icon", called)) press.replaceChildren(icon(`panel-${where}${called ? "-calls" : ""}`, { size: 17 }));
+        press.classList.toggle("called", called);
+        press.ariaDescription = called ? "Something there is for you" : null;
         press.ariaExpanded = String(visible[where]);
         press.ariaLabel = hint;
       }

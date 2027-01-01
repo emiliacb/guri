@@ -534,13 +534,12 @@ export function createApp(where, { state, quit }) {
     looking: alerts.looking,
     /** How many messages of a channel the person has not seen. */
     unseen: (channel) => channel === alerts.looking() ? 0 : rows.channel.get(channel)?.unseen ?? 0,
+    /** Whether one of those notifies them, as attention.js says. */
+    notifies: (channel) => app.unseen(channel) > 0 && rows.channel.get(channel).notifies,
     /** Whether one of those says that something failed, so it is not taken for an answer. */
     hasFailed: (channel) => app.unseen(channel) > 0 && rows.channel.get(channel)?.failed > 0,
-    /** What is new in all of it: whether there is anything, and how many messages name the person. */
-    news() {
-      const fresh = sorted("channel").filter(({ id }) => app.unseen(id) > 0);
-      return { isNew: fresh.length > 0, named: fresh.reduce((all, { named }) => all + named, 0) };
-    },
+    /** Whether there is one of those anywhere. */
+    calls: () => sorted("channel").some(({ id }) => app.notifies(id)),
     places: () => sorted("channel"),
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
     /** The same as a person reads it, as shownPlace() says. */

@@ -82,7 +82,7 @@ export function elements(known) {
     if (copy.firstChild && node.type !== "password") words(copy.firstChild, node);
     copy.remove();
   }
-  for (const node of document.querySelectorAll(".icon, ui-menu-item-indicator, .avatar, .pulse, .news, img")) add("icon", node.closest("[aria-label]")?.ariaLabel ?? node.parentElement.innerText?.slice(0, 30), node, node.getBoundingClientRect());
+  for (const node of document.querySelectorAll(".icon, ui-menu-item-indicator, .avatar, .pulse, img")) add("icon", node.closest("[aria-label]")?.ariaLabel ?? node.parentElement.innerText?.slice(0, 30), node, node.getBoundingClientRect());
   const shifted = known.filter(({ by }) => by).flatMap(({ at, by }) => [...document.querySelectorAll(at)].filter((one) => one.checkVisibility()).map((one) => {
     const { x, y, width, height } = one.getBoundingClientRect();
     return [x, y + 12, width - by, height - 12, by]; // without the round corners of what it is in, nor what is beside it

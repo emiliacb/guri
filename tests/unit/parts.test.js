@@ -20,7 +20,7 @@ beforeEach(() => {
   const fresh = new Set();
   app = {
     state: { channel: 5, person: "emilia" }, now: Date.now, can: () => true, fresh, known: places, views: () => views, view: (path, ask) => { if (ask) asked.push(path); return lists[path] ?? { items: [], loaded: true }; }, me: () => me, agents: () => [{ name: "emilia", model: null }, { name: "guri", model: "one" }],
-    places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", titleOf: String, work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
+    places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", titleOf: String, work() {}, unseen: (id) => Number(fresh.has(id)), notifies: (id) => fresh.has(id), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); };
   /** As the gateway does it, and its answer comes after what it tells the screens. */
@@ -225,7 +225,7 @@ test("what the gateway refuses goes back, and what is new in a part that is fold
   answers = true;
   app.fresh.add(5);
   const mark = () => sides.sidebar("left").rows.find(({ id }) => id === "part channels").news;
-  expect([mark(), sides.news()]).toEqual([false, { left: true, right: false }]);
+  expect([mark(), sides.calls()]).toEqual([false, { left: true, right: false }]);
   sides.click("left", "part channels");
   expect(mark()).toBe(true);
 });

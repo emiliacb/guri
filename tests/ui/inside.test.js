@@ -47,7 +47,7 @@ test("in the page", async () => {
   await until(async () => (await names()).length === COUNT, "more of them come");
 
   writes("one");
-  await page.has("#left .channel:has(.news:not([hidden]))", "guri"); // the private ones are still below
+  await page.has("#left .channel:has(.calls:not([hidden]))", "guri"); // the private ones are still below
   sees();
   await page.click("#left .status .open", "Archived");
   await page.has("#left .channel", "old prices");
@@ -77,7 +77,7 @@ test("in the terminal, with the mouse and with the keys", async () => {
   await until(async () => { await terminal.press(wheel); return terminal.listed().includes("Team"); }, "it is another part, so it stays", 10_000);
   expect(terminal.listed()).toContain("▾ Archived        1");
   writes("two");
-  await until(() => / guri +●/.test(terminal.shown()), "something new in the other part");
+  await until(() => / guri +\*/.test(terminal.shown()), "something new in the other part");
   sees();
   await terminal.click("⌕ +");
   await terminal.sees("Search in #sales");

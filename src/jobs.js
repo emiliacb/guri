@@ -115,7 +115,7 @@ export function workOf(places, agents, { me, only, now, isFolded = () => true } 
   const titled = (rows) => rows.map((row, i) => i ? row : { ...row, heading: PARTS[row.part] });
 
   return {
-    tabs: [{ title: "All", current: !current }, ...names.map((name) => ({ title: shownName(app, name), path: name, current: name === current, news: needy(name) }))],
+    tabs: [{ title: "All", current: !current }, ...names.map((name) => ({ title: shownName(app, name), path: name, current: name === current, notifies: needy(name) }))],
     rows: [...["needs", "working", "stopped"].flatMap((part) => titled(rowsIn(part))), ...titled(others), ...FOLDED.flatMap(below)],
   };
 }

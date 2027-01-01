@@ -405,8 +405,8 @@ test("the person is at the bottom of the left sidebar, the last row can leave th
   expect((await boxOf("#left .me")).top).toBeGreaterThanOrEqual(await value('[...document.querySelectorAll("#left .list .row")].at(-1).getBoundingClientRect().bottom'));
   guri.create("dates", "emilia");
   guri.join("dates", "guri");
-  guri.send("one more", { channel: guri.channelId("dates"), author: "guri" });
-  await has("#left .view-link:has(.news:not([hidden]))", "Dates");
+  guri.send("one more, @emilia", { channel: guri.channelId("dates"), author: "guri" });
+  await has("#left .view-link:has(.calls:not([hidden]))", "Dates");
   await tap("#left .view-link .open", "Dates");
   await has("#header .last", "Dates");
   await gone("#left");

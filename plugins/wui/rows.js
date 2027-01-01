@@ -6,7 +6,7 @@ import { smallField } from "./field.js";
 import { arrow, icon } from "./icon.js";
 import { jobNode, partNode, talkNode, updateJob, updateTalk } from "./jobs.js";
 import { isNew } from "./keep.js";
-import { newsDot } from "./news.js";
+import { callsMark } from "./news.js";
 import { phone } from "./phone.js";
 import { withHint } from "./tooltip.js";
 
@@ -22,15 +22,15 @@ const allNode = () => element("div", "row channel nested all", button("open", "o
 
 /** The channel that has all the list, over it. */
 function rootNode() {
-  const back = button("unfold", "act back", icon("chevron-left", { size: 16 }), newsDot());
-  return element("div", "row root", named(back, "Back"), button("open", "open", element("span", "name")), newsDot(), element("span", "acts",
+  const back = button("unfold", "act back", icon("chevron-left", { size: 16 }), callsMark());
+  return element("div", "row root", named(back, "Back"), button("open", "open", element("span", "name"), callsMark()), element("span", "acts",
     named(button("find", "act", icon("search", { size: 15 })), "Search inside"), named(button("create", "act", icon("plus", { size: 15 })), "New subchannel"), named(button("menu", "act", icon("more", { size: 15 })), "What to do with it")));
 }
 
-function updateRoot(node, { title, alert, fresh }) {
+function updateRoot(node, { title, alert, notifies }) {
   const open = node.querySelector(".open");
-  node.querySelector(".back .news").hidden = !alert;
-  node.querySelector(":scope > .news").hidden = !fresh;
+  hide(node.querySelector(".back .calls"), !alert);
+  hide(open.lastChild, !notifies);
   open.firstChild.textContent = open.whole = title;
 }
 
@@ -50,23 +50,23 @@ function updateHeader(node, { title, folded, count, depth = 0 }) {
 }
 
 function channelNode() {
-  return element("div", "row channel", button("open", "open", element("span", "lead"), element("span", "name"), element("small", "row-text")), element("span", "acts"), newsDot());
+  return element("div", "row channel", button("open", "open", element("span", "lead"), element("span", "name"), callsMark(), element("small", "row-text")), element("span", "acts"));
 }
 
 function updateChannel(node, row, app) {
   const { title, actions = [], more, depth = 0, unfolded, name: place, icon: own } = row;
-  const [open, acts, dot] = node.children;
+  const [open, acts] = node.children;
   const text = row.text ?? "";
   const name = own !== undefined || depth ? title : title.replace(/^[@#]/, ""); // the icon says it
 
   if (isNew(node, "lead", [place, row.private, row.picture, own, depth, app.colorOf(place?.slice(1))])) open.children[0].replaceChildren(leadOf(row, app));
   say(open.children[1], name);
-  say(open.children[2], text);
+  hide(open.children[2], !row.notifies);
+  say(open.children[3], text);
   open.whole = [name, text].filter(Boolean).join(" · ");
   node.style.setProperty("--depth", depth);
   node.classList.toggle("nested", depth > 0);
   node.classList.toggle("unseen", row.fresh);
-  hide(dot, !row.fresh);
   if (isNew(node, "acts", [actions, more, depth > 0, row.empty && row.does, phone.matches])) acts.replaceChildren(
     ...(phone.matches || depth || more ? [] : actions.slice(1)).map((action, at) => withHint(Object.assign(button("action", "act extra letter", action.key), { action: at + 1 }), action.title, action.key)),
     ...(row.empty && row.does ? [] : [named(button("menu", "act extra", icon("more", { size: 15 })), "What to do with it")]),
