@@ -250,6 +250,8 @@ test("with no place that can be used nothing runs, it answers, and says it once 
   expect([lastRead().includes("hello"), existsSync(mark()), ran]).toEqual([true, false, []]);
   const [notice, ...more] = guri.find("m.content ->> '$.nowhere' IS NOT NULL");
   expect([offerOf(notice), more]).toEqual([{ text: "Open Computers", settings: "machines" }, []]);
+  guri.attention.setLevel("emilia", notice.channel, "all");
+  expect(guri.attention.reasonFor("emilia", notice)).toBeUndefined();
   expect(guri.find("m.content ->> '$.host' IS NOT NULL").at(-1).content.host).toBe("shut");
   expect(said()).toContain("cannot run commands, as Shut server cannot be used now: the key of shut is missing, and there is no other place");
 });
