@@ -254,7 +254,7 @@ export async function stream({ token, open, jobs, machines, load }, who) {
         clearTimeout(job.late);
         if (!isOfAll && job.order.person !== computer.person) {
           link.stops.add(job.id);
-          job.fail(new Fatal(`${computer.name} is not of the owner anymore, so it only runs the agents of its person`));
+          job.fail(new Fatal(`${computer.name} is not of the owner anymore, so it only runs the agents of its person. It may have been done: check it before you do it again`));
           continue;
         }
         if (jobs.includes(job.id)) continue;
