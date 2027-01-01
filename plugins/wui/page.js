@@ -153,7 +153,7 @@ function openChat(app) {
 
   const voice = createVoice({ line: document.getElementById("voice"), box: document.getElementById("box"), app, redraw });
   const both = () => [sidebars.left, sidebars.column, sidebars.right];
-  const navigation = createNavigation({ app, field: editor, adds: () => ({ images: composer.pickImages, stickers: () => stickers.toggle(composer.add) }), listener: voice.listener, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), pickPicture: (id) => over.pickPicture(id), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
+  const navigation = createNavigation({ app, field: editor, adds: () => ({ images: composer.pickImages, stickers: () => stickers.toggle(composer.add) }), listener: voice.listener, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, listsAll: () => phone.matches, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), pickPicture: (id) => over.pickPicture(id), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
     form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
   /** What was done with the sidebars, which can be taken back for a while. */
@@ -324,7 +324,7 @@ function openChat(app) {
       navigation.chooseHost();
     }, attach: editor.attach, send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
   });
-  const places = createPlaces({ app, navigation, search, anchor: ({ start, over }) => (!start && !over && search.node.offsetWidth && search.node) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
+  const places = createPlaces({ app, navigation, search, anchor: ({ start, over }) => (!start && !over && search.node.offsetWidth && search.node) || (composer.place.offsetWidth ? composer.place : header), byKeys: keys.are, close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });

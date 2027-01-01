@@ -1,7 +1,9 @@
-/** Where to go to a channel or to a private conversation, or to create one: in Search, or in a popup next to what asked for it. */
+/** Where to go to a channel or to a private conversation, or to create one: in Search, in a popup next to what asked for it, or on a phone in a sheet. */
 import { NOWHERE } from "/ui.js";
 import { element } from "./element.js";
 import { createFinder } from "./finder.js";
+import { phone } from "./phone.js";
+import { createSheet } from "./sheet.js";
 import "./sdk.js";
 
 /**
@@ -10,16 +12,17 @@ import "./sdk.js";
  * @param {any} options.navigation
  * @param {ReturnType<typeof import("./search.js").createSearch>} options.search
  * @param {(small: { start: string, over?: "place" | "host" }) => Element} options.anchor where it goes when nothing was pressed
+ * @param {() => boolean} options.byKeys
  * @param {() => void} options.close
  */
-export function createPlaces({ app, navigation, search, anchor, close }) {
+export function createPlaces({ app, navigation, search, anchor, byKeys, close }) {
   const finder = createFinder(app, navigation);
   const { input, seek } = finder;
   const content = element("ui-popover-content", "popup places", finder.node);
   const { ariaLabel: label, placeholder } = input;
   const popover = element("ui-popover", "", content);
   let asked; // what createNavigation() asks for, while this is open
-  let shown; // search or popup
+  let shown; // search, popup or sheet
   let from;
   let named; // the chooser whose name is written in its place
 
@@ -52,6 +55,8 @@ export function createPlaces({ app, navigation, search, anchor, close }) {
   const popup = {
     open(now, place) {
       const { missing, heading, hint } = now;
+      content.append(finder.node);
+      seek.hidden = false;
       const over = place.matches(".chooser") && now.over;
       content.setAttribute("side", place.matches(".chooser") && app.state.channel !== null ? "top" : "bottom");
       content.classList.toggle("over", Boolean(over));
@@ -73,6 +78,24 @@ export function createPlaces({ app, navigation, search, anchor, close }) {
     },
   };
 
+  const takes = ({ over }) => !over || byKeys();
+  const low = createSheet("Places", { byKeys, leave: () => navigation.leave() });
+  low.content.classList.add("places");
+  input.addEventListener("click", () => { if (shown === sheet && input.value === asked.start) input.select(); }); // the finger leaves the cursor in the name that is there
+  const sheet = {
+    open({ missing, heading, list, over }) {
+      low.content.append(finder.node);
+      seek.firstElementChild.hidden = false;
+      seek.hidden = over === "host" && !byKeys(); // they are few
+      input.ariaLabel = label;
+      input.placeholder = placeholder;
+      if (!takes({ over })) document.activeElement.blur(); // the list is seen whole, without the keyboard, until its field is touched
+      low.show(true, missing || list ? heading : over ? NOWHERE : label);
+    },
+    update: (now) => finder.update(now, takes(now)),
+    close: () => low.show(false),
+  };
+
   return {
     /** What it opens from, the next time. */
     from(node) { from = node; },
@@ -83,12 +106,12 @@ export function createPlaces({ app, navigation, search, anchor, close }) {
       if (now !== asked) {
         const place = now && (from?.offsetWidth && !from.closest(".drawer") ? from : anchor(now)); // a drawer leaves, and it would close with it
         const before = shown;
-        shown = !now ? undefined : place === search.node ? search : popup;
+        shown = !now ? undefined : place === search.node ? search : phone.matches ? sheet : popup;
         asked = now;
         if (before !== shown) before?.close();
         shown?.open(now, place);
         if (!now) from = undefined;
-        if (!now && before === popup) close();
+        if (!now && [popup, sheet].includes(before)) close();
       }
       shown?.update(asked);
     },

@@ -52,10 +52,11 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {(did: { text: string, undo?: () => void }) => void} [options.told] for createSidebars()
  * @param {(part: string, step: 1 | -1) => void} [options.resize] for createSidebars()
  * @param {(section?: string) => void} [options.openSettings] what /settings does. A UI without it does not offer the command
+ * @param {() => boolean} [options.listsAll] for createSeeker()
  * @param {() => import("./options.js").Option[]} [options.mine] more of what the person can do, for a UI without its own menu for it
  * @param {{ isThere: () => boolean, hasKeys: () => boolean, enter: () => void, leave: () => void }} [options.above] a part over all the others, with its own keys
  */
-export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, pickPicture, sure, mine = () => [], listener = () => undefined, above }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, pickPicture, sure, mine = () => [], listener = () => undefined, above, listsAll }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -108,7 +109,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const center = createCenter({ app, column: () => sides.column(), favorite: (one) => sides.parts.favorite(one), askPage: () => sides.askPage(), changes, act: sides.act, form, edit, go, seek, change: editing.start, quote: quoting.start, takeOut: (id) => takeBack(id).then(quoting.leave), find, copy: (text) => copy(text, copier), redraw, modes, showsHalf, pointed: keys === "browser", picksCodes: keys === "terminal", listsTitles: titles, readPicture, openSettings });
   const question = createQuestion({ app, field, edit });
   const telling = createTelling({ app, field, edit, go, warn, write: release, isAsked: () => Boolean(question.shown()) });
-  const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app) });
+  const seeker = createSeeker({ app, go, find, redraw, known: () => withPeople(app), listsAll });
   const peek = createPeeks(app, redraw);
   /** A channel inside a private conversation is a chat, and what is written is its goal. Between two people, any of them can be the one who does it. */
   app.onGoal = (given, stays) => {
