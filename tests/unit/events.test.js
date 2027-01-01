@@ -137,7 +137,7 @@ test("two people at once get each their own, in the order it happened", async ()
   ]);
   expect(new Set(sent.map(({ id }) => id)).size).toBe(12);
   await settle(guri);
-  const written = (screen) => screen.of("message").filter(({ content }) => !content.nowhere).map(({ content }) => content.text); // without what says that ana has no place for commands
+  const written = (screen) => screen.of("message").map(({ content }) => content.text);
   await until(() => written(emilia).length === 12 && written(ana).length === 12);
   const shared = sent.slice(2).map(({ id }, i) => ({ id, text: `both ${i}` })).sort((a, b) => a.id - b.id).map(({ text }) => text);
   expect(written(emilia).filter((text) => text.startsWith("both"))).toEqual(shared);

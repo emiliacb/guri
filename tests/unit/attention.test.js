@@ -69,7 +69,7 @@ test("the new ones that name a person are counted apart, and not in a channel th
 });
 
 test("a message that was taken back is not new", async () => {
-  await say(guri, "@guri hello", "terminal", "ana"); // the channel says once that she has no place for commands
+  await say(guri, "@guri hello", "terminal", "ana");
   const before = unseen("emilia", "terminal");
   const answer = Promise.withResolvers();
   provider.answers = [answer.promise];
