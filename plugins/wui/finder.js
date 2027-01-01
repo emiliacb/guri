@@ -40,12 +40,13 @@ export function createFinder(app, navigation) {
 
   return {
     node, input: node.querySelector("input"), seek: node.querySelector(".seek"), clear: command.clear,
-    update(asked) {
+    /** @param {boolean} [takes] as createCommand() says */
+    update(asked, takes) {
       about.textContent = asked.about ?? "";
       about.hidden = !asked.about;
       problem.textContent = app.state.notice ?? "";
       problem.hidden = !app.state.notice;
-      command.update(asked);
+      command.update(asked, takes);
     },
   };
 }

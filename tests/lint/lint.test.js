@@ -108,6 +108,7 @@ const ON_PURPOSE = {
   "preview still: tui": "the terminal draws no pictures",
   "setting terminal: wui": "src/panel.js takes those options out for a screen that is not a terminal",
   "offers listener: tui": "a terminal has no microphone",
+  "offers listsAll: desktop,tui": "only a phone has room for every name: they go over the field of the others",
   "offers modes: wui": "the browser has every mode, which is what there is without it",
   "offers sure: wui": "the browser shows what is asked in its own dialog",
   "row folds: tui": "src/center.js opens what a row has inside, and only a click and an address have to know which rows do",

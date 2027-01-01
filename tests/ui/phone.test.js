@@ -93,6 +93,8 @@ test("with the keyboard open the lists fit above it, with what is written in sig
   await tap("#field");
   await tap("#where .place");
   await has(".places .option", "sales");
+  expect(await value('[...document.querySelectorAll(".places .option")].filter((one) => one.textContent.startsWith("place-")).length')).toBe(12); // all of them, and not the few that fit over the field
+  await tap(".places input");
   await size(390, 400);
   await until(async () => (await boxOf(".places")).top >= 0 && (await boxOf(".places")).bottom <= 400, "the search is on the screen");
   await tap("#header h1");

@@ -85,7 +85,10 @@ function startOver() {
 /** Whether the person uses the keys or the mouse now: the keys do not animate anything, and only they need to see what is chosen. */
 function followKeys() {
   const set = (by) => { document.documentElement.dataset.by = by; };
-  addEventListener("keydown", ({ key }) => { if (!["Shift", "Control", "Alt", "Meta"].includes(key)) set("keys"); }, { capture: true });
+  addEventListener("keydown", ({ key, target, ctrlKey, metaKey, altKey }) => { // what a phone writes says its keys too
+    const writes = touch.matches && !ctrlKey && !metaKey && !altKey && target.closest("input, textarea, #field, [contenteditable]") && !/^(Arrow|Tab|Escape)/.test(key);
+    if (!writes && !["Shift", "Control", "Alt", "Meta"].includes(key)) set("keys");
+  }, { capture: true });
   addEventListener("pointerdown", () => set("pointer"), { capture: true });
   set("pointer");
   return { are: () => document.documentElement.dataset.by === "keys", use: () => set("keys") };
@@ -102,6 +105,7 @@ function openChat(app) {
   let isLate = false; // something waits until nothing is carried
   let taken = false; // the mouse gave the keys to a sidebar, which the person does not see
   let channel; // the one on the screen
+  let drawnPlace;
 
   const field = createDraft(area);
   const selected = followSelected(field);
@@ -155,7 +159,7 @@ function openChat(app) {
 
   const voice = createVoice({ line: document.getElementById("voice"), box: document.getElementById("box"), app, redraw });
   const both = () => [sidebars.left, sidebars.column, sidebars.right];
-  const navigation = createNavigation({ app, field: editor, adds: () => ({ images: composer.pickImages, stickers: () => stickers.toggle(composer.add) }), listener: voice.listener, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), pickPicture: (id) => over.pickPicture(id), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
+  const navigation = createNavigation({ app, field: editor, adds: () => ({ images: composer.pickImages, stickers: () => stickers.toggle(composer.add) }), listener: voice.listener, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, listsAll: () => phone.matches, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), pickPicture: (id) => over.pickPicture(id), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
     form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
   /** What was done with the sidebars, which can be taken back for a while. */
@@ -193,6 +197,11 @@ function openChat(app) {
     if (!touch.matches || keys.are()) field.focus({ preventScroll: true });
   }
 
+  /** What somebody goes to on a phone is seen whole, without the keyboard of before. */
+  function restField() {
+    if (touch.matches && !keys.are() && document.activeElement.matches("#field")) document.activeElement.blur();
+  }
+
   const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
 
   function goTo(from, start) {
@@ -219,7 +228,7 @@ function openChat(app) {
     };
     const channel = app.places().find((one) => one.id === id);
     const options = own.where ? navigation.options(own.where, id) : optionsHere(navigation.options(undefined, id), { name: app.placeName(id), views: app.views(), ...own, rename: app.can("member") ? own.rename : undefined });
-    const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...(isPart && { image: imageFor(option) }), ...ways[option.is]?.(option) }))).filter((group) => group.length);
+    const groups = options.map((group) => group.filter(({ is }) => is !== "inside" && !(phone.matches && is === "fit")).map((option) => ({ ...option, ...(isPart && { image: imageFor(option) }), ...ways[option.is]?.(option) }))).filter((group) => group.length);
     const close = () => { if (!document.activeElement?.matches(".small")) focusField(); };
     const menu = phone.matches ? sheet.open(title || own.title.replace(/^#/, ""), groups, close) : openMenu(title, groups, place, { from, close });
     const changes = (all) => all.flat().find(({ is }) => is === "changes");
@@ -252,7 +261,6 @@ function openChat(app) {
   /** To the start screen, also from a page. */
   function goHome() {
     navigation.home();
-    if (touch.matches && !keys.are()) document.activeElement.blur(); // the keyboard would be over the home
     sides.close();
     leave();
   }
@@ -335,7 +343,7 @@ function openChat(app) {
       navigation.chooseHost();
     }, attach: editor.attach, send: editor.submit, stop, added: (typing) => stickers.isOpen() || (typing ? field.focus({ preventScroll: true }) : focusField()) },
   });
-  const places = createPlaces({ app, navigation, search, anchor: ({ start, over }) => (!start && !over && search.node.offsetWidth && search.node) || (composer.place.offsetWidth ? composer.place : header), close: focusField });
+  const places = createPlaces({ app, navigation, search, anchor: ({ start, over }) => (!start && !over && search.node.offsetWidth && search.node) || (composer.place.offsetWidth ? composer.place : header), byKeys: keys.are, close: focusField });
   const stickers = createStickers({ app, send: navigation.sendSticker, remove: navigation.removeSticker, close: focusField });
   const words = createWords({ field, box, app, navigation });
   const dialogs = createDialogs(navigation, { copy: (text) => navigation.copy(text, copy), close: focusField });
@@ -383,6 +391,9 @@ function openChat(app) {
     const hadKeys = document.activeElement !== document.body;
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
+    const place = [name, state.channel, state.center?.path, state.center?.inside].join();
+    if (place !== drawnPlace || ["left", "right"].some((where) => sides.isDrawer(where) && sides.isVisible(where))) restField();
+    drawnPlace = place;
     channel = state.channel;
     const view = full ? undefined : navigation.center.shown();
     const covers = Boolean(view) && navigation.center.covers();

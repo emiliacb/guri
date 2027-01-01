@@ -282,4 +282,19 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   .job .avatar { width: 24px; height: 24px; }
   .row.chat-line { height: 48px; }
   .row.chat-line .open { height: 100%; }
+
+  /* What notifies further down in the list, which stack.js moves. */
+  .stack { position: sticky; z-index: 90; top: 0; height: 0; }
+  .stack::before, .stack-dim { content: ""; position: absolute; right: -12px; bottom: calc(-1 * var(--room)); left: -12px; background: var(--fill); pointer-events: none; }
+  .stack::before { height: calc(var(--row) + 26px); border-top: 1px solid var(--line); opacity: var(--on); }
+  .stack-dim { height: var(--room); opacity: 0; transition: opacity 200ms var(--ease-out); }
+  @media (prefers-reduced-motion: reduce) { .stack-dim { transition: none; } }
+  .stack.open .stack-dim { opacity: 0.94; pointer-events: auto; }
+  .stack .row { position: absolute; top: 0; right: 0; left: 0; border-radius: 14px; background: var(--fill); transform-origin: 50% 0; will-change: transform; }
+  .stack .row::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; corner-shape: inherit; background: color-mix(in srgb, var(--text) 7%, var(--fill)); box-shadow: 0 0 0 1px var(--line), 0 4px 14px var(--dim); opacity: var(--skin); }
+  .stack .open::after { content: ""; position: absolute; inset: 0; } /* all of a card goes to its place */
+  .stack .acts { opacity: calc(1 - var(--skin)); }
+  .stack-more { position: absolute; right: 14px; display: flex; align-items: center; gap: 4px; color: var(--quiet); font-size: 13px; font-weight: 400; pointer-events: none; }
+  .stacked { --fade-end: 0px !important; } /* the stack covers the end of the list */
+  .stacked + .foot { position: relative; z-index: 91; box-shadow: 0 -2px var(--fill); } /* on some screens a thread of the list was seen between them */
 }
