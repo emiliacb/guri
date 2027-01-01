@@ -143,7 +143,7 @@ export function createDictation({ app, field, listener, isFree, redraw }) {
         ended: during((error) => {
           one.microphone = undefined;
           if (error) state.notice = error.message;
-          if (one.heard) void correct(one);
+          if (one.heard && channel()) void correct(one); // without a place to go nobody reads it
           else leave(one);
         }),
       });
