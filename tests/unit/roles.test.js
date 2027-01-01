@@ -182,7 +182,8 @@ test("an agent talks with a guest, and runs nothing for them", async () => {
   const { tools, messages } = provider.requests.at(-1);
   expect(tools.map(({ name }) => name)).not.toContain("bash");
   expect(messages.at(-1).content.map(({ content }) => content)).toEqual([expect.stringContaining("does not exist"), expect.stringContaining("path can be")]);
-  expect(() => guri.hosts.check("near", "gus")).toThrow("only a member");
+  expect(() => guri.hosts.check("near", "gus")).toThrow("An admin can make a guest one");
+  expect((await guri.call("agent/place", {}, { bot: "guri", person: "gus", channel: 1 })).text).toContain("an admin can make them a member");
   guri.paths.set("host/near/turn", { path: "host/near/turn", run() {} });
   expect([guri.hosts.turnOf({ person: "gus" }), guri.hosts.turnOf({ person: "helper", starter: "gus" }), guri.hosts.turnOf({ person: "emilia" })]).toEqual([undefined, undefined, "host/near/turn"]);
   guri.paths.delete("host/near/turn");

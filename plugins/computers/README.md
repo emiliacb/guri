@@ -6,7 +6,9 @@ Each person can add a Mac in Computers, in the settings. It gives a code, and on
 guri join https://guri.example.com
 ```
 
-- Only the commands of the agents of that person run there, in a Linux machine that keeps the Mac apart. The rest of the turn stays in the gateway.
+- The commands of the agents of that person run there, and if they are the owner of guri, the ones of everybody who is not a guest. Nobody else can add one for the others: who has a computer could read what runs in it, and the owner has the gateway already.
+- A new conversation of who has a computer goes to theirs, or to the one of the owner if theirs is away, and then goes on where its files are.
+- Each agent has a place of its own for each channel and person, in a Linux machine that keeps the Mac apart. The rest of the turn stays in the gateway.
 - It opens the connections, so nothing has to be open in it. It is there while the program is open.
 - The window does the same without a code, with Use this computer in the same settings, while it is open.
 - Disconnect it in the same place. The files of the agents stay in it.
