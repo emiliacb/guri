@@ -55,7 +55,7 @@ test("what is read stays where it is when more are drawn above it", async () => 
   const before = await places();
   const [line, y] = [...before].find(([, at]) => at > 100 && at < 300);
   await desktop.hear({ act: ["before"] });
-  await until(async () => (await ask({}), Math.min(...(await places()).keys()) < Math.min(...before.keys())), "the older ones");
+  await until(async () => (await ask({}), Math.min(...(await places()).keys()) < Math.min(...before.keys())), "the older ones", 120_000); // a window without a graphics card takes seconds for each place
   expect(Math.round((await places()).get(line))).toBe(Math.round(y));
 });
 
