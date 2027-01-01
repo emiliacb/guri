@@ -97,6 +97,8 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     focus: () => focus,
     window: () => window,
     ask,
+    /** Until nothing moves in the program. Without a graphics card each frame takes a while, so it draws one each time. */
+    isStill: () => until(async () => !(await ask({ pass: 50 })).moves, "it is still", 60_000),
     close: () => program?.close(),
     text: (field = focus) => fields[field]?.text ?? "",
     /** @param {{ url: string, unix?: string }} [where] the gateway */

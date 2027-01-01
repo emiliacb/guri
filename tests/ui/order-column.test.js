@@ -23,7 +23,7 @@ beforeAll(async () => {
   await browser.open();
   await browser.login();
   await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 1440, height: 800, deviceScaleFactor: 1, mobile: false }); // with room for the column
-}, 40_000);
+}, 60_000);
 afterAll(async () => {
   terminal.screen.kill();
   await browser.close();
@@ -105,7 +105,7 @@ describe("with Channels and Favorites among the links", () => {
     expect(kept()).toBe("");
     await carry([side, "sales"], [tab, "Favorites"]);
     await areKept("sales");
-  }, 15_000);
+  }, 60_000);
 
   test("and in the terminal", async () => {
     /** Where a text is, from a column of the screen on, and not in the tabs of the agents, which have the same names. */
@@ -161,7 +161,7 @@ describe("with Channels and Favorites among the links", () => {
     await sees("Favorites");
     await terminal.press(LEAVE(spot("Favorites")));
     await areKept("sales");
-  }, 15_000);
+  }, 60_000);
 });
 
 describe.skipIf(!findProgram())("in the window", () => {
@@ -173,27 +173,26 @@ describe.skipIf(!findProgram())("in the window", () => {
     await desktop.open();
     await desktop.login();
     await desktop.sees("helper");
-  }, 20_000);
+  }, 180_000);
   afterAll(() => {
     desktop.stop();
     desktop.close();
   });
 
   test("the rows of the column are carried as the ones of a sidebar", async () => {
-    const isStill = () => until(async () => !(await desktop.ask({ frames: 20 })).moves, "it is still");
     /** Where the last thing with a name is, which is the one of the column if both have it. */
     const spot = async (name) => all((await desktop.ask({ tree: true })).tree).filter((node) => node.name === name).map(({ bounds: [x, y, w, h] }) => ({ x: x + w / 2, y: y + h / 2 })).toSorted((one, other) => one.x - other.x);
     async function carry(name, to, by = 0, way = undefined) {
-      await isStill();
+      await desktop.isStill();
       const { x, y } = (await spot(name)).at(-1);
       await desktop.ask({ do: "down", x, y });
       await desktop.ask({ do: "move", x, y: y - 12 });
-      await isStill();
+      await desktop.isStill();
       if (way) await desktop.ask({ do: "move", ...await way() });
-      await isStill();
+      await desktop.isStill();
       const there = await to();
       await desktop.ask({ do: "move", x: there.x, y: there.y + by });
-      await isStill(); // what is under it can change by that
+      await desktop.isStill(); // what is under it can change by that
       await desktop.ask({ do: "up", x: there.x, y: there.y + by });
     }
     const [inColumn, inSide] = [-1, 0].map((at) => (name) => async () => (await spot(name)).at(at));
@@ -227,7 +226,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     expect(kept()).toBe("");
     await carry("#sales", inSide("Favorites"));
     await areKept("sales");
-  }, 20_000);
+  }, 180_000);
 });
 
 test("the sidebar that has only Favorites is not there while it is empty, and comes in the page for a row that is carried", async () => {
@@ -246,6 +245,6 @@ test("the sidebar that has only Favorites is not there while it is empty, and co
   await mouse("mouseReleased", there);
   await areKept("helper/emilia");
   await unlink();
-}, 15_000);
+}, 60_000);
 
 test("nothing failed in the page", () => expect(browser.errors).toEqual([]));

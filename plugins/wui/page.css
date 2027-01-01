@@ -14,7 +14,7 @@
   --corner-huge: calc(16px * var(--curve)); /* dialogs */
   --corner-sheet: calc(20px * var(--curve)); /* what covers a phone */
   --corner-avatar: calc(25% * var(--curve));
-  --height: 100dvh; /* page.js changes these two while there is a keyboard over the page */
+  --height: 100dvh; /* keyboard.js changes these two while there is a keyboard over the page */
   --low: env(safe-area-inset-bottom);
 }
 
@@ -142,7 +142,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #page { height: 100%; }
 /* The frame is seen between the parts of the window. A phone has no room for it. */
 :root:not([data-phone]) body { padding: 8px; }
-[data-phone] body { background: linear-gradient(transparent 50%, var(--s4) 50%) var(--s2); } /* over the page is the bar of the phone, with the color of the header, and below it the conversation goes on */
+[data-phone] body { background: linear-gradient(transparent env(safe-area-inset-top), var(--s4) 0) var(--s2); } /* over the page is the bar of the phone, with the color of the header, and below it the conversation goes on */
 :root:not([data-phone]) :is(#chat, #page) { gap: 8px; }
 :root:not([data-phone]) :is(#chat, #page) > :is(nav, #conversation, .page) { border: 0; border-radius: var(--corner-large); box-shadow: inset 0 1px 0 var(--rim), 0 1px 3px var(--dim); }
 :root:not([data-phone]) #header { border-radius: var(--corner-large) var(--corner-large) 0 0; box-shadow: inset 0 1px 0 var(--rim); } /* it covers the light of the conversation */
@@ -234,6 +234,9 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 #chat:not(.home, .paged) #header { --gap: 8px; }
 #goal .up:first-child { margin-left: -4px; }
 [data-phone] #chat:not(.home, .paged) #header { --gap: 4px; }
+
+/* A phone on its side with its keyboard has room for what is written, and little more. */
+[data-low] #chat:has(#field:focus) :is(#header, #goal, #where, #latest), [data-low] #chat:has(#thread form:focus-within) :is(#header, #goal, footer), [data-low] #chat:has(#center .rubric:focus) #header { display: none; }
 
 /* ─── A page in the place of the conversation ─── */
 

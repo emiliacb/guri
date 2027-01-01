@@ -1,13 +1,12 @@
-/** What the addresses of a page show in the window, with its program where somebody built it. */
+/** What the addresses of a page show in the window, with its program where it has the editor: without it a page has only links. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { createDesktop } from "../desktop.js";
-import { findProgram } from "../../plugins/desktop/window.js";
+import { createDesktop, hasEditor } from "../desktop.js";
 import { addPreviews, asked, at } from "../previews.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const isBuilt = Boolean(findProgram());
-const desktop = createDesktop(guri, undefined, isBuilt ? ["1000", "900"] : undefined);
+const isMac = process.platform === "darwin";
+const desktop = createDesktop(guri, undefined, hasEditor ? ["1000", "900"] : undefined);
 const { nodes, press, sees, shown } = desktop;
 const mode = async (name) => {
   await press("channel options");
@@ -26,7 +25,9 @@ beforeAll(async () => {
 afterAll(() => desktop.stop());
 
 test("a page that is read has its cards and its pictures, and what does not answer is a link", async () => {
-  await until(() => nodes().filter(({ t, name }) => t === "image" && name?.startsWith("preview ")).length === 2, "the pictures");
+  const pictures = [at("/file/9-16.png"), ...(isMac ? [at("/file/letters.svg")] : [])].map((address) => `preview ${address}`); // only a Mac has what makes one of an SVG
+  await until(() => nodes().filter(({ t, name }) => t === "image" && name?.startsWith("preview ")).map(({ name }) => name).join() === pictures.join(), () => JSON.stringify(nodes().filter(({ t }) => t === "image").map(({ name }) => name)));
+  if (!isMac) await sees("letters");
   await until(() => shown().includes("the words"), "the link");
   expect(nodes().filter(({ t }) => t === "card").map(({ words, target }) => [words, target])).toEqual([["the pot", at("/card/16-9.png")]]);
   const { runs } = nodes().find(({ runs }) => runs?.some(({ s }) => s === "the words"));
@@ -35,7 +36,7 @@ test("a page that is read has its cards and its pictures, and what does not answ
   expect(asked.some(({ path }) => path === "/card/wide.png")).toBe(false);
 });
 
-test.skipIf(!isBuilt)("the field asks for the same ones, and gets what is known already", async () => {
+test.skipIf(!hasEditor)("the field asks for the same ones, and gets what is known already", async () => {
   await mode("Live preview");
   await until(() => desktop.state.window && desktop.sent.filter(({ answer }) => answer).length >= 3, "its answers");
   const answers = desktop.sent.filter(({ answer }) => answer).map(({ answer }) => answer.card);
@@ -44,7 +45,7 @@ test.skipIf(!isBuilt)("the field asks for the same ones, and gets what is known 
   expect(asked.filter(({ path }) => path === "/card/16-9.png")).toHaveLength(1);
 });
 
-test.skipIf(!isBuilt)("a table that is all selected is deleted", async () => {
+test.skipIf(!hasEditor)("a table that is all selected is deleted", async () => {
   await guri.call("POST /wiki/pages", { name: "seeds", text: "| Seed | Bed |\n| --- | --- |\n| Beans | North |" }, { person: "emilia" });
   await press("Wiki"); // the list of the pages is not beside one in a window as narrow as this
   await press("Seeds");

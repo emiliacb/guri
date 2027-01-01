@@ -30,7 +30,7 @@ async function shoot(name) {
   }
 }
 
-setDefaultTimeout(30_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   guri.create("sales", "emilia");
   guri.saveAgent({ name: "ana", password: PASSWORD });

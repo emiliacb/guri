@@ -125,9 +125,7 @@ test("the quote of a message that is far brings the ones around it, and the end 
   await click("#scroll .message button.quoted", "message 100");
   await sees("message 100");
   expect(await count()).toBeLessThan(120);
-  await scrollBy(100_000);
-  await scrollBy(100_000);
-  expect(Number((await seen()).at(-1).split(" ")[1])).toBeGreaterThan(400); // the ones below were asked for
+  await until(async () => { await scrollBy(100_000); return Number((await seen()).at(-1).split(" ")[1]) > 400; }, "the ones below, which are asked for");
   await value('document.querySelector("#latest").click(), true');
   await sees("about that");
   expect(errors).toEqual([]);

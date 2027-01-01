@@ -142,7 +142,7 @@ export function createBrowser(guri, more = [], there = {}) {
   async function click(selector, text = "") {
     await has(selector, text);
     await still();
-    const at = await value(`(() => { const one = ${find(selector, text)}; one.scrollIntoView({ block: "nearest" }); const { x, y, width, height } = one.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`);
+    const at = await until(() => value(`(() => { const one = ${find(selector, text)}; one.scrollIntoView({ block: "nearest" }); const { x, y, width, height } = one.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; })()`), () => `${selector} with ${text} stays there`);
     await mouse("mouseMoved", at, "none");
     for (const type of ["mousePressed", "mouseReleased"]) await mouse(type, at);
   }
