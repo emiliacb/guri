@@ -13,7 +13,6 @@
 .page-bar.away { display: none; }
 .page-bar .gap { margin-inline: 3px; } /* all of them fit over the text */
 .page-bar .formats { justify-content: space-between; }
-.page-bar::after { content: ""; position: absolute; inset: calc(100% + 1px) 0 auto; height: 14px; background: linear-gradient(var(--s4), transparent); pointer-events: none; }
 .page-bar .formats > ui-tooltip-trigger:is(:nth-child(2), :nth-child(3)) { display: none; } /* they are in the menu of what the line is */
 
 .selected-bar { position: fixed; z-index: 20; padding: 4px; border: 1px solid var(--strong); border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--floating); transform-origin: 20px bottom; transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out); }

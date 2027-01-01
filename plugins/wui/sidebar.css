@@ -44,7 +44,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .view-link { display: flex; align-items: center; height: var(--row); border-radius: var(--corner); color: var(--quiet); }
 .view-link .open { flex: 1; padding-left: 8px; }
 
-.list { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
+.list { isolation: isolate; flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .note { padding: 6px 8px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
 .note.failed { color: var(--bad); }
 
@@ -93,7 +93,8 @@ nav:not(.drawer > nav) .hide { display: none; }
 /* ─── The work of the agents ─── */
 
 .whose { display: flex; align-items: center; padding: 4px 0 6px; }
-.whose > .agents { flex: 1; min-width: 0; }
+.whose > .agents { flex: 1; min-width: 0; margin-left: -10px; padding-inline: 10px; } /* to the edges of the sidebar */
+.whose > .agents:last-child { margin-right: -10px; }
 .part-content:has(.whose) { display: flex; flex-direction: column; }
 :is(.part-content, .listing):has(.whose) > .note { order: 1; }
 .row.chat-line { color: var(--text); }
@@ -216,7 +217,7 @@ html:not([data-phone]) :is(.go-views, .go-home) { display: none; }
   .top { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; } /* on the line of the avatars, or of the first title */
 }
 html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
-  .list { margin-top: calc(26px - var(--row) / 2); isolation: isolate; } /* or the parts would be over the button */
+  .list { margin-top: calc(26px - var(--row) / 2); }
   .part-top.first { margin-right: 36px; }
 }
 .drawer #right:has(.part-top.bare + .part-body .whose) .list { padding-top: 0; }
@@ -258,6 +259,7 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   /* A finger holds a row or a title for its menu. Its button is only for the keys and who listens to the page, and the name has its room. */
   #left [aria-label="What to do with it"]:not(:focus-visible, .whose > *) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; opacity: 0; pointer-events: none; }
   #left .row .open { padding-right: 10px; }
+  .whose > .agents { margin-left: -12px; &:last-child { margin-right: -12px; } }
   /* The faces reach the edge, over which the button that closes the drawer is, unseen. */
   .drawer .part-top.bare + .part-body .whose { margin-right: 0; }
   .drawer #right:has(.part-top.bare + .part-body .whose) .top { pointer-events: none; }

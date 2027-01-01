@@ -47,12 +47,12 @@ test("the left arrow opens the channels and the conversations, and Escape goes b
   await press("\x15");
 });
 
-const AROUND = ["guri", "╥ Board", "¶ Wiki", "○ Routines", "∞ Files", "Channels", "Direct messages", "emilia"]; // what is there with any channels
+const AROUND = ["guri", "╥ Board", "¶ Wiki", "○ Routines", "∞ Files", "Channels", "Team", "emilia"]; // what is there with any channels
 const places = () => listed().filter((row) => !AROUND.some((one) => row.startsWith(one)));
 
 test("the sidebar has the channels, with what they have inside below them, and the people before the agents", async () => {
   const is = (...wanted) => until(() => places().join() === wanted.join(), `${wanted} in the sidebar, and not ${places()}`);
-  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "╥ Board", "¶ Wiki", "○ Routines", "∞ Files", "Channels", "Direct messages", "guri", "emilia"]);
+  expect(listed().filter((row) => !places().includes(row))).toEqual(["guri", "╥ Board", "¶ Wiki", "○ Routines", "∞ Files", "Channels", "Team", "guri", "emilia"]);
   await is("#sales", "#terminal", "trip", "ana", "helper");
   await press("#sales\r");
   await is("#sales", "#terminal", "ana", "helper");
@@ -128,10 +128,10 @@ test("a narrow terminal hides the sidebars until an arrow asks for one", async (
   terminal.output = "";
   terminal.screen.terminal.resize(80, 24);
   await sees("the answer");
-  expect(shown()).not.toContain("Direct messages");
+  expect(shown()).not.toContain("Team");
   await press(LEFT);
   await chooses("#terminal");
-  await sees("Direct messages");
+  await sees("Team");
   await press(ESCAPE);
 });
 

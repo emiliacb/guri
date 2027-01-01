@@ -87,7 +87,7 @@ test("a channel is private also if config.json has its name with other character
 
 test("a name is found with its accents and without them", () => {
   const places = ["#ano", "#reunión", "#terminal"].map((name, id) => ({ id, name }));
-  const app = { state: {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [{ name: "guri", model: "one" }], commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "", call: async () => [] };
+  const app = { state: {}, goesTo() {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [{ name: "guri", model: "one" }], commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "", call: async () => [] };
   const seeker = createSeeker({ app, go() {}, redraw() {} });
   seeker.open("");
   const found = (text) => { seeker.type(text); return seeker.drawer().items.filter(({ header }) => !header).map(({ title }) => title); };
@@ -99,7 +99,7 @@ test("a name is found with its accents and without them", () => {
 
 test("an agent goes before what is inside it, also while its name is half written and when a chat inside needs the person", () => {
   const places = ["#guri-notes/x", "@guri/a", "@guri/b/c", "@guri", "#guri-notes"].map((name, id) => ({ id, name, ...(name === "@guri/a" && { progress: { state: "needs" } }) }));
-  const app = { state: {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [{ name: "guri", model: "one" }], commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "" };
+  const app = { state: {}, goesTo() {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [{ name: "guri", model: "one" }], commands: () => [], views: () => [], work: () => undefined, titleOf: () => "", placeName: () => "" };
   const seeker = createSeeker({ app, go() {}, redraw() {} });
   seeker.open("");
   for (const text of ["@gu", "@guri", "@GURI"]) {
@@ -111,7 +111,7 @@ test("an agent goes before what is inside it, also while its name is half writte
 
 test("what is inside a channel is found with what is archived, and without the pages", () => {
   const places = ["#sales", "#sales/may", "#sales/old", "#sales/notes", "#sales/notes/old page", "#zoo/old"].map((name, id) => ({ id, name, ...(name === "#sales/old" && { progress: { state: "archived" } }), ...(name.endsWith("page") && { status: "archived" }) }));
-  const app = { state: {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [], commands: () => [], views: () => [{ path: "GET /wiki", title: "Wiki", kind: "pages", channel: "sales/notes" }], work: () => undefined, titleOf: () => "", placeName: (id) => places[id].name };
+  const app = { state: {}, goesTo() {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [], commands: () => [], views: () => [{ path: "GET /wiki", title: "Wiki", kind: "pages", channel: "sales/notes" }], work: () => undefined, titleOf: () => "", placeName: (id) => places[id].name };
   const seeker = createSeeker({ app, go() {}, redraw() {} });
   seeker.openInside(0);
   expect(seeker.drawer().items.map(({ title }) => title)).toEqual(["may", "old"]);

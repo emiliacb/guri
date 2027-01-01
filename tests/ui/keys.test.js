@@ -99,9 +99,9 @@ test("? shows all the keys by parts from any of them, and what is written leaves
   await until(() => !listed().includes("Ctrl+K"));
   await sees("shows or hides the left sidebar");
   await press("\r"); // it does it
-  await until(() => !seen().includes("Direct messages"));
+  await until(() => !seen().includes("Team"));
   await press("\x02");
-  await sees("Direct messages");
+  await sees("Team");
   await press(LEFT, "?");
   await click("Ctrl+K");
   await sees("Enter goes");
@@ -149,7 +149,7 @@ test("Escape goes back to the text from any part, and what was written stays", a
   guri.dispatch({ channel: guri.channelId("sales"), author: "ana", content: { text: "to choose" } });
   await sees("to choose");
   await press("mine");
-  for (const open of [() => press("\x0b"), () => press("\x0b", "sales"), () => press("\x0f"), () => press("\x18"), () => press("\x14"), () => click("Board"), () => click("Routines"), () => click("+", { after: "Direct messages" })]) {
+  for (const open of [() => press("\x0b"), () => press("\x0b", "sales"), () => press("\x0f"), () => press("\x18"), () => press("\x14"), () => click("Board"), () => click("Routines"), () => click("+", { after: "Team" })]) {
     await open();
     await until(() => !seen().split("\n").at(-1).includes("mine") || seen().includes("Escape") || seen().includes("esc"), seen);
     await press(ESCAPE, ESCAPE);

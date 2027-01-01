@@ -124,7 +124,7 @@ test("an operator that is written becomes a piece, is completed from what is off
   const made = [];
   const went = [];
   const views = [{ path: "GET /wiki", kind: "pages", channel: "wiki", in: "wiki", paths: { create: "POST /wiki/pages" } }];
-  const app = { state: {}, me: () => ({ name: "emilia" }), can: () => true, places: () => [{ id: 1, name: "#river" }], agents: () => [{ name: "guri", model: "one" }, { name: "ana" }], views: () => views, work() {}, titleOf: () => "#river", placeName: () => "",
+  const app = { state: {}, goesTo() {}, me: () => ({ name: "emilia" }), can: () => true, places: () => [{ id: 1, name: "#river" }], agents: () => [{ name: "guri", model: "one" }, { name: "ana" }], views: () => views, work() {}, titleOf: () => "#river", placeName: () => "",
     call: async (path, input) => path === "GET /search" ? (asked.push(input.q), []) : (made.push([path, input]), { join: 7 }) };
   const call = app.call;
   const seeker = createSeeker({ app, go: (id) => went.push(id), redraw() {} });
@@ -188,7 +188,7 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
   const answers = [];
   const visited = [];
   const places = [{ id: 1, name: "#river" }, { id: 2, name: "@guri" }];
-  const app = { state: {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [{ name: "guri", model: "one" }], views: () => [], work() {}, titleOf: () => "#river", placeName: () => "#river", visit: async (place) => visited.push(place), call: () => new Promise((done) => answers.push(done)) };
+  const app = { state: {}, goesTo() {}, me: () => ({ name: "emilia" }), can: () => true, places: () => places, agents: () => [{ name: "guri", model: "one" }], views: () => [], work() {}, titleOf: () => "#river", placeName: () => "#river", visit: async (place) => visited.push(place), call: () => new Promise((done) => answers.push(done)) };
   const seeker = createSeeker({ app, go: (id) => went.push(id), find: ({ id }) => went.push(`message ${id}`), redraw() {} });
   const titles = () => seeker.drawer().items.map(({ title }) => title);
   seeker.open("");
@@ -239,7 +239,7 @@ test("an Enter that waits for the answer does only what was seen, and what is ch
 test("over the field there are at most seven names, the best one last, and what ended is there only when it is written", () => {
   const places = [..."abcdefgh"].map((name, i) => ({ id: i + 1, name: `#${name}` }));
   places.push({ id: 9, name: "@guri/old chat", progress: { state: "archived" } }, { id: 10, name: "@guri/old chat/notes" });
-  const app = { state: { channel: 3 }, places: () => places, agents: () => [], views: () => [], me: () => ({ name: "emilia" }), can: () => true, work() {}, titleOf: () => "#c", placeName: () => "#c" };
+  const app = { state: { channel: 3 }, goesTo: () => 3, places: () => places, agents: () => [], views: () => [], me: () => ({ name: "emilia" }), can: () => true, work() {}, titleOf: () => "#c", placeName: () => "#c" };
   const seeker = createSeeker({ app, redraw() {} });
   const titles = () => seeker.drawer().items.map(({ title }) => title);
   seeker.open();

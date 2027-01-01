@@ -75,7 +75,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const seek = (start, missing) => {
     release();
     const word = start === "" ? app.views().find(({ path }) => path === center.shown()?.path)?.in : undefined; // only the whole search, of what is open
-    if (start?.inside) seeker.openInside(start.inside);
+    if (start?.usual) seeker.openUsual();
+    else if (start?.inside) seeker.openInside(start.inside);
     else seeker.open(start, { stays: start === undefined && state.channel === null, missing, pieces: word ? [{ name: "in", value: word }] : [] });
     redraw();
   };
@@ -405,7 +406,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     } else if (key === "ctrl+x") center.pick();
     else if (key === "ctrl+o" && !covers) {
       if (menu) menu();
-      else sides.menu(undefined, state.channel ?? state.to);
+      else sides.menu(undefined, state.channel);
     } else return pressText(key);
     return true;
   }
@@ -469,11 +470,11 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       const place = readPlace(text);
       const quoted = text && !place && !text.startsWith("/") ? quoting.take() : undefined;
       if (state.channel === null && text && !place) {
-        if (!app.placeName(state.to)) {
+        if (!app.goesTo()) {
           field.set(text);
           return seek(undefined, true);
         }
-        go(state.to);
+        go(app.goesTo());
         if (question.shown()) return void (dictation.moved(), field.set(text), redraw()); // nobody answers what they have not seen
       }
       if (text) dictation.sent(text, from);
@@ -491,8 +492,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     Object.assign(state, { notice: "", scroll: 0 });
     if (state.channel === null) {
       if (!field.text()) return submit(text);
-      if (!app.placeName(state.to)) return seek(undefined, true);
-      go(state.to);
+      if (!app.goesTo()) return seek(undefined, true);
+      go(app.goesTo());
       if (question.shown()) return redraw();
     }
     send(text, field.text() ? undefined : quoting.take());
@@ -580,7 +581,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     /** What app.computer() says, while an agent is going to work with what is written, or one failed or is on its way. */
     computer() {
       const now = app.computer();
-      return now && (now.failed || now.moves || small()?.over === "host" || app.wakes(state.channel ?? state.to, field.text(), quoting.now())) ? now : undefined;
+      return now && (now.failed || now.moves || small()?.over === "host" || app.wakes(app.goesTo(), field.text(), quoting.now())) ? now : undefined;
     },
     edit,
     download,
@@ -605,8 +606,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     /** The side that has the keys, if there is one. */
     focused: () => sides.where() && sides.sidebar(sides.where()),
     parts: sides.parts, moving: sides.moving,
-    alone: sides.alone,
-    calls: sides.calls,
+    alone: sides.alone, start: sides.start, calls: sides.calls,
     /** What createSidebars() says of the navigation of what is in the center. */
     column: sides.column, hasView: sides.hasView,
     /** What can be done with a row, in groups, for a UI that has menus. The other ones show it in the drawer with Ctrl+O. */
@@ -632,7 +632,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     /** What to say in the input while nothing is written. */
     placeholder() {
       if (editing.now()) return "";
-      if (state.channel === null && !app.placeName(state.to)) return "Message…";
+      if (!app.goesTo()) return "Message…";
       if (telling.shown()) return telling.placeholder() ?? "";
       const { state: is } = byId(app.places(), state.channel)?.progress ?? {};
       return { needs: question.shown()?.choices.length ? "Or answer in your own words" : "Answer in your own words", done: "Write to open it again", archived: "Write to open it again" }[is] ?? "";

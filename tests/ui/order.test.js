@@ -13,12 +13,9 @@ const terminal = createTerminal(guri);
 const { boxOf, has, mouse, shows, still, value } = browser;
 
 const say = (name) => guri.dispatch({ channel: guri.enter(`@${name}`, "emilia"), author: "emilia", content: { text: "hello" } });
-/** All the conversations go by time again. */
-async function reset() {
-  for (const name of ["helper", "ana", "guri"]) {
-    await Bun.sleep(3);
-    say(name);
-  }
+/** All the conversations go back to one order. */
+function reset() {
+  for (const name of ["guri", "ana", "helper"]) guri.editChannel(guri.enter(`@${name}`, "emilia"), { before: null }, "emilia");
 }
 const favor = (name, favorite) => putFavorite(guri, guri.enter(`@${name}`, "emilia"), favorite);
 const order = () => guri.channelsOf("emilia").filter(({ path }) => /^[a-z]+\/emilia$/.test(path)).map(({ path }) => path.split("/")[0]).join(" ");
@@ -27,7 +24,8 @@ const isOrder = (wanted) => until(() => order() === wanted, order);
 beforeAll(async () => {
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   for (const name of ["sales", "website"]) guri.create(name, "emilia");
-  await reset();
+  for (const name of ["helper", "ana", "guri"]) say(name);
+  reset();
   await terminal.open();
   await browser.open();
   await browser.login();
@@ -48,9 +46,9 @@ async function drag(name, to) {
   await mouse("mouseMoved", there);
   await mouse("mouseReleased", there);
 }
-const titleAt = () => value(`(({ top, height }) => top + height / 2)(document.querySelector("#left .part-top:has([aria-label='Direct messages'])").getBoundingClientRect())`);
+const titleAt = () => value(`(({ top, height }) => top + height / 2)(document.querySelector("#left .part-top:has([aria-label='Team'])").getBoundingClientRect())`);
 
-test("in the page the last conversation goes first, and the one that is dragged stays until the next message", async () => {
+test("in the page a conversation stays where it is dragged, also when somebody writes in another one", async () => {
   await shows("direct", "guri,ana,helper");
   await drag("helper", async () => (await boxOf("guri")).y - 6);
   await shows("direct", "helper,guri,ana");
@@ -58,11 +56,13 @@ test("in the page the last conversation goes first, and the one that is dragged 
   await shows("direct", "ana,helper,guri");
   expect(order()).toBe("ana helper guri");
   say("guri");
-  await shows("direct", "guri,ana,helper");
+  await has("#left .row", "guri");
+  await Bun.sleep(100);
+  await shows("direct", "ana,helper,guri");
 });
 
 test("a right click in the middle of a drag ends it", async () => {
-  await reset();
+  reset();
   await shows("direct", "guri,ana,helper");
   await still();
   const start = await boxOf("helper");
@@ -80,7 +80,7 @@ test("a right click in the middle of a drag ends it", async () => {
 });
 
 test("in the page a row stays where it was if the one that it would go before is not there now", async () => {
-  await reset();
+  reset();
   await shows("direct", "guri,ana,helper");
   await still();
   const start = await boxOf("helper");
@@ -100,7 +100,7 @@ test("in the page a row stays where it was if the one that it would go before is
 });
 
 test("in the page a row is left in Favorites, which opens under it, Escape leaves all as it was, and one that is taken out can be put back", async () => {
-  await reset();
+  reset();
   await browser.cdp("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
   await browser.cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
   const favorites = () => (guri.config.sidebars?.emilia?.favorites ?? []).map((id) => guri.channelPath(id)).join(" ");
@@ -126,14 +126,14 @@ test("in the page a row is left in Favorites, which opens under it, Escape leave
   }
   await guri.call("PATCH /sidebars", { part: "favorites", folded: true }, { person: "emilia" });
   await Bun.sleep(100);
-  const there = await carry(() => at("Direct messages", "helper"), () => at("Favorites"));
+  const there = await carry(() => at("Team", "helper"), () => at("Favorites"));
   await until(() => value('document.querySelector("#left").textContent.includes("Leave it here")'));
   await shot("web 1 over Favorites");
   await browser.cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
   await mouse("mouseReleased", there);
   await until(() => value('!document.querySelector("#left").textContent.includes("Leave it here")'));
   expect(favorites()).toBe("");
-  await mouse("mouseReleased", await carry(() => at("Direct messages", "helper"), () => at("Favorites")));
+  await mouse("mouseReleased", await carry(() => at("Team", "helper"), () => at("Favorites")));
   await are("helper/emilia");
   const second = await carry(() => at("Channels", "sales"), () => at("Favorites", "helper"), -4);
   await shot("web 2 between them");
@@ -158,7 +158,7 @@ test("in the page a row is left in Favorites, which opens under it, Escape leave
 }, 60_000);
 
 test("the keys of the terminal do the same", async () => {
-  await reset();
+  reset();
   await isOrder("guri ana helper");
   await terminal.press(LEFT);
   await until(async () => { if (terminal.chosen()?.includes("guri")) return true; await terminal.press(DOWN); return false; });
@@ -177,7 +177,7 @@ const at = (words) => { const rows = terminal.seen().split("\n"); const y = rows
 const [PRESS, MOVE, LEAVE] = [(to) => `\x1b[<0;${to}M`, (to) => `\x1b[<32;${to}M`, (to) => `\x1b[<0;${to}m`];
 
 test("in the terminal the mouse does it too, and a right click or Escape in the middle ends it", async () => {
-  await reset();
+  reset();
   await Bun.sleep(300); // it is drawn once for each message
   await terminal.press(PRESS(at("guri")), MOVE(at("helper")), LEAVE(at("helper")));
   await isOrder("ana helper guri");
@@ -190,7 +190,7 @@ test("in the terminal the mouse does it too, and a right click or Escape in the 
 });
 
 test("in the terminal a row goes to the one that the mouse was on, also if others come before it until it lets go", async () => {
-  await reset();
+  reset();
   await isOrder("guri ana helper");
   await until(() => { const rows = terminal.listed(); return rows.lastIndexOf("guri") < rows.indexOf("ana") && rows.indexOf("ana") < rows.indexOf("helper"); }, () => terminal.listed().join(" / "));
   await terminal.press(PRESS(at("guri")), MOVE(at("ana")));
@@ -249,7 +249,7 @@ test("in the terminal a row is dragged to Favorites and out of it, Escape leaves
   await terminal.press(PRESS(at("#sales")), MOVE("70;12"), LEAVE("70;12")); // the conversation takes nothing
   await Bun.sleep(100);
   expect(favorites()).toEqual([sales, helper]);
-  const [own, out] = [at("#sales"), at("Direct messages")];
+  const [own, out] = [at("#sales"), at("Team")];
   await terminal.press(PRESS(own), MOVE(out), LEAVE(out));
   await are(helper);
   await guri.call("PATCH /favorites", { favorite: helper, out: true }, { person: "emilia" });
@@ -278,7 +278,7 @@ describe.skipIf(!findProgram())("in the window", () => {
   }
 
   beforeAll(async () => {
-    await reset();
+    reset();
     for (const channel of ids(["sales", "website"])) putFavorite(guri, channel, false); // each name is then in one row
     await desktop.open();
     await desktop.login();
@@ -313,7 +313,7 @@ describe.skipIf(!findProgram())("in the window", () => {
   });
 
   test("a row goes to the one that it was left on, also if others left since the window drew them, and nowhere if that one did", async () => {
-    await reset();
+    reset();
     await isOrder("guri ana helper");
     const talk = (name) => desktop.nodes().find(({ key }) => key === `row ${guri.enter(`@${name}`, "emilia")}`);
     /** What the program says when a row is left on another one, by what it drew before a third one went to Favorites. */
@@ -332,7 +332,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     expect(order()).toBe("guri ana helper");
     await leave("helper", "ana", 0, "guri");
     expect(order().replace("guri", "").trim().split(/ +/)).toEqual(["helper", "ana"]);
-    await reset();
+    reset();
   });
 
   test("and the favorites", async () => {

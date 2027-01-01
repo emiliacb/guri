@@ -86,7 +86,7 @@ test("the private conversations are under the channels, and Space opens one and 
   await press("ArrowLeft");
   for (let i = 0; i < 3; i++) await press("ArrowDown"); // one is the title
   await shows("direct", ">ana,guri,helper");
-  expect(await value('[...document.querySelectorAll("#left :is(.titled, .row)")].map((one) => one.querySelector(".name").textContent).join()')).toBe("Channels,sales,terminal,trip,Direct messages,ana,guri,helper");
+  expect(await value('[...document.querySelectorAll("#left :is(.titled, .row)")].map((one) => one.querySelector(".name").textContent).join()')).toBe("Channels,sales,terminal,trip,Team,ana,guri,helper");
   for (let i = 0; i < 4; i++) await press("ArrowUp");
   await shows("left", ">sales,terminal,·trip");
   await press(" ", " ");

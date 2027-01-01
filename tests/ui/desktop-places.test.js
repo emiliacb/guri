@@ -10,7 +10,7 @@ import { createGateway, putFavorite, until } from "../setup.js";
 
 setDefaultTimeout(600_000); // without a graphics card each frame takes up to half a second
 const RIGHT = [1100, 300];
-const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages"]], ["right", ["Activity"]]]);
+const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Team"]], ["right", ["Activity"]]]);
 const guri = createGateway();
 const desktop = createDesktop(guri, undefined, ["1240", "760"]);
 const { ask, hear, isStill, key, nodes, press, sees } = desktop;
@@ -141,13 +141,13 @@ if (findProgram()) {
   test("one that is let go out of the sidebars stays where it was, also while Favorites is empty", async () => {
     putFavorite(guri, guri.channelId("beta"), false);
     await guri.call("PATCH /sidebars", { part: "GET /wiki", side: "left", before: "direct" }, { person: "emilia" });
-    await until(() => on("left").join() === "Board,Routines,Files,Channels,Wiki,Direct messages");
+    await until(() => on("left").join() === "Board,Routines,Files,Channels,Wiki,Team");
     await isStill();
     const [before, places] = [sides(), JSON.stringify(guri.config.sidebars.emilia.places)];
     const from = await take("Wiki");
     await carry(from, [660, 400], 20);
     await mouse("move", [660, 400], 10);
-    expect(on("left").slice(-3)).toEqual(["Channels", "Wiki", "Direct messages"]);
+    expect(on("left").slice(-3)).toEqual(["Channels", "Wiki", "Team"]);
     await mouse("up", [660, 400]);
     await until(() => !on("left").includes("Favorites"));
     await isStill();
@@ -167,7 +167,7 @@ if (findProgram()) {
 
   test("a hand that goes fast over a title does not leave it as a tab", async () => {
     const title = await rightOf("Channels");
-    const from = await take("Direct messages");
+    const from = await take("Team");
     await carry(from, title, 4);
     await mouse("up", title);
     await isStill();
@@ -258,29 +258,29 @@ if (findProgram()) {
 
   test("a slow one does", async () => {
     const title = await rightOf("Channels");
-    const from = await take("Direct messages");
+    const from = await take("Team");
     const aside = [title[0], from[1]]; // so it is to the right before it comes to the list, which else makes room for it
     await carry(from, aside, 10);
     await carry(aside, title, 20);
     await mouse("move", title, 30);
     await mouse("up", title);
-    await isThere("left", "Channels+Direct messages");
+    await isThere("left", "Channels+Team");
   });
 
   test("an open list does too from above, and stays it under the same hand", async () => {
-    const title = await rightOf("Direct messages");
+    const title = await rightOf("Team");
     const from = await take("Channels");
     await carry(from, title, 20);
     await mouse("move", title, 60);
-    expect(on("left")).toContain("Direct messages+Channels");
+    expect(on("left")).toContain("Team+Channels");
     await mouse("up", title);
-    await isThere("left", "Direct messages+Channels");
+    await isThere("left", "Team+Channels");
   });
 
   for (const side of ["left", "right"]) test(`a list goes between a closed one and the next one at the ${side}, and is a tab only to the right of a title`, async () => {
     for (const part of ["favorites", "direct", "channels"]) await guri.call("PATCH /sidebars", { part, side, before: null, ...(part !== "direct" && { folded: true }) }, { person: "emilia" });
     const lists = () => on(side).filter((name) => /Favorites|Channels|Direct/.test(name)).join();
-    await until(() => lists() === "Favorites,Direct messages,Channels", lists);
+    await until(() => lists() === "Favorites,Team,Channels", lists);
     await isStill();
     const [[, top]] = await drawn("Favorites");
     const right = await rightOf("Favorites");
@@ -297,25 +297,25 @@ if (findProgram()) {
     };
     await goes(top - 10);
     await goes(y);
-    expect(seen.map(({ now }) => now)).toEqual(["Favorites,Direct messages,Channels", "Favorites,Channels,Direct messages", "Channels,Favorites,Direct messages", "Favorites,Channels,Direct messages", "Favorites,Direct messages,Channels"]);
+    expect(seen.map(({ now }) => now)).toEqual(["Favorites,Team,Channels", "Favorites,Channels,Team", "Channels,Favorites,Team", "Favorites,Channels,Team", "Favorites,Team,Channels"]);
     const [, enters, leaves, comesBack, goesOut] = seen.map(({ y }) => y);
     expect(Math.min(enters - leaves, goesOut - comesBack)).toBeGreaterThan(40);
     await carry([x, y], right, 30);
     await mouse("move", right, 30);
-    expect(lists()).toBe("Favorites+Channels,Direct messages");
+    expect(lists()).toBe("Favorites+Channels,Team");
     const below = [right[0], right[1] + 23]; // the middle of the two titles
     await carry(right, below, 20);
     await mouse("move", below, 30);
-    expect(lists()).toBe("Favorites,Channels,Direct messages");
+    expect(lists()).toBe("Favorites,Channels,Team");
     await mouse("up", below);
     await isStill();
-    expect(lists()).toBe("Favorites,Channels,Direct messages");
+    expect(lists()).toBe("Favorites,Channels,Team");
   });
 
   test("a second tab that goes straight over the title of another list is not its tab", async () => {
     for (const input of [{ part: "favorites", side: "left", before: null, folded: true }, { part: "direct", side: "left", before: null }, { part: "channels", with: "direct" }]) await guri.call("PATCH /sidebars", input, { person: "emilia" });
     const lists = () => on("left").slice(4).join();
-    await until(() => lists() === "Favorites,Direct messages+Channels", lists);
+    await until(() => lists() === "Favorites,Team+Channels", lists);
     await isStill();
     const [[, y]] = await drawn("Favorites");
     const [[x, from]] = await drawn("Channels");
@@ -328,7 +328,7 @@ if (findProgram()) {
     }
     await mouse("up", [x, y - 10]);
     await isStill();
-    expect([...seen]).toEqual(["Favorites,Direct messages+Channels", "Favorites,Channels,Direct messages", "Channels,Favorites,Direct messages"]);
+    expect([...seen]).toEqual(["Favorites,Team+Channels", "Favorites,Channels,Team", "Channels,Favorites,Team"]);
   });
 
   test("Escape takes it back to where it was", async () => {
