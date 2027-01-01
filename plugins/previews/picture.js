@@ -1,14 +1,14 @@
 /**
- * A picture as the screens get it: made again here and small, so nothing of the file that a site sent goes on, but a GIF that moves
- * and one in SVG.
+ * A picture as the screens get it: made again here and small, so nothing of the file that a site sent goes on, but a GIF that moves,
+ * one in SVG, and one in AVIF where the system of the gateway cannot read it.
  */
 const PIXELS = 40_000_000;
 const MOVING = 4 * 1024 * 1024; // a larger GIF does not move: all of them are kept and sent whole
-const VECTOR = 1024 * 1024;
+const WHOLE = 1024 * 1024; // of the others that go as they are
 
 /** One in SVG stays as it is: a screen only draws it as a picture, where no script runs and nothing else is loaded. */
 function vectorOf(body) {
-  const [root] = body.length > VECTOR ? [] : body.toString("utf8").match(/<svg\b[^<>]*>/i) ?? []; // without < in it, or many that never end would take minutes
+  const [root] = body.length > WHOLE ? [] : body.toString("utf8").match(/<svg\b[^<>]*>/i) ?? []; // without < in it, or many that never end would take minutes
   if (!root) throw new Error("it is not a picture");
   const number = (name) => Number(root.match(new RegExp(`\\s${name}=["']\\s*([\\d.]+)(?:px)?\\s*["']`))?.[1]);
   const [, , wide, high] = root.match(/\sviewBox=["']([^"']+)["']/)?.[1].trim().split(/[\s,]+/).map(Number) ?? [];
@@ -23,7 +23,12 @@ function vectorOf(body) {
 export async function pictureOf(type, body, largest, moves) {
   if (type.startsWith("image/svg")) return vectorOf(body);
   const image = new Bun.Image(body);
-  const { width, height, format } = await image.metadata();
+  let read;
+  try { read = await image.metadata(); } catch (error) { // only a Mac has what reads AVIF, and every browser
+    if (error.code !== "ERR_IMAGE_FORMAT_UNSUPPORTED" || body.toString("latin1", 4, 12) !== "ftypavif" || body.length > WHOLE) throw error;
+    return { type: "image/avif", data: body.toString("base64") };
+  }
+  const { width, height, format } = read;
   if (width * height > PIXELS) throw new Error("it is too large");
   const scale = Math.min(1, largest / Math.max(width, height));
   const size = [width, height].map((side) => Math.max(1, Math.round(side * scale)));
