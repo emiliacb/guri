@@ -39,6 +39,23 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(close);
 
+test("the foot of the sidebar says what is open, and goes to the views and to the start", async () => {
+  await openSide("left");
+  await tap(".go-views");
+  await tap(".menu .item", "Wiki");
+  await gone("#left");
+  await openSide("left");
+  await has(".go-views .name", "Wiki");
+  expect(await value('document.querySelectorAll("#left .view-link").length')).toBe(0); // they are only there
+  await tap(".go-home");
+  await has("#chat.home");
+  await gone("#left");
+  await openSide("left");
+  await has(".go-views .name", "Home");
+  await tap("#left .channel .open", "sales");
+  await gone("#left");
+});
+
 test("a tap on Wiki opens the list of its pages and takes the drawer away, and over a page its button opens it again", async () => {
   await visit("sales");
   await openSide("left");
@@ -54,22 +71,6 @@ test("a tap on Wiki opens the list of its pages and takes the drawer away, and o
   await has(".wiki");
   await openSide("left");
   await gone("#left .open", "Menu");
-});
-
-test("the foot of the sidebar says what is open, and goes to the views and to the start", async () => {
-  await visit("sales");
-  await openSide("left");
-  await tap(".go-views");
-  await tap(".menu .item", "Wiki");
-  await gone("#left");
-  await openSide("left");
-  await has(".go-views .name", "Wiki");
-  expect(await value('document.querySelectorAll("#left .view-link").length')).toBe(0); // they are only there
-  await tap(".go-home");
-  await has("#chat.home");
-  await gone("#left");
-  await openSide("left");
-  await has(".go-views .name", "Home");
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
