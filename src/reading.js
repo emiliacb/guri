@@ -14,6 +14,12 @@ import { placeName } from "./rows.js";
 /** @param {import("./guri.js").Guri} guri @returns {string[]} the models that spend a key of this guri, and not the account of a person */
 export const keyModels = (guri) => guri.models.filter(({ agent, account }) => !agent && !account).map(({ name }) => name);
 
+/** What the key of a model is called, and the section of the settings where it goes, while guri does not have it. @param {import("./guri.js").Guri} guri */
+export function missingKey(guri, model) {
+  const { key, plugin } = guri.paths.get(guri.models.find(({ name }) => name === model)?.path) ?? {};
+  return key && !guri.keys[key.name] ? { title: key.title, to: `plugins/${plugin}` } : undefined;
+}
+
 /** @param {import("./guri.js").Guri} guri @returns {string} the one of a plugin, if no other one said it before */
 export function channelOf(guri, plugin) {
   const paths = guri.plugins.paths().filter(({ channel }) => channel);
@@ -279,10 +285,7 @@ export function readingPaths(guri) {
     },
     "model/offered": {
       by: "plugin", help: "the models that it can ask with model/ask, each with whether guri has the key that it needs",
-      run: () => keyModels(guri).map((name) => {
-        const { key } = guri.paths.get(guri.models.find((one) => one.name === name).path);
-        return { name, ready: !key || Boolean(guri.keys[key.name]) };
-      }),
+      run: () => keyModels(guri).map((name) => ({ name, ready: !missingKey(guri, name) })),
     },
     "chat/read": {
       by: "plugin", params: ["channels"], help: "reading the last messages of every chat with an agent that who uses it can read",

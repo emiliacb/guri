@@ -605,7 +605,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
     /** The side that has the keys, if there is one. */
     focused: () => sides.where() && sides.sidebar(sides.where()),
     parts: sides.parts, moving: sides.moving,
-    alone: sides.alone,
+    alone: sides.alone, start: sides.start,
     calls: sides.calls,
     /** What createSidebars() says of the navigation of what is in the center. */
     column: sides.column, hasView: sides.hasView,

@@ -39,6 +39,7 @@ import { createSettings } from "./settings.js";
 import { createSidebars } from "./sidebar.js";
 import { createStickers } from "./stickers.js";
 import { MAIN, followShortcuts } from "./shortcuts.js";
+import { createStart } from "./start.js";
 import { createSides } from "./sides.js";
 import { createThread } from "./thread.js";
 import { createToasts } from "./toasts.js";
@@ -316,6 +317,10 @@ function openChat(app) {
   });
   const conversation = createThread({ scroll, thread, latest, app, navigation, work, on: { stop, takeBack, say: navigation.submit, redraw, close: focusField, write: () => field.focus({ preventScroll: true }) } });
   const greeting = Object.assign(document.getElementById("greeting"), { textContent: navigation.greeting });
+  const start = createStart({ node: document.getElementById("start"), app, navigation, on: { seek: goTo, settings: (section) => address.go("settings", section), redraw, ask(text, ideas) {
+    editor.open([ideas.includes(field.value) ? "" : field.value, text].filter(Boolean).join("\n")); // after what was half written
+    field.focus({ preventScroll: true });
+  } } });
   const composer = createComposer({
     where: document.getElementById("where"), box: document.getElementById("box"), field, app, computer: navigation.computer, additions: navigation.additions, work,
     on: { place: (from) => goTo(from), host(from) {
@@ -382,7 +387,7 @@ function openChat(app) {
     chat.classList.toggle("reading", Boolean(view));
     const isHome = !full && !view && channel === null;
     chat.classList.toggle("home", isHome);
-    greeting.hidden = !isHome;
+    greeting.hidden = !isHome || phone.matches;
     const lost = linkText(app, workspaces.name());
     away.hidden = !lost;
     away.firstChild.textContent = lost;
@@ -402,6 +407,7 @@ function openChat(app) {
       "the sidebars": () => sidebars.update(Object.fromEntries(Object.entries({ left, right }).map(([where, one]) => [where, sides.isVisible(where, one.focused() || one.asks())]))),
       "the sides": () => { seen = sides.update({ left, right }); },
       "the header": () => top.update(seen, covers ? view : undefined, { left: left.isEmpty(), right: right.isEmpty() }),
+      "the start": () => start.update(isHome && phone.matches),
       "the question": question.update,
       "the quote": quoting.update,
       "the composer": () => composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways()),

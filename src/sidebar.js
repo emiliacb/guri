@@ -9,6 +9,7 @@ import { hasGoal, hasProgress, isFor, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
 import { pagesPath, pathsOf } from "./links.js";
 import { canRename, inGroups, renameOf } from "./options.js";
+import { startOf } from "./start.js";
 import { channelText } from "./thread.js";
 import { SEEN, aboveOf, fewer, inArchive, isWithin } from "./inside.js";
 import { createLists, headOf, isAlias } from "./lists.js";
@@ -592,6 +593,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     isOpen,
     where: () => isOpen() ? side.where : undefined, sideOf,
     parts, alone, moving,
+    /** What startOf() says. */
+    start: () => startOf(app, channels(true).items, tree),
     /** Whether the person left a side without any part. */
     isBare,
     close() {
