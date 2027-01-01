@@ -76,6 +76,9 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
 #voice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-left: var(--words); color: var(--quiet); font-size: 13px; }
 #voice:not(:has(> span:empty)) { min-height: 26px; margin: 6px 0 8px; }
 #voice [hidden] { display: none; }
+/* On the home it goes below the field, or the button would move while it is pressed. */
+.home footer { display: flex; flex-direction: column; }
+.home #voice { order: 1; padding-left: var(--start); }
 
 #box { position: relative; display: grid; grid-template-columns: calc(var(--words) - 1px) minmax(0, 1fr) auto auto; align-items: end; border: 1px solid var(--strong); border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--shadow); transition: border-color 150ms ease; }
 #box:has(#field:focus-within) { border-color: var(--link); }
@@ -120,7 +123,7 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
   #where { height: calc(44px + var(--tuck)); }
   .chooser, .send { height: 44px; }
   #box .send { width: 44px; margin: 0 1px 1px 0; border: 2px solid transparent; border-radius: calc(10px * var(--curve)); background-clip: padding-box; } /* it is smaller than what a finger can press, or the box would grow with what is around it */
-  #box .voice { margin-bottom: 1px; }
+  #box .voice { margin: 0 0 1px; border: 2px solid transparent; border-radius: calc(10px * var(--curve)); background-clip: padding-box; }
   #box .add { position: relative; z-index: 1; } /* or the field is over its edge */
   #quoting .icon-button { --icon-button: 44px; }
 }

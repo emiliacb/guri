@@ -67,11 +67,11 @@ export async function wordsOption(who) {
   const words = await wordsNow(who);
   if (!words) return [{ name: "words", type: "text", title: "Your words", value: "Locked", help: "Log out and log in again with your password to see them and to keep more" }];
   return [
-    { name: "words", type: "list", title: "Your words", help: "What you correct after you dictate, in the conversations that an agent reads. It goes to the model with what you dictate in any conversation", items: words.toReversed().map(({ heard, written }) => ({
+    { name: "words", type: "list", title: "Your words", items: words.toReversed().map(({ heard, written }) => ({
       name: heard, title: written, help: `Heard as ${heard}`,
       options: [{ name: `words.${heard}`, type: "action", title: `${heard} → ${written}`, label: "Delete", danger: true, change: { path: "DELETE /voice/words", input: { heard } } }],
     })) },
-    { name: "add", type: "action", title: "Add a word", label: "Add", change: { path: "PUT /voice/words" }, fields: [
+    { name: "add", type: "action", title: "Add a word", help: "What you correct after you dictate is added alone, in the conversations that an agent reads. It goes to the model with what you dictate in any conversation", label: "Add", change: { path: "PUT /voice/words" }, fields: [
       { name: "heard", title: "What is heard", type: "write" },
       { name: "written", title: "What to write", type: "write" },
     ] },
