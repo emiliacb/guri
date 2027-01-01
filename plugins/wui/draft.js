@@ -59,7 +59,9 @@ function asField(root, editor) {
       editor.settle();
       if (readOnly) return;
       const places = placesAfter(root, from, to, text);
+      root.contentEditable = String(document.activeElement === root); // the editor puts the cursor there, and with that the browser would give it the keys
       editor.replace(byteOf(from), byteOf(to), text);
+      root.contentEditable = "true";
       editor.select(...places.map(byteOf));
     },
     addLine() { if (!readOnly) editor.enter(); },

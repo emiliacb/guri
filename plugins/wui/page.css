@@ -237,6 +237,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 
 /* A phone on its side with its keyboard has room for what is written, and little more. */
 [data-low] #chat:has(#field:focus) :is(#header, #goal, #where, #latest), [data-low] #chat:has(#thread form:focus-within) :is(#header, #goal, footer), [data-low] #chat:has(#center .rubric:focus) #header { display: none; }
+[data-low] #chat:has(#field:focus) #greeting { margin-top: 0; padding-bottom: 8px; }
 
 /* ─── A page in the place of the conversation ─── */
 

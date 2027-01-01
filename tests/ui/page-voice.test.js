@@ -101,6 +101,18 @@ test("what is heard goes where the cursor is, is corrected and can be brought ba
   expect(errors).toEqual([]);
 });
 
+test("what is heard does not take the keys, which would open the keyboard of a phone", async () => {
+  await start();
+  await value("document.activeElement.blur()");
+  await tell({ words: "Here it is." });
+  await writes("Here it is.");
+  expect(await value("document.activeElement === document.body")).toBe(true);
+  await value('document.querySelector("#field").focus()');
+  await cdp("Input.insertText", { text: " And more." });
+  await writes("Here it is. And more.");
+  await stop();
+});
+
 test("a word that is being composed stays, and the cursor after it", async () => {
   await value('document.querySelector("#field").focus()');
   await cdp("Input.insertText", { text: "So " });
@@ -186,6 +198,20 @@ test("the + and its keys do the same, and the button is out of the way in what h
   await stop();
   await gone("#voice button");
   expect(errors).toEqual([]);
+});
+
+test("on the home of a phone on its side, with its keyboard, the line is seen", async () => {
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await cdp("Emulation.setDeviceMetricsOverride", { width: 740, height: 200, deviceScaleFactor: 2, mobile: true });
+  await value('location.hash = ""');
+  await until(browser.isHome, "the home");
+  await value('document.querySelector("#field").focus()');
+  await start();
+  await says("I hear you…");
+  await until(() => value('document.querySelector("#voice").getBoundingClientRect().bottom <= 200'), "it fits");
+  await stop();
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
 });
 
 test("a file that came wrong is not kept in the browser, and it says it", async () => {
