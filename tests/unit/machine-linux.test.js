@@ -205,10 +205,11 @@ test("a computer that cannot make the machine says why, and what to do", () => {
   const kvm = join(newFolder(), "kvm");
   writeFileSync(kvm, "");
   const fails = (code) => () => { throw Object.assign(new Error(code), { code }); };
-  const why = (code) => lacks({ arch: "x64", kvm, make: fails(code) });
+  const why = (code) => lacks({ arch: "x64", kvm, make: fails(code), isWindows: false });
   expect(lacks({ arch: "riscv64" })).toContain("needs a processor of x86-64 or Arm64");
   expect(why("GLIBC")).toContain("needs a Linux with glibc");
-  for (const text of [why("ENOENT"), lacks({ arch: "x64", make: () => false })]) expect(text).toContain("turn on virtualization in its BIOS");
+  for (const text of [why("ENOENT"), lacks({ arch: "x64", make: () => false, isWindows: false })]) expect(text).toContain("turn on virtualization in its BIOS");
+  expect(lacks({ arch: "x64", make: () => false, isWindows: true })).toContain("does not turn off nestedVirtualization");
   chmodSync(kvm, 0o600);
   expect(why("EACCES")).toBe(`guri needs permission to use ${kvm}. An administrator has to let ${userInfo().username} read and write it`);
   chmodSync(kvm, 0o660);

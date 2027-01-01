@@ -28,6 +28,8 @@ empty! {
     rubric_link(u64, u32, *mut u32, usize) -> u32 = 0;
     rubric_wait(u64) -> u32 = 0;
     rubric_settle(u64, u32, *const u8, usize, *mut u32, usize) -> u32 = 0;
+    rubric_format(u64, *const u8, usize, *mut u32, usize) -> u32 = 0;
+    rubric_now(u64, *mut u32, usize) -> u32 = 0;
     rubric_styles(*mut u8, usize) -> u32 = 0;
     rubric_check(*const u8, usize, *mut u8, usize) -> u32 = 0;
     rubric_question(u64, *const u8, usize, *mut u8, usize) -> u32 = 0;
