@@ -44,8 +44,8 @@ export function createStart({ node, app, navigation, on }) {
   }
 
   function keyOf({ name, lacks: { title, to } }) {
-    const can = app.can("owner");
-    return { id: "key", agent: name, title: `${shownName(app, name)} cannot answer yet`, text: can ? `It needs the ${title}.` : `It needs the ${title}, which the owner of this guri adds.`, options: can ? ["Add the key"] : [], run: () => can && on.settings(to), pick: () => on.settings(to) };
+    const run = () => on.settings(to);
+    return { id: "key", agent: name, title: `${shownName(app, name)} cannot answer yet`, text: `It needs the ${title}.`, options: ["Add the key"], run, pick: run };
   }
 
   function updateCard(card, { agent, title, text, options, run, pick }) {

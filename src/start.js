@@ -24,6 +24,6 @@ export function startOf(app, items, tree) {
     needs: workOf(app.places(), app.agents(), { me, now: app.now() }).rows.filter(({ part }) => part === "needs"),
     channels, team,
     isFirst: !channels.length && !app.places().some(({ count }) => count),
-    keyless: app.agents().find(({ lacks }) => lacks),
+    keyless: app.can("owner") ? app.agents().find(({ lacks }) => lacks) : undefined, // only the owner can add the key
   };
 }
