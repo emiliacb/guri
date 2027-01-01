@@ -86,7 +86,8 @@ test("a gateway that opens asks for them, and a plugin that fails does not stop 
   globalThis.machinesForTests = () => { throw new Error("broken"); };
   await again.call("agent/machines/refresh");
   Object.assign(console, { error });
-  expect(said).toEqual(["agent/machines: broken"]);
+  expect(said).toEqual([expect.stringMatching(/^agent\/machines: Error(\n|$)/), "agent/machines: broken"]);
+  expect(said[0]).not.toContain("broken"); // what it says can have the text of a person
   expect(await screen.ask("GET /health")).toEqual({ ok: true });
   stop();
 });
