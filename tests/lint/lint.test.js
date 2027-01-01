@@ -61,6 +61,16 @@ test.each([["the screens share", SHARED], ["goes into a machine", SENT]])("what 
   expect(loaded.filter((name) => !names.includes(name))).toEqual([]);
 });
 
+test("what is imported from another file is there, also in the tests that only run on a Mac", () => {
+  const missing = scripts.flatMap(({ path, code }) => [...code.matchAll(/^import \{(.+?)\} from "(\..+?\.js)"/gm)].flatMap(([, names, from]) => {
+    const file = join(path, "..", from);
+    if (made(file)) return [];
+    const given = files.find((one) => one.path === file)?.code ?? "";
+    return names.split(",").map((name) => name.trim().split(" as ")[0]).filter((name) => !new RegExp(`^export .*\\b${name}\\b`, "m").test(given)).map((name) => `${path}: ${name}`);
+  }));
+  expect(missing).toEqual([]);
+});
+
 test("the core does not need any plugin, and a plugin only imports guri", () => {
   expect(wrong(scripts.filter(({ path }) => path.startsWith("src/")), ({ code }) => importsOf(code).some(({ from }) => from.includes("plugins/")))).toEqual([]);
   expect(wrong(scripts.filter(({ path }) => path.startsWith("plugins/")), ({ code }) => importsOf(code).some(({ from }) => from.startsWith("../")))).toEqual([]);
