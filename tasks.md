@@ -22,7 +22,7 @@ De la conversación del 31/12/2026. Cada una se hace por separado; si necesita o
 24. [x] Publicar una app de escritorio para descargar, sin necesitar el repo, Bun ni Rust.
 26. [ ] Probar TinyASR, que pasa la voz a texto en tu máquina, con 20 o 30 frases reales y spanglish, con y sin Haiku. Haiku corrige mirando solo los últimos mensajes. Si no mejora claramente, no se sigue.
 27. [x] Escribir hablando en la web. El texto queda para revisarlo y no se envía solo. Necesita la 26.
-28. [ ] Escribir hablando en la app de escritorio. Necesita la 26.
+28. [x] Escribir hablando en la app de escritorio. Necesita la 26.
 29. [x] Corregir `deploy/README.md`: dice que los agentes pueden leer los datos y la clave de guri, y ya no es así. Explicar ahí qué hace falta para que ejecuten comandos.
 30. [x] Instalar guri en Render y abrir el link `#invite=` de los logs. La imagen de Docker no se probó: solo se compiló y arrancó el programa, con otra versión de Bun. Hasta que estén la 1 o la 8, los agentes solo conversan.
 31. [x] Revisar todo el código: cómo se manejan los errores y si queda registrado el stack trace, que dice en qué línea falló.
