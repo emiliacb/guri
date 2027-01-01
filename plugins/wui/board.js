@@ -26,7 +26,7 @@ function cardsOf(board) {
 }
 
 /** @param {any} view what createCenter() has in shown() */
-export function drawBoard(node, { path, columns, filters, note }, app) {
+export function drawBoard(node, { columns, filters, note, isKnown }, app) {
   node.board ??= node.appendChild(element("div", "board"));
   const isOther = isNew(node.board, "list", [filters?.key, note]);
   const isMoved = isNew(node.board, "cards", columns.map(({ cards }) => cards.map(({ id }) => id)));
@@ -44,6 +44,5 @@ export function drawBoard(node, { path, columns, filters, note }, app) {
     },
   });
   go?.(cardsOf(node.board));
-  const { asked, stale } = app.view(path);
-  node.board.isKnown ||= !asked && !stale;
+  node.board.isKnown ||= isKnown;
 }
