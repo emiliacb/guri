@@ -5,7 +5,7 @@ test("two clicks on the title of a page that is read rename it", async () => {
   const guri = createGateway();
   await guri.call("POST /wiki/pages", { name: "handbook", text: "x" }, { person: "emilia" });
   const p = createBrowser(guri);
-  await p.open(); await p.login(); await p.write("#wiki/handbook"); await p.opens("Handbook");
+  await p.open(); await p.login(); await p.write("#wiki/handbook"); await p.has(".wiki h1", "Handbook"); // its place has the name before the page is drawn
   await p.value('for (const one of [1, 2]) document.querySelector(".wiki h1").click()');
   expect(await p.value('document.activeElement.matches(".wiki h1")')).toBe(true);
   await p.cdp("Input.insertText", { text: "Manual" });
@@ -18,7 +18,7 @@ test("a redraw keeps a name that is half written, and a draft that is read is en
   const guri = createGateway();
   await guri.call("POST /wiki/pages", { name: "handbook", text: "x" }, { person: "emilia" });
   const p = createBrowser(guri);
-  await p.open(); await p.login(); await p.write("#wiki/handbook"); await p.opens("Handbook");
+  await p.open(); await p.login(); await p.write("#wiki/handbook"); await p.has(".wiki h1", "Handbook"); // its place has the name before the page is drawn
   await p.value('for (const one of [1, 2]) document.querySelector(".wiki h1").click()');
   await p.cdp("Input.insertText", { text: "Manu" });
   guri.create("team", "emilia"); // another thing happens, and all is drawn again
