@@ -15,7 +15,9 @@ let asked;
 let said;
 let spies;
 const sockets = newFolder();
+const { platform } = process;
 beforeEach(() => {
+  Object.defineProperty(process, "platform", { value: "darwin" });
   [now, asked, said] = [0, 0, []];
   spies = [
     spyOn(Date, "now").mockImplementation(() => now),
@@ -29,7 +31,10 @@ beforeEach(() => {
     })),
   ];
 });
-afterEach(() => spies.forEach((one) => one.mockRestore()));
+afterEach(() => {
+  Object.defineProperty(process, "platform", { value: platform });
+  spies.forEach((one) => one.mockRestore());
+});
 const ask = () => askTools((text) => said.push(text));
 
 test("a Mac that has the tools is asked nothing", async () => {
