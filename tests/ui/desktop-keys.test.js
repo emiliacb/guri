@@ -145,6 +145,9 @@ test("what is selected is only copied with its keys: a whole message as it was w
   await sees("copied");
   await hear({ act: ["copy"], text: "is hi", texts: [{ path, text: "is hi", whole: false }] });
   await until(() => said("copy") === "is hi");
+  const after = `root/messages/exchange around message ${ids.mine}/around message ${ids.other}/message ${ids.other}/text`; // one that follows another of the same person
+  await hear({ act: ["copy"], text: "it is high", texts: [{ path: after, text: "it is high", whole: true }] });
+  await until(() => said("copy") === "it is **high**", () => said("copy"));
 });
 
 test.skipIf(!findProgram())("the program says what is selected when Cmd+C is pressed, and a letter is for the field", async () => {
