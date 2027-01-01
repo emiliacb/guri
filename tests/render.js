@@ -1,5 +1,5 @@
 /** A Render made from what its API says, which never leaves this computer. Each service is the real serve.js, with a folder for each agent and without nono: the real one is in tests/unit/render-linux.test.js. */
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { serve } from "../plugins/render/service/serve.js";
@@ -12,6 +12,8 @@ export const KEY = "rnd_test";
 
 export function openRender() {
   const root = newFolder();
+  const programs = newFolder();
+  writeFileSync(join(programs, "node"), `#!/bin/sh\nBUN_RUNTIME_TRANSPILER_CACHE_PATH=0 exec ${process.execPath} "$@"\n`, { mode: 0o755 }); // the image of Render has one, and this computer may not
   const services = [];
   const requests = [];
   /** `fail` gives what the next requests get, like { status, message }, or "lost" to do it and not answer. `refuse` is why no agent can be kept apart, and `lateMs` what a service takes to wake. */
@@ -25,7 +27,7 @@ export function openRender() {
       if (server.refuse) throw Object.assign(new Error(server.refuse), { passing: server.passing });
       const home = join(service.root, id);
       mkdirSync(home, { recursive: true });
-      const env = { PATH: process.env.PATH, HOME: home };
+      const env = { PATH: `${programs}:${process.env.PATH}`, HOME: home };
       return { home, env, under: { command: ["/usr/bin/env", "WRAPPED=1"], env } };
     } }) });
   }
