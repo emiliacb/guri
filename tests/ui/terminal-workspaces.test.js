@@ -76,10 +76,10 @@ test("the row takes the keys: the arrows choose, Enter opens and Escape gives th
   await sees("#sales");
 });
 
-test("a dot says that there is something new in the other one", async () => {
+test("a mark says that something notifies in the other one", async () => {
   expect(top()).toBe("1 Home   2 Office");
   two.send("@emilia look", { channel: two.enter("garden", "ana", true), author: "ana" });
-  await until(() => /2 Office ●1/.test(top()), () => top()); // it names her
+  await until(() => /2 Office \*/.test(top()), () => top());
 });
 
 test("a name that changes in its gateway changes in the row, in front or not", async () => {
@@ -96,7 +96,7 @@ test("the menu of the row moves one, and its number goes with it", async () => {
   await press("\x0c", "\x0f"); // Ctrl+L and Ctrl+O
   await click("Move");
   await click("After Office");
-  await until(() => /^1 Office ●1 +2 Home$/.test(top()), () => top());
+  await until(() => /^1 Office \* +2 Home$/.test(top()), () => top());
   await press("\x0c", "\x0f");
   await click("Move");
   await click("Before Office");

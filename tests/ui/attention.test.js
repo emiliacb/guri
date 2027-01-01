@@ -35,15 +35,16 @@ afterAll(async () => {
   await browser.close();
 });
 
-test("the terminal marks the channels with something new, and the one that hides it", async () => {
+test("the terminal marks the channels where something notifies, and the one that hides it", async () => {
   write("sales", "one");
-  write("sales", "two");
-  await shows(/#sales +● ▾/);
-  write("terminal/trip", "three");
-  await shows(/#terminal +● ▾/);
-  write("sales/deep", "four");
+  await shows(/#sales +▾/); // new, but not for her
+  write("sales", "two, @emilia");
+  await shows(/#sales \* +▾/);
+  write("terminal/trip", "three, @emilia");
+  await shows(/#terminal \* +▾/);
+  write("sales/deep", "four, @emilia");
   guri.send("hello", { channel: "guri/emilia", author: "emilia" });
-  await shows(/ guri +● /);
+  await shows(/ guri \* /);
 });
 
 test("a channel is seen only while the terminal has the focus", async () => {
@@ -54,8 +55,8 @@ test("a channel is seen only while the terminal has the focus", async () => {
   await terminal.press(FOCUS);
   await until(() => unseen("sales") === 0);
   await shows(/#sales +… ▴/);
-  await shows(/ {3}deep +● /);
-  await shows(/#terminal +● ▾/); // it is of what it has inside
+  await shows(/ {3}deep \* /);
+  await shows(/#terminal \* +▾/); // it is of what it has inside
   write("sales", "while it is in front");
   await until(() => unseen("sales") === 0 && terminal.shown().includes("while it is in front"));
   await terminal.press(BLUR);
@@ -209,23 +210,23 @@ test("the page does not ask for the notifications while one is on its way, becau
   expect(await browser.value("did.slice(0, 3)")).toEqual(["shows", "shown", "asks"]);
 });
 
-test("a narrow terminal says that there is something new in the sidebar that it hides", async () => {
+test("a narrow terminal says that something notifies in the sidebar that it hides", async () => {
   terminal.rows.clear();
   terminal.output = "";
   terminal.screen.terminal.resize(80, 24);
-  await shows(/◧●/);
+  await shows(/◧\*/);
 });
 
-test("what a routine did is new in its tab", async () => {
+test("what a routine says to somebody is marked in its tab", async () => {
   await addRoutine(guri);
   guri.create("routines/check-mail-1", "emilia");
   terminal.rows.clear();
   terminal.screen.terminal.resize(160, 24);
   await terminal.sees("Routines");
-  guri.dispatch({ channel: guri.channelId("routines/check-mail-1"), author: "guri", content: { text: "no mail" } });
-  await shows(/Routines +●/);
+  guri.dispatch({ channel: guri.channelId("routines/check-mail-1"), author: "guri", content: { text: "@emilia no mail" } });
+  await shows(/Routines +\*/);
   await terminal.click("Routines");
-  await shows(/check-mail-1 +●/);
+  await shows(/check-mail-1 +\*/);
   await terminal.press(ESCAPE);
 });
 

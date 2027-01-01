@@ -28,7 +28,6 @@
   color: var(--text);
 }
 @media (hover: hover) and (pointer: fine) { .opened.asks > .opened-go:hover, .goal-card.waits:hover { background: var(--hover); } }
-.job.waits .news { background: var(--accent); }
 
 .rubric { --rubric-accent: var(--accent); --rubric-quiet: var(--quiet); --rubric-back: var(--fill); --rubric-fill: var(--s3); --rubric-line: var(--strong); --rubric-added: var(--good); --rubric-removed: var(--bad); }
 .rubric.rubric-changes { --rubric-quiet: var(--quiet); }

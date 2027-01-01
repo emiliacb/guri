@@ -166,7 +166,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const drawn = { asked: Object.fromEntries(SIDES.map((where) => [where, isSeen(where) || Boolean(places.hand())])) };
     for (const where of SIDES) drawn[where] = { ...navigation.sidebar(where, drawn.asked[where]), isNearest: !center.asks(cards()) || (where === "right" && isNarrow()) };
     drawn.open = Object.fromEntries(SIDES.map((where) => [where, isSeen(where) && drawn[where].groups.length > 0]));
-    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && app.part(`the ${where} sidebar`, () => sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), moves: moves(), shift, isMenu: menu.isAt("me"), hasNews: own.hasNews(), show: window.show })));
+    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && app.part(`the ${where} sidebar`, () => sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), moves: moves(), shift, isMenu: menu.isAt("me"), isCalled: own.isCalled(), show: window.show })));
     return drawn;
   }
 
@@ -236,7 +236,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, column ? withColumn(column.id, { isOpen: column.isBeside, width: edges.width("column"), room, draw: conversation, inside: () => listing(taken), corner: (!state.isNarrow || navigation.center.goesBack()) && listingButton(column), menu: column.isOver && listingMenu(room, listing) }) : conversation(room))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") + FRAME }, right: { open: open.right, wide: widthOf("right") + (isNarrow() ? 0 : FRAME), over: isNarrow() }, in: [col({ key: "centre" },
-        headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: searchTree(app, drawer, { seeking: isSearch() ? small : undefined, notice: state.notice, written: window.field(SEARCH).text, keys: keysOf("search"), room }) }),
+        headerTree(app, { left: open.left, right, calls: navigation.calls(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: searchTree(app, drawer, { seeking: isSearch() ? small : undefined, notice: state.notice, written: window.field(SEARCH).text, keys: keysOf("search"), room }) }),
         part("said")),
       open.right && !right && col({ key: "behind", pin: [0, 0, 0, 0], do: ["side", "right"] }), // not a modal, which would take the keys from the field
       ...sides.trees()].filter(Boolean) },

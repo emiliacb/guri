@@ -22,14 +22,15 @@ const isFolder = (item) => Boolean(item.actions[0]?.folds);
  * @param {() => { tabs: any[], rows: any[], note: string }} options.work
  * @param {(one: any) => boolean} options.isNew
  * @param {(place: any) => boolean} options.isChat whether it is with the work of the agents, and so not with the conversations
- * @param {(chat: any) => boolean} options.calls whether one of those has something for the person
+ * @param {(chat: any) => boolean} options.isNewWork whether one of those has something new
+ * @param {(chat: any) => boolean} options.calls whether one of those notifies the person
  * @param {(channel: number) => void} options.go
  * @param {(path: string) => void} options.view
  * @param {() => string | undefined} [options.renaming] the part of the channel that gets another name, if no side shows it
  * @param {() => boolean} options.isOver whether a row is carried over Favorites
  * @param {(path: string, item: any) => void} options.open shows a row of a view, or what a folder of it has, beside the column
  */
-export function createLists({ app, parts, channels, tree, work, isNew, isChat, calls, go, view, open, renaming = () => undefined, isOver }) {
+export function createLists({ app, parts, channels, tree, work, isNew, isChat, isNewWork, calls, go, view, open, renaming = () => undefined, isOver }) {
   const { state } = app;
 
   /** Whether a row of a view is what is on the screen. */
@@ -41,39 +42,43 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
   /** What shows a row of a view that has more than its first action: its conversation with the rest beside it, or what a folder has. */
   const choosing = (path, item) => (item.beside || isFolder(item)) && { chooses: () => open(path, item) };
 
+  const seenOf = (channel) => ({ unseen: app.unseen(channel), notifies: app.notifies(channel) });
+  /** What the title of some channels says of them. */
+  const saysOf = (all) => ({ news: all.some(({ unseen }) => unseen > 0), notifies: all.some(({ notifies }) => notifies) });
+
   /** The row of a channel in the favorites: a conversation, a chat or a page. */
   function favoriteChannel(place) {
     const view = viewOf(app.views(), place.name);
     const isWhole = place.name === `#${view?.channel}`;
-    return { ...place, channel: place.id, ...(view && { icon: view.icon ?? "" }), title: shownPlace(app, place.name), unseen: app.unseen(place.id), isHere: !state.center && !state.beside && place.id === state.channel, says: "opens it", does: () => go(place.id), ...(isWhole && { link: view.path }) };
+    return { ...place, channel: place.id, ...(view && { icon: view.icon ?? "" }), title: shownPlace(app, place.name), ...seenOf(place.id), isHere: !state.center && !state.beside && place.id === state.channel, says: "opens it", does: () => go(place.id), ...(isWhole && { link: view.path }) };
   }
-  const favoriteRow = ({ path, icon = "" }, item) => ({ ...item, view: path, parent: undefined, text: "", icon: item.icon || icon, unseen: app.unseen(channelIn(item)), isHere: isHere(path, item), ...choosing(path, item) });
+  const favoriteRow = ({ path, icon = "" }, item) => ({ ...item, view: path, parent: undefined, text: "", icon: item.icon || icon, ...seenOf(channelIn(item)), isHere: isHere(path, item), ...choosing(path, item) });
   function favorites() {
     const rows = (app.me().sidebars?.favorites ?? []).flatMap((favorite) => {
       const thing = thingOf(app, favorite);
       const view = viewWith(app.views(), favorite);
       return thing ? [{ ...(view ? favoriteRow(view, thing) : favoriteChannel(thing)), id: `favorite ${favorite}`, favorite, apart: "favorite" }] : [];
     });
-    return { rows, note: rows.length ? "" : "Leave it here", count: rows.length, news: rows.some(({ unseen }) => unseen > 0) };
+    return { rows, note: rows.length ? "" : "Leave it here", count: rows.length, ...saysOf(rows) };
   }
 
   function conversations(kind) {
     const { items, isOpen, isShort, root } = channels(kind);
-    const marked = items.map((item) => ({ ...item, failed: app.hasFailed(item.id), unseen: app.unseen(item.id) }));
-    return { rows: tree(marked, isOpen), isOpen, isShort, root, count: marked.filter(({ empty, does, header, bottom }) => !empty && !does && !header && !bottom).length, news: marked.some(isNew) };
+    const marked = items.map((item) => ({ ...item, failed: app.hasFailed(item.id), ...seenOf(item.id) }));
+    return { rows: tree(marked, isOpen), isOpen, isShort, root, count: marked.filter(({ empty, does, header, bottom }) => !empty && !does && !header && !bottom).length, ...saysOf(marked) };
   }
 
   function agents() {
     const { tabs, rows, note, isOpen } = work();
     const bar = { id: WHOSE, apart: "whose", name: "", title: "Whose work", tabs, stays: true, does() {} };
-    return { rows: tabs.length > 1 ? [bar, ...rows] : rows, note, isOpen, count: app.places().filter(isChat).filter(({ progress }) => !["done", "archived"].includes(progress?.state)).length, news: app.places().some((one) => isChat(one) && calls(one)) };
+    return { rows: tabs.length > 1 ? [bar, ...rows] : rows, note, isOpen, count: app.places().filter(isChat).filter(({ progress }) => !["done", "archived"].includes(progress?.state)).length, news: app.places().some((one) => isChat(one) && isNewWork(one)), notifies: app.places().some((one) => isChat(one) && calls(one)) };
   }
 
   /** The pages, and below them the lists of the view, which have some of them `again`. @param {number[]} [away] the pages that are somewhere else, and not here */
   function pagesOf(part, visible, away = []) {
     const { pages: all = [], lists = [], loaded, error } = app.view(part.view, visible);
     const top = headOf(part.id);
-    const pages = all.filter(({ channel }) => !away.includes(channel)).map(({ channel: id, title }) => ({ ...byId(app.places(), id), id, name: app.placeName(id) ?? "", title, failed: app.hasFailed(id), unseen: app.unseen(id) }));
+    const pages = all.filter(({ channel }) => !away.includes(channel)).map(({ channel: id, title }) => ({ ...byId(app.places(), id), id, name: app.placeName(id) ?? "", title, failed: app.hasFailed(id), ...seenOf(id) }));
     const here = app.placeName(state.channel);
     const isOpen = ({ name }) => isWithin(here, name);
     const rows = tree(pages.map((page) => ({ ...page, parent: aboveOf(pages, page)?.id ?? top })), isOpen, top);
@@ -99,7 +104,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     const idOf = (id) => id === undefined ? undefined : favoriteIn(part, id);
     const opened = items.map(channelIn);
     const marked = items.map((item, i) => ({
-      ...item, id: idOf(item.id), parent: item.parent === undefined && item.status ? `/${item.status}/${part}` : idOf(item.parent), view: path, failed: app.hasFailed(opened[i]), unseen: opened.indexOf(opened[i]) === i ? app.unseen(opened[i]) : 0,
+      ...item, id: idOf(item.id), parent: item.parent === undefined && item.status ? `/${item.status}/${part}` : idOf(item.parent), view: path, failed: app.hasFailed(opened[i]), ...(opened.indexOf(opened[i]) === i && seenOf(opened[i])),
       ...(!item.actions.length && whole && { view: undefined, listed: whole, empty: true, text: String(item.count ?? item.text ?? ""), count: undefined, says: "opens it", does: () => view(whole) }),
     }));
     const heads = [...Map.groupBy(marked.filter(({ parent }) => String(parent).startsWith("/")), ({ parent }) => parent)]
@@ -121,11 +126,10 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     return kept.size || !loaded ? { isPlace, rows, isOpen: ({ isOnWay }) => isOnWay, note: error || (loaded ? "" : "…"), failed: Boolean(error) } : undefined;
   }
 
-  const isNewIn = (path) => app.places().some((one) => isNew(one) && viewOf(app.views(), one.name)?.path === path);
   const ownOf = (id) => ({ favorites, agents, channels: () => conversations("channels"), direct: () => conversations("direct") })[id];
   function bodyOf(part, visible) {
     if (part.list) return ownOf(part.id)();
-    return { ...(part.kind === "pages" ? pagesOf(part, visible, parts.favored()) : listOf(part, visible)), news: isNewIn(part.view) };
+    return { ...(part.kind === "pages" ? pagesOf(part, visible, parts.favored()) : listOf(part, visible)), ...saysOf(app.places().filter((one) => isNew(one) && viewOf(app.views(), one.name)?.path === part.view).map(({ id }) => seenOf(id))) };
   }
 
   /** A view that has nothing short to list is only its title. */
@@ -179,7 +183,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
   /** The column as a group of a side, without a title. */
   function groupsIn(visible) {
     const { body, ...part } = section(visible) ?? {};
-    return body ? [{ ids: [part.id], front: part.id, titled: true, bare: false, folded: false, heads: [], news: false, isOpen: () => false, isShort: false, failed: false, ...body, note: body.note ?? "", rows: drawnOf(part, body.rows) }] : [];
+    return body ? [{ ids: [part.id], front: part.id, titled: true, bare: false, folded: false, heads: [], notifies: false, isOpen: () => false, isShort: false, failed: false, ...body, note: body.note ?? "", rows: drawnOf(part, body.rows) }] : [];
   }
 
   /** The row of the column that is open beside it. */
@@ -212,7 +216,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
       const says = opens ? "opens it" : !isFront ? "shows it" : isBare ? "is empty" : folded ? "unfolds it" : "folds it";
       return {
         id: headOf(id), apart: "part", of: id, name: "", title, icon, front: isFront, tabs: ids.length, says, stays: shuts || !isFront || isBare, folded: shuts ? folded : undefined,
-        count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded || !body.rows.some(isFresh)), ...(ids.length === 1 && (path || !titled) && { link: path ?? id }),
+        count: isFront ? body.count : undefined, news: Boolean(bodies.get(id).news) && (!isFront || folded || !body.rows.some(isFresh)), notifies: Boolean(bodies.get(id).notifies) && (!isFront || folded || !body.rows.some((row) => row.notifies)), ...(ids.length === 1 && (path || !titled) && { link: path ?? id }),
         does() {
           if (!isFront) parts.change({ part: id, front: true, ...(now.folded[id] && { folded: false }) });
           else if (can) parts.change({ part: id, folded: !folded });
@@ -222,7 +226,7 @@ export function createLists({ app, parts, channels, tree, work, isNew, isChat, c
     });
     const rows = folded ? [] : drawnOf(front, body.rows);
     if (bare && rows.length) rows[0] = { ...rows[0], leads: front.id };
-    return { ids, front: front.id, titled, bare, folded, most: now.rows[front.id], count: body.count, news: all.some((part) => bodies.get(part.id).news), heads, note: folded ? "" : body.note ?? "", failed: Boolean(body.failed), root: body.root, isShort: !folded && Boolean(body.isShort), rows, isOpen: body.isOpen ?? (() => false) };
+    return { ids, front: front.id, titled, bare, folded, most: now.rows[front.id], count: body.count, notifies: all.some((part) => bodies.get(part.id).notifies), heads, note: folded ? "" : body.note ?? "", failed: Boolean(body.failed), root: body.root, isShort: !folded && Boolean(body.isShort), rows, isOpen: body.isOpen ?? (() => false) };
   }
 
   /**

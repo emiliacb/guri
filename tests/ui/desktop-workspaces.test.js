@@ -18,7 +18,7 @@ async function listed() {
   await close();
   return found;
 }
-const hasDot = () => nodes().some(({ key: one }) => one === "news of others");
+const hasMark = () => nodes().some(({ key: one }) => one === "calls of others");
 async function go(name) {
   await menu();
   await desktop.hear({ act: nodes().find(({ role, label }) => role === "menuitem" && label.startsWith(name)).do });
@@ -98,15 +98,16 @@ test("one that is opened while it is still getting in has only one connection", 
   await sees("garden");
 });
 
-test("the name of the person has a dot when there is something new in another one, and the menu says how many messages name them", async () => {
+test("the name of the person has a mark when something in another one notifies them, and the menu says in which one", async () => {
   await until(() => desktop.state.open.size === 2 && [...desktop.state.open.values()].every(({ app }) => app.state.token), "both listen");
-  expect(hasDot()).toBe(false);
+  expect(hasMark()).toBe(false);
   const channel = one.enter("terminal", "ana");
   one.send("nothing for anybody", { channel, author: "ana" });
-  await until(hasDot, "the dot");
-  expect((await listed())[0]).toBe("This computer, something new");
+  await until(() => [...desktop.state.open.values()].some(({ app }) => app.unseen(channel)), "it is new");
+  expect(hasMark()).toBe(false);
   one.send("@emilia look", { channel, author: "ana" });
-  await until(async () => (await listed())[0] === "This computer, 1 for you", "the number");
+  await until(hasMark, "the mark");
+  expect((await listed())[0]).toBe("This computer, something for you");
 });
 
 test("a notification of the other one says its name, and a click on it goes there", async () => {
