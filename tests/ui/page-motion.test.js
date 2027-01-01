@@ -60,7 +60,7 @@ test("what is between the sidebars goes along with them, without being laid out 
   const seen = () => value('["#header h1", "#thread", "#box"].map((one) => document.querySelector(one).getBoundingClientRect().left)');
   const width = () => value('document.querySelector("#thread").offsetWidth');
   const before = await seen();
-  await slowly(0.001);
+  await slowly(0.00001); // so nothing moves, however slow the computer is
   await clickNow(button("left"));
   await until(() => value('document.querySelector("#left").inert'), "it leaves");
   const wide = await width();
@@ -224,7 +224,7 @@ for (const how of ["mouse", "keys"]) test(`the field of Search grows from its pl
   await openSearch[how]();
   await until(async () => (await search()).lasts > 160, "it opens again");
   const again = await search(0);
-  expect(again.size.map(Math.round)).toEqual(closing.size.map(Math.round)); // from where it was
+  for (const i of [0, 1]) expect(Math.abs(again.size[i] - closing.size[i])).toBeLessThan(1); // from where it was
   await slowly(1);
   await goesOn();
   await until(async () => !(await search()).lasts, "it is open again");
