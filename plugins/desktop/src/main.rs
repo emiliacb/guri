@@ -1,4 +1,5 @@
 //! The window of guri. The plugin starts it, or it starts guri as app.rs says. The plugin writes to its stdin a line of JSON for each thing to show, and reads from its stdout what the person did.
+#![cfg_attr(windows, windows_subsystem = "windows")] // no black window behind it
 mod app;
 mod base64;
 mod chord;
@@ -6,6 +7,7 @@ mod compared;
 mod compare;
 mod drag;
 mod draw;
+mod files;
 mod fly;
 mod frame;
 mod hand;
@@ -14,12 +16,16 @@ mod microphone;
 mod motion;
 mod places;
 mod reading;
+#[cfg(windows)]
+mod screens;
 mod spring;
 mod tooltip;
 mod ui;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+mod wsl;
 mod written;
-
-use std::io::BufRead;
 
 use rune::rune_json::{Value, json};
 use rune::{App, AppHandle, AppSpec, ImageCache, Key, KeyEvent, Titlebar, Tx};
@@ -93,10 +99,9 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
 
 /// The window closes with the plugin.
 fn listen(handle: AppHandle<Ui>) {
-    let lines = app::lines();
+    let lines = app::lines(&handle);
     std::thread::spawn(move || {
-        for line in lines.lines() {
-            let Ok(line) = line else { break };
+        for line in lines {
             handle.update(move |ui, tx| ui.hear(&line, tx));
         }
         handle.quit();
@@ -110,6 +115,10 @@ pub fn ready() {
 }
 
 fn main() {
+    #[cfg(windows)]
+    if !windows::starts() {
+        return;
+    }
     rune::text::set_pretty_wrap(true);
     rune::set_app_id("guri.desktop"); // the one of its package, which has its icon
     let args: Vec<String> = std::env::args().skip(1).collect();
