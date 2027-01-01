@@ -7,3 +7,5 @@ export const VOICES = { name: "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da
 export const FILES = [PROGRAM, MODEL, VOICES];
 
 export const LANGUAGES = { en: "English", es: "Español", it: "Italiano", pt: "Português" };
+/** The first language of a person that it knows besides English: it writes many English words in the middle of the others, and not the other way. */
+export const languageOf = (all) => all.map((one) => one.slice(0, 2).toLowerCase()).find((one) => one !== "en" && Object.hasOwn(LANGUAGES, one)) ?? "en";

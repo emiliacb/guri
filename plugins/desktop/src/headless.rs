@@ -6,7 +6,6 @@ use rune::rune_json::{Value, json, parse_owned};
 use rune::{App, ImageCache};
 use rune::tooling::{HeadlessStepper, HeadlessStepperConfig};
 
-use crate::SPEAKS;
 use crate::chord::event_of;
 use crate::compare::compare;
 use crate::ui::{Ui, number, say, string};
@@ -20,7 +19,7 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
     stepper.state_mut().headless = true;
     stepper.state_mut().cache.get_or_insert_with(|| ImageCache::new(Arc::new(|| {}))); // only a window runs the setup of the app
     stepper.step_frame()?;
-    say(json!({ "ready": true, "speaks": SPEAKS, "rubric": rubric_window::HAS_CORE }));
+    crate::ready();
     let mut held = false; // whether the time only goes on when a line says how much
     for line in std::io::stdin().lock().lines() {
         let line = line.map_err(|error| error.to_string())?;
@@ -51,6 +50,8 @@ pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
                     "write" => for letter in string(test, "text").chars() {
                         runtime.key(event_of(&letter.to_string()));
                     },
+                    "compose" => { runtime.ime(rune::Ime::Preedit(string(test, "text").into(), None, vec![])); }
+                    "commit" => { runtime.ime(rune::Ime::Commit(string(test, "text").into())); }
                     "blur" => {
                         runtime.window_focus(false);
                         runtime.window_focus(true);

@@ -11,6 +11,7 @@ function wordsNode(app, { items, chosen }) {
 
 const MARKS = { failed: "bad", starting: "accent", waking: "accent" };
 
+const START = 18; // from the border of the field to what is drawn of the +
 const INSIDE = CORNER.large - 8; // the corner of what is 8 inside of the field, so both are as far along the curve
 const PARTS = { place: 0.6, host: 0.4 }; // of the bar, at most
 /** How wide the value of a chooser can be in a bar: all of it but its icon, its arrow and the spaces around them. */
@@ -42,11 +43,15 @@ export function machineTree(computer, how) {
     mark: [icon("computer", { size: 14, ...(color && { color }) }), mark && dot(MARKS[mark] ?? "quiet", { pin: [4, null, null, 20], w: 6, h: 6, radius: 3 })] }, how);
 }
 
+/** What the voice does, and how to undo what the model corrected. On the home it goes below the field, or the button would move while it is pressed. */
+const voiceNode = ({ text: says, back }, tall) => row({ key: "what the voice does", wide: true, minh: 26, gap: 10, pl: tall ? START : WORDS, ...(tall ? { pt: 6 } : { pt: 6, pb: 8 }) },
+  text(says, { size: 13, color: "quiet", role: "status", label: says }), back && button("Bring back what was heard", ["what was heard"], "", { small: true }));
+
 /**
  * @param {any} app
- * @param {{ computer?: any, written: string, words?: any, waiting: any[], far: boolean, hint?: string, quoted?: any, over?: any, ways?: { text: string }[], away: boolean, wide: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when a sidebar has them, and how `wide` it can be, `tall` on the home
+ * @param {{ computer?: any, written: string, words?: any, waiting: any[], far: boolean, hint?: string, quoted?: any, over?: any, dictation: any, ways?: { text: string }[], away: boolean, wide: number }} how `far` when the end of the conversation is not seen, `quoted` the message that is answered, `over` what goes over the field, `ways` what the keys do with what they chose, `away` when a sidebar has them, and how `wide` it can be, `tall` on the home
  */
-export function composerTree(app, { computer, written, words, waiting, far, hint, quoted, over, ways = [], away, wide, tall }) {
+export function composerTree(app, { computer, written, words, waiting, far, hint, quoted, over, dictation, ways = [], away, wide, tall }) {
   const { state } = app;
   const name = app.titleOf(state.channel ?? state.to);
   const work = app.work(state.channel);
@@ -55,6 +60,9 @@ export function composerTree(app, { computer, written, words, waiting, far, hint
   const label = stops ? waiting.length ? "Stop, and send what waits" : "Stop what the agent is doing" : "Send";
   const off = !stops && !written.trim();
   const add = iconButton("plus", "Add", ["add"], { key: "add", w: 32, h: 32, radius: INSIDE });
+  const [isOn, line] = [dictation.isOn(), dictation.line()];
+  const voice = line && voiceNode(line, tall);
+  const microphone = (isOn || dictation.can()) && iconButton("microphone", "Write by voice", ["voice"], { key: "voice", w: 32, h: 32, radius: INSIDE, checked: isOn, ...(isOn && { fill: "selected", color: "accent", help: "Stop listening" }) });
   const input = { t: "field", key: "draft", away, long: true, wide: true, minh: tall ? 46 : 22.5, maxh: 304 /* as HIGHEST in ui.rs */, size: 15, color: "text", label: "Message", submit: ["send"], hint: hint ?? `Message ${name}` };
   const send = row({ key: "send", w: 32, h: 32, radius: INSIDE, center: true, sinks: !off, role: "button", label, ...(stops && waiting.length > 0 && { help: "Send now", helpkeys: ["Esc"] }), fill: off ? "selected" : stops ? "text" : "accent", off, do: stops ? ["stop"] : ["send"] },
     icon(stops ? "stop" : "arrow-up", { size: 17, color: off ? "quiet" : stops ? "back" : "on" }));
@@ -63,6 +71,7 @@ export function composerTree(app, { computer, written, words, waiting, far, hint
     // With a key each one stays the same when something comes before it, or the field would lose the keys.
     col({ key: "composer", maxw: wide, wide: true },
       over && col({ wide: true, pb: 6 }, over),
+      !tall && voice,
       // What is chosen for the next message has a box of its own that goes behind the field, so the field keeps its corners.
       col({ h: 32, wide: true }, col({ pin: [0, 0, -14, 0], radius: [CORNER.large, CORNER.large, 0, 0], border: "line", fill: "lying" }),
         // The name and the + begin to be seen in the same line, 18 from the border of the field.
@@ -74,9 +83,11 @@ export function composerTree(app, { computer, written, words, waiting, far, hint
       col({ key: "around the box", wide: true, raised: Boolean(words) }, col({ key: "box", wide: true, radius: CORNER.large, border: "strong", fill: "raised", shadow: LOW, pad: 1 }, col({ pin: [0, 0, 0, 0], radius: CORNER.large, border: "link", with: "draft" }),
         quoted && row({ wide: true, gap: 4, pl: WORDS - 1, pr: 8, pt: 8 }, quoteNode(quoted, { grow: 1, basis: 0 }), iconButton("x", "Do not quote it", ["unquote"], { size: 14, w: 26, h: 26 })),
         // On the home it is taller: what is written has all the width, from where the name begins, and the buttons go below it.
-        tall ? [col({ wide: true, pl: 17, pr: 6, pt: 12 }, input), row({ wide: true, px: 7, pb: 7 }, add, col({ grow: 1, basis: 0 }), send)]
+        tall ? [col({ wide: true, pl: 17, pr: 6, pt: 12 }, input), row({ wide: true, px: 7, pb: 7 }, add, col({ grow: 1, basis: 0 }), microphone, microphone && col({ w: 2 }), send)]
           : row({ key: "field and buttons", wide: true, middle: false },
             col({ w: WORDS - 1, end: true, pl: 7, pb: 7 }, add),
             col({ grow: 1, basis: 0, shrink: true, pr: 6, py: 11.75 }, input),
-            col({ end: true, pr: 7, pb: 7 }, send))), words && col({ pin: [0, 0, null, 0] }, wordsNode(app, words)))));
+            microphone && col({ end: true, pr: 2, pb: 7 }, microphone),
+            col({ end: true, pr: 7, pb: 7 }, send))), words && col({ pin: [0, 0, null, 0] }, wordsNode(app, words))),
+      tall && voice));
 }

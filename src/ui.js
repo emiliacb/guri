@@ -487,7 +487,7 @@ export function createApp(where, { state, quit }) {
       gateway.close();
       return other;
     },
-    call: gateway.call, download: gateway.download, now: gateway.now, isOffline: gateway.isOffline,
+    call: gateway.call, ask: gateway.ask, download: gateway.download, now: gateway.now, isOffline: gateway.isOffline,
     /** Goes to a place, and creates it if there is none. If the screen `stays` where it is, it is only who the next message goes to. With a `goal` it is a chat. It throws what the gateway says. */
     visit: async (place, how) => follow(await visit(place, how), how?.stays),
     messages: messagesOf,

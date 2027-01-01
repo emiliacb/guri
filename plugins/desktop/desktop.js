@@ -8,6 +8,7 @@ import { SEARCH } from "./finder.js";
 import { createHere } from "./here.js";
 import { ICONS } from "./icons.js";
 import { doorTree } from "./login.js";
+import { createMicrophone } from "./microphone.js";
 import { SPEAKS, buildProgram, startWindow } from "./window.js";
 import { ofWorkspace } from "./workspaces.js";
 
@@ -22,6 +23,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   if (kept.updating || (kept.window && kept.window.speaks !== SPEAKS && !await update())) return () => {};
   if (!kept.window) kept.since = Date.now();
   const window = kept.window ??= start({ root: plugins?.root });
+  const microphone = await createMicrophone({ window, plugins });
   kept.open ??= new Map(); // by address, each workspace that was opened: its `app`, what its door needs, and what was half written in it
   kept.address ??= unix ? workspaces.front()?.address ?? unix : url;
   let guest; // the door of an invitation for one where the person is in, whose session goes on until somebody logs in with it
@@ -143,7 +145,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     const { app, draft } = here();
     workspaces.put({ name: app.name, address, person: app.state.person });
     if (unix) workspaces.toFront(address); // with --url the next time opens the one of always
-    chat = createChat({ app, window: front, image, saveDownload, address: whereOf(address), saved, save, workspaces: own, giveBack: (text) => kept.giveBack(address, text) });
+    chat = createChat({ app, window: front, image, saveDownload, address: whereOf(address), saved, save, workspaces: own, microphone, giveBack: (text) => kept.giveBack(address, text) });
     if (draft?.text) window.write("draft", draft.text, draft.before);
     delete here().draft;
   }
@@ -385,6 +387,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
     reopen();
   };
   window.onSay = (said) => {
+    if (microphone.hear(said)) return;
     if (said.focused !== undefined) kept.focused = said.focused;
     if (said.act?.[0] === "workspace") void go(said.act[1]);
     else if (said.act?.[0] === "leave workspace") void leaveWorkspace(kept.address);

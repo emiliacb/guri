@@ -10,12 +10,14 @@ mod fly;
 mod frame;
 mod hand;
 mod headless;
+mod microphone;
 mod motion;
 mod places;
 mod reading;
 mod spring;
 mod tooltip;
 mod ui;
+mod written;
 
 use std::io::BufRead;
 
@@ -27,7 +29,7 @@ use rubric_window::{HAS_CORE, field};
 use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 24;
+pub const SPEAKS: u64 = 25;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     if ui.places.hand.is_some() {
@@ -95,6 +97,12 @@ fn listen(handle: AppHandle<Ui>) {
     });
 }
 
+/// The first thing that it says.
+pub fn ready() {
+    let languages = rune::system_languages().into_iter().map(Value::from).collect();
+    say(json!({ "ready": true, "speaks": SPEAKS, "rubric": HAS_CORE, "languages": Value::Array(languages) }));
+}
+
 fn main() {
     rune::text::set_pretty_wrap(true);
     rune::set_app_id("guri.desktop"); // the one of its package, which has its icon
@@ -108,6 +116,7 @@ fn main() {
     };
     let app = App::new(spec).titlebar(Titlebar::new(68.0)).font_smoothing(rune::FontSmoothing::Off).on_key_capture(captured).on_ime(|ui: &mut Ui, event, tx| {
         ui.composing = matches!(event, rune::Ime::Preedit(text, ..) if !text.is_empty());
+        tx.request_poll(); // what waited for it is put then
         field::ime(ui, event, tx)
     });
     if args.first().is_some_and(|first| first == "--headless") {
@@ -123,5 +132,5 @@ fn main() {
     handle.update(move |ui, _| ui.handle = Some(own));
     listen(handle);
     rune_notify::on_click(|click| say(json!({ "act": ["told", click.get("channel").and_then(|id| id.parse::<i64>().ok())] })));
-    app.on_focus(|_, focused, _| say(json!({ "focused": focused }))).on_ready(|_| say(json!({ "ready": true, "speaks": SPEAKS, "rubric": HAS_CORE }))).run();
+    app.on_focus(|_, focused, _| say(json!({ "focused": focused }))).on_ready(|_| ready()).run();
 }

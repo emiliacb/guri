@@ -150,7 +150,7 @@ export function createDictation({ app, field, listener, isFree, redraw }) {
       if (one.is === "over") return microphone.stop(true); // it was pressed again meanwhile
       if (one.is === "opening") Object.assign(one, { microphone, is: "on" }); // or it ended already
     } catch (error) {
-      state.notice = error.message;
+      if (one.is !== "over") state.notice = error.message;
       leave(one);
     }
     redraw();
@@ -175,6 +175,8 @@ export function createDictation({ app, field, listener, isFree, redraw }) {
       else if (now?.is !== "writing" && can()) void start();
       redraw();
     },
+    /** Nothing that is still heard is written. */
+    leave() { if (now) leave(now); },
     /** The line over the field, or nothing. @returns {{ text: string, back?: () => void } | undefined} `back` brings what was heard, while what the model corrected is there as it came */
     line() {
       const said = text();

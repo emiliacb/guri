@@ -21,5 +21,9 @@ copyright = "guri"
 min_macos = "26.0"
 resources = ["../../dist/guri-full:guri"]
 
+# What macOS asks for, as in bundle.js.
+[package.metadata.rune.bundle.usage]
+NSMicrophoneUsageDescription = "guri writes what you say. Your voice never leaves your computer."
+
 # Without a workspace of its own cargo looks for one in the folders above.
 [workspace]

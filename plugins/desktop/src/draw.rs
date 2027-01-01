@@ -59,6 +59,7 @@ pub fn view(ui: &Ui, cx: &mut Cx<Ui>) -> El {
         say(json!({ "width": f64::from(width) }));
     }
     ui.tell_formats();
+    ui.tell_cursor();
     ui.draft.hides_cursor.set(ui.is_away && ui.by_keys);
     let note = Cell::new(Some(field::view(ui, cx)));
     let list = if options::is_seen(ui.field()) { options::options(ui, cx) } else { None };

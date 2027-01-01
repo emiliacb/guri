@@ -1,16 +1,13 @@
 /** The microphone of the page, for `voice` of plugin.json: what it hears goes to ear.js, and never out of the browser. */
-import { LANGUAGES } from "./files.js";
+import { languageOf } from "./files.js";
 
 const SIMD = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 9, 1, 7, 0, 65, 0, 253, 15, 26, 11]); // a program with one of the instructions that the recognizer uses
 const PROBLEMS = { NotAllowedError: "The browser does not let guri use the microphone. Allow it in what the browser shows beside the address, and try again", NotFoundError: "There is no microphone. Connect one and try again", NotReadableError: "Another program is using the microphone. Close it and try again" };
 
 const canHear = navigator.mediaDevices?.getUserMedia && globalThis.AudioWorkletNode && globalThis.DecompressionStream && WebAssembly.validate(SIMD);
 
-/** The first language of the browser that it knows besides English: it writes many English words in the middle of the others, and not the other way. */
-const languageHere = () => navigator.languages.map((one) => one.slice(0, 2).toLowerCase()).find((one) => one !== "en" && Object.hasOwn(LANGUAGES, one)) ?? "en";
-
 /** @param {import("../../src/dictation.js").Heard & { token: string }} heard `token` is the one of the session, for its files */
-async function open({ token, language = languageHere(), words, sound, loads, ended }) {
+async function open({ token, language = languageOf(navigator.languages), words, sound, loads, ended }) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(({ name, message }) => { throw new Error(PROBLEMS[name] ?? `The microphone could not open: ${message}`); });
   const context = new AudioContext();
   const ear = new Worker("/plugins/voice/ear.js", { type: "module" });

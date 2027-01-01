@@ -8,6 +8,8 @@ From the source it is built once, with Rust: without it, `guri desktop` says the
 
 In a workspace that is in another computer, Use this computer, in Computers of its settings, lets your agents run commands here while the window is open. Each workspace has its own, and turning it off, logging out or leaving the workspace takes the computer away from it.
 
+What you say is written in the field as in the page, and plugins/voice says how. macOS and Windows ask the first time if guri can use the microphone. In Linux it comes from PulseAudio, PipeWire or ALSA.
+
 ## Is it like the page?
 
 `bun tests/same/run.js` compares it with the page, element by element, in each state, in light and in dark, or only in the ones that have a text in their name: `bun tests/same/run.js "the wiki"`. `PICTURES=<folder> bun test tests/same` does it at each instant of what moves. Both need a Mac with Chrome and the window built from the same code, and nothing else can build it at the same time. In `dist/same`, or in the folder `PICTURES`, are the page, the window and the difference side by side for each one that differs, and `differs.txt` has the list. `tests/same/same.js` has the limits and what is known to differ.
