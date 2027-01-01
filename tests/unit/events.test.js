@@ -25,7 +25,7 @@ test("a stream starts with who it is for and every row that they see, and then o
   const screen = await listen("emilia");
   const first = screen.events.map(({ event }) => event);
   expect([first[0], first.at(-1)]).toEqual(["hello", "ready"]);
-  expect(screen.of("hello")).toEqual([{ person: "emilia", holder: "emilia", role: "owner", master: "m", screen: expect.any(Number), last: guri.lastId(), at: expect.any(Number), now: expect.any(Number) }]);
+  expect(screen.of("hello")).toEqual([{ person: "emilia", holder: "emilia", role: "owner", master: "m", screen: expect.any(Number), began: expect.any(Number), last: guri.lastId(), at: expect.any(Number), now: expect.any(Number) }]);
   expect(new Set(first)).toEqual(new Set(["hello", "channel", "agent", "view", "ready"])); // no message from before
   expect(screen.of("channel")).toEqual(await screen.ask("GET /channels"));
   expect(screen.of("agent")).toEqual(await screen.ask("GET /agents"));
@@ -129,7 +129,7 @@ test("a message that was deleted goes away from the screens, also from the ones 
 test("two people at once get each their own, in the order it happened", async () => {
   guri.join("terminal", "ana");
   const [emilia, ana] = [await listen("emilia"), await listen("ana")];
-  provider.answers = ["for emilia", "for ana", "for both"];
+  provider.at = { "guri/emilia": ["for emilia"], "guri/ana": ["for ana"] };
   const sent = await Promise.all([
     emilia.ask("POST /messages", { channel: "guri/emilia", text: "from emilia" }),
     ana.ask("POST /messages", { channel: "guri/ana", text: "from ana" }),
@@ -139,7 +139,7 @@ test("two people at once get each their own, in the order it happened", async ()
   await settle(guri);
   const written = (screen) => screen.of("message").filter(({ content }) => !content.nowhere).map(({ content }) => content.text); // without what says that ana has no place for commands
   await until(() => written(emilia).length === 12 && written(ana).length === 12);
-  const shared = Array.from({ length: 10 }, (_, i) => `both ${i}`);
+  const shared = sent.slice(2).map(({ id }, i) => ({ id, text: `both ${i}` })).sort((a, b) => a.id - b.id).map(({ text }) => text);
   expect(written(emilia).filter((text) => text.startsWith("both"))).toEqual(shared);
   expect(written(ana).filter((text) => text.startsWith("both"))).toEqual(shared);
   expect(written(emilia).filter((text) => !text.startsWith("both"))).toEqual(["from emilia", "for emilia"]);
