@@ -9,9 +9,10 @@
 #start .calls { --size: 17px !important; }
 
 .needs h2, .needs h2 small { color: var(--accent) !important; }
-.cards { display: flex; gap: 10px; margin: 0 -14px; padding: 2px 14px 4px; overflow: auto hidden; overscroll-behavior-x: contain; scroll-padding: 0 14px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.need-cards { display: flex; gap: 10px; margin: 0 -14px; padding: 2px 14px 4px; overflow: auto hidden; overscroll-behavior-x: contain; scroll-padding: 0 14px; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .need { display: flex; flex: none; flex-direction: column; width: min(84%, 330px); border-radius: var(--corner-huge); background: var(--fill); scroll-snap-align: start; }
 .need:only-child { width: 100%; }
+.need-cards:has(> :nth-child(2)) { margin-block: 2px 14px; padding-block: 12px; } /* they have a line over and under them */
 .need-open { display: flex; flex: 1; flex-direction: column; padding: 11px 14px 12px; border-radius: inherit; }
 .need-of { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 #start .need-of .avatar { width: 22px; height: 22px; }
