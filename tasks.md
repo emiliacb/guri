@@ -36,7 +36,7 @@ De la conversación del 31/12/2026. Cada una se hace por separado; si necesita o
 39. [x] Poder transferir la propiedad del workspace a otro usuario.
 40. [ ] Que guri exponga un servidor MCP, para que otra IA, como Claude, se conecte y hable con sus agentes o les dé tareas sin correr nada en su máquina.
 41. [x] Que encriptar la base y empezar de cero no dejen a guri sin poder abrir (error 502).
-42. [ ] Que no falle ninguna prueba, tampoco las que ya fallaban antes.
+42. [x] Que no falle ninguna prueba, tampoco las que ya fallaban antes.
 43. [x] Que los agentes de la gente invitada puedan usar la computadora.
 44. [x] Que los atajos de la app de escritorio anden en Linux y Windows, con Ctrl en lugar de ⌘.
 
