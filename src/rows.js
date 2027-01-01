@@ -169,7 +169,7 @@ export function partOf(seen, channel, { after, before, around }, most) {
   return page([["m.id > ?", given(after)], ["m.id < ?", given(before)]], most, given(after) !== undefined);
 }
 
-/** The private conversations of a level: the last one where somebody wrote goes first. The order that a person gives them lasts until the next message. */
+/** What is inside a private conversation, of one level: the last one where somebody wrote goes first. The order that a person gives them lasts until the next message. */
 export function byTime(level) {
   const moved = Math.max(0, ...level.map(({ position = 0 }) => position));
   const isByHand = level.every(({ last }) => last <= moved);
