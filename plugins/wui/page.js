@@ -225,7 +225,7 @@ function openChat(app) {
     };
     const channel = app.places().find((one) => one.id === id);
     const options = own.where ? navigation.options(own.where, id) : optionsHere(navigation.options(undefined, id), { name: app.placeName(id), views: app.views(), ...own, rename: app.can("member") ? own.rename : undefined });
-    const groups = options.map((group) => group.filter(({ is }) => is !== "inside").map((option) => ({ ...option, ...(isPart && { image: imageFor(option) }), ...ways[option.is]?.(option) }))).filter((group) => group.length);
+    const groups = options.map((group) => group.filter(({ is }) => is !== "inside" && !(phone.matches && is === "fit")).map((option) => ({ ...option, ...(isPart && { image: imageFor(option) }), ...ways[option.is]?.(option) }))).filter((group) => group.length);
     const menu = openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
     const changes = (all) => all.flat().find(({ is }) => is === "changes");
     if (!menu || !channel || changes(options)) return;
