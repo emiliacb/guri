@@ -98,7 +98,7 @@ export function createComposer({ where, box, field, app, computer: computerNow, 
      */
     update(asks, ways = []) {
       keys.textContent = ways.map(({ text }) => text).join(" · ");
-      const { title, name, face, picture, icon: own } = signedOf(app, state.channel ?? state.to);
+      const { title, name, face, picture, icon: own } = signedOf(app, app.goesTo());
       const written = Boolean(field.value.trim());
       const working = app.work(state.channel);
       const stops = !written && Boolean(working);

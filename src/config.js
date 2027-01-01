@@ -173,12 +173,12 @@ export const setRole = (guri, person, role) => changeConfig(guri, (config) => {
 export const setTalks = (guri, person, talks) => changeConfig(guri, (config) => { config.talks = { ...config.talks, [person]: { ...talksOf(config, person), ...talks } }; });
 
 /**
- * What a person chose for their sidebars: the `places` of the parts, as arrangement.js says, and their `favorites`, as favorites.js says.
- * @returns {{ places?: any, favorites: (number | string)[] }}
+ * What a person chose for their sidebars: the `places` of the parts, as arrangement.js says, and their `favorites`, as favorites.js says. And the `usual` channel of what they write while no conversation is open.
+ * @returns {{ places?: any, favorites: (number | string)[], usual?: number }}
  */
 export function sidebarsOf({ sidebars }, person) {
-  const { places, favorites } = sidebars?.[person] ?? {};
-  return { places, favorites: Array.isArray(favorites) ? [...new Set(favorites.filter((one) => Number.isInteger(one) || typeof one === "string"))] : [] };
+  const { places, favorites, usual } = sidebars?.[person] ?? {};
+  return { places, usual, favorites: Array.isArray(favorites) ? [...new Set(favorites.filter((one) => Number.isInteger(one) || typeof one === "string"))] : [] };
 }
 /** The three colors that a person chose for their screens, as palette.js takes them, or nothing. */
 export function colorsOf({ colors }, person) {

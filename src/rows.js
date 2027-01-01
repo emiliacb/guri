@@ -130,8 +130,8 @@ export function seenBy(guri, person) {
 
   const views = () => guri.views().filter(({ path }) => guri.can({ person }, guri.paths.get(path).by));
   const sidebars = () => {
-    const { places, favorites } = sidebarsOf(guri.config, person);
-    return { places, favorites: favorites.filter((one) => typeof one === "number" ? reads(one) : viewWith(views(), one)) };
+    const { places, favorites, usual } = sidebarsOf(guri.config, person);
+    return { places, usual: reads(usual) ? usual : undefined, favorites: favorites.filter((one) => typeof one === "number" ? reads(one) : viewWith(views(), one)) };
   };
 
   return {

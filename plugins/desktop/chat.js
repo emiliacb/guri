@@ -297,7 +297,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const known = app.places().find((one) => one.id === id);
     if (String(id).startsWith("part ")) return menu.open(navigation.parts.titleOf(id.slice(5)), () => places.imaged(navigation.options(where, id)), place);
     const rename = () => actions.rename(id);
-    const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known.name, views: app.views(), rename: app.can("member") ? rename : undefined })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: signs("Ctrl+R", window.main) } : option)).filter((group) => group.length);
+    const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known?.name ?? "", views: app.views(), rename: app.can("member") ? rename : undefined })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: signs("Ctrl+R", window.main) } : option)).filter((group) => group.length);
     if (known) navigation.changes.ask(navigation.changes.placeOf(known)); // they are one more option when they come
     menu.open("", groups, place);
   }

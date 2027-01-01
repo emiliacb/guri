@@ -7,11 +7,11 @@ export function createRunning({ app, state, rowOf, tell }) {
     /** What the button of the computer says, over the field: the `value` that is chosen, all that it `says` for a hint, where what is written runs, and how the computers are while no agent works. With `settings` nothing can run, and that is the section that solves it. Nothing if there is nothing to choose or to tell. */
     computer() {
       const nowhere = app.can("member") && !app.me().hosts?.some(({ missing }) => !missing);
-      const host = app.host(state.channel ?? state.to) ?? (nowhere ? { missing: "there is none" } : undefined);
+      const host = app.host(app.goesTo()) ?? (nowhere ? { missing: "there is none" } : undefined);
       const lines = app.work(state.channel) ? [] : machineLines(app.machines(state.channel), app.now());
       if (!host && !lines.length) return undefined;
       const where = host && (!host.title ? "There is no isolated place for the commands of the agents yet" : host.missing ? `${host.title} cannot be used now` : `Runs in ${host.title}`);
-      const value = nowhere ? "No place to run · Open Computers" : !host ? stateWord({ state: lines[0].state }) : host.missing ? host.title : app.hosts(state.channel ?? state.to).find(({ checked }) => checked).short;
+      const value = nowhere ? "No place to run · Open Computers" : !host ? stateWord({ state: lines[0].state }) : host.missing ? host.title : app.hosts(app.goesTo()).find(({ checked }) => checked).short;
       return { host, value, where, settings: nowhere ? "machines" : undefined, lines: lines.map(({ text }) => text), says: [host && !where.includes(value) && value, value !== `Auto: ${host?.title}` && where, ...lines.map(({ text }) => text)].filter(Boolean), mark: lines[0]?.state, failed: lines.filter(({ state: is }) => is === "failed").length, moves: lines.some(({ moves }) => moves) };
     },
     /**

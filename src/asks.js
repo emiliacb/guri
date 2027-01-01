@@ -29,7 +29,7 @@ const SAYS = [
   ["send notices to the owner", "plugin/notice"],
   ["change what bots remember, their model and colors", "agent/forget", "agent/compact", "agent/model", "agent/color"],
   ["add and remove stickers and images", "POST /stickers", "DELETE /stickers/:name", "POST /images"],
-  ["change your notices, shortcuts and screen", "PUT /agents/:name/away", "PUT /channels/:channel/subscription", "PUT /keys", "PUT /colors", "PATCH /sidebars", "PUT /sidebars", "PATCH /favorites", "session/quit"],
+  ["change your notices, shortcuts and screen", "PUT /agents/:name/away", "PUT /channels/:channel/subscription", "PUT /keys", "PUT /colors", "PATCH /sidebars", "PUT /sidebars", "PATCH /favorites", "PUT /usual", "session/quit"],
 ];
 /** The ones that are not said, as each GET: they only read, which the sentence before the list already says, or are how a plugin works. */
 export const QUIET = ["secret/read", "chat/read", "message/before", "own/read", "attached/list", "attached/read", "attached/asked", "attached/own", "later/list", "agent/heard", "agent/working", "agent/programs", "agent/nono", "model/offered", "person/access", "pass/keep", "view/refresh", "agent/machines/refresh", "PUT /screens/:screen"];

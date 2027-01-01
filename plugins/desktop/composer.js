@@ -29,7 +29,7 @@ const chooser = ({ key, value, mark, color = "read", weight = 500, opens = true,
 
 /** The button of the place, apart from the rest because it changes with each letter that is written in it. @param {{ small?: any, written: string, bar: number }} how the small field that is open, what it has, and how wide the bar is */
 export function placeTree(app, how) {
-  const { name, face, picture, icon: own } = signedOf(app, app.state.channel ?? app.state.to);
+  const { name, face, picture, icon: own } = signedOf(app, app.goesTo());
   return chooser({ key: "place", label: "Go to another place, or create one", do: ["seek", undefined, "place"], shrink: true, value: name || NOWHERE, ...(!name && { color: "quiet", weight: 400 }),
     mark: own ? pictured(picture, icon(own, { size: 14 }), 14) : avatar(app, face, 14) }, how);
 }
@@ -53,7 +53,7 @@ const voiceNode = ({ text: says, back }, tall) => row({ key: "what the voice doe
  */
 export function composerTree(app, { computer, written, words, waiting, far, hint, quoted, over, dictation, ways = [], away, wide, tall }) {
   const { state } = app;
-  const name = app.titleOf(state.channel ?? state.to);
+  const name = app.titleOf(app.goesTo());
   const work = app.work(state.channel);
   const stops = !written.trim() && Boolean(work);
   const waits = Boolean(written.trim() && work && (app.placeName(state.channel).startsWith("@") || written.toLowerCase().includes(`@${work.bot}`)));

@@ -264,7 +264,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
     const computer = app.computer();
     const field = small?.place && !small.over && lineRow(line, Math.min(PLACE_FIELD, width - 2), small.hint);
     const pieces = pieceRows(small?.pieces ?? [], width, (at) => { navigation.drop(at); redraw(); });
-    const choosers = asking || field ? [] : choosersOf(app.titleOf(state.channel ?? state.to), !view && computer?.host && navigation.computer(), width, navigation, (over, most, sign = "") => {
+    const choosers = asking || field ? [] : choosersOf(app.titleOf(app.goesTo()), !view && computer?.host && navigation.computer(), width, navigation, (over, most, sign = "") => {
       if (small?.over !== over) return undefined;
       const before = /^([@#]|$)/.test(line.text) ? "" : sign; // one that is written takes its place
       const columns = Math.min(most - before.length, Bun.stringWidth(line.text || small.hint)) + 1; // the last one is of the cursor, where the space before the arrow is
@@ -340,7 +340,7 @@ function openScreen(app, attach, { saved, save, image, saveDownload, workspaces 
       ...((state.scroll || thread.isCut) && !view ? [{ text: paint(2, "↓ more below"), run: long.toEnd }, "  "] : []),
       ...(navigation.done() ? [paint(32, clean(navigation.done())), "  "] : []),
     ];
-    if (!view && !navigation.parts.carried()) status.push({ text: paint(90, "+"), run: () => navigation.menu(undefined, state.channel ?? state.to, "add") }, "  ");
+    if (!view && !navigation.parts.carried()) status.push({ text: paint(90, "+"), run: () => navigation.menu(undefined, app.goesTo(), "add") }, "  ");
     const did = drag.part() ? undefined : undo.now(focused?.says ?? "");
     if (did) status.push(paint(32, short(clean(did.text), Math.max(2, width - Bun.stringWidth(status.map(textOf).join("")) - UNDOES.length - 2))), "  ", { text: paint("4;90", UNDOES), run: undo.run }, "  ");
     const rest = width - Bun.stringWidth(status.map(textOf).join(""));

@@ -117,8 +117,9 @@ export function createHeader({ header, goal, app, navigation, search, presses, o
       if (naming.small() && naming.small().id !== state.channel) naming.leave();
       const renaming = naming.small();
       search.hint();
-      more.hidden = !channel;
-      const calls = phone.matches && !page && state.channel === null ? {} : navigation.calls(); // the start of a phone has all of it
+      const isStart = !page && state.channel === null;
+      more.hidden = !channel && !isStart;
+      const calls = phone.matches && isStart ? {} : navigation.calls(); // the start of a phone has all of it
       for (const { where, press, text } of sides) {
         const hint = empty[where] ? `The ${where} sidebar is empty` : `${visible[where] ? "Hide" : "Show"} ${text}`;
         if (empty[where]) press.setAttribute("aria-haspopup", "menu");
