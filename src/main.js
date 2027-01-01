@@ -19,7 +19,7 @@ const HELP = `guri: everyone is an agent, everything is a channel, and every act
   guri wui         the same in the browser, from a server apart. The gateway already has it on http://127.0.0.1:4821
   guri desktop     the same in a window of its own. It has to be built once, with Rust
   guri join <address>
-                   lets your agents run commands in this Mac, in a Linux machine of its own, for the gateway at that address
+                   lets agents run commands in this computer, in a Linux machine of its own, for the gateway at that address
 
   --dir <folder>   where the data lives (~/.guri)
   --url <address>  with tui, wui or desktop, a gateway on another computer, like https://guri.example.com
