@@ -62,8 +62,18 @@ export function listen(where, answer, proxies = () => [], failed = broke) {
   });
 }
 
+/** The host and the port of an address like 127.0.0.1:4821. */
+function partsOf(address) {
+  const at = address.lastIndexOf(":");
+  return at < 0 ? ["127.0.0.1", address] : [address.slice(0, at), address.slice(at + 1)];
+}
+export function listenAt(address, answer, proxies, failed) {
+  const [hostname, port] = partsOf(address);
+  return listen({ hostname: hostname.replace(/^\[|\]$/g, ""), port: Number(port) }, answer, proxies, failed);
+}
+
 /** The files that a page can ask for, by their path in the address: what the screens share, and the code and the icons of the plugins. */
-function filesOf(plugins, { plugin, browser }) {
+export function filesOf(plugins, { plugin, browser }) {
   const files = new Map(SHARED.map((name) => [`/${name}`, join(plugins.root, "src", name)]));
   for (const name of plugins.names()) {
     try {
@@ -99,8 +109,7 @@ function codeOf(plugins, page) {
  * @returns {{ url: string, origins: string[], stop: Function }} with the address to open, and all the ones where it answers
  */
 export function serveWeb({ listen: address, url = [], plugins, page, safe, api, proxies, failed }) {
-  const at = address.lastIndexOf(":");
-  const [hostname, port] = at < 0 ? ["127.0.0.1", address] : [address.slice(0, at), address.slice(at + 1)];
+  const [hostname, port] = partsOf(address);
   const local = /^(0\.0\.0\.0|\[::\])$/.test(hostname) ? "127.0.0.1" : hostname; // open to every address of the computer
   const [own, given] = [`http://${local}:${port}`, [url].flat().map((one) => new URL(one).origin)];
   const clear = (given.length ? given : [own]).find((one) => !isSafe(one));
@@ -146,6 +155,6 @@ export function serveWeb({ listen: address, url = [], plugins, page, safe, api, 
     for (const [name, value] of Object.entries(HEADERS)) if (!response.headers.has(name)) response.headers.set(name, value);
     return response;
   }
-  const server = listen({ hostname: hostname.replace(/^\[|\]$/g, ""), port: Number(port) }, answer, proxies, failed);
+  const server = listenAt(address, answer, proxies, failed);
   return { url: origins.at(-1), origins, stop: () => server.stop(true) };
 }

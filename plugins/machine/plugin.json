@@ -1,7 +1,7 @@
 {
   "about": { "title": "Isolated agents", "help": "Runs the agents in a Linux machine of this computer, each one in a place of its own", "loses": "The agents run in another place, without the files that they had there, or nowhere if there is none.", "uses": ["agent/heard", "agent/machines/refresh", "agent/programs"] },
   "machine/reset": { "function": "reset", "help": "close the machine and move its disks to the copy, when guri starts from zero" },
-  "host/machine/run": { "function": "run", "title": "This computer", "owner": true, "help": "run a program for a bot in its place" },
+  "host/machine/run": { "function": "run", "title": "The computer of guri", "help": "run a program for a bot in its place" },
   "host/machine/turn": { "function": "turn", "help": "run a turn of a bot in its place" },
   "host/machine/made": { "function": "made", "help": "whether its Linux is made, which the first time takes minutes" },
   "host/machine/wake": { "function": "wake", "help": "make its Linux, if it is not made" },
@@ -10,5 +10,5 @@
   "host/machine/list": { "function": "list", "help": "the agents that something runs for in this computer" },
   "host/machine/place": { "function": "place", "help": "what a bot has to know of its place" },
   "host/machine/status": { "function": "status", "help": "whether this computer can be used" },
-  "join/ui/open": { "function": "openComputer", "here": { "title": "Use this computer", "help": "Your agents can run commands in it while this window is open, in a Linux machine apart that is downloaded the first time" }, "help": "lets the agents of a gateway run commands in this computer, each one in its folder" }
+  "join/ui/open": { "function": "openComputer", "here": { "title": "Use this computer", "help": "Your agents can run commands in it while this window is open, and if you are the owner of this guri, the ones of everybody. It is in a Linux machine apart that is downloaded the first time" }, "help": "lets the agents of a gateway run commands in this computer, each one in its folder" }
 }

@@ -25,7 +25,8 @@ const HELP = `guri: everyone is an agent, everything is a channel, and every act
   --url <address>  with tui, wui or desktop, a gateway on another computer, like https://guri.example.com
   --key            ask again for the API keys, with gateway
 
-  guri check       says if the code works, without opening anything`;
+  guri check [folder]
+                   says if the code works, without opening anything, or if a plugin does, which runs only with --run`;
 
 const PACKED = typeof FILES !== "undefined"; // inside a binary, where the code cannot change
 const CHANGED = 75; // how the gateway ends when it has to open again
@@ -34,9 +35,9 @@ const RELOAD_MS = 300; // without more changes in the code
 const SELF = [process.execPath, ...(PACKED ? [] : [import.meta.path])];
 const STEADY_MS = 10_000; // one that ends before was broken from the start, and opening it again would be useless
 
-const { values: { dir: folder, key, help, url, died, gateway: opens }, positionals: [command, file] } = parseArgs({
+const { values: { dir: folder, key, help, url, run, died, gateway: opens }, positionals: [command, file] } = parseArgs({
   allowPositionals: true,
-  options: { help: { type: "boolean" }, key: { type: "boolean" }, gateway: { type: "boolean" } /* of the app, own-gateway.js */, url: { type: "string" }, died: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
+  options: { help: { type: "boolean" }, key: { type: "boolean" }, run: { type: "boolean" }, gateway: { type: "boolean" } /* of the app, own-gateway.js */, url: { type: "string" }, died: { type: "string" }, dir: { type: "string", default: join(homedir(), ".guri") } },
 });
 const dir = resolve(folder);
 
@@ -48,13 +49,22 @@ function onUncaught(note) {
 /** The gateway, in the process that has all of guri. */
 async function runGateway() {
   const [{ Guri }, { openGateway, messagesKey }, { errorOf, own }] = await Promise.all([import("./guri.js"), import("./gateway.js"), import("./errors.js")]);
-  const guri = new Guri(dir, await messagesKey(dir));
+  process.on("disconnect", () => process.exit(0)); // the one that watches is not there anymore
+  const { GURI_KEY: given, GURI_LISTEN: address } = process.env;
+  let guri;
+  try {
+    const messages = await messagesKey(dir);
+    guri = new Guri(dir, messages);
+    if (given) guri.given = messages.equals(Buffer.from(given, "base64"));
+  } catch (error) {
+    if (error.status !== 423 || !address) throw error;
+    console.error(`guri: ${error.message}`);
+    return void (await import("./closed.js")).openClosed(address);
+  }
   const note = (path, message, stack = "") => guri.errors.note(own(errorOf({ name: "Error", message, stack })), { path });
 
   onUncaught((error) => guri.errors.note(error));
   if (died) note("the gateway", `the gateway ended with ${died}, and it is open again${died === "SIGKILL" ? ". The computer does that when it has no memory left" : ""}`);
-
-  process.on("disconnect", () => process.exit(0)); // the one that watches is not there anymore
   guri.restart = () => process.exit(ASKED);
   let asked; // who waits to know if it can open again
   guri.check = () => {
@@ -159,19 +169,20 @@ async function main() {
   if (!command || help) return console.log(HELP);
   if (command === "gateway") return watchGateway();
 
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(0)); // so what a bot was running ends too
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(command === "check" ? 1 : 0)); // so what a bot was running ends too, and a check that did not end does not pass
   if (command === "run-gateway") return runGateway();
   if (command === "run-plugins") return runPlugins();
   const { openUi, tryOut, messagesKey } = await import("./gateway.js");
   if (command !== "check") return openUi(command, dir, command === "join" ? file : url, undefined, opens);
-  await tryOut(dir, await messagesKey(dir));
-  console.log("This code works.");
+  const unseen = await tryOut(dir, file && !run ? undefined : await messagesKey(dir), file && resolve(file), run);
+  console.log([unseen, "This code works."].filter(Boolean).join("\n"));
   process.exit(0);
 }
 
 main().catch(async (error) => {
-  if (["check", "run-gateway"].includes(command) && error.constructor.name !== "Fatal") console.error(error.stack);
+  const isDraft = command === "check" && file; // drafts.js reads what comes after the last message
+  if (!isDraft && ["check", "run-gateway"].includes(command) && error.constructor.name !== "Fatal") console.error(error.stack);
   if (command === "run-gateway" && error.constructor.name !== "Fatal") await import("./errors.js").then(({ keep, own }) => keep(dir, own(error), { path: "the gateway" })).catch(() => {}); // the next one that opens shows it
-  console.error(`guri: ${error.message}`); // the last line, which the one that watches tells the screens
+  console.error(`guri: ${error.message}${isDraft ? `\n${error.stack?.replace(error.message, "").match(/^ *at .*/gm)?.join("\n") ?? ""}` : ""}`); // the last line, which the one that watches tells the screens
   process.exit(1);
 });

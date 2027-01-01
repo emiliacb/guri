@@ -2,6 +2,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { foldersOf } from "../../src/drafts.js";
 import { keyByCode } from "../../src/gateway.js";
 import { serve } from "../../src/server.js";
 import { PASSWORD, addPlugin, client, close, createData, createGateway, openGuri, provider, say, settle, until } from "../setup.js";
@@ -107,8 +108,10 @@ test("what the owner began does not end when there is another one meanwhile", as
   writeFileSync(join(draft, "dice.js"), "export const roll = () => 4;");
   writeFileSync(join(draft, "plugin.json"), JSON.stringify({ about: { title: "Dice", help: "Rolls" }, "GET /dice": { function: "roll", by: "member", help: "rolls" } }));
   const { change } = (await emilia.ask("GET /settings?section=plugins")).sections.flatMap(({ groups }) => groups.flatMap(({ options }) => options)).find(({ name }) => name === "draft.dice");
-  guri.programs.check = async () => { guri.people.handOver("ana"); return ["roll"]; };
-  await expect(emilia.ask("PUT /drafts/dice", { version: change.input.version })).rejects.toThrow("not the owner anymore");
+  const yes = emilia.ask("PUT /drafts/dice", { version: change.input.version }).catch((error) => error);
+  await until(() => foldersOf(guri, guri.plugins.drafts)[0].trying);
+  guri.people.handOver("ana");
+  expect((await yes).message).toContain("not the owner anymore");
   expect([guri.paths.has("GET /dice"), existsSync(draft)]).toEqual([false, true]);
 });
 

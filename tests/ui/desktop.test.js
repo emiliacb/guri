@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-import { keep } from "../../src/gateway.js";
+import { keep } from "../../src/pictures.js";
 import { createDesktop, createSecrets } from "../desktop.js";
 import { MARKDOWN } from "../markdown.js";
 import { PASSWORD, createGateway, provider, say, settle, until } from "../setup.js";
@@ -110,7 +110,7 @@ test("the message of a person stays at the top, and what it does when small goes
 
 test("Enter sends, and what the agent does is seen until it answers", async () => {
   let answer;
-  provider.answers = [new Promise((done) => { answer = done; })];
+  provider.at = { terminal: [new Promise((done) => { answer = done; })] }; // #sales has a turn to answer too
   await write("@guri work");
   await key("enter");
   await sees("Thinking");
@@ -122,7 +122,7 @@ test("Enter sends, and what the agent does is seen until it answers", async () =
 
 test("Stop ends the work, with a click and with Escape", async () => {
   for (const stop of [() => press("Stop"), () => key("escape")]) {
-    provider.answers = [new Promise(() => {})];
+    provider.at = { terminal: [new Promise(() => {})] };
     await write("@guri work more");
     await key("enter");
     await sees("Thinking");
@@ -203,7 +203,7 @@ test("an image that the gateway does not give is drawn as one that cannot be rea
   const real = spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 404 }));
   const before = said("image");
   try {
-    guri.send(keep(guri.images, desktop.image), { channel: desktop.app.state.channel, author: "emilia" });
+    guri.send(await keep(guri.images, desktop.image), { channel: desktop.app.state.channel, author: "emilia" });
     await until(() => said("image") !== before);
     expect(said("data")).toBe("");
   } finally { real.mockRestore(); }

@@ -176,9 +176,11 @@ export const list = (_, { dir }) => [...places.values()].filter((one) => one.dir
 export async function reset({ copy }, { dir }) {
   const folder = join(realpathSync(dir), "machine");
   if (!existsSync(folder)) return;
-  const path = LINUX.socketOf(dir);
-  await ask(path, { what: "off", now: true }).catch(() => {});
-  while (await answers(path)) await Bun.sleep(LOOK_MS);
+  if (!LINUX.lacks()) { // where it cannot run, nothing is on, and the folder came with the data from another computer
+    const path = LINUX.socketOf(dir);
+    await ask(path, { what: "off", now: true }).catch(() => {});
+    while (await answers(path)) await Bun.sleep(LOOK_MS);
+  }
   renameSync(folder, join(copy, "machine"));
 }
 

@@ -35,7 +35,7 @@ Write `@guri hello`. For the rest ask it in your own words, press `?` with nothi
 
 ## Before you invite somebody
 
-- **Whoever is not a guest can make an agent run commands**, each one in an isolated computer of its own, and never on the one of the gateway. Team, in the settings, has the links that invite and takes the access away
+- **Whoever is not a guest can make an agent run commands**, each one in an isolated place of its own, which can be in the computer of the gateway or in one that you connect. Team, in the settings, has the links that invite and takes the access away
 - It is plain HTTP and only answers on your computer. To open it to others, put TLS in front or keep it in a private network: [plugins/wui](plugins/wui/README.md) says how
 - If the page breaks, open `/safe` at the same address: it is always the one that comes with guri, and there the owner turns off or takes away what broke it
 - Without a terminal, the first person is who opens the link that the gateway prints, or the one in `GURI_NAME` and `GURI_PASSWORD`
@@ -46,4 +46,4 @@ Write `@guri hello`. For the rest ask it in your own words, press `?` with nothi
 - [plugins](plugins): the screens, Claude, the wiki, the board and the services. Each one with something to set up has its README
 - [skills](skills): [every field of `config.json`](skills/edit-config/SKILL.md), how to [make a plugin](skills/make-plugin/SKILL.md) and how to [use guri from a script](skills/use-paths/SKILL.md), for you and for the agents
 - `src`: the core. Each file says at its start what it is for
-- `tests`: `bun test --parallel=8` runs all of them, with Chrome. After cloning, `git config core.hooksPath .githooks` turns on the check of the commits
+- `tests`: `bun test --parallel=8 --timeout 60000` runs all of them, with Chrome. After cloning, `git config core.hooksPath .githooks` turns on the check of the commits

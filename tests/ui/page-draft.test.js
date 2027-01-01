@@ -3,7 +3,7 @@ import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createBrowser } from "../browser.js";
-import { ROOT, client, createGateway, until } from "../setup.js";
+import { LEAST_OF_WUI, ROOT, client, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const page = createBrowser(guri);
@@ -14,7 +14,7 @@ afterAll(() => page.close());
 test("a draft of the page with one file opens over the one of guri", async () => {
   const mine = join(guri.dir, "drafts", "wui");
   mkdirSync(mine, { recursive: true });
-  for (const file of ["plugin.json", "wui.js"]) copyFileSync(join(ROOT, "plugins", "wui", file), join(mine, file));
+  for (const file of LEAST_OF_WUI) copyFileSync(join(ROOT, "plugins", "wui", file), join(mine, file));
   writeFileSync(join(mine, "thread.css"), `${readFileSync(join(ROOT, "plugins", "wui", "thread.css"), "utf8")}\n.message .text { font-size: 19px; }`);
   guri.create("sales", "emilia");
   await page.open();

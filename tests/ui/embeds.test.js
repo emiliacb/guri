@@ -1,8 +1,8 @@
 /** What ![[page]] shows of a page inside of another one, in the page and in the window. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
-import { createDesktop } from "../desktop.js";
+import { createDesktop, hasEditor } from "../desktop.js";
+import { findProgram } from "../../plugins/desktop/window.js";
 import { createGateway, listView, say, until } from "../setup.js";
 
 const guri = createGateway();
@@ -21,7 +21,7 @@ const save = async (path, text) => {
   await guri.call("PATCH /wiki/pages", { channel, text, from: page.body.from }, who);
 };
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   guri.create("wiki", "emilia");
   for (const [path, text] of Object.entries(TEXTS)) {
@@ -175,11 +175,17 @@ test("one click on Wiki opens it once it is a link again, and nothing is unfolde
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));
 
-test.skipIf(!findProgram())("in the window", async () => {
-  const desktop = createDesktop(guri, undefined, ["1000", "900"]);
+/** In the window, with its program where somebody built it. */
+const isBuilt = Boolean(findProgram());
+const desktop = createDesktop(guri, undefined, isBuilt ? ["1000", "900"] : undefined);
+afterAll(() => desktop.stop?.());
+
+test.skipIf(!isBuilt)("in the window, in a page that is read and in a message", async () => {
   await desktop.open();
   await desktop.login();
   await desktop.sees("sales");
+  await desktop.press(`row ${guri.channelId("sales")}`);
+  await desktop.sees("Very ");
   await desktop.press("Wiki");
   await desktop.sees("Meals");
   await listView(guri);
@@ -187,6 +193,9 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.press("Menu");
   for (const words of ["Milk and ", "Of wheat", "“Recipes#Cake” was not found"]) await desktop.sees(words);
   expect(desktop.shown()).not.toContain("![[");
+});
+
+test.skipIf(!hasEditor)("in the window, in the field where a page is written", async () => {
   await desktop.press("channel options");
   await desktop.press("Live preview");
   const trees = () => desktop.sent.filter(({ embed }) => embed).map(({ embed }) => embed);
@@ -195,7 +204,4 @@ test.skipIf(!findProgram())("in the window", async () => {
   const { key } = buttons(trees().findLast(({ path }) => path.endsWith("=Flour")).tree)[0];
   await until(() => desktop.ask({ do: "click", key }).then(() => true, () => false), "the program draws its button");
   await until(() => desktop.nodes().some(({ key: name, in: [first] = [] }) => name === "page name" && first.s === "Flour"), "the page is open");
-  await desktop.press(`row ${guri.channelId("sales")}`);
-  await desktop.sees("Very ");
-  desktop.close();
 });

@@ -32,7 +32,6 @@ export async function needOpens(guri, person) {
   const closing = () => { if (guri.stopped) throw new Fatal("the gateway is closing", 409); };
   const refuse = (why) => { throw new Fatal(`nothing changed, because ${person === guri.owner() ? why : "guri would not open again. Tell its owner"}`, 409); };
   closing();
-  if (guri.unkept) refuse("guri would not open again: its messages are encrypted, and this computer has no keychain for their key. Get it in Settings, Encryption, and put it in GURI_KEY, in the environment of the server");
   const [lost] = await typedOnly(guri);
   if (lost) refuse(`the ${lost.title} was only typed in the terminal and would be lost. Open the gateway again there${lost.env ? `, with it in ${lost.env}` : ""}`);
   const wrong = await guri.check();

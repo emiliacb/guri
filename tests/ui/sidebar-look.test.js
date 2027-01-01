@@ -7,11 +7,13 @@ import { ROOT, addChats, createGateway, putFavorite, until } from "../setup.js";
 const guri = createGateway();
 const { cdp, click, close, errors, has, login, mouse, open, press, settled, still, value, write } = createBrowser(guri);
 
+const chats = { "helper/emilia/report": { state: "working", agent: "helper", by: "emilia", on: null, since: Date.now() } };
+
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   putFavorite(guri, guri.create("sales", "emilia"));
   guri.saveAgent({ name: "helper", model: "mine", password: null });
-  addChats(guri, { "helper/emilia/report": { state: "working", agent: "helper", by: "emilia", on: null, since: Date.now() } });
+  addChats(guri, chats);
   guri.channelId("helper/emilia/report");
   guri.join("helper/emilia/report", "emilia");
   for (let i = 0; i < 40; i++) guri.create(`team-${i}`, "emilia");
@@ -103,6 +105,7 @@ test("the button that closes the right sidebar over the conversation is in the l
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1000, height: 760, deviceScaleFactor: 1, mobile: false });
   await click('[aria-label="Show the right sidebar"]');
   await has(".drawer #right .agent", "All");
+  await still();
   const boxOf = (selector) => value(`(({ left, right, top, bottom }) => ({ left, right, middle: (top + bottom) / 2 }))(document.querySelector('${selector}').getBoundingClientRect())`);
   const [faces, hides] = [await boxOf("#right .agents"), await boxOf("#right .hide")];
   expect(Math.abs(faces.middle - hides.middle)).toBeLessThanOrEqual(2);
@@ -111,14 +114,14 @@ test("the button that closes the right sidebar over the conversation is in the l
 
 test("every list of the sidebars is of one scale, with no lines and no green, and what is inside is further in", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1300, height: 800, deviceScaleFactor: 1, mobile: false });
-  addChats(guri, { "guri/emilia/old": { state: "done", agent: "guri", by: "emilia", on: null, since: Date.now() } });
+  chats["guri/emilia/old"] = { state: "done", agent: "guri", by: "emilia", on: null, since: Date.now() };
   guri.create("team-9/inside", "emilia"); // the ones of a favorite are not inside of it here
   guri.create("guri/emilia/old", "emilia", "emilia", "it is done");
   await guri.call("POST /files/folders", { name: "trips" }, { person: "emilia" });
   guri.onRefresh("GET /files/tree");
   guri.onChange();
   await write("#team-9/inside");
-  await click("#header [aria-label='Show the right sidebar']").catch(() => {}); // it can be open
+  if (!await value('document.querySelector("#right").checkVisibility()')) await click("#header [aria-label='Show the right sidebar']");
   await has("#right .row.status");
   await still();
   const look = await value(`(() => {

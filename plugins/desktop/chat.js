@@ -38,7 +38,6 @@ import { createOwn } from "./workspaces.js";
 import { NOTE, createWriter } from "./writer.js";
 
 const MOVES_MS = 200; // what motion.rs says that the slowest line of a list takes
-const ASKED_MS = 1000; // a board that opens shows what it had, until it has what it asked for
 const NARROW = 1100; // of the window, below which the right sidebar is over the conversation, as in the page
 
 /**
@@ -102,7 +101,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   let lines = ""; // what is in them, in its order
   let changed = 0; // when that changed in the same lists. Only then their lines go to their place, and not because the window or a text is different
   let board; // the view in the center
-  let opened = 0; // since when
+  let isKnown = false; // whether it has what it asked for since it opened. Until then it shows what it had
   let breadth = 0; // how wide the one over the field is
   let over = false; // whether the right sidebar is over the conversation, when it does not fit beside it
 
@@ -216,8 +215,10 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const all = [left, chats].flatMap(({ groups }) => groups);
     const lists = JSON.stringify([channel, shownView?.path, shownView?.view.filters?.key, state.only, all.map(({ ids, front, folded }) => [ids, front, folded])]);
     const order = JSON.stringify([all.map(({ rows }) => rows.map(({ id, part, naming }) => naming ? "" : [id, part])), shownView?.view.columns?.map(({ cards }) => cards.map(({ id }) => id))]);
-    if (shownView?.path !== board) [board, opened] = [shownView?.path, performance.now()];
-    if (order !== lines) [lines, changed] = [order, lists === list && (!board || performance.now() > opened + ASKED_MS) ? performance.now() : 0];
+    const now = shownView?.view.columns && shownView.path;
+    if (now !== board) [board, isKnown] = [now, false];
+    if (order !== lines) [lines, changed] = [order, lists === list && (!board || isKnown) ? performance.now() : 0];
+    isKnown ||= Boolean(shownView?.view.isKnown);
     list = lists;
     drawClocks();
     const column = navigation.column();

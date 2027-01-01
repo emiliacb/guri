@@ -119,7 +119,7 @@ export async function openComputer({ url, unix, plugins, openTerminal, print = c
       timer = setTimeout(() => silent.abort(new Error("the gateway went silent")), SILENT_MS);
     };
     heard();
-    print("Connected. Your agents can run commands in this computer while this is open.");
+    print("Connected. Agents can run commands in this computer while this is open.");
     send();
     try {
       let rest = "";

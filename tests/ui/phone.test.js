@@ -32,6 +32,16 @@ async function visit(name) {
   await gone("#left");
 }
 
+/** A finger that goes from one point to another. `held` is waited for before it leaves. */
+async function drag([x, y], [toX, toY], held) {
+  const move = (type, i) => cdp("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: x + (toX - x) * i / 8, y: y + (toY - y) * i / 8 }] });
+  await move("touchStart", 0);
+  for (let i = 1; i <= 8; i++) await move("touchMove", i);
+  await held?.();
+  await move("touchEnd");
+  await still();
+}
+
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   for (const name of ["sales", ...Array.from({ length: 12 }, (_, i) => `place-${i}`)]) guri.create(name, "emilia");
@@ -43,7 +53,7 @@ afterAll(close);
 
 test("the button to log in can be reached on a phone that is on its side, with the keyboard", async () => {
   await size(740, 200);
-  await cdp("Input.synthesizeScrollGesture", { x: 60, y: 150, yDistance: -140, gestureSourceType: "touch" });
+  await drag([60, 150], [60, 5]);
   expect((await boxOf("#door .primary")).bottom).toBeLessThanOrEqual(200);
   await size(1300, 760);
   await login();
@@ -254,14 +264,7 @@ test("a table or a code that goes on at the right shows it, and the date of a ro
   expect(await value(`(${seen(".entry small")}).scrollWidth <= (${seen(".entry small")}).clientWidth`)).toBe(true);
 });
 
-async function swipe(from, to, { y = 400, until: held } = {}) {
-  const move = (type, x) => cdp("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-  await move("touchStart", from);
-  for (let i = 1; i <= 8; i++) await move("touchMove", from + (to - from) * i / 8);
-  await held?.();
-  await move("touchEnd");
-  await still();
-}
+const swipe = (from, to, { y = 400, until: held } = {}) => drag([from, y], [to, y], held);
 test("a finger on the conversation takes out the sidebar of its side, which follows it", async () => {
   await visit("sales");
   await still();
@@ -453,7 +456,7 @@ test("a phone, which has no keys, does not speak of them", async () => {
   await has("#page .sections .open", "Shortcuts");
   await size(390, 760);
   await value("history.back()");
-  await has("#header");
+  await gone("#page");
 });
 
 test("whose work it is can be chosen in a row of avatars, the first line of their part, and a finger on it only moves the row", async () => {
@@ -463,8 +466,9 @@ test("whose work it is can be chosen in a row of avatars, the first line of thei
   expect(await value('document.querySelector("#right .part-top").checkVisibility()')).toBe(false); // alone in its sidebar
   expect([all.right - all.left, all.bottom - all.top]).toEqual([52, 52]);
   expect(await value('[...document.querySelectorAll("#right .agent")].map((one) => [one.innerText, one.ariaLabel])')).toEqual([["", "The work of everybody"], ["", "The work of guri"]]);
+  await value("window.wentBack = false; addEventListener('popstate', () => { wentBack = true; })");
   await swipe(90, 340, { y: all.top + 26 });
-  expect((await boxOf("#right")).right).toBe(390);
+  expect([await value("wentBack"), (await boxOf("#right"))?.right]).toEqual([false, 390]);
   await tap('#right .agent[aria-label$="guri"]');
   await has('#right .agent[aria-label$="guri"][aria-pressed="true"]');
   await tap("#right .agent");

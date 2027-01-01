@@ -73,7 +73,7 @@ export async function overview(guri, who, wanted) {
     const all = machines.filter((one) => one.host === host.name);
     const whole = guri.paths.has(`host/${host.name}/turn`);
     const runs = whole && guri.setting("in_machine", "/") === "agent" ? "all of an agent runs in its computer" : "only the commands of an agent run in its computer";
-    for (const place of places.filter((one) => isAdmin || !one.person || one.person === person)) {
+    for (const place of places.filter((one) => isAdmin || !one.person || [person, guri.owner()].includes(one.person))) {
       const title = place.name ? `${place.name}${place.person === person ? "" : ` of ${shownName(guri, place.person)}`}` : host.title;
       const its = all.filter((one) => !place.id || one.place === place.id);
       const warned = its.filter((one) => one.warning);

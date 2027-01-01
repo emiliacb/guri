@@ -6,12 +6,12 @@ import { EMBEDS, LINKS, PREVIEWS, addressIn, completeLink, createPreviews, embed
 import { col } from "./elements.js";
 import { markdownNodes } from "./markdown.js";
 
-const SIDE = 960; // pixels of one that was in SVG
+const SIDE = 960; // pixels of one that it makes
 
-/** The window draws no SVG. @returns {Promise<string>} in base64, as a PNG */
-async function drawn(data) {
+/** The window draws no SVG and no AVIF. @returns {Promise<string>} in base64, as a PNG */
+async function drawn({ type, data }) {
   const folder = mkdtempSync(join(tmpdir(), "guri-"));
-  const [from, to] = ["picture.svg", "picture.png"].map((name) => join(folder, name));
+  const [from, to] = [type === "image/avif" ? "picture.avif" : "picture.svg", "picture.png"].map((name) => join(folder, name));
   try {
     writeFileSync(from, Buffer.from(data, "base64"));
     await Bun.$`sips -s format png -Z ${SIDE} ${from} --out ${to}`.quiet();
@@ -26,7 +26,7 @@ export function createWindowPreviews({ app, window, redraw }) {
     async prepare(address, { picture, ...card }) {
       const name = `preview ${address}`; // ui.rs gives these to the field
       try {
-        if (picture) window.send({ image: name, data: picture.type === "image/svg+xml" ? await drawn(picture.data) : picture.data, ...(picture.still && { still: picture.still }) });
+        if (picture) window.send({ image: name, data: ["image/svg+xml", "image/avif"].includes(picture.type) ? await drawn(picture) : picture.data, ...(picture.still && { still: picture.still }) });
       } catch {
         return card.isPicture ? null : card;
       }

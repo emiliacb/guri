@@ -64,7 +64,7 @@ test("with one there is only how to add another, in the menu of the person", asy
   await value('document.querySelector("#field").value = ""');
   await click(".me");
   await has(".menu .item", THEIRS);
-  expect((await items()).filter((one) => !/Settings|notifications|Log out/.test(one))).toEqual([MINE, THEIRS, "Add a workspace"]);
+  expect((await items()).filter((one) => !/Settings|notifications|Notify me|Log out/.test(one))).toEqual([MINE, THEIRS, "Add a workspace"]);
 });
 
 test("the menu of its row moves one, and only the one that is open can be left", async () => {
@@ -163,7 +163,7 @@ const closeMenu = async () => {
   await value('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))');
   await until(() => value('!document.querySelector(".menu")'), "the menu closes");
 };
-const listed = async () => (await items()).filter((one) => !/Settings|notifications|Log out|Add a/.test(one));
+const listed = async () => (await items()).filter((one) => !/Settings|notifications|Notify me|Log out|Add a/.test(one));
 
 test("the menu that is open changes with the name of the other one, and two with the same one have their port", async () => {
   const [mine, theirs] = [await client(guri).login("emilia"), await client(other).login("emilia")];

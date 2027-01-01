@@ -109,8 +109,8 @@ export class Db {
     this.sealed = this.sql("PRAGMA user_version")[0].user_version === 1;
     try {
       // Whoever can write the file could say that it is in clear, and everything new would be written so.
-      if (!this.sealed && (key || this.sql("SELECT 1 FROM messages WHERE content ->> '$.sealed' IS NOT NULL LIMIT 1").length)) throw new Fatal(`${dir} says that its messages are in clear, and they were encrypted. If you turned the encryption off or put back the copy from before, take their key away first: it is in the keychain, as "messages of ${dir}", or in GURI_KEY`);
-      if (this.sealed && !key) throw new Fatal(`the messages of ${dir} are encrypted, and their key is not in the keychain of this computer, as "messages of ${dir}". If you moved the folder, it has the name of before. Open the gateway with it in GURI_KEY, or with the recovery code of the owner in GURI_CODE`);
+      if (!this.sealed && this.sql("SELECT 1 FROM messages WHERE content ->> '$.sealed' IS NOT NULL LIMIT 1").length) throw new Fatal(`${dir} says that its messages are in clear, and some are encrypted: somebody changed chat.db. Put back a copy of it`);
+      if (this.sealed && !key) throw new Fatal(`the messages of ${dir} are encrypted, and their key is not in the keychain of this computer, as "messages of ${dir}". If you moved the folder, it has the name of before. Open the gateway with it in GURI_KEY, or with the recovery code of the owner in GURI_CODE`, 423);
       this.locks = new Locks(this, key);
     } catch (error) {
       this.db.close();

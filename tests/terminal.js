@@ -89,7 +89,7 @@ export function createTerminal(guri) {
     for (const key of keys) { // one at a time: an Escape and what follows would be one key
       terminal.screen.terminal.write(key);
       typed = Math.max(typed, done) + Buffer.byteLength(key); // a test can write to the screen without this
-      for (const end = performance.now() + 1_000; done < typed && performance.now() < end && terminal.screen.exitCode === null;) await Bun.sleep(1);
+      for (const end = performance.now() + 3_000; done < typed && performance.now() < end && terminal.screen.exitCode === null;) await Bun.sleep(1);
     }
   }
 

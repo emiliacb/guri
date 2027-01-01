@@ -4,9 +4,8 @@ import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
+const { cdp, click, close, control, errors, gone, has, login, mouse, open, opens, press, settled, still, value, write } = createBrowser(guri);
 const paragraphs = (many, words) => Array.from({ length: many }, (_, i) => `${words} ${i}.`).join("\n\n");
-const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
 const frames = () => value("(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); })()");
 const size = (width, height) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 const stays = (words) => `[...document.querySelectorAll("#thread .message.asked")].find((one) => one.querySelector(".text").textContent.includes(${JSON.stringify(words)}))`;
@@ -64,7 +63,7 @@ test("it stays in step while the answer under it grows, and when the window chan
   const talk = (author, text) => guri.dispatch({ channel: guri.channelId("sales"), author, content: { text } });
   talk("emilia", paragraphs(5, "a late question"));
   talk("guri", "it starts");
-  await Bun.sleep(300);
+  await settled();
   await value('document.querySelector("#scroll").scrollTop = 1e9'); // only what is near is drawn
   await frames();
   await until(() => value(`Boolean(${stays("a late question")})`), "it is there");
@@ -74,12 +73,13 @@ test("it stays in step while the answer under it grows, and when the window chan
   };
   for (let i = 0; i < 3; i++) talk("guri", paragraphs(20, `and it goes on ${i}`));
   await until(() => value(`${stays("a late question")}.parentElement.textContent.includes("goes on 2")`), "it grew");
+  await still();
   expect(Math.abs(await moved(40) - 40)).toBeLessThan(1); // the scroll can end between two pixels
   await size(1300, 600);
-  await frames();
+  await still();
   expect(Math.abs(await moved(70) - 70)).toBeLessThan(1); // the scroll can end between two pixels
   await size(1300, 760);
-  await frames();
+  await still();
   expect(Math.abs(await moved(30) - 30)).toBeLessThan(1); // the scroll can end between two pixels
 });
 
@@ -229,7 +229,7 @@ test("the keys do not choose a reply under the one that is stuck", async () => {
   await still();
   await past("the third question", 0);
   await click("#field");
-  await control("x", 88);
+  await control("x");
   await until(() => value('Boolean(document.querySelector(".message.chosen"))'), "one is chosen");
   for (let i = 0; i < 5 && !(await value('document.querySelector(".message.chosen").textContent.includes("the next question")')); i++) await press("ArrowUp");
   await past("the third question", 400); // the person scrolls with the mouse, and then goes on with the keys

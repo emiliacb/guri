@@ -176,8 +176,9 @@ export function createCenterPage({ node, app, navigation, places, on }) {
     update(view) {
       node.hidden = !view;
       wiki.corner.hidden = view?.kind !== "pages" || !view.page;
+      const isOver = view?.kind === "log" || view?.kind === "profile";
+      if ((node.hidden || isOver) && body.board) body.board.isKnown = false;
       if (node.hidden) return;
-      const isOver = view.kind === "log" || view.kind === "profile";
       if (!isOver && (below?.path !== view.path || below.kind !== view.kind)) { // until it is loaded it is a list
         Object.assign(body, { list: undefined, board: undefined, wiki: undefined, start: undefined });
         body.replaceChildren();

@@ -20,7 +20,18 @@ export function createWriter(on) {
   async function make(mine, text) {
     try {
       const { createEditor, core } = await load();
-      const editor = await createEditor(mine.root, { core, text, marks: mine.marks, ...on.previews.inPage, onChange: () => { if (now === mine) on.wrote(); }, onLink: on.follow });
+      const { inPage, known } = on.previews;
+      // Rubric waits 5 seconds for a card and never asks again, so a picture that comes later, as the last ones of many, is drawn from what is known here.
+      const request = async (method, path) => {
+        const card = await inPage.request(method, path);
+        if (card?.isPicture && now === mine && !mine.composing && mine.editor) mine.editor.missing = mine.missing; // it draws again
+        return card;
+      };
+      const picture = (address) => {
+        const card = mine.marks ? undefined : known(address);
+        return card?.isPicture ? { src: card.picture, width: card.width, height: card.height } : inPage.picture(address);
+      };
+      const editor = await createEditor(mine.root, { core, text, marks: mine.marks, ...inPage, request, picture, onChange: () => { if (now === mine) on.wrote(); }, onLink: on.follow });
       if (now !== mine) return editor.close();
       mine.editor = editor;
       editor.marks = mine.marks;
@@ -71,7 +82,7 @@ export function createWriter(on) {
         event.preventDefault();
         if (now.editor) this.format(event.detail);
       });
-      const mine = { root, marks };
+      const mine = { root, marks, missing: new Map() };
       root.addEventListener("compositionstart", () => { mine.composing = true; });
       root.addEventListener("compositionend", () => {
         mine.composing = false;
@@ -94,7 +105,7 @@ export function createWriter(on) {
       if (now.editor) now.editor.marks = marks;
     },
     /** @param {Map<string, string>} missing what missingIn() says of its links */
-    misses(missing) { if (now.editor && isNew(now.root, "missing", [...missing.keys()])) now.editor.missing = missing; },
+    misses(missing) { if (now.editor && isNew(now.root, "missing", [...missing.keys()])) now.editor.missing = now.missing = missing; },
     completes: () => true,
     start: () => queueMicrotask(() => { // what calls it shows the field right after, and what is hidden takes no keys
       if (!now) return;
