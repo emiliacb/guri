@@ -24,7 +24,7 @@ afterAll(close);
 
 for (const [list, where, name, inside, other, setUp] of [
   ["Channels", LEFT, "sales", "north", "website"],
-  ["Direct messages", LEFT, "guri", "plan", "ana"],
+  ["Team", LEFT, "guri", "plan", "ana"],
   ["Channels in the second navigation", COLUMN, "sales", "north", "website", async () => {
     await put("channels", "left", true);
     await click("#left .part-top", "Channels");

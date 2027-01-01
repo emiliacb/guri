@@ -86,19 +86,19 @@ test("a divider is between the links and the lists while a part is carried, also
   for (const one of ["board", "wiki", "routines", "files"]) await guri.call("PATCH /sidebars", { part: `GET /${one}`, side: "hidden" }, { person: "emilia" });
   await until(() => !/^ . (Board|Wiki|Routines|Files)/m.test(seen()), seen);
   const over = { x: 5, y: spotOf("Favorites").y - 1 };
-  await take("Direct messages", over, "Direct messages: the last link of the left sidebar");
+  await take("Team", over, "Team: the last link of the left sidebar");
   expect(divider()).toBe(over.y);
   await mouse(0, over, "m");
   await until(() => links() === "direct", links);
   for (const part of ["favorites", "channels"]) await guri.call("PATCH /sidebars", { part, side: "hidden" }, { person: "emilia" });
   await until(() => !/^ (Favorites|Channels)/m.test(seen()), seen);
-  const under = { x: 5, y: spotOf("Direct messages").y + 1 };
-  await take("Direct messages", under, "Direct messages: in the left sidebar");
+  const under = { x: 5, y: spotOf("Team").y + 1 };
+  await take("Team", under, "Team: in the left sidebar");
   expect(divider()).toBe(under.y);
   await mouse(0, under, "m");
   await until(() => links() === "", links);
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
-  await until(() => /^ . Board[^]*^ Direct messages/m.test(seen()), seen);
+  await until(() => /^ . Board[^]*^ Team/m.test(seen()), seen);
 });
 
 test("in a narrow terminal the way to take it back fits whole", async () => {
@@ -112,9 +112,9 @@ test("in a narrow terminal the way to take it back fits whole", async () => {
 });
 
 test("on the words of another title it is its tab, after them it goes over it, and a click puts one in front", async () => {
-  await drag("Direct messages", spotOf("Channels"), "Direct messages: together with Channels");
+  await drag("Team", spotOf("Channels"), "Team: together with Channels");
   await until(() => together() === "channels+direct");
-  await click("›"); // the two do not fit
+  await click("Team");
   await until(() => places().on.includes("direct"));
   await sees(" guri ");
   await drag("Routines", spotOf("Board", 15), "Routines: above Board in the left sidebar");
@@ -152,7 +152,7 @@ test("Escape in the middle of a drag cancels it, whatever the mouse does until i
 
 test("the end of a part leaves fewer rows of it, and there is a way to see the rest", async () => {
   const channels = () => terminal.listed().filter((row) => /^#/.test(row)).length;
-  await click("‹");
+  await click("Channels");
   await until(() => channels() > COUNT);
   const last = seen().split("\n").findLastIndex((row) => row.startsWith(" #")) + 1;
   await mouse(0, { x: 5, y: last + 1 });
@@ -282,12 +282,12 @@ test("the keys take a part between a closed one and the next one", async () => {
   terminal.screen.terminal.resize(160, 40);
   await guri.call("PUT /sidebars", {}, { person: "emilia" });
   for (const input of [{ part: "favorites", folded: true }, { part: "channels", side: "left", before: null }]) await guri.call("PATCH /sidebars", input, { person: "emilia" });
-  await until(() => /^ Favorites .*▾[^]*^ Direct messages[^]*^ Channels/m.test(seen()), seen);
+  await until(() => /^ Favorites .*▾[^]*^ Team[^]*^ Channels/m.test(seen()), seen);
   await press(LEFT);
   await until(async () => { if (terminal.chosen().includes("Channels")) return true; await press(DOWN); return false; });
   await press("m");
   await sees("Channels is taken");
-  await until(async () => { if (seen().includes("Channels: above Direct messages in the left sidebar")) return true; await press(UP); return false; });
+  await until(async () => { if (seen().includes("Channels: above Team in the left sidebar")) return true; await press(UP); return false; });
   await press("\r");
   await until(() => places().left.flat().slice(-3).join() === "favorites,channels,direct");
   await press(ESCAPE, UNDO);
