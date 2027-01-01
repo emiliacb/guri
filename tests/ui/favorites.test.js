@@ -200,7 +200,6 @@ describe.skipIf(!findProgram())("in the program that draws the window", () => {
   const drawn = createDesktop(guri, undefined, ["1000", "700"]);
   const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
   const spots = async (name) => all((await drawn.ask({ tree: true })).tree).filter((node) => node.name === name).map(({ bounds: [x, y, w, h] }) => ({ x: x + w / 2, y: y + h / 2 }));
-  const isStill = () => until(async () => !(await drawn.ask({ frames: 20 })).moves, "it is still");
   afterAll(() => {
     drawn.stop?.();
     drawn.close();
@@ -213,12 +212,12 @@ describe.skipIf(!findProgram())("in the program that draws the window", () => {
     await drawn.login();
     await drawn.press("Files");
     await drawn.sees("report.txt");
-    await isStill();
+    await drawn.isStill();
     const { x, y } = (await spots("report.txt")).at(-1);
     await drawn.ask({ do: "down", x, y });
     await drawn.ask({ do: "move", x, y: y - 12 });
     await until(async () => (await spots("Leave it here")).length, "Favorites comes");
-    await isStill();
+    await drawn.isStill();
     const [there] = await spots("Leave it here");
     await drawn.ask({ do: "move", ...there });
     await drawn.ask({ do: "up", ...there });

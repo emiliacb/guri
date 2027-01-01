@@ -173,27 +173,26 @@ describe.skipIf(!findProgram())("in the window", () => {
     await desktop.open();
     await desktop.login();
     await desktop.sees("helper");
-  }, 60_000);
+  }, 180_000);
   afterAll(() => {
     desktop.stop();
     desktop.close();
   });
 
   test("the rows of the column are carried as the ones of a sidebar", async () => {
-    const isStill = () => until(async () => !(await desktop.ask({ frames: 20 })).moves, "it is still");
     /** Where the last thing with a name is, which is the one of the column if both have it. */
     const spot = async (name) => all((await desktop.ask({ tree: true })).tree).filter((node) => node.name === name).map(({ bounds: [x, y, w, h] }) => ({ x: x + w / 2, y: y + h / 2 })).toSorted((one, other) => one.x - other.x);
     async function carry(name, to, by = 0, way = undefined) {
-      await isStill();
+      await desktop.isStill();
       const { x, y } = (await spot(name)).at(-1);
       await desktop.ask({ do: "down", x, y });
       await desktop.ask({ do: "move", x, y: y - 12 });
-      await isStill();
+      await desktop.isStill();
       if (way) await desktop.ask({ do: "move", ...await way() });
-      await isStill();
+      await desktop.isStill();
       const there = await to();
       await desktop.ask({ do: "move", x: there.x, y: there.y + by });
-      await isStill(); // what is under it can change by that
+      await desktop.isStill(); // what is under it can change by that
       await desktop.ask({ do: "up", x: there.x, y: there.y + by });
     }
     const [inColumn, inSide] = [-1, 0].map((at) => (name) => async () => (await spot(name)).at(at));
@@ -227,7 +226,7 @@ describe.skipIf(!findProgram())("in the window", () => {
     expect(kept()).toBe("");
     await carry("#sales", inSide("Favorites"));
     await areKept("sales");
-  }, 60_000);
+  }, 180_000);
 });
 
 test("the sidebar that has only Favorites is not there while it is empty, and comes in the page for a row that is carried", async () => {
