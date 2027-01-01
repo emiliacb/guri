@@ -56,6 +56,10 @@ export const arrangingPaths = (guri, { channelOf, needPlace, personOf }) => ({
       return {};
     },
   },
+  "PUT /usual": {
+    by: "guest", params: ["channel?"], help: "choose where what you write while no conversation is open goes, if you choose no other place for it. Without a channel you choose each time, as at first",
+    run({ channel }, who) { setSidebars(guri, who.person, { usual: channel ? needPlace(channelOf(channel, who)) : undefined }); },
+  },
   "PATCH /favorites": {
     by: "guest bot", params: ["favorite", "before?", "out?"],
     help: "put something in your favorites, order it or take it out. favorite is a channel, or a row of a view as the path of the view and the id of the row, like GET /files folder 12. before is another favorite, which it goes over, or null for the end: without it, one that is there stays where it is. With out true it leaves them",

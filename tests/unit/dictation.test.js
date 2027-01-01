@@ -13,7 +13,7 @@ function begin(draft = "|", { corrected, language = "es" } = {}) {
   const answers = [corrected].flat();
   const given = { opened: 0, stops: [], free: true, refuses: undefined };
   const dictation = createDictation({
-    app: { state, me: () => me, call: async (path, input) => {
+    app: { state, goesTo: () => state.channel ?? state.to, me: () => me, call: async (path, input) => {
       asked.push([path, input]);
       const answer = path === VOICE.path ? answers.shift() : { language };
       if (answer instanceof Error) throw answer;
