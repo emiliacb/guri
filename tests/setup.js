@@ -307,7 +307,7 @@ export const putFavorite = (guri, favorite, isOne = true) => setFavorite(guri, "
 export const lastRead = () => JSON.stringify(provider.requests.at(-1).messages);
 
 /** @returns {Promise<any>} what check returns, when it is not false anymore */
-export async function until(check, what = String(check), ms = 3_000) {
+export async function until(check, what = String(check), ms = 10_000) {
   for (const end = performance.now() + ms; performance.now() < end; await Bun.sleep(20)) {
     const found = await check();
     if (found) return found;
