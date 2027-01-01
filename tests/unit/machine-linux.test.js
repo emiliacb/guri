@@ -6,8 +6,10 @@ import { connect, createServer } from "node:net";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
+import { RELEASE } from "../../src/nono.js";
 import { newFolder } from "../folders.js";
 import { PROGRAMS } from "../machine-files.js";
+import { REAL } from "../nono.js";
 import { ROOT, addPlugin, close, createGateway, until } from "../setup.js";
 
 const { answer, isPublic } = await import("../../plugins/machine/internet.js");
@@ -253,7 +255,10 @@ on("the binary opens the machine and runs a command of an agent in it", async ()
   const guri = createGateway();
   const machine = join(guri.dir, "machine");
   mkdirSync(machine);
+  const { files } = RELEASE;
+  RELEASE.files = REAL.files; // other tests leave the ones of a nono that is made up
   writeFileSync(systemOf(guri.dir, PROGRAMS), ""); // so nothing is downloaded
+  RELEASE.files = files;
   writeFileSync(join(machine, "firecracker"), SERVES);
   chmodSync(join(machine, "firecracker"), 0o700);
   addPlugin(guri.dir, "probe", `import { LINUX, reset, run } from ${JSON.stringify(join(guri.dir, "included", "plugins", "machine", "machine.js"))};
