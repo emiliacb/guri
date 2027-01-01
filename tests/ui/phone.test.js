@@ -385,12 +385,10 @@ test("what can be done with a row comes from the bottom, with its name over it, 
   await value('[...document.querySelectorAll("#left .channel")].find((one) => one.textContent.includes("place-9")).id = "nine"');
   await hold("#nine .open");
   await has(".sheet .item", "Changes");
-  await has(".sheet h2", "place-9");
   await still();
   const sheet = await boxOf(".sheet:has(.deeds)");
-  expect([sheet.left, sheet.right, sheet.bottom]).toEqual([0, 390, 760]);
-  expect(sheet.top).toBeGreaterThanOrEqual(0);
-  expect(await value('document.querySelector(".sheet .item").textContent')).toBe("Open");
+  expect([sheet.left, sheet.right, sheet.bottom, sheet.top >= 0]).toEqual([0, 390, 760, true]);
+  expect(await value('[".sheet:has(.deeds) h2", ".sheet .item"].map((one) => document.querySelector(one).textContent)')).toEqual(["place-9", "Open"]);
   expect(await value('[...document.querySelectorAll(".sheet .item")].map((one) => one.offsetHeight >= 44 && one.firstChild.matches(".icon"))')).toEqual(Array(9).fill(true));
   await tap(".sheet .item", "Open");
   await opens("#place-9");
