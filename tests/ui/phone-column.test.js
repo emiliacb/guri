@@ -39,7 +39,7 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(close);
 
-test("a tap on Wiki opens the list of its pages and takes the drawer away, and over a page its button opens it again", async () => {
+test("a tap on Wiki opens the list of its pages and takes the drawer away, and over a page its button opens it in a sheet", async () => {
   await visit("sales");
   await openSide("left");
   await tap("#left .view-link .open", "Wiki");
@@ -47,10 +47,21 @@ test("a tap on Wiki opens the list of its pages and takes the drawer away, and o
   await tap(".listing .open", "Menu");
   await has(".wiki");
   await tap(".listing-button");
-  await has(".column.over .current", "Menu");
-  await tap(".column.over .open", "Menu");
-  await gone(".column.over");
+  await has(".sheet .current", "Menu");
+  await has(".sheet h2", "Wiki");
+  await still();
+  const { left, top, right, bottom } = await boxOf(".sheet");
+  expect([left, right, bottom, top > 60]).toEqual([0, 390, 760, true]);
+  await tap(".sheet .open", "Menu");
+  await gone(".sheet");
   await has(".wiki");
+  await tap(".listing-button");
+  await has(".sheet .current", "Menu");
+  await still();
+  await cdp("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 200, y: 80 }] });
+  await cdp("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await gone(".sheet");
+  await has('.listing-button[aria-expanded="false"]');
   await openSide("left");
   await gone("#left .open", "Menu");
 });
