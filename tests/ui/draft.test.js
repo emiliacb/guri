@@ -1,7 +1,7 @@
 /** The field of the messages, which shows its Markdown as it is written, in the page and in the window. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { findProgram } from "../../plugins/desktop/window.js";
-import { createBrowser } from "../browser.js";
+import { MAIN, createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
@@ -65,7 +65,7 @@ test("a name is completed in the middle of a text, and that can be undone", asyn
   await press("Tab");
   expect(await draft()).toStartWith("tell @Guri ");
   expect(await draft()).toEndWith(" of it");
-  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: MAIN });
   expect(await draft()).toBe("tell @guri of it");
   await put("");
 });
@@ -102,13 +102,13 @@ test("where nothing can be written, no key changes the draft", async () => {
   await type(" two");
   await value('document.querySelector("#field").readOnly = true');
   await value('document.querySelector("#field").setSelectionRange(0, 3)');
-  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
-  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "x", code: "KeyX", windowsVirtualKeyCode: 88, modifiers: 4, commands: ["cut"] });
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: MAIN });
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "x", code: "KeyX", windowsVirtualKeyCode: 88, modifiers: MAIN, commands: ["cut"] });
   await enter({ modifiers: 8 });
   await value('document.querySelector("#field").dispatchEvent(new ClipboardEvent("cut", { clipboardData: new DataTransfer(), cancelable: true, bubbles: true }))');
   expect(await draft()).toBe("one two");
   await value('document.querySelector("#field").readOnly = false');
-  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: MAIN });
   expect(await draft()).not.toBe("one two");
   await put("");
 });

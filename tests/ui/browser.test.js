@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { PORT, URL, createBrowser } from "../browser.js";
+import { MAIN, PORT, URL, createBrowser } from "../browser.js";
 import { MARKDOWN, WORDS } from "../markdown.js";
 import { PASSWORD, addRoutine, addViews, createGateway, provider, until, views } from "../setup.js";
 
@@ -403,7 +403,7 @@ test("what is selected is only copied when somebody asks, a whole message as it 
     await settled();
     expect(await has()).toBe(before);
     before = text;
-    await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "c", code: "KeyC", windowsVirtualKeyCode: 67, modifiers: process.platform === "darwin" ? 4 : 2, commands: ["copy"] });
+    await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "c", code: "KeyC", windowsVirtualKeyCode: 67, modifiers: MAIN, commands: ["copy"] });
     await until(() => value(`navigator.clipboard.readText().then((copied) => copied === ${JSON.stringify(text)})`), text);
   };
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1300, height: 1000, deviceScaleFactor: 1, mobile: false });

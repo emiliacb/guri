@@ -12,7 +12,10 @@ const TITLE = `((row) => (row.matches(".status") ? row.matches(".folded") ? "▸
 
 const PREFERENCES = { credentials_enable_service: false, profile: { password_manager_enabled: false, password_manager_leak_detection: false } }; // its window about the password takes the keys and the mouse from the page
 
+const MOUSE = "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2"; // as in a computer that has one, which a Linux without a screen does not
 const FASTER = 20; // what moves in the page
+
+export const MAIN = process.platform === "darwin" ? 4 : 2; // Cmd or Ctrl, as the modifier of a key
 
 export { FASTER, PORT, URL };
 
@@ -58,7 +61,7 @@ export async function startChrome(more = []) {
   const downloads = newFolder(); // instead of the ones of who runs this
   mkdirSync(join(profile, "Default"));
   writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify({ ...PREFERENCES, download: { default_directory: downloads, prompt_for_download: false } }));
-  const chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, ...(more.some((one) => one.startsWith("--app=")) ? [] : ["about:blank"])], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
+  const chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", MOUSE, ...more, ...(more.some((one) => one.startsWith("--app=")) ? [] : ["about:blank"])], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
   let said = "";
   for await (const part of chrome.stderr) {
     said += new TextDecoder().decode(part);

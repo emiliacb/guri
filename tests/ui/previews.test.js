@@ -1,6 +1,6 @@
 /** What the addresses of a page show in the browser, where it is written and where it is read. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { createBrowser } from "../browser.js";
+import { MAIN, createBrowser } from "../browser.js";
 import { addPreviews, asked, at } from "../previews.js";
 import { createGateway, until } from "../setup.js";
 
@@ -87,7 +87,7 @@ test("what is erased while a page is written comes back with its pictures, howev
     await cdp("Input.insertText", { text: `${some(name, count)}\n\nthe ${name} end` });
     await shows(`${PICTURES}.length`, count);
   }
-  for (let i = 0; i < 5 && !await value('document.querySelector(".writer").textContent.includes("the old end")'); i++) await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: 4 });
+  for (let i = 0; i < 5 && !await value('document.querySelector(".writer").textContent.includes("the old end")'); i++) await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: MAIN });
   await shows(`${PICTURES}.length`, 45);
 }, 30_000);
 

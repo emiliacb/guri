@@ -1,6 +1,6 @@
 /** What moves in the browser: only what changed, not with the keys, and from where it is if it changes again halfway. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { createBrowser } from "../browser.js";
+import { MAIN, createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
@@ -78,7 +78,7 @@ test("what is between the sidebars goes along with them, without being laid out 
 test("a sidebar is there at once with the keys, and when the page is loaded", async () => {
   await watch();
   for (const isSeen of [false, true]) {
-    await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "b", code: "KeyB", windowsVirtualKeyCode: 66, modifiers: 4 });
+    await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "b", code: "KeyB", windowsVirtualKeyCode: 66, modifiers: MAIN });
     await (isSeen ? has : gone)("#left");
   }
   expect(await moved()).toEqual([]);

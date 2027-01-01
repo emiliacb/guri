@@ -1,17 +1,16 @@
 /** The bars that give a format to what is written: the one of a page, and the short one over what is selected in a message. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { findProgram } from "../../plugins/desktop/window.js";
-import { createBrowser } from "../browser.js";
+import { MAIN, createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, open, opens, press, settled, unfold, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
-const MAC = process.platform === "darwin";
 /** A letter with the key that an app of this computer uses for its own, and what it does there without a bar. */
 const main = async (key) => {
-  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0), modifiers: MAC ? 4 : 2 });
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0), modifiers: MAIN });
   await settled();
 };
 const draft = () => value('document.querySelector("#field").value');
@@ -94,7 +93,6 @@ test("the keys give a format to what is selected, and without a selection they a
   await put("water the pots", 6);
   await main("i");
   expect(await draft()).toBe("water the pots");
-  if (!MAC) return;
   await main("b");
   expect(await sidebar()).toBe(false);
   await main("b");
@@ -112,7 +110,7 @@ test("where nothing can be written there is no bar, and no key gives a format", 
   await main("b");
   expect(await draft()).toBe("water the pots");
   await put("", 0);
-  if (MAC) await main("b"); // it was of the page, which hid the sidebar
+  await main("b"); // it was of the page, which hid the sidebar
 });
 
 test("a page has all of them over its title while it is written, and they stay there, but not its title", async () => {
