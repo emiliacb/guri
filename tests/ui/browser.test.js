@@ -152,10 +152,12 @@ test("a channel is dragged to another place, without a status that is not seen t
 
 test("the work of a bot moves nothing in the sidebars", async () => {
   const before = [await rows("left"), await rows("direct")];
-  provider.answers = [[["bash", { command: "sleep 0.3" }]], "slow answer"];
+  let answer;
+  provider.answers = [[["bash", { command: "true" }]], new Promise((done) => { answer = done; })];
   await write("@guri slow");
   await until(() => value('Boolean(document.querySelector("#thread .work"))'), "it works");
   expect([await rows("left"), await rows("direct")]).toEqual(before);
+  answer("slow answer");
   await until(() => value('document.querySelector("#thread").innerText.includes("slow answer")'), "the answer");
   await write("#sales");
   await opens("#sales");
