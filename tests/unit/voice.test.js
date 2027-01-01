@@ -266,8 +266,8 @@ test("what hears gets its files from the gateway while they come, keeps them in 
     await speaks();
     expect([told, statuses]).toEqual([[{ loads: "" }, { words: "Hola." }], []]);
   } finally {
-    net.stop();
     for (const [name, one] of Object.entries(own)) if (one) Object.defineProperty(globalThis, name, one); else delete globalThis[name];
+    net.stop(); // after them, or the false fetch would stay
     FILES.forEach((one, i) => Object.assign(one, before[i]));
   }
 });

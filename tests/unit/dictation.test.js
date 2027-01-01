@@ -248,6 +248,17 @@ test("what was dictated with no conversation is of the one that its message goes
   expect(savedOf(one)).toEqual([{ channel: 3, corrections: [{ heard: "doctor", written: "Docker" }] }]);
 });
 
+test("what was dictated with no conversation goes on in the one whose field gets it, and its corrections are kept there", async () => {
+  const one = begin();
+  one.state.channel = null;
+  (await one.listens()).words("Run it in doctor.");
+  one.state.channel = 3;
+  one.dictation.moved();
+  await one.ends();
+  one.dictation.sent("Run it in Docker.", 3);
+  expect(savedOf(one)).toEqual([{ channel: 3, corrections: [{ heard: "doctor", written: "Docker" }] }]);
+});
+
 test("with no conversation yet, it is for the one that the next message goes to", async () => {
   const one = begin();
   Object.assign(one.state, { channel: null, to: "@guri" });

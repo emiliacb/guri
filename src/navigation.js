@@ -474,7 +474,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
           return seek(undefined, true);
         }
         go(state.to);
-        if (question.shown()) return void (field.set(text), redraw()); // nobody answers what they have not seen
+        if (question.shown()) return void (dictation.moved(), field.set(text), redraw()); // nobody answers what they have not seen
       }
       if (text) dictation.sent(text, from);
       if (text && !place && !text.startsWith("/") && !quoted && (telling.submit(text) || question.submit(text))) return redraw();

@@ -183,6 +183,8 @@ export function createDictation({ app, field, listener, isFree, redraw }) {
       const one = now;
       return { text: said, ...(one.is === "corrected" && { back() { change(one, one.heard); leave(one); } }) };
     },
+    /** What was dictated with no conversation open went to the field of the one that is open now. */
+    moved() { for (const one of all) one.channel ??= state.channel; },
     /** A message goes: it ends, and what the person corrected is kept. What they dictated in another conversation waits for the message of that one. @param {any} from the channel where it was written, or null if none was open */
     sent(message, from) {
       const here = all.filter(({ channel: where }) => where === from);
