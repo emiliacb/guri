@@ -84,7 +84,10 @@ function startOver() {
 /** Whether the person uses the keys or the mouse now: the keys do not animate anything, and only they need to see what is chosen. */
 function followKeys() {
   const set = (by) => { document.documentElement.dataset.by = by; };
-  addEventListener("keydown", ({ key }) => { if (!["Shift", "Control", "Alt", "Meta"].includes(key)) set("keys"); }, { capture: true });
+  addEventListener("keydown", ({ key, target, ctrlKey, metaKey, altKey }) => { // what a phone writes says its keys too
+    const writes = touch.matches && !ctrlKey && !metaKey && !altKey && target.closest("input, textarea, #field, [contenteditable]") && !/^(Arrow|Tab|Escape)/.test(key);
+    if (!writes && !["Shift", "Control", "Alt", "Meta"].includes(key)) set("keys");
+  }, { capture: true });
   addEventListener("pointerdown", () => set("pointer"), { capture: true });
   set("pointer");
   return { are: () => document.documentElement.dataset.by === "keys", use: () => set("keys") };
@@ -101,6 +104,7 @@ function openChat(app) {
   let isLate = false; // something waits until nothing is carried
   let taken = false; // the mouse gave the keys to a sidebar, which the person does not see
   let channel; // the one on the screen
+  let drawnPlace;
 
   const field = createDraft(area);
   const selected = followSelected(field);
@@ -192,6 +196,11 @@ function openChat(app) {
     if (!touch.matches || keys.are()) field.focus({ preventScroll: true });
   }
 
+  /** What somebody goes to on a phone is seen whole, without the keyboard of before. */
+  function restField() {
+    if (touch.matches && !keys.are() && document.activeElement.matches("#field")) document.activeElement.blur();
+  }
+
   const stop = () => navigation.edit("DELETE /channels/:channel/turn", { channel: state.channel });
 
   function goTo(from, start) {
@@ -248,7 +257,6 @@ function openChat(app) {
   /** To the start screen, also from a page. */
   function goHome() {
     navigation.home();
-    if (touch.matches && !keys.are()) document.activeElement.blur(); // the keyboard would be over the home
     sides.close();
     leave();
   }
@@ -378,6 +386,9 @@ function openChat(app) {
     const hadKeys = document.activeElement !== document.body;
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
+    const place = [name, state.channel, state.center?.path, state.center?.inside].join();
+    if (place !== drawnPlace || ["left", "right"].some((where) => sides.isDrawer(where) && sides.isVisible(where))) restField();
+    drawnPlace = place;
     channel = state.channel;
     const view = full ? undefined : navigation.center.shown();
     const covers = Boolean(view) && navigation.center.covers();
