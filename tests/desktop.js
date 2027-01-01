@@ -92,7 +92,8 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     /** The one of the workspace in front. */
     get app() { return desktop.state.open?.get(desktop.state.address)?.app; },
     saved: {},
-    /** The programs of guri in the computer of the window. */
+    /** What the computer of the window has: its plugins, and the programs of guri. */
+    plugins: new Plugins(guri.dir),
     programs: { find() {} },
     focus: () => focus,
     window: () => window,
@@ -103,7 +104,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     text: (field = focus) => fields[field]?.text ?? "",
     /** @param {{ url: string, unix?: string }} [where] the gateway */
     async open(where = { unix: join(guri.dir, SOCKET), url: "http://guri" }) {
-      const { open } = await new Plugins(guri.dir).load("desktop");
+      const { open } = await desktop.plugins.load("desktop");
       const { createWindow, startWindow } = await import(join(ROOT, "plugins", "desktop", "window.js"));
       const start = () => window = createWindow(send);
       if (args) {
@@ -114,7 +115,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
           else window.hear(said);
         };
       }
-      desktop.stop = await open({ ...where, image: () => desktop.image, saveDownload: async (file) => { desktop.downloaded = file; return `~/Downloads/${file.name}`; }, goOut, state: desktop.state, saved: desktop.saved, programs: desktop.programs, save: (changes) => Object.assign(desktop.saved, changes), workspaces: createWorkspaces(guri.dir, secrets, "desktop"), start, build: () => desktop.build?.(), reopen: () => desktop.reopen?.(), leave: (code) => desktop.left?.(code) });
+      desktop.stop = await open({ ...where, plugins: desktop.plugins, image: () => desktop.image, saveDownload: async (file) => { desktop.downloaded = file; return `~/Downloads/${file.name}`; }, goOut, state: desktop.state, saved: desktop.saved, programs: desktop.programs, save: (changes) => Object.assign(desktop.saved, changes), workspaces: createWorkspaces(guri.dir, secrets, "desktop"), start, build: () => desktop.build?.(), reopen: () => desktop.reopen?.(), leave: (code) => desktop.left?.(code) });
     },
     async login(password = PASSWORD, name = "emilia") {
       desktop.focus() === "name" && await desktop.write(name);

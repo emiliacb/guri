@@ -99,7 +99,7 @@ pub struct Ui {
     /// Where the plugin was told the last time that the cursor of the messages is.
     pub cursor: Cell<usize>,
     /// What the plugin wrote while a letter was half written.
-    pub waits: Option<Value>,
+    pub waits: Vec<Value>,
     /// While it is open.
     microphone: Option<microphone::Microphone>,
     /// Where the last thing selected in the field of Rubric started.
@@ -197,7 +197,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, composing: false, parts: HashMap::new(), compared: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, over_link: None, on_link: None, near: false, over: String::new(), line: None, ghost: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), cursor: Cell::default(), waits: None, microphone: None, selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
+        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, composing: false, parts: HashMap::new(), compared: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, over_link: None, on_link: None, near: false, over: String::new(), line: None, ghost: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), cursor: Cell::default(), waits: Vec::new(), microphone: None, selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 
@@ -365,7 +365,7 @@ impl Ui {
         if let (Some(ghost), Some(drag)) = (&self.ghost, tx.active_app_drag()) {
             ghost.follow(&self.places, &drag);
         }
-        if let Some(value) = self.waits.take() {
+        for value in std::mem::take(&mut self.waits) {
             self.set(&value, tx); // it goes on waiting if the letter is not written yet
         }
         let changed = self.places.frame(clock, tx);
@@ -463,7 +463,7 @@ impl Ui {
                     field::replace(self, from, to, string(value, "text"), tx);
                 },
                 "forget" => {
-                    self.waits = None;
+                    self.waits.clear();
                     if HAS_CORE && value.as_str() == Some(DRAFT) {
                         self.draft.open("", tx);
                         self.typed = 0;

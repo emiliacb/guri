@@ -22,22 +22,21 @@ impl Ui {
     }
 
     /// One with a `step` puts a part where the person is writing: it can be undone alone, it waits for a letter that is half written, which would be lost, and its `step` is given back if it is late.
-    /// Only the last one waits, because each text has what the ones before it put.
+    /// The ones that wait go in their order, and a whole text takes their place.
     pub fn set(&mut self, value: &Value, tx: &mut Tx) {
         let (name, text) = (string(value, "field"), string(value, "text"));
-        if name == DRAFT {
-            self.waits = None;
-        }
         let step = value.get("step");
+        if step.is_none() && name == DRAFT {
+            self.waits.clear();
+        }
         let is_draft = HAS_CORE && name == DRAFT;
         let (typed, is_composing) = match self.fields.get(name) {
             _ if is_draft => (self.typed, self.composing),
             Some(field) => (field.typed, field.edit.is_composing()),
             None => return,
         };
-        if step.is_some() && is_composing {
-            self.waits = Some(value.clone());
-            return;
+        if step.is_some() && (is_composing || !self.waits.is_empty()) {
+            return self.waits.push(value.clone());
         }
         if value.get("n").and_then(Value::as_u64).is_some_and(|n| n < typed) {
             if let Some(step) = step {
@@ -52,6 +51,9 @@ impl Ui {
         let Some(field) = self.fields.get_mut(name) else { return };
         if field.edit.text != text {
             if step.is_some() { field.edit.replace_text_recorded(text) } else { field.edit.amend_text(text) }
+        }
+        if text.is_empty() {
+            field.edit.clear_history(); // a message that was sent does not come back, as in the field of Rubric
         }
         field.edit.anchor = at;
         field.edit.focus = at;
