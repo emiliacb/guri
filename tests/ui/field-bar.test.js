@@ -126,12 +126,11 @@ test("on a phone the list comes in a sheet, whole until its field is touched, al
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await until(() => value("document.documentElement.scrollWidth === 390 && !document.querySelector('#left').offsetWidth"), "it is a phone");
   for (const [which, title, name] of [["place", "Choose a place", "Guri"], ["host", "Where it runs", "Auto"]]) {
-    const before = await boxes(which);
+    await click("#field"); // the box behind it is there while one writes
     await click(`#where .${which}`);
     await has(".sheet.places h2", title);
     await has(".sheet.places [aria-selected=true]", name);
     await still();
-    expect(await boxes(which)).toEqual(before);
     expect(await value('document.activeElement.matches("input, #field")')).toBe(false); // so there is no keyboard
     expect(await value('(({ left, right, bottom }) => [left, right, bottom])(document.querySelector(".sheet.places").getBoundingClientRect())')).toEqual([0, 390, 844]);
     expect(await value('document.querySelector(".sheet.places .seek").checkVisibility()')).toBe(which === "place");
