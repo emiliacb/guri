@@ -73,13 +73,14 @@ export function pop(node, comes, done) {
  * Takes where some nodes are seen across the page, before a sidebar changes the width between the two, and says how to send them from
  * there to where they are after it, at the pace of the sidebar. The page is laid out once, so nothing is wrapped again while it moves.
  * @param {HTMLElement[]} nodes
+ * @param {"left" | "bottom"} [edge] their bottom, before the keyboard of a phone changes the height
  * @returns {() => void}
  */
-export function shift(nodes) {
-  const seen = nodes.map((node) => node.getBoundingClientRect().left);
+export function shift(nodes, edge = "left") {
+  const seen = nodes.map((node) => node.getBoundingClientRect()[edge]);
   return () => {
     nodes.forEach(rest);
-    const by = nodes.map((node, i) => seen[i] - node.getBoundingClientRect().left); // all of them before the first one moves
-    nodes.forEach((node, i) => { if (by[i]) move(node, { transform: `translateX(${by[i]}px)` }, {}, { duration: SIDE }); });
+    const by = nodes.map((node, i) => seen[i] - node.getBoundingClientRect()[edge]); // all of them before the first one moves
+    nodes.forEach((node, i) => { if (by[i]) move(node, { transform: `translate${edge === "left" ? "X" : "Y"}(${by[i]}px)` }, {}, { duration: SIDE }); });
   };
 }

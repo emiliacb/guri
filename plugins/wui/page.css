@@ -209,6 +209,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   --icon-button: 44px;
   .button, .small, #goal, #chat .up, #header h1 .part { height: 44px; }
   .link { min-height: 44px; }
+  :is(#header, #goal) { position: relative; z-index: 1; } /* the messages go below them with the keyboard */
   #header { padding: 0 8px; }
   @media (max-width: 759.98px) { #header { padding: 0 2px; } } /* so the icons end where the messages do */
   .icon:is([style*="/panel-"], [style*="/more."]) { --size: 24px !important; }

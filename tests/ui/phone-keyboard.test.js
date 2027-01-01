@@ -110,6 +110,32 @@ test("the last field of a page of the settings is over the keyboard, and what st
   await KEYBOARDS.iPhone(760);
 });
 
+test("the field goes with the keyboard at once when it is touched and when it is left, as the last time, and comes back if there was none", async () => {
+  await size(390, 760);
+  await visit("#/channels/sales", "#sales");
+  await has("#thread .message", "line 29");
+  const bottom = (selector) => value(`Math.round([...document.querySelectorAll("${selector}")].at(-1).getBoundingClientRect().bottom)`);
+  const isAt = (height) => until(async () => { const at = await bottom("#box"); return at <= height && at > height - 30; }, `the field is at ${height}`);
+  await tap("#field");
+  await KEYBOARDS.iPhone(430); // the first time nobody knew how tall it is
+  await isAt(430);
+  await value('document.querySelector("#field").blur()');
+  await isAt(760); // and the browser still says that it is there
+  await KEYBOARDS.iPhone(760);
+  await still();
+  const [field, message] = [await bottom("#box"), await bottom("#thread .message")];
+  await cdp("Animation.setPlaybackRate", { playbackRate: 0.001 });
+  await value('document.querySelector("#field").focus()');
+  expect(await value("document.body.offsetHeight")).toBe(430);
+  expect(Math.abs(await bottom("#box") - field)).toBeLessThan(3); // from where it was
+  expect(Math.abs(await bottom("#thread .message") - message)).toBeLessThan(40); // less what comes out behind the field
+  await cdp("Animation.setPlaybackRate", { playbackRate: 20 });
+  await isAt(430);
+  expect(await bottom("#thread .message")).toBeLessThan(430);
+  await isAt(760); // no keyboard came
+  await until(() => value('document.querySelector("#view").style.marginTop === ""'), "all the room is of the messages again");
+});
+
 test("the button to the latest messages is not over a message that is written again", async () => {
   await visit("#/channels/sales", "#sales");
   await has("#thread .message", "line 29");
