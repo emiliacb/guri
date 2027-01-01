@@ -12,10 +12,11 @@ use rubric_window::{HAS_CORE, cards, field::{self, HasField}, options};
 use crate::chord::chord;
 use crate::compared;
 use crate::drag;
+use crate::files::files;
 use crate::motion;
 use crate::reading;
 use crate::tooltip::tooltip;
-use crate::ui::{DRAFT, Ui, act, depth_of, files, number, say, string};
+use crate::ui::{DRAFT, Ui, act, depth_of, number, say, string};
 
 pub mod ends;
 pub mod shadows;

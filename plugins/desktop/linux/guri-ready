@@ -1,0 +1,10 @@
+#!/bin/sh
+# As root, each time before guri opens. It reads where Linux sees the Downloads of Windows. A computer without virtual machines opens too.
+cp /usr/local/share/guri/wsl.conf /etc/
+modprobe kvm_intel 2>/dev/null || modprobe kvm_amd 2>/dev/null
+[ ! -e /dev/kvm ] || chown guri /dev/kvm
+IFS= read -r downloads
+if [ -d "$downloads" ]; then
+  rmdir /home/guri/Downloads 2>/dev/null
+  ln -sfn "$downloads" /home/guri/Downloads
+fi

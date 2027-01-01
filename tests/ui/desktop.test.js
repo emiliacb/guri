@@ -187,6 +187,17 @@ test("an image is attached to what is written", async () => {
   expect(desktop.nodes().find(({ t, name }) => t === "image" && name === said("image"))).toMatchObject({ maxw: 90, maxh: 30, radius: 30 / 3.5, fill: "hover" });
 });
 
+test("in the Linux of Windows, a file that Linux does not see, and one that Windows did not mark, say what to do", async () => {
+  process.env.WSL_DISTRO_NAME = "guri";
+  try {
+    await desktop.hear({ act: ["attach"], files: ["\\\\server\\share\\photo.png"] });
+    await sees("Copy it to one first");
+  } finally { delete process.env.WSL_DISTRO_NAME; }
+  await desktop.hear({ act: ["unmarked", "invoice.exe"] });
+  await sees("Windows will not warn you before it opens invoice.exe");
+  await desktop.hear({ act: ["quiet"] });
+});
+
 test("an image that the gateway does not give is drawn as one that cannot be read", async () => {
   desktop.image = Buffer.from("ffd8ffc0000b08001e005b01011100", "hex").toString("base64");
   const real = spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 404 }));

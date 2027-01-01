@@ -42,13 +42,14 @@ function makeOne(kvm) {
 
 let can; // once it can it is not looked at again: it is asked for each command
 /** Why there can be no machine here, or nothing. The tests say another computer. */
-export function lacks({ arch = process.arch, kvm = KVM, make = makeOne } = {}) {
+export function lacks({ arch = process.arch, kvm = KVM, make = makeOne, isWindows = Boolean(process.env.WSL_DISTRO_NAME) } = {}) {
   if (can) return;
   if (!FILES[arch]) return "it cannot run agents: it needs a processor of x86-64 or Arm64";
   try { can = make(kvm); } catch ({ code }) {
     if (code === "GLIBC") return "it cannot run agents: it needs a Linux with glibc";
     if (code === "EACCES" || code === "EPERM") return `guri needs permission to use ${kvm}. ${howToEnter(kvm)}`;
   }
+  if (!can && isWindows) return "Windows does not let its Linux make virtual machines here: it needs Windows 11, and a .wslconfig that does not turn off nestedVirtualization";
   if (!can) return "this computer cannot make virtual machines: turn on virtualization in its BIOS, or in the settings of the server that it runs in";
 }
 
