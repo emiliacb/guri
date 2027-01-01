@@ -42,17 +42,20 @@ export async function joinHere(how) {
   return process.env.GURI_STAYS ? stay(how, print, unit, join(folder, unit)) : handOver(how, print, unit, join(folder, unit));
 }
 
+/** When this computer was disconnected: the service goes away too. */
+function end(unit, path, code) {
+  systemctl("disable", unit);
+  rmSync(path, { force: true });
+  process.exit(code);
+}
+
 /** What the service does. What it says is seen with `systemctl --user status`, and there the terminal reads it. */
 async function stay(how, print, unit, path) {
   const say = (text) => {
     print(text);
     ask("systemd-notify", `--status=${text}`);
   };
-  const ended = () => {
-    systemctl("disable", unit);
-    rmSync(path, { force: true });
-    process.exit(0);
-  };
+  const ended = () => end(unit, path, 0);
   try { return await openComputer({ ...how, print: say, ended, openTerminal: ended }); } catch (error) { // with no token, nobody can write a code here
     say(error.message);
     throw error;
@@ -62,7 +65,7 @@ async function stay(how, print, unit, path) {
 /** What the terminal does: it connects, and then the service goes on in its place. */
 async function handOver(how, print, unit, path) {
   const connected = Promise.withResolvers();
-  const stop = await openComputer({ ...how, ended: () => process.exit(1), print: (text) => isOn(text) ? connected.resolve(text) : print(text) });
+  const stop = await openComputer({ ...how, ended: () => end(unit, path, 1), print: (text) => isOn(text) ? connected.resolve(text) : print(text) });
   const said = await connected.promise;
   const { username } = userInfo();
   const lasts = ask("loginctl", "--no-ask-password", "enable-linger", username) !== undefined;

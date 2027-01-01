@@ -83,15 +83,18 @@ on("a computer that was disconnected meanwhile says it, and leaves no service", 
   expect(await run(system, data, { code: await code() }).ended).toBe(0);
   system.kill();
   await disconnectAll();
-  const path = system.unit();
+  const [path, service] = [system.unit(), readFileSync(system.unit(), "utf8")];
   const again = run(system, data);
   expect(await again.ended).toBe(1);
   expect(again.said).toContain("run this with a new code");
   expect(again.said).not.toContain("goes on by itself");
   expect(system.asked().match(/systemctl --user restart/g)).toHaveLength(1); // only the one of before
 
-  const service = run(system, data, { env: { GURI_STAYS: "1" } }); // the one of before, at the next start
-  expect(await service.ended).toBe(0);
+  expect([system.unit(), existsSync(path)]).toEqual(["", false]);
+
+  writeFileSync(path, service);
+  Bun.spawnSync([join(system.folder, "systemctl"), "--user", "enable", path]);
+  expect(await run(system, data, { env: { GURI_STAYS: "1" } }).ended).toBe(0); // a service that opens with no token does the same
   expect([system.unit(), existsSync(path)]).toEqual(["", false]);
 }, 60_000);
 
