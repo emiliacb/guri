@@ -1,10 +1,9 @@
 /** The field where a page is written, which is Rubric: a text goes in, and a text comes out. What it does not do is asked for in its repository, and never done here. */
-import { EMBEDS, LINKS, PREVIEWS, addressIn, cursorIn, inField } from "/ui.js";
+import { EMBEDS, LINKS, PREVIEWS, cursorIn, inField } from "/ui.js";
 import { element } from "./element.js";
 import { isNew } from "./keep.js";
 import { combinationOf } from "./shortcuts.js";
 
-const PATIENCE_MS = 4_900; // Rubric waits 5 seconds for an answer, and never asks again
 let loaded;
 
 /** Only who writes a page or reads its changes waits for it. The core is inside the script, because the page only lets it come from there. */
@@ -21,18 +20,17 @@ export function createWriter(on) {
   async function make(mine, text) {
     try {
       const { createEditor, core } = await load();
-      const { inPage } = on.previews;
-      const late = new Map(); // by address, the pictures that arrived when Rubric did not wait for them anymore, like the last ones of many
+      const { inPage, known } = on.previews;
+      // Rubric waits 5 seconds for a card and never asks again, so a picture that comes later, as the last ones of many, is drawn from what is known here.
       const request = async (method, path) => {
-        const since = performance.now();
         const card = await inPage.request(method, path);
-        if (card?.isPicture && performance.now() - since > PATIENCE_MS) {
-          late.set(addressIn(path), { src: card.picture, width: card.width, height: card.height });
-          if (now === mine && !mine.composing) mine.editor.missing = mine.missing; // it draws again
-        }
+        if (card?.isPicture && now === mine && !mine.composing && mine.editor) mine.editor.missing = mine.missing; // it draws again
         return card;
       };
-      const picture = (address) => (!mine.marks && late.get(address)) || inPage.picture(address);
+      const picture = (address) => {
+        const card = mine.marks ? undefined : known(address);
+        return card?.isPicture ? { src: card.picture, width: card.width, height: card.height } : inPage.picture(address);
+      };
       const editor = await createEditor(mine.root, { core, text, marks: mine.marks, ...inPage, request, picture, onChange: () => { if (now === mine) on.wrote(); }, onLink: on.follow });
       if (now !== mine) return editor.close();
       mine.editor = editor;

@@ -92,7 +92,10 @@ test("a picture of any kind keeps its proportions", async () => {
   if (process.platform !== "darwin") { // only the system of a Mac makes one of AVIF small
     const bytes = Buffer.from(await Bun.file(join(FILES, "still.avif")).bytes());
     expect((await read(at("/file/still.avif"))).picture).toEqual({ type: "image/avif", data: bytes.toString("base64") });
-    await expect(pictureOf("image/avif", Buffer.concat([bytes, Buffer.alloc(1024 * 1024)]), 1280)).rejects.toThrow();
+    const size = bytes.indexOf("ispe") + 8;
+    const wide = Buffer.from(bytes);
+    wide.writeUInt32BE(1_000_000, size);
+    for (const one of [Buffer.concat([bytes, Buffer.alloc(1024 * 1024)]), wide, bytes.subarray(0, size), bytes.subarray(0, size + 4)]) await expect(pictureOf("image/avif", one, 1280)).rejects.toThrow();
   }
   expect((await read(at("/file/letters.svg"))).picture).toMatchObject({ type: "image/svg+xml", width: 120, height: 63 });
   expect((await read(at("/card/letters.svg"))).picture.type).toBe("image/svg+xml");
