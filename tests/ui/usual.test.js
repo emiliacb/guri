@@ -9,7 +9,8 @@ const guri = createGateway();
 const browser = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
 const desktop = createDesktop(guri);
 const terminal = createTerminal(guri);
-const { cdp, gone, has, isHome, place, tap } = browser;
+const { cdp, gone, has, isHome, tap } = browser;
+const place = () => browser.value('document.querySelector("#where .place").textContent'); // also while it is behind the field
 
 for (const name of ["sales", "design"]) guri.create(name, "emilia");
 setDefaultTimeout(20_000);
@@ -31,7 +32,7 @@ test("it is chosen in the options of the start of a phone, and the terminal has 
   await has(".dialog .option", "Choose each time");
   await tap(".dialog .option", "#sales");
   await gone(".dialog");
-  await until(async () => await place() === "#sales", "it goes to sales");
+  await until(async () => await place() === "sales", "it goes to sales");
   expect(await isHome()).toBe(true);
   await terminal.open();
   await terminal.sees("#sales ▾");
@@ -62,7 +63,7 @@ test("in the window too, with its button and with the keys", async () => {
   await desktop.write("design");
   await desktop.key("enter");
   await until(() => desktop.app.titleOf(desktop.app.goesTo()) === "#design", "it goes to design");
-  await until(async () => await place() === "#design", "the page has it too");
+  await until(async () => await place() === "design", "the page has it too");
 });
 
 test("nothing failed in the page", () => expect(browser.errors).toEqual([]));
