@@ -1,6 +1,6 @@
 /** The foot of the left sidebar: the person, with the menu of what is theirs, and the settings. On a phone it also goes to each view and to the start, near the thumb. */
-import { shownName, shownPlace } from "/ui.js";
-import { avatar } from "./avatar.js";
+import { shownName, signedOf } from "/ui.js";
+import { avatar, pictured } from "./avatar.js";
 import { button, element, hide, named } from "./element.js";
 import { arrow, icon } from "./icon.js";
 import { isNew } from "./keep.js";
@@ -33,13 +33,14 @@ export function createFoot({ app, notices, mine, views, openMenu, settings, home
   /** What is open: a view, the start, or a conversation. */
   function updateViews() {
     const all = views();
-    const place = app.placeName(app.state.channel);
-    const open = all.find(({ isCurrent }) => isCurrent) ?? (isHome() ? start : { title: shownPlace(app, place), icon: "hash", who: /^@([^/]+)$/.exec(place)?.[1] });
+    const { center, channel } = app.state;
+    const view = center && app.views().find(({ path }) => path === center.path); // it can be out of the links
+    const open = all.find(({ isCurrent }) => isCurrent) ?? view ?? (isHome() ? start : signedOf(app, channel));
     back.ariaCurrent = isHome() ? "page" : null;
     hide(mark, !all.some(({ notifies, isCurrent }) => notifies && !isCurrent));
-    if (!isNew(choose, "open", [open.title, open.icon, open.who, open.who && app.colorOf(open.who)])) return;
-    image.replaceChildren(open.who ? avatar(app, open.who) : icon(open.icon ?? "list", { size: 20 }));
-    where.textContent = open.title;
+    if (!isNew(choose, "open", [open.title, open.icon, open.face, open.picture, open.face && app.colorOf(open.face.slice(1))])) return;
+    image.replaceChildren(open.face ? avatar(app, open.face) : pictured(app, open.picture, icon(open.icon ?? "list", { size: 20 })));
+    where.textContent = open.name ?? open.title;
     choose.ariaLabel = `${open.title}, go to a view`;
   }
 
