@@ -254,8 +254,8 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   /* The faces are below the list, which begins where the button that closes the drawer is, unseen. */
   .below .whose { padding: 0; }
   #right .below .whose { padding-bottom: max(4px, var(--low)); }
-  #right:has(.below .whose) .top { position: absolute; right: 0; pointer-events: none; }
-  #right:has(.below .whose) .list { padding-top: 14px; }
+  #right:has(.below .whose) .top { position: absolute; z-index: 1; right: 0; pointer-events: none; }
+  #right:has(.below .whose) .list { padding-block: 14px 12px; isolation: isolate; } /* or the parts would be over the button */
   .row.channel, .row.channel .open { border-radius: 23px; }
   .row.channel .open { gap: 12px; padding-left: 14px; }
   .row.channel.nested .open { padding-left: calc(var(--indent) + var(--depth, 0) * var(--step)); }
