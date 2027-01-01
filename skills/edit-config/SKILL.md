@@ -63,7 +63,7 @@ Nothing takes away a name that guri does not use. The gateway says which ones th
 
 ## sidebars
 
-`sidebars` has, by person, where each part of their sidebars is and their favorites. guri writes it: there is nothing to edit by hand.
+`sidebars` has, by person, where each part of their sidebars is, their favorites and, in `usual`, the channel that gets what they write while no conversation is open. guri writes it: there is nothing to edit by hand.
 
 ## colors
 

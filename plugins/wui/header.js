@@ -5,7 +5,7 @@ import { button, element, named } from "./element.js";
 import { attend, createNaming, smallField } from "./field.js";
 import { icon } from "./icon.js";
 import { isNew } from "./keep.js";
-import { ON_ITS_SIDE } from "./phone.js";
+import { ON_ITS_SIDE, phone } from "./phone.js";
 
 const NARROW = matchMedia(`(max-width: 759.98px), ${ON_ITS_SIDE}`);
 
@@ -117,13 +117,14 @@ export function createHeader({ header, goal, app, navigation, search, presses, o
       if (naming.small() && naming.small().id !== state.channel) naming.leave();
       const renaming = naming.small();
       search.hint();
-      more.hidden = !channel;
-      const calls = navigation.calls();
+      const isStart = !page && state.channel === null;
+      more.hidden = !channel && !isStart;
+      const calls = phone.matches && isStart ? {} : navigation.calls(); // the start of a phone has all of it
       for (const { where, press, text } of sides) {
         const hint = empty[where] ? `The ${where} sidebar is empty` : `${visible[where] ? "Hide" : "Show"} ${text}`;
         if (empty[where]) press.setAttribute("aria-haspopup", "menu");
         else press.removeAttribute("aria-haspopup");
-        const called = !visible[where] && calls[where];
+        const called = Boolean(!visible[where] && calls[where]);
         if (isNew(press, "icon", called)) press.replaceChildren(icon(`panel-${where}${called ? "-calls" : ""}`, { size: 17 }));
         press.classList.toggle("called", called);
         press.ariaDescription = called ? "Something there is for you" : null;
