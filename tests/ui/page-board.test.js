@@ -95,7 +95,6 @@ test("a card is ordered by hand inside its column", async () => {
   columnOf[2] = 0;
   guri.onRefresh("GET /board");
   await has(".board section:nth-child(1)", "header");
-  await still();
   const order = () => value('[...document.querySelectorAll(".board section:nth-child(1) .goal-card b")].map((one) => one.textContent).join()');
   expect(await order()).toBe("prices,header");
   const [from, to] = [await placeOf("header"), await placeOf("prices")];
