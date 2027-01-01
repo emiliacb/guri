@@ -12,5 +12,5 @@ test("the name of a downloaded file fits in the disk, whole letters, its extensi
     expect(name.slice(0, -end.length).length).toBeGreaterThan(20);
     expect(name.slice(0, -end.length).replaceAll(letter, "")).toBe("");
   }
-  expect([safeName("a:b/c.txt", 1), safeName("..."), safeName(" .env")]).toEqual(["a_b_c (1).txt", "file", "env"]);
+  expect([safeName("a:b/c.txt", 1), safeName("..."), safeName(" .env"), safeName('<what>|"why"?*.txt')]).toEqual(["a_b_c (1).txt", "file", "env", "_what___why___.txt"]);
 });

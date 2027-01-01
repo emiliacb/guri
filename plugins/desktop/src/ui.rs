@@ -500,6 +500,10 @@ impl Ui {
                 "open" => { let _ = tx.open_url(value.as_str().unwrap_or("")); }
                 "title" => tx.set_title(value.as_str().unwrap_or("guri")),
                 "notify" => { rune_notify::post(&Notification::new(string(value, "id"), string(value, "title")).body(string(value, "text")).info("channel", string(value, "id"))); }
+                #[cfg(windows)]
+                "mark" => if !crate::windows::mark(value.as_str().unwrap_or("")) {
+                    say(json!({ "act": ["unmarked", value.clone()] }));
+                },
                 "front" => rune_notify::bring_to_front(),
                 "pick" => pick(value.clone(), tx),
                 _ => {}
@@ -562,7 +566,11 @@ fn pick(what: Value, tx: &mut Tx) {
 }
 
 pub fn files(what: &Value, paths: &[std::path::PathBuf]) {
-    let paths: Vec<Value> = paths.iter().map(|path| Value::from(path.to_string_lossy().into_owned())).collect();
+    #[cfg(windows)]
+    let seen = crate::wsl::inside; // guri reads them, in its Linux
+    #[cfg(not(windows))]
+    let seen = str::to_string;
+    let paths: Vec<Value> = paths.iter().map(|path| Value::from(seen(&path.to_string_lossy()))).collect();
     say(json!({ "act": what.get("do").cloned().unwrap_or_default(), "files": Value::Array(paths) }));
 }
 

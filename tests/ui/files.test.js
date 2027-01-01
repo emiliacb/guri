@@ -62,6 +62,7 @@ test("in the window", async () => {
   await until(() => desktop.downloaded, "it is downloaded");
   expect([desktop.downloaded.name, await desktop.downloaded.blob.text()]).toEqual(["report.txt", "twelve sales\n"]);
   await desktop.sees("Saved in ~/Downloads/report.txt");
+  expect(desktop.said("mark")).toBe("report.txt"); // for Windows
   await desktop.key("d");
   await desktop.sees("Stop sharing report.txt?");
   await desktop.key("enter");

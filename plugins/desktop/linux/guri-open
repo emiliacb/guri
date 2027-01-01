@@ -1,0 +1,7 @@
+#!/bin/sh
+# Opens guri with a keychain, and ends with its last program: WSL turns a Linux off soon after its last command, and a machine of the agents takes longer to close its disks.
+export GURI_WINDOW=1
+exec 9</home/guri && flock -s 9 # an update waits for it
+dbus-run-session -- sh -c 'printf "\n" | gnome-keyring-daemon --unlock --components=secrets >/dev/null && exec guri desktop --gateway'
+printf '\n{"ended":%d}\n' $? # for the window, which does not wait for the rest
+while ls -l /proc/[0-9]*/exe 2>/dev/null | grep -q /usr/local/bin/guri; do sleep 1; done

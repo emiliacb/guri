@@ -18,9 +18,9 @@ function cutTo(text, most) {
   return kept;
 }
 
-/** U+200D joins the parts of some emoji. Somebody else chose the name, so it is only a name, and never one of a hidden file. The `n` is for one that is taken. */
+/** U+200D joins the parts of some emoji. Somebody else chose the name, so it is only a name, that Windows takes too, and never one of a hidden file. The `n` is for one that is taken. */
 export function safeName(name, n = 0) {
-  const { name: first, ext } = parse(name.replace(/[/\\:]|(?!\u{200d})\p{C}/gu, "_").replace(/^[.\s]+/, ""));
+  const { name: first, ext } = parse(name.replace(/[/\\:*?"<>|]|(?!\u{200d})\p{C}/gu, "_").replace(/^[.\s]+/, ""));
   const end = `${n ? ` (${n})` : ""}${cutTo(ext, MOST_EXT)}`;
   return `${cutTo(first, MOST_NAME - Buffer.byteLength(end)) || "file"}${end}`;
 }
