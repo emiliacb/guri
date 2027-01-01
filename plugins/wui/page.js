@@ -44,6 +44,7 @@ import { createThread } from "./thread.js";
 import { createToasts } from "./toasts.js";
 import { addTooltip } from "./tooltip.js";
 import { comeBack, goOut } from "./ways.js";
+import { createVoice } from "./voice.js";
 import { createWords } from "./words.js";
 import { followWork } from "./work.js";
 import { createWorkspaces } from "./workspaces.js";
@@ -150,8 +151,9 @@ function openChat(app) {
     setTimeout(() => (chat.querySelector(".pages .chosen .acts:not([hidden]) button") ?? header.querySelector(".more:not([hidden])"))?.click());
   }
 
+  const voice = createVoice({ line: document.getElementById("voice"), box: document.getElementById("box"), app, redraw });
   const both = () => [sidebars.left, sidebars.column, sidebars.right];
-  const navigation = createNavigation({ app, field: editor, adds: () => ({ images: composer.pickImages, stickers: () => stickers.toggle(composer.add) }), cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), pickPicture: (id) => over.pickPicture(id), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
+  const navigation = createNavigation({ app, field: editor, adds: () => ({ images: composer.pickImages, stickers: () => stickers.toggle(composer.add) }), listener: voice.listener, cards: () => conversation.cards(), copier: copy, opens: openTab, keeps: saveFile, redraw, main: MAIN, keys: "browser", showsHalf: true, hide: () => { if (!chat.hidden) sides.toggle("left"); }, widen: (...what) => sides.widen(...what), pickPicture: (id) => over.pickPicture(id), menu: showOptions, openSettings: (section) => address.go("settings", section || undefined), told,
     form: ({ title, fields, save }) => formDialog({ title: capital(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })) }, { save: (given) => save(given).finally(redraw), copy: copied }) });
 
   /** What was done with the sidebars, which can be taken back for a while. */
@@ -403,6 +405,7 @@ function openChat(app) {
       "the question": question.update,
       "the quote": quoting.update,
       "the composer": () => composer.update(navigation.placeholder(), !navigation.center.hasInput() ? undefined : navigation.ways()),
+      "the voice": () => voice.update(navigation.dictation),
       "the conversation": () => { if (!selecting && !full && !view && !isHome) conversation.update(); }, // after what is below it has its height
       "the menu of the person": foot.update,
       "the words": words.update,

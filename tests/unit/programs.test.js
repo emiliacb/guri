@@ -334,6 +334,30 @@ test("when the gateway dies in the middle its programs end, and the next one ask
   await until(() => !isAlive(stuck.pid));
 }, 30_000);
 
+test("a file that a plugin answers with arrives whole, with its status, and if its program dies in the middle the request fails", async () => {
+  const dir = createSlow();
+  addPlugin(dir, "files", `const MB = new Uint8Array(1e6);
+    export const whole = () => new Response(new Blob(Array(5).fill(MB)), { headers: { "content-type": "application/octet-stream" } });
+    export const later = () => new Response(null, { status: 202 });
+    export const moved = () => new Response(null, { status: 302, headers: { location: "/there" } });
+    export const half = () => new Response(new ReadableStream({ start: (to) => to.enqueue(MB), pull: () => new Promise(() => {}) }));
+    export const dies = () => { process.exit(1); };`, Object.fromEntries(["whole", "later", "moved", "half", "dies"].map((name) => [`GET /files/${name}`, { function: name, by: "guest", help: name }])));
+  const guri = new Guri(dir);
+  guris.push(guri);
+  const ask = (name) => guri.call(`GET /files/${name}`, {}, { person: "emilia" });
+  const whole = await ask("whole");
+  expect([whole.headers.get("content-type"), (await whole.arrayBuffer()).byteLength]).toEqual(["application/octet-stream", 5e6]);
+  const later = await ask("later");
+  expect([later.status, await later.text()]).toEqual([202, ""]);
+  const moved = await ask("moved");
+  expect([moved.status, moved.headers.get("location")]).toEqual([302, "/there"]);
+  const half = (await ask("half")).body.getReader();
+  expect((await half.read()).value.length).toBeGreaterThan(0);
+  const rest = (async () => { while (!(await half.read()).done); })();
+  await ask("dies").catch(() => {});
+  await expect(rest).rejects.toThrow();
+});
+
 test("a plugin without uses runs in its own program and can ask for nothing, and the gateway goes on when it throws or never ends", async () => {
   const dir = createData();
   addPlugin(dir, "alone", `

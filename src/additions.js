@@ -4,6 +4,7 @@
 const OWN = [
   { id: "images", title: "Images", image: "image", keys: "main+shift+a" },
   { id: "stickers", title: "Stickers", image: "sticker" },
+  { id: "voice", title: "Write by voice", image: "microphone", keys: "main+shift+e" },
 ];
 const IN_TERMINAL = { images: { title: "Image from the clipboard", keys: "ctrl+v" } }; // it has no picker of files, and does not get Ctrl+Shift
 

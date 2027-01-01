@@ -1,0 +1,12 @@
+{
+  "about": { "title": "Write by voice", "help": "Writes what you say in the field. Your voice never leaves your browser", "uses": ["GET /agents", "GET /channels", "GET /messages", "model/offered", "model/ask", "secret/read", "secret/save", "view/refresh"] },
+  "voice/reset": { "function": "reset", "help": "forget the language that each person chose, when guri starts from zero" },
+  "GET /voice/files/:name": { "function": "file", "by": "guest", "params": ["name"], "help": "a file of what hears the voice, by its hash. With the status 202 the gateway is downloading it, which it does only once: ask again" },
+  "GET /voice/language": { "function": "language", "by": "guest", "help": "the language that you speak, if you chose one" },
+  "PUT /voice/language": { "function": "setLanguage", "by": "guest", "params": ["language?"], "texts": ["language"], "help": "choose the language that you speak: en, es, it or pt, or empty for the one of your browser" },
+  "POST /voice/corrections": { "function": "correct", "by": "guest", "params": ["channel", "text"], "texts": ["text"], "help": "correct what was heard, with the last messages of the conversation and what you corrected before. It spends the key of guri, and returns the same text if it cannot or if no agent reads that conversation", "voice": "page.js", "paths": { "language": "GET /voice/language", "save": "POST /voice/words" } },
+  "POST /voice/words": { "function": "learn", "by": "guest", "params": ["channel", "corrections"], "help": "keep what you corrected in what was heard, as a list of { heard, written }. Nothing is kept of a conversation that no agent reads" },
+  "PUT /voice/words": { "function": "addWord", "by": "guest", "params": ["heard", "written"], "texts": ["heard", "written"], "help": "say how to write something that is heard wrong" },
+  "DELETE /voice/words": { "function": "removeWord", "by": "guest", "params": ["heard"], "texts": ["heard"], "help": "forget a correction, by what was heard" },
+  "GET /voice/settings": { "function": "settings", "by": "guest", "settings": "plugin", "help": "the language that you speak, and the words that you corrected" }
+}
