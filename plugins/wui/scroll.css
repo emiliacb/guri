@@ -6,13 +6,13 @@
 
 @supports (animation-timeline: scroll()) {
   :root { --long: 40px; }
-  * { --seam: color-mix(in srgb, var(--fill), light-dark(#1a0c05, #dcc3b2) 6%); }
   :where(#scroll, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #box, ui-toast-title, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options, .page-bar, .agents, .part-tabs, .formats, .dialog code, .wide, .rubric-wide, .board) {
     --above: 0px;
     --below: 0px;
     --beside: 0px;
     --between: 0px;
     &::before, &::after {
+      --seam: color-mix(in srgb, var(--fill), light-dark(#1a0c05, #dcc3b2) 6%);
       --dip: color-mix(in srgb, var(--fill), #1a0c05 39%);
       --turn: color-mix(in srgb, var(--dip) 45%, transparent) 0, color-mix(in srgb, var(--dip) 28%, transparent) 25%, color-mix(in srgb, var(--dip) 14%, transparent) 50%, color-mix(in srgb, var(--dip) 4%, transparent) 75%, transparent;
       content: "";
@@ -52,7 +52,7 @@
     &::after { right: anchor(--scrolls right); left: auto; background: linear-gradient(270deg, var(--turn)); }
   }
   /* Without a line over and under it the edge of what goes to the side would be in the air. The others have theirs. */
-  :where(.agents, .part-tabs, .of-board) { --thick: 0px; box-shadow: inset 0 var(--thick) var(--seam), inset 0 calc(-1 * var(--thick)) var(--seam); animation: sides linear both; animation-timeline: scroll(self x); }
+  :where(.agents, .part-tabs, .of-board) { --seam: color-mix(in srgb, var(--fill), light-dark(#1a0c05, #dcc3b2) 6%); --thick: 0px; box-shadow: inset 0 var(--thick) var(--seam), inset 0 calc(-1 * var(--thick)) var(--seam); animation: sides linear both; animation-timeline: scroll(self x); }
   :where(#scroll, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #field, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options) { scroll-padding-block: var(--long); } /* what the keys choose is whole */
 
   #scroll.held::before, .page:has(.page-bar:not(.away))::before, .page-bar::before, [data-phone] .views::before, [data-phone] .views::after, .keys::before, .keys::after { content: none; } /* something else is there */
