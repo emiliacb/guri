@@ -143,11 +143,14 @@ test("the script of the guide uses the paths from outside", async () => {
 test("the commands of the guide use the routes with curl", async () => {
   const guri = createGateway();
   const [code] = blocksOf("use-paths", "sh");
-  provider.answers = ["hello from the bot"];
+  const answer = Promise.withResolvers(); // the stream only says what comes after it opens, and this bot could answer before
+  provider.answers = [answer.promise];
   const run = Bun.spawn(["sh", "-c", code.replace("$HOME/.guri", guri.dir)], { env: { ...process.env, GURI_NAME: "emilia", GURI_PASSWORD: PASSWORD }, stdout: "pipe", stderr: "inherit" });
   let printed = "";
   void (async () => { for await (const part of run.stdout) printed += new TextDecoder().decode(part); })();
-  await until(() => printed.includes("event: ready") && printed.includes("hello from the bot"), () => `the stream in: ${printed}`);
+  await until(() => printed.includes("event: ready"), () => `the stream in: ${printed}`);
+  answer.resolve("hello from the bot");
+  await until(() => printed.includes("hello from the bot"), () => `the answer in: ${printed}`);
   expect(printed).toContain('"text":"@guri hello"');
   run.kill();
   guri.close();

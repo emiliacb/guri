@@ -10,6 +10,8 @@ import { isFixed, servePlugins } from "../src/programs.js";
 import { SOCKET, serve } from "../src/server.js";
 
 export const ROOT = join(import.meta.dir, "..");
+/** What a draft of wui has at least: its program, with what it imports. */
+export const LEAST_OF_WUI = ["address.js", "notice.js", "plugin.json", "push.js", "wui.js"];
 const PORTS = 50; // that a process takes at once
 let port = 0;
 const listenIn = (one) => { try { return Bun.listen({ hostname: "127.0.0.1", port: one, socket: { data() {} } }); } catch {} }; // nothing if somebody has it
