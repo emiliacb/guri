@@ -44,7 +44,7 @@ test.skipIf(!real)("a command cannot read a key, and the program of a model reac
       const { command: [name, ...args], env } = guard.wrap(["bash", "-c", script], process.env);
       return spawn(name, args, { env, cwd: home, stdio: "ignore", detached: true });
     };
-    const alive = (what) => spawnSync("pgrep", ["-f", what]).status === 0;
+    const alive = (what) => spawnSync("pgrep", ["-f", what.replace(".", "[.]")]).status === 0; // it is a pattern
     const forced = started("sleep 71.5 & sleep 71.5");
     await Bun.sleep(1_000);
     expect(alive("sleep 71.5")).toBe(true);
