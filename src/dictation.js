@@ -77,7 +77,7 @@ export function createDictation({ app, field, listener, isFree, redraw }) {
   let all = []; // the ones since the last message of each conversation, with what was `heard` and what was `kept`
 
   const isHere = (one) => state.channel === one.channel && isFree();
-  const channel = () => state.channel ?? state.to;
+  const channel = () => app.goesTo();
   const isOn = () => ["opening", "on"].includes(now?.is);
   const can = () => Boolean(listener() && app.me().voice && isFree());
 

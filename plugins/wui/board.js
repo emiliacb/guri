@@ -5,7 +5,7 @@ import { button, element } from "./element.js";
 import { pictureNode } from "./images.js";
 import { isNew, keep } from "./keep.js";
 import { glide } from "./motion.js";
-import { newsDot } from "./news.js";
+import { callsMark } from "./news.js";
 import { sinceNode } from "./since.js";
 
 const PICTURE = { width: 420, height: 150 }; // of a card, at most
@@ -15,7 +15,7 @@ function updateCard(node, { title, text, note, agent, mark, since, live, needs, 
   node.classList.toggle("waits", needs);
   if (!isNew(node, "card", [title, text, note, agent, agent && app.colorOf(agent), mark, live && since, image?.name, link])) return;
   if (isNew(node, "picture", [image?.name])) node.picture = image && pictureNode(app, image.name, image.size, { largest: PICTURE });
-  const end = live && since ? sinceNode(since, app) : mark ? newsDot() : "";
+  const end = live && since ? sinceNode(since, app) : mark ? callsMark() : "";
   node.replaceChildren(element("span", "line-one", agent ? avatar(app, agent) : "", element("b", "", title), end), ...(text ? [element("span", "goal", text)] : []), ...(note ? [element("span", "says", plainText(note))] : []), ...(image ? [node.picture] : []), ...(link ? [element("span", "goes", link)] : []));
 }
 

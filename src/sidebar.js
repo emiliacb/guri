@@ -9,6 +9,8 @@ import { hasGoal, hasProgress, isFor, workOf } from "./jobs.js";
 import { ACROSS, STEP, hints, hintsOfActions, moves } from "./keys.js";
 import { pagesPath, pathsOf } from "./links.js";
 import { canRename, inGroups, renameOf } from "./options.js";
+import { USUAL } from "./seek.js";
+import { startOf } from "./start.js";
 import { channelText } from "./thread.js";
 import { SEEN, aboveOf, fewer, inArchive, isWithin } from "./inside.js";
 import { createLists, headOf, isAlias } from "./lists.js";
@@ -38,7 +40,8 @@ const tree = (items, opens, parent, depth = 0) => items.filter((one) => one.pare
   const more = below.length > 0;
   const unfolded = more && opens(one);
   const news = below.some(isFresh);
-  return [one.header ? { ...one, depth, news: news && !unfolded } : { ...one, depth, more, unfolded, news }, ...(unfolded ? below : [])];
+  const notifies = one.notifies || (!unfolded && below.some((row) => row.notifies));
+  return [one.header ? { ...one, depth, news: news && !unfolded, notifies } : { ...one, depth, more, unfolded, news, notifies }, ...(unfolded ? below : [])];
 });
 
 const MORE = 50; // how many more rows of a long list are drawn each time
@@ -88,8 +91,10 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   const isChat = (place) => hasGoal(place) && (hasProgress(place) || Boolean(place.byBot)) && !keeperOf(place);
   /** What a person writes changes no state, so it is new by itself. What an agent writes while it works is not. */
   const isWritten = (one) => !isAgent(app, one.progress.agent) && isNew(one);
-  /** Whether one at the right has something for the person: one with somebody in charge says it by its state. */
-  const calls = (one) => hasProgress(one) ? isFor(one.progress, app.me()?.name) || isWritten(one) : isNew(one);
+  const needs = (one) => hasProgress(one) && isFor(one.progress, app.me()?.name);
+  /** Whether one at the right has something new: one with somebody in charge says it by its state. */
+  const isNewWork = (one) => needs(one) || (isNew(one) && (!hasProgress(one) || isWritten(one)));
+  const calls = (one) => needs(one) || (isNewWork(one) && app.notifies(one.id));
   /** The view where a channel is shown. */
   const keeperOf = ({ name }) => viewOf(app.views(), name);
   const canHavePicture = (row) => app.can("member") && /^#[^/]+$/.test(row.name) && !row.empty && !keeperOf(row);
@@ -135,7 +140,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     for (const [parent, { count }] of hidden) if (parent !== root?.id) seen.push({ id: `all ${parent}`, name: "", title: "Show all", parent, count, says: "shows them all", does: (clicked, where) => showAll(parent, clicked, where) });
     if (!top) return { items: seen, isOpen };
 
-    const isMissed = (one) => isDirect(one) && isOfKind(one) && isNew(one) && !isChat(one) && !isWithin(one.name, top.name);
+    const isMissed = (one) => isDirect(one) && isOfKind(one) && app.notifies(one.id) && !isChat(one) && !isWithin(one.name, top.name);
     const archived = inArchive(known, (one) => mustSee(one) && !isChat(one), top.name).filter(({ name }) => isWithin(name, top.name)).map((one) => ({ ...one, title: one.name.slice(top.name.length + 1), parent: ARCHIVE, bottom: true }));
     const archive = { id: ARCHIVE, name: "", title: "Archived", parent: top.id, header: true, bottom: true, folded: state.folded[ARCHIVE.slice(1)] ?? true, count: archived.length };
     return { isOpen, root: root.id, isShort: Boolean(hidden.get(root.id)?.isShort), items: [
@@ -157,13 +162,13 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   function talkWith(agent) {
     const name = `@${agent}`;
     const place = app.places().find((one) => one.name === name) ?? { id: name, name, empty: true, usual: "all" };
-    return { ...place, title: shownName(app, agent), part: "chat", unseen: app.unseen(place.id), text: place.count ? withNames(app, peek(place).by?.[agent]) ?? "" : "No messages yet" };
+    return { ...place, title: shownName(app, agent), part: "chat", unseen: app.unseen(place.id), notifies: app.notifies(place.id), text: place.count ? withNames(app, peek(place).by?.[agent]) ?? "" : "No messages yet" };
   }
 
   /** The chats of the agent of a tab, which is in `state.only`, and over them its conversation. Each row says its `part`. */
   function work() {
     const { tabs, rows: all } = workOf(app.places(), app.agents(), { me: app.me()?.name, now: app.now(), only: state.only, isFolded: (part) => state.folded[part] ?? true });
-    const rows = all.map((row) => row.header ? row : hasProgress(row) ? { ...row, news: calls(row) } : isChat(row) ? { ...row, news: isNew(row) } : row);
+    const rows = all.map((row) => !row.header && (hasProgress(row) || isChat(row)) ? { ...row, news: isNewWork(row), notifies: calls(row) } : row);
     const agent = tabs.find(({ current }) => current).path;
     const talk = agent && (agent !== app.me()?.name || app.places().some(({ name }) => name === `@${agent}`)) ? [talkWith(agent)] : []; // most write nothing to themselves
     return { tabs, rows: [...talk, ...rows], note: rows.length ? "" : agent ? `${shownName(app, agent)} has no chats with a goal yet` : "No chats with a goal yet", failed: false, isOpen: ({ id }) => !state.center && id === state.channel };
@@ -186,16 +191,16 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
       redraw();
     } })),
   ] });
-  const { groupsAt, openIn, groupsIn, hereIn, hasView, section, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen, top) => tree(items, opensWith(isOpen), top), work, isNew, isChat, calls, go, view, open: openRow, renaming: () => side?.naming && side.part, isOver: () => moving.isOver() || parts.isFavoring() });
+  const { groupsAt, openIn, groupsIn, hereIn, hasView, section, alone } = createLists({ app, parts, channels: (kind) => channels(false, kind), tree: (items, isOpen, top) => tree(items, opensWith(isOpen), top), work, isNew, isChat, isNewWork, calls, go, view, open: openRow, renaming: () => side?.naming && side.part, isOver: () => moving.isOver() || parts.isFavoring() });
 
   /**
    * What a side shows, or the `column` of what is in the center, by `groups` as lists.js says, and all of it in one list of `rows`, in the order in which it is seen. The title of a part is a row too.
    *
    * The rows inside another one go below it, with their `depth`, if it is `unfolded`. The channels go first, then the private conversations with something written, then
    * the people without one, and then the other agents. In a view, the rows with a `status` go below the `header` with its name, which can be `folded`.
-   * `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, `news` says that there is something new in what a row hides, and `fresh` that a row has the mark of what is new. The first row of each part of the work has its `heading`. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
+   * `unseen` is how many messages of its channel are new, `failed` that one of them is a failure, `news` says that there is something new in what a row hides, `fresh` that a row has something new, and `notifies` that it has the mark of what notifies the person, there or in what it hides. The first row of each part of the work has its `heading`. `current` is the row that is open, `chosen` is -1 while no row has the keys, and `more` says that a row has others inside.
    * A channel with more inside than what is seen has a row below that shows the `count` of all of them. It gives the list to that channel, which is then the first row, with `back`, and with an
-   * `alert` if there is something new in a private conversation, which is not seen there. The rows at the `bottom` do not move with the others, and `isShort` says that grow() has more.
+   * `alert` if something notifies in a private conversation, which is not seen there. The rows at the `bottom` do not move with the others, and `isShort` says that grow() has more.
    * A row with `naming` is a field to write a name, in the place of the one that gets it.
    * @param {"left" | "column" | "right"} where
    * @param {boolean} [visible] whether it can be seen now. A view that cannot is not asked for
@@ -257,7 +262,7 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     const all = waits ? [...app.places().filter(keeperOf), ...seen, ...workOf(app.places(), app.agents(), { me: app.me()?.name, now: app.now(), isFolded: () => false }).rows.filter(isChat)] : seen;
     const at = all.findIndex(({ id }) => id === state.channel);
     const others = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0))];
-    return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && !one.does && (!waits || calls(one)))?.id;
+    return (step > 0 ? others : others.reverse()).find((one) => !one.empty && !one.header && !one.does && (!waits || isNewWork(one)))?.id;
   }
 
   // ─── What is done with it ──────────────────────────────────────────────────────────────────────
@@ -420,7 +425,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   /** The options of a row, for a menu or for the drawer. Without a side, the ones of a channel, that can be out of sight. */
   function options(shown, id) {
     const lead = shown && rowIn(shown, id)?.leads; // the first line of a part without a title has its menu too
-    return [...(shown ? [] : modesOf(id)), ...rowOptions(shown, id), ...(lead ? parts.options(lead) : [])];
+    const ofStart = () => [{ title: `${USUAL}…`, is: "usual", run: () => seek({ usual: true }) }, app.hosts(app.goesTo()).length > 0 && { title: "Run it in", is: "host", inside: app.hosts(app.goesTo()) }];
+    return [...(shown ? [] : modesOf(id)), ...rowOptions(shown, id), ...(lead ? parts.options(lead) : []), ...(shown || state.channel !== null ? [] : inGroups([ofStart()]))];
   }
 
   function rowOptions(shown, id) {
@@ -580,15 +586,17 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
     sidebar, column,
     /** Whether a part opens in the center and not in its place. */
     hasView,
-    /** Whether there is something new at each side, for a UI that hides it. */
-    news() {
-      return Object.fromEntries(["left", "right"].map((where) => [where, groupsAt(where, false).some(({ news }) => news)]));
+    /** Whether something at each side notifies the person, for a UI that hides it. */
+    calls() {
+      return Object.fromEntries(["left", "right"].map((where) => [where, groupsAt(where, false).some(({ notifies }) => notifies)]));
     },
     press,
     choose,
     isOpen,
     where: () => isOpen() ? side.where : undefined, sideOf,
     parts, alone, moving,
+    /** What startOf() says. */
+    start: () => startOf(app, channels(true).items, tree),
     /** Whether the person left a side without any part. */
     isBare,
     close() {

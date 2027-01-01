@@ -144,16 +144,16 @@ test("without messages people go before the agents, with the same shape of avata
   await opens("ana");
   await write("#sales");
   await opens("#sales");
-  const dots = () => value(`[...document.querySelectorAll("#left .row .news")].filter((one) => one.checkVisibility()).map((one) => one.parentNode.querySelector(".name").textContent).join()`);
-  expect(await dots()).toBe("");
+  const marks = () => value(`[...document.querySelectorAll("#left .row .calls")].filter((one) => one.checkVisibility()).map((one) => one.parentNode.querySelector(".name").textContent).join()`);
+  expect(await marks()).toBe("");
   guri.send("hello", { channel: guri.pathOf("@emilia", "ana"), author: "ana" });
-  await until(async () => await dots() === "ana", "the dot");
+  await until(async () => await marks() === "ana", "the mark");
   guri.join("console/trip", "ana");
-  guri.send("inside", { channel: guri.channelId("console/trip"), author: "ana" });
-  await until(async () => await dots() === "console,ana", "the dot of what is inside");
+  guri.send("inside, @emilia", { channel: guri.channelId("console/trip"), author: "ana" });
+  await until(async () => await marks() === "console,ana", "the mark of what is inside");
   await write("@ana");
-  await until(async () => await dots() === "console", "it was seen");
-  await ofPart("Direct messages", "Write to somebody");
+  await until(async () => await marks() === "console", "it was seen");
+  await ofPart("Team", "Write to somebody");
   await has(".places .option", "@Ana");
   expect(await value('[...document.querySelectorAll(".places .option")].every((one) => !one.textContent.includes("sales"))')).toBe(true);
   await press("Escape");
@@ -167,14 +167,14 @@ test("without messages people go before the agents, with the same shape of avata
 });
 
 test("a hidden sidebar is still hidden after the page is loaded again", async () => {
-  const side = () => value('((one) => [one.ariaLabel, one.querySelector(".news").checkVisibility()].join())(document.querySelector("#header .side"))');
+  const side = () => value('((one) => [one.ariaLabel, one.classList.contains("called")].join())(document.querySelector("#header .side"))');
   await write("#sales");
   await opens("#sales");
-  expect(await side()).toBe("Hide the left sidebar,false"); // what is new is next to its name
+  expect(await side()).toBe("Hide the left sidebar,false"); // the mark is next to its name
   await click('#header [aria-label="Hide the left sidebar"]');
   await gone("#left");
   guri.send("are you there?", { channel: guri.pathOf("@emilia", "ana"), author: "ana" });
-  await until(async () => await side() === "Show the left sidebar,true", "the dot");
+  await until(async () => await side() === "Show the left sidebar,true", "the mark");
   await cdp("Page.reload");
   await has("#header .side");
   await until(async () => await side() === "Show the left sidebar,true", "it is still hidden");

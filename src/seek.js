@@ -10,6 +10,9 @@ import { fullnameOf, shownName, shownPlace, storedAs, userName } from "./who.js"
 /** What the place of the next message says while there is none. */
 export const NOWHERE = "Choose a place";
 
+/** What the option of the start that says it is called, and its list. */
+export const USUAL = "New messages go to";
+
 /** The only row of a list where nothing fits, so its box does not close. */
 export const NOBODY = { id: "nothing", title: "Nothing has that name", help: "", header: true };
 
@@ -42,9 +45,8 @@ function endedOf(places) {
  * @param {() => boolean} [options.listsAll] whether there is room for every name, and not only for a few over the field
  */
 export function createSeeker({ app, go, find, redraw, known = app.places, listsAll = () => false }) {
-  const { state } = app;
+  const { state, goesTo: here } = app;
   let seeking; // the field that is open
-  const here = () => state.channel ?? state.to;
   /** A page is only read, so nobody writes to it from outside. */
   const placesFor = (stays) => known().filter(({ name }) => {
     const view = viewOf(app.views(), name);
@@ -200,8 +202,21 @@ export function createSeeker({ app, go, find, redraw, known = app.places, listsA
   /** @param {(text: string) => any[]} list */
   const openList = (list, { start = "", hint, heading, isKeys = false, over, about, chosen = firstOf(list("")) }) => begin({ start, text: start, hint, chosen, list, heading, isKeys, over, about });
 
+  /** The place of what is written while no conversation is open and none is picked. */
+  function openUsual() {
+    const { usual } = app.me().sidebars;
+    const keep = (channel) => app.call("PUT /usual", { channel }).catch(({ message }) => { state.notice = message; }).finally(redraw);
+    const each = { id: "each", title: "Choose each time", help: usual ? "" : "Chosen now", run: () => keep() };
+    const all = placesFor(true).map((place) => ({ ...itemOf(place), ...(place.id === usual && { help: "Chosen now" }), run: () => keep(place.id) }));
+    openList((text) => {
+      const word = bare(lookedFor(text));
+      return [...(word ? [] : [each]), ...all.filter(({ title }) => bare(title).includes(word))];
+    }, { heading: USUAL, hint: "channel or @agent" });
+  }
+
   return {
     asked: () => seeking,
+    openUsual,
     /** The same field for another `list`, which gives its items for what is written: each one with what to `run`, or a `header`. `isKeys` says that the title of each one is a key, and `over` the button that it opens over, if it is not alone, with what there is to know `about` it. */
     openList,
     /** Looks for what a channel has inside by its name, in all its levels and also in what is archived. */

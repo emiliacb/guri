@@ -51,21 +51,24 @@ test("only what was in front is seen, and it never goes back", async () => {
   expect(unseen("emilia", "terminal")).toBe(1); // a number from the future did not hide it
 });
 
-test("the new ones that name a person are counted apart, and not in a channel that tells them nothing", async () => {
-  const named = () => guri.attention.countsOf("emilia").get(guri.channelId("terminal")).named;
+test("whether one of the new ones notifies a person is said apart, and it is what they chose for the channel", async () => {
+  const notifies = () => guri.attention.countsOf("emilia").get(guri.channelId("terminal")).notifies;
   const emilia = await openScreen("emilia");
   await emilia.look("terminal");
-  expect(named()).toBe(0);
+  expect(notifies()).toBe(false);
   await say(guri, "for nobody", "terminal", "ana");
-  await say(guri, "@emilia look", "terminal", "ana");
-  await say(guri, "@emilia again", "terminal", "ana");
   await say(guri, "I am @emilia", "terminal", "emilia");
-  expect(named()).toBe(2);
+  expect(notifies()).toBe(false);
+  guri.attention.setLevel("emilia", guri.channelId("terminal"), "all");
+  expect(notifies()).toBe(true);
+  guri.attention.setLevel("emilia", guri.channelId("terminal"), "");
+  await say(guri, "@emilia look", "terminal", "ana");
+  expect(notifies()).toBe(true);
   guri.attention.setLevel("emilia", guri.channelId("terminal"), "nothing");
-  expect(named()).toBe(0);
+  expect(notifies()).toBe(false);
   guri.attention.setLevel("emilia", guri.channelId("terminal"), "");
   await emilia.look("terminal");
-  expect(named()).toBe(0);
+  expect(notifies()).toBe(false);
 });
 
 test("a message that was taken back is not new", async () => {

@@ -1,0 +1,38 @@
+/* The start of a phone: what waits for the person, and below it the channels and the team. */
+#start { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 10px 14px 24px; scrollbar-width: none; font-size: 16px; -webkit-user-select: none; user-select: none; }
+#start:not([hidden]) ~ footer { padding-top: 6px; }
+#start h2 { height: 30px; color: var(--quiet); font-size: 13px; font-weight: 500; line-height: 30px; }
+#start h2 small { font-size: inherit; font-weight: 400; }
+#start > :not([hidden]) ~ .columns { margin-top: 10px; }
+#start .avatar { width: 28px; height: 28px; }
+#start .icon { --size: 20px !important; }
+#start .calls { --size: 17px !important; }
+
+.needs h2, .needs h2 small { color: var(--accent) !important; }
+.need-cards { display: flex; gap: 10px; margin: 0 -14px; padding: 2px 14px 4px; overflow: auto hidden; overscroll-behavior-x: contain; scroll-padding: 0 14px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.need { display: flex; flex: none; flex-direction: column; width: min(84%, 330px); border-radius: var(--corner-huge); background: var(--fill); scroll-snap-align: start; }
+.need:only-child { width: 100%; }
+.need-cards:has(> :nth-child(2)) { margin-block: 2px 14px; padding-block: 12px; } /* they have a line over and under them */
+.need-open { display: flex; flex: 1; flex-direction: column; padding: 11px 14px 12px; border-radius: inherit; }
+.need-of { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+#start .need-of .avatar { width: 22px; height: 22px; }
+.need-of b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.need-text { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.35; overflow-wrap: anywhere; }
+.need-options { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 14px; }
+.need-options:empty { display: none; }
+.need-options .button { flex: 1 1 auto; min-width: 0; max-width: 100%; height: auto; min-height: 44px; padding-block: 6px; border: 0; border-radius: var(--corner-large); box-shadow: none; text-align: center; white-space: normal; overflow-wrap: anywhere; }
+
+.hello { display: grid; gap: 8px; padding: 10px 0 6px; }
+#start .hello > .avatar { width: 52px; height: 52px; }
+.hello h1 { margin-top: 6px; font-size: 23px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
+.hello p { margin: -4px 0 8px; color: var(--read); line-height: 1.4; text-wrap: pretty; }
+.idea { min-height: 48px; padding: 8px 14px; border-radius: var(--corner-large); background: var(--fill); }
+
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.place-row { display: flex; align-items: center; gap: 10px; width: 100%; height: 46px; padding-left: calc(var(--depth, 0) * 38px); border-radius: var(--corner-large); color: var(--quiet); line-height: 1.25; }
+.place-row .lead { width: 28px; color: inherit; }
+.place-said { flex: 1; min-width: 0; }
+.place-name { display: flex; align-items: center; gap: 6px; }
+.place-row small { display: block; font-size: 13px; font-weight: 400; white-space: nowrap; }
+:is(.need-open, .idea, .place-row) { transition: transform 140ms var(--ease-out); }
+:is(.need-open, .idea, .place-row):active { transform: scale(0.97); }

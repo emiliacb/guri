@@ -166,7 +166,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const drawn = { asked: Object.fromEntries(SIDES.map((where) => [where, isSeen(where) || Boolean(places.hand())])) };
     for (const where of SIDES) drawn[where] = { ...navigation.sidebar(where, drawn.asked[where]), isNearest: !center.asks(cards()) || (where === "right" && isNarrow()) };
     drawn.open = Object.fromEntries(SIDES.map((where) => [where, isSeen(where) && drawn[where].groups.length > 0]));
-    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && app.part(`the ${where} sidebar`, () => sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), moves: moves(), shift, isMenu: menu.isAt("me"), hasNews: own.hasNews(), show: window.show })));
+    drawn.trees = () => SIDES.map((where) => (drawn.open[where] || places.hand()) && app.part(`the ${where} sidebar`, () => sideTree(app, where, drawn[where], { width: widthOf(where), over: where === "right" && isNarrow(), moves: moves(), shift, isMenu: menu.isAt("me"), isCalled: own.isCalled(), show: window.show })));
     return drawn;
   }
 
@@ -236,7 +236,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     window.show("said", settings.isOpen() ? undefined : col({ key: "said", grow: 1, basis: 0, wide: true }, column ? withColumn(column.id, { isOpen: column.isBeside, width: edges.width("column"), room, draw: conversation, inside: () => listing(taken), corner: (!state.isNarrow || navigation.center.goesBack()) && listingButton(column), menu: column.isOver && listingMenu(room, listing) }) : conversation(room))); // apart, so what moves in the sidebars does not send the conversation again
     window.show("root", settings.isOpen() ? row({ key: "apart", wide: true, tall: true, clicks: true }, settings.tree(), toast(), places.toast()) : row({ key: "chat", wide: true, tall: true, middle: false },
       { t: "sides", ...places.now(), left: { open: open.left, wide: edges.width("left") + FRAME }, right: { open: open.right, wide: widthOf("right") + (isNarrow() ? 0 : FRAME), over: isNarrow() }, in: [col({ key: "centre" },
-        headerTree(app, { left: open.left, right, news: navigation.news(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: searchTree(app, drawer, { seeking: isSearch() ? small : undefined, notice: state.notice, written: window.field(SEARCH).text, keys: keysOf("search"), room }) }),
+        headerTree(app, { left: open.left, right, calls: navigation.calls(), empty: { left: !left.groups.length, right: !chats.groups.length }, center: shownView, naming: naming.at("header"), filters: center.bar(shownView?.view, room), search: searchTree(app, drawer, { seeking: isSearch() ? small : undefined, notice: state.notice, written: window.field(SEARCH).text, keys: keysOf("search"), room }) }),
         part("said")),
       open.right && !right && col({ key: "behind", pin: [0, 0, 0, 0], do: ["side", "right"] }), // not a modal, which would take the keys from the field
       ...sides.trees()].filter(Boolean) },
@@ -297,7 +297,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const known = app.places().find((one) => one.id === id);
     if (String(id).startsWith("part ")) return menu.open(navigation.parts.titleOf(id.slice(5)), () => places.imaged(navigation.options(where, id)), place);
     const rename = () => actions.rename(id);
-    const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known.name, views: app.views(), rename: app.can("member") ? rename : undefined })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: signs("Ctrl+R", window.main) } : option)).filter((group) => group.length);
+    const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known?.name ?? "", views: app.views(), rename: app.can("member") ? rename : undefined })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: signs("Ctrl+R", window.main) } : option)).filter((group) => group.length);
     if (known) navigation.changes.ask(navigation.changes.placeOf(known)); // they are one more option when they come
     menu.open("", groups, place);
   }
@@ -305,7 +305,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   /** The ones of a row of the center, or without one of the channel on the screen. */
   function openHere(row) {
     if (row !== undefined) openOptions(row, "center", { key: `row ${row}`, align: "start" });
-    else if (app.placeName(state.channel)) openOptions(state.channel, undefined, { key: "channel options", align: "start" });
+    else openOptions(state.channel, undefined, { key: "channel options", align: "start" });
   }
 
   /** Who goes to the channel where they are sees its end. */

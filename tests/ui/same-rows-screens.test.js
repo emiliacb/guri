@@ -9,7 +9,7 @@ const guri = createGateway();
 const browser = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
 const desktop = createDesktop(guri);
 const terminal = createTerminal(guri);
-const ROWS = [["sales", "north", "Channels"], ["Trips", "Lisbon", "Direct messages"]];
+const ROWS = [["sales", "north", "Channels"], ["Trips", "Lisbon", "Team"]];
 
 setDefaultTimeout(20_000);
 beforeAll(async () => {

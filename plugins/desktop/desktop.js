@@ -82,7 +82,7 @@ export async function open({ url, unix, plugins, image, saveDownload, goOut, sav
   const own = {
     list: () => workspaces.list().map((one) => {
       const { app } = kept.open.get(one.address) ?? {};
-      return { ...one, isFront: one.address === kept.address, isAway: Boolean(app?.link) || kept.away.has(one.address), isOut: kept.out.has(one.address), ...(app?.news() ?? { isNew: false, named: 0 }) };
+      return { ...one, isFront: one.address === kept.address, isAway: Boolean(app?.link) || kept.away.has(one.address), isOut: kept.out.has(one.address), calls: Boolean(app?.calls()) };
     }),
     name: () => nameOf(kept.address),
     here: (name) => whereOf(kept.address).unix ? undefined : beside.option(kept.address, name), // the one of this computer has it already

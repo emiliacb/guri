@@ -4,6 +4,7 @@ import { NOWHERE, answeredIn, answersOf, arrowOf, editedBy, loadingText, offerOf
 import { rowOf, under } from "./hits.js";
 import { HANG, SOFT, codeRows, markdownRows, paint, wrap } from "./markdown.js";
 import { clean, short, tint } from "./text.js";
+import { CALLS } from "./titles.js";
 
 const PINNED_ROWS = 3; // of the message that stays at the top
 /** What answers an offer, at the end of its line. */
@@ -97,13 +98,13 @@ export function openedRows({ message, under: isUnder, line, rows }, width, { pic
     const { id, channel, title, rest, text = "", asks, waits, open, depth } = one;
     const before = depth === undefined ? lead : " ".repeat(Bun.stringWidth(lead) + 2 * (depth + 1));
     const mark = open === undefined ? "" : arrowOf(open);
-    const marks = `${rest ? ` ${rest}` : ""}${waits ? " ●" : ""}${channel === undefined ? "" : " ›"}${mark && ` ${mark}`}`;
+    const marks = `${rest ? ` ${rest}` : ""}${waits ? ` ${CALLS}` : ""}${channel === undefined ? "" : " ›"}${mark && ` ${mark}`}`;
     const room = Math.max(1, width - Bun.stringWidth(before + marks) - 2);
     const name = short(clean(title), room);
     const start = head.length;
     const does = { run: () => press(one) };
     const says = clean(text).replace(/\n/g, " ");
-    head.push(under(rowOf(before, id === picked ? paint(7, ` ${name} `) : name, rest ? paint(90, ` ${rest}`) : "", waits ? paint(35, " ●") : "", channel === undefined ? "" : paint(90, " ›"),
+    head.push(under(rowOf(before, id === picked ? paint(7, ` ${name} `) : name, rest ? paint(90, ` ${rest}`) : "", waits ? paint(35, ` ${CALLS}`) : "", channel === undefined ? "" : paint(90, " ›"),
       mark && { text: paint(90, ` ${mark}`), run: () => channel === undefined ? press(one) : turns(id) }, says && !asks ? paint(90, short(`  ${says}`, Math.max(0, room - Bun.stringWidth(name)))) : ""), width, does));
     if (asks) head.push(under(paint(35, short(`${before}  ${says}`, width)), width, does));
     stops.push({ ...one, start, end: head.length });

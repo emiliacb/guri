@@ -1,6 +1,6 @@
 /** The two sidebars, with the parts that the person puts in each one, and what is between them. How the parts move is in the program. */
 import { FRAME, shownName } from "guri/ui";
-import { CORNER, FLOATING, ROW, SPACE, arrow, avatar, act, col, dot, edge, iconButton, part, row, text } from "./elements.js";
+import { CORNER, FLOATING, ROW, SPACE, arrow, avatar, act, callsMark, col, edge, iconButton, part, row, text } from "./elements.js";
 import { rowsOf } from "./rows.js";
 
 export const LIGHTS = 80; // what the buttons of the window take
@@ -28,7 +28,7 @@ function groupNode(app, shift, group, list, side, width, over) {
   const rows = opened < openedBefore.get(front) ? drawn.map((one) => ({ ...one, lasts: 120 })) : drawn; // what folds closes sooner than a row changes its place
   openedBefore.set(front, opened);
   const nodes = heads.map((head) => ({
-    t: "head", key: head.id, id: head.of, label: head.title, icon: head.icon, list: titled, joins: shift.joins(head.of), favors: shift.favors(head.of), news: head.news, count: head.count || undefined, role: "button", expanded: head.folded === undefined ? undefined : !head.folded,
+    t: "head", key: head.id, id: head.of, label: head.title, icon: head.icon, list: titled, joins: shift.joins(head.of), favors: shift.favors(head.of), news: head.news, calls: head.notifies, count: head.count || undefined, role: "button", expanded: head.folded === undefined ? undefined : !head.folded,
     here: !bare && list.rows.indexOf(head) === list.current, ring: !bare && list.rows.indexOf(head) === list.chosen, do: ["part", head.of], alt: ["options", head.id, undefined, side], ...shift.title(head.of, ids),
   }));
   const main = heads.find(({ front: isFront }) => isFront);
@@ -40,9 +40,9 @@ function groupNode(app, shift, group, list, side, width, over) {
  * @param {any} app
  * @param {"left" | "right"} side
  * @param {any} list what navigation.sidebar() says
- * @param {{ width: number, moves: boolean, over: boolean, show: (name: string, tree: any) => void, shift: any, isMenu: boolean, hasNews: boolean }} how `hasNews` says that another workspace has something new, `moves` whether its rows are the ones of before, in another place. The right one can be `over` the conversation
+ * @param {{ width: number, moves: boolean, over: boolean, show: (name: string, tree: any) => void, shift: any, isMenu: boolean, isCalled: boolean }} how `isCalled` says that something in another workspace notifies the person, `moves` whether its rows are the ones of before, in another place. The right one can be `over` the conversation
  */
-export function sideTree(app, side, list, { width, moves, over, show, shift, isMenu, hasNews }) {
+export function sideTree(app, side, list, { width, moves, over, show, shift, isMenu, isCalled }) {
   const { groups, rows, chosen } = list;
   const isLeft = side === "left";
   const made = groups.map((group) => groupNode(app, shift, group, list, side, width, over));
@@ -55,7 +55,7 @@ export function sideTree(app, side, list, { width, moves, over, show, shift, isM
       pl: isLeft ? LIGHTS - FRAME - 8 : 8, pr: 10, wide: true, drag: true }, isLeft && row({ key: "home", h: 28, px: 8, radius: CORNER.medium, hover: "hover", role: "button", label: "guri", do: ["home"] }, text("guri", { size: 15, weight: 650, track: -0.01 })), !isLined && hides && [col({ grow: 1 }), hides]),
     { t: "places", side, in: made.map(({ node }) => node) },
     isLeft && row({ px: 10, pt: 6, pb: 8, gap: 4, wide: true }, row({ key: "me", h: 40, px: 8, gap: 9, radius: CORNER.medium, grow: 1, basis: 0, shrink: true, hover: "hover", role: "button", label: shownName(app, app.state.person), do: ["me"], ...(rows[chosen]?.apart === "me" && { ring: true }) },
-      avatar(app, app.state.person, 26), text(shownName(app, app.state.person), { grow: 1, basis: 0, shrink: true, weight: 500, cut: true }), hasNews && dot("quiet", { key: "news of others", label: "Something new in another workspace", role: "status" }), arrow(isMenu, { size: 15 })), iconButton("sliders", "Settings", ["settings"], { key: "settings", ...(rows[chosen]?.apart === "settings" && { ring: true }) })),
+      avatar(app, app.state.person, 26), text(shownName(app, app.state.person), { grow: 1, basis: 0, shrink: true, weight: 500, cut: true }), isCalled && callsMark("calls of others", { label: "Something for you in another workspace" }), arrow(isMenu, { size: 15 })), iconButton("sliders", "Settings", ["settings"], { key: "settings", ...(rows[chosen]?.apart === "settings" && { ring: true }) })),
     isLined && hides && row({ key: "hides", pin: [12, 10, null, null] }, hides));
   return over ? panel : col({ key: side, w: width + FRAME, tall: true, py: FRAME, ...(isLeft && { pl: FRAME }) }, panel, edge(side));
 }
