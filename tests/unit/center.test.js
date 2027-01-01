@@ -91,21 +91,22 @@ test("the filters of a board are over its cards and before them, and what is cho
 });
 
 test("the arrows choose two days in the calendar of the filters", () => {
-  data["GET /board"].filters = { path: "PUT /board/filters", chosen: { agents: [], active: { from: "2027-03-10", to: "2027-03-12" }, needs: false, sort: "last", hand: [] } };
+  const YEAR = new Date().getFullYear() + 1; // the one of now is not said
+  data["GET /board"].filters = { path: "PUT /board/filters", chosen: { agents: [], active: { from: `${YEAR}-03-10`, to: `${YEAR}-03-12` }, needs: false, sort: "last", hand: [] } };
   app.state.filtering = true;
   center.open("GET /board");
   const days = () => center.shown().filters.groups.find(({ name }) => name === "active").rows.at(-1);
-  expect(days().calendar).toMatchObject({ title: "March 2027", at: undefined });
+  expect(days().calendar).toMatchObject({ title: `March ${YEAR}`, at: undefined });
   center.run("active between", undefined, true);
   press("down", "enter"); // the first day again, a week later
-  expect(days().text).toMatch(/^19 Mar 2027 – …$/);
+  expect(days().text).toBe(`19 Mar ${YEAR} – …`);
   press("left", "left", "enter");
-  expect(days()).toMatchObject({ text: "17 Mar 2027 – 19 Mar 2027", calendar: { at: undefined } });
+  expect(days()).toMatchObject({ text: `17 Mar ${YEAR} – 19 Mar ${YEAR}`, calendar: { at: undefined } });
   center.run("active between", undefined, true);
   expect([center.leave(), center.covers()]).toEqual([true, true]); // only the calendar leaves the keys
   for (const leaves of ["forget", "rest"]) { // a click, and another chat
     center.run("active between", undefined, true);
-    expect(days().calendar.at).toBe("2027-03-17");
+    expect(days().calendar.at).toBe(`${YEAR}-03-17`);
     center[leaves]();
     expect(days().calendar.at).toBeUndefined();
   }
