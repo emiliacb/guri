@@ -100,18 +100,18 @@ export function createMenu({ redraw, focus }) {
 }
 
 const BAR = [
-  { title: "Settings", keys: "cmd+,", do: ["settings"] },
+  { title: "Settings", keys: "main+,", do: ["settings"] },
   { menu: "File", title: "Search", name: "search" },
-  { menu: "File", title: "New Channel", keys: "cmd+n", do: ["seek", "#", ""] },
-  { menu: "File", title: "Attach Images", keys: "cmd+shift+a", do: ["images"] },
+  { menu: "File", title: "New Channel", keys: "main+n", do: ["seek", "#", ""] },
+  { menu: "File", title: "Attach Images", keys: "main+shift+a", do: ["images"] },
   { menu: "View", title: "Left Sidebar", name: "sidebar" },
-  { menu: "View", title: "Right Sidebar", keys: "cmd+ctrl+r", do: ["side", "right"] },
+  { menu: "View", title: "Right Sidebar", keys: "main+ctrl+r", do: ["side", "right"] },
   { menu: "View", title: "Conversation Above", name: "above" },
   { menu: "View", title: "Conversation Below", name: "below" },
   { menu: "View", title: "All the Keys", name: "keys" },
-  { menu: "Channel", title: "Stop the Agent", keys: "cmd+.", do: ["stop"] },
-  { menu: "Channel", title: "Change Your Last Message", keys: "cmd+e", do: ["edit", "start"] },
-  { menu: "Channel", title: "Go to the End", keys: "cmd+down", do: ["end"] },
+  { menu: "Channel", title: "Stop the Agent", keys: "main+.", do: ["stop"] },
+  { menu: "Channel", title: "Change Your Last Message", keys: "main+e", do: ["edit", "start"] },
+  { menu: "Channel", title: "Go to the End", keys: "main+down", do: ["end"] },
 ];
 
 /**
@@ -119,8 +119,10 @@ const BAR = [
  * @param {any} shortcuts what navigation.shortcuts has
  * @param {boolean} isWaiting whether a combination is being chosen, and then the menu bar takes none
  * @param {string[]} taken the ones that are of something else now
+ * @param {string} main the main key of the window
  */
-export const barOf = (shortcuts, isWaiting, taken) => BAR.map(({ name, keys, ...item }) => {
+export const barOf = (shortcuts, isWaiting, taken, main) => BAR.map(({ name, keys: usual, ...item }) => {
+  const keys = usual?.replace("main", main);
   const own = name ? pressedFor(shortcuts, name) : allPressed(shortcuts).includes(keys) ? "" : keys;
   return { ...item, ...(name && { do: ["press", own] }), keys: isWaiting || own.length === 1 || taken.includes(own) ? "" : own };
 });

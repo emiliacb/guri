@@ -18,7 +18,7 @@ describe.skipIf(!findProgram())("Search", () => {
   const isBetween = (now, field, panel) => [2, 3].every((i) => now[i] > field[i] + 0.15 * (panel[i] - field[i]) && now[i] < panel[i] - 0.15 * (panel[i] - field[i]));
   const click = async ([x, y, w, h]) => { for (const what of ["down", "up"]) await ask({ do: what, x: x + w / 2, y: y + h / 2 }); };
   async function open(how = "keys") {
-    if (how === "keys") await key("cmd+k");
+    if (how === "keys") await key("main+k");
     else await click(await box());
     await until(isOpen);
     await ask({}); // the program has it too

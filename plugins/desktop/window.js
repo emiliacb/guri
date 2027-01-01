@@ -12,7 +12,7 @@ const TARGET = join(HERE, "..", "..", "dist", "desktop"); // out of the folder o
  */
 export const findProgram = (root = join(HERE, "..", "..")) => [TARGET, join(root, "dist", "desktop")].flatMap((target) => ["release", "debug"].map((kind) => join(target, kind, "guri-desktop"))).find((path) => existsSync(path));
 
-export const SPEAKS = 25; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
+export const SPEAKS = 26; // which lines the program and this file say. It goes up in both, here and in main.rs, when an old program would not understand them
 const HOW_TO_BUILD = `the desktop is not built. With Rust, build it once: cargo build --release --manifest-path '${join(HERE, "Cargo.toml")}' --target-dir '${TARGET}'`;
 
 /** Builds the program again, which takes what changed. */
@@ -46,6 +46,7 @@ export function createWindow(send) {
     speaks: SPEAKS, // of the program, which ends if it says another one
     width: Infinity, // until the program says it
     hasRubric: true, // until the program says that there is none for this computer
+    main: "cmd", // the main key of its system, until the program says it
     languages: [], // of the system of the person, the first one that they want first
     send,
     /** Gets what the program says. */
@@ -55,6 +56,7 @@ export function createWindow(send) {
         return window.onEnd();
       }
       if (said.rubric === false) window.hasRubric = false;
+      if (said.main) window.main = said.main;
       if (said.languages) window.languages = said.languages;
       if (said.width !== undefined) window.width = said.width;
       if (said.cursor !== undefined) return void (fields.has(said.cursor) && fields.set(said.cursor, { ...fields.get(said.cursor), before: said.before }));

@@ -1,7 +1,7 @@
 /** What the keys do, once for every screen: it is what ? shows, by parts, and what each part says of its keys. The browser loads this file too. */
 
 /**
- * `keys` are the usual ones, with `main` in the place of the main key, which each person chooses. The ones with a `name` are shortcuts, which do the same from anywhere, and the ones
+ * `keys` are the usual ones, with `main` in the place of the main key, which each person chooses, and `usual` in the one of the system. The ones with a `name` are shortcuts, which do the same from anywhere, and the ones
  * for the `terminal` are only there: the browser or the system already use them for something else. The ones of a `sidebar` are for the text while no sidebar has the keys.
  * The `fixed` ones are in the page of the browser too, but only with Ctrl, because with Cmd they are of the browser.
  * `short` is for the line below. In the settings the ones that are used `often` are seen first, and one with a `pair` shares its row with the shortcut of that name, which says what `both` do.
@@ -31,7 +31,7 @@ export const KEYS = {
   Text: [
     { keys: "enter", does: "sends" },
     { keys: "shift+enter", does: "starts a new line" },
-    { keys: "cmd+enter", does: "saves a change in the page and the window, and Ctrl+Enter too in the page" },
+    { keys: "usual+enter", does: "saves a change in the page and the window" },
     { keys: "up down", does: "bring back what you wrote" },
     { keys: "left right", does: "go to the sidebars, with nothing written" },
     { name: "messages", keys: "main+x", does: "chooses a message, to change it or to copy it", terminal: true, fixed: true },
@@ -153,12 +153,12 @@ export function warningOf(mine, name) {
 
 /**
  * The shortcuts of the person in a screen.
- * @param {{ mine: () => Mine, terminal?: boolean, usual?: "ctrl" | "cmd", inSidebar?: () => boolean, added?: () => import("./additions.js").Addition[] }} options `usual` is the main key of who did not choose one, `inSidebar` whether a sidebar has the keys, and `added` what the + of the field has, whose `keys` are shortcuts too
+ * @param {{ mine: () => Mine, terminal?: boolean, usual?: () => "ctrl" | "cmd", inSidebar?: () => boolean, added?: () => import("./additions.js").Addition[] }} options `usual` is the main key of who did not choose one, `inSidebar` whether a sidebar has the keys, and `added` what the + of the field has, whose `keys` are shortcuts too
  */
-export function createShortcuts({ mine, terminal = false, usual = "ctrl", inSidebar = () => true, added = () => [] }) {
+export function createShortcuts({ mine, terminal = false, usual = () => "ctrl", inSidebar = () => true, added = () => [] }) {
   /** Cmd does not arrive to a terminal. */
-  const main = () => terminal && mine().main === "cmd" ? "ctrl" : MAINS[mine().main] ?? usual;
-  const here = (keys) => keys.replace("main", main());
+  const main = () => terminal && mine().main === "cmd" ? "ctrl" : MAINS[mine().main] ?? usual();
+  const here = (keys) => keys.replace("main", main()).replace("usual", usual());
   const now = ({ name, keys }) => here(mine()[name] ?? keys);
   const has = (one) => terminal || !one.terminal;
   const listed = (one) => has(one) ? now(one) : one.keys.replace("main", "ctrl");

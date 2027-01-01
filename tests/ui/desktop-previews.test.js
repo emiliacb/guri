@@ -53,7 +53,7 @@ test.skipIf(!hasEditor)("a table that is all selected is deleted", async () => {
   await mode("Live preview");
   await until(() => nodes().some(({ t }) => t === "note"), "the field of the page");
   await desktop.ask({ do: "click", key: "note" });
-  await desktop.key("cmd+a");
+  await desktop.key("main+a");
   await desktop.key("backspace");
   await until(() => Object.values(desktop.app.state.half ?? {})[0]?.written === "", () => `nothing is left: ${JSON.stringify(desktop.app.state.half)}`);
 });

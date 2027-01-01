@@ -23,11 +23,12 @@ test("a key is said as it is pressed, and only one that is alone can be clicked"
 
 test("each person has their own, which the code calls by the usual ones", () => {
   let mine = { search: "main+j", sidebar: "alt+s" };
-  const [terminal, mac] = [createShortcuts({ mine: () => mine, terminal: true }), createShortcuts({ mine: () => mine, usual: "cmd" })];
+  const [terminal, mac] = [createShortcuts({ mine: () => mine, terminal: true }), createShortcuts({ mine: () => mine, usual: () => "cmd" })];
   expect(["ctrl+j", "cmd+j", "alt+s", "ctrl+k", "ctrl+b"].map(terminal.read)).toEqual(["ctrl+k", undefined, "ctrl+b", "", ""]);
   expect(["cmd+j", "ctrl+j", "ctrl+o"].map(mac.read)).toEqual(["ctrl+k", undefined, undefined]);
   expect(titles(mac, "searches")).toEqual(["Anywhere", "Cmd+J"]);
   expect([titles(mac, "options"), titles(mac, "chooses a message")]).toEqual([["Anywhere", "Ctrl+O"], ["Text", "Ctrl+X"]]);
+  expect([terminal, mac].map((one) => titles(one, "saves a change")[1])).toEqual(["Ctrl+Enter", "Cmd+Enter"]);
   expect(terminal.hintsOf("Text", "enter", "search")).toEqual([{ text: "Enter sends", key: "enter" }, { text: "Ctrl+J searches", key: "ctrl+j" }]);
   mine = { main: "cmd" };
   expect([terminal.read("ctrl+k"), mac.kept("cmd+j"), terminal.kept("ctrl+j"), terminal.kept("alt+j")]).toEqual(["ctrl+k", "main+j", "main+j", "alt+j"]);

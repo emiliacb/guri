@@ -168,7 +168,7 @@ check("what the mouse selected arrives when it is copied, with the texts that it
   window.show("root", col({ wide: true, tall: true, pad: 20, together: true, key: "texts" }, text("one two", { select: true }), text("three", { select: true })));
   await act({}); // it is drawn
   expect((await act({ do: "drag", x: 21, y: 28, tox: 400, toy: 28 })).filter((said) => said.act)).toEqual([]);
-  expect(await act({ do: "key", key: "cmd+c" })).toContainEqual({ act: ["copy"], text: "one two", texts: [{ path: expect.stringContaining("texts/"), text: "one two", whole: true }] });
+  expect(await act({ do: "key", key: "main+c" })).toContainEqual({ act: ["copy"], text: "one two", texts: [{ path: expect.stringContaining("texts/"), text: "one two", whole: true }] });
 });
 
 check("a word that is longer than its line goes on in the next one, but not in a table", async () => {
@@ -197,11 +197,11 @@ check("the mouse drags a code and a table from where they have no text, which it
     await draw();
     const before = await lefts();
     await act({ do: "drag", ...blank, tox: blank.x - 60, toy: blank.y });
-    expect((await act({ do: "key", key: "cmd+c" })).filter((said) => said.text)).toEqual([]);
+    expect((await act({ do: "key", key: "main+c" })).filter((said) => said.text)).toEqual([]);
     expect(Math.round((await lefts())[i] - before[i])).toBe(-60);
     await draw();
     await act({ do: "drag", x: text, y, tox: text - 60, toy: y });
-    expect((await act({ do: "key", key: "cmd+c" })).some((said) => said.text)).toBe(true);
+    expect((await act({ do: "key", key: "main+c" })).some((said) => said.text)).toBe(true);
     expect(await lefts()).toEqual(before);
   }
 });

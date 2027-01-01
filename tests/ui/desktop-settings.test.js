@@ -179,7 +179,7 @@ test("an agent has a view of its own under the team, with its picture and how it
   await sees("How it works");
   await press("Edit: Profile");
   await write("It helps");
-  await key("cmd+enter");
+  await key("main+enter");
   await until(() => guri.agent("helper").profile === "It helps");
   await press("Change: Picture");
   expect(said("pick").do).toEqual(["picture", "helper"]);

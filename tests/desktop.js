@@ -138,12 +138,13 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
       fields[focus] = { text: before + text, n: n + 1 };
       await hear({ typed: focus, text: before + text, before: (before + text).length, n: n + 1 });
     },
-    /** A key goes to who asked for it, and then to the field. */
+    /** A key goes to who asked for it, and then to the field. With main it is the main key of the window. */
     async key(name) {
       if (program) return ask({ do: "key", key: name });
       const field = nodes().find((node) => ["field", "note"].includes(node.t) && node.key === focus);
       const { any, ...keys } = said("keys") ?? {};
-      const action = any ? [...any, name] : keys[name] ?? field?.keys?.[name] ?? (name === "enter" ? field?.submit : undefined);
+      const pressed = name.replace("main", window.main);
+      const action = any ? [...any, pressed] : keys[pressed] ?? field?.keys?.[name.replace(window.main, "main")] ?? (name === "enter" ? field?.submit : undefined);
       if (action) await hear({ act: action });
       return Boolean(action);
     },

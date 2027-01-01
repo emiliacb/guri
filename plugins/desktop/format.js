@@ -14,7 +14,7 @@ export const OUT = 14;
 const line = (side = 6) => row({ px: side }, col({ w: 1, h: 18, fill: "strong" }));
 
 /** The keys that are of a format while one can be given, before they are of anything else. */
-export const FORMAT_KEYS = Object.fromEntries(FORMATS.flat().filter(({ key }) => key).map(({ name, key }) => [`cmd+${key}`, ["format", "give", name]]));
+export const formatKeys = (main) => Object.fromEntries(FORMATS.flat().filter(({ key }) => key).map(({ name, key }) => [`${main}+${key}`, ["format", "give", name]]));
 
 /** @param {{ window: any, menu: any, writer: any, focus: (key: string) => void }} options */
 export function createFormat({ window, menu, writer, focus }) {
@@ -22,7 +22,7 @@ export function createFormat({ window, menu, writer, focus }) {
 
   let cut = []; // the ones at the end of the bar of a page that have no room
 
-  const tool = ({ name, title, image, key }, on) => iconButton(image, title, ["format", "give", name], { key: `format ${image}`, help: title, ...(key && { helpkeys: ["⌘", key.toUpperCase()] }), checked: on.includes(name), ...(on.includes(name) && { fill: "selected" }) });
+  const tool = ({ name, title, image, key }, on) => iconButton(image, title, ["format", "give", name], { key: `format ${image}`, help: title, ...(key && { helpkeys: [window.main === "cmd" ? "⌘" : "Ctrl", key.toUpperCase()] }), checked: on.includes(name), ...(on.includes(name) && { fill: "selected" }) });
 
   function open(title, groups, place) {
     const back = now.draft ? "draft" : NOTE;

@@ -44,7 +44,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => boolean} [options.titles] shows or hides the titles of a page where the keys can, for createCenter() as `listsTitles`
  * @param {() => Record<string, (() => void) | undefined>} [options.adds] for createAdditions()
  * @param {() => Function | undefined} [options.listener] for createDictation(), in a screen that can have a microphone
- * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
+ * @param {() => "ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
  * @param {(where: string, step: 1 | -1) => void} options.widen makes a sidebar a step wider or narrower, and keeps it
  * @param {(row?: any) => void} [options.menu] shows the options of a row of the center, or without one of the channel on the screen, in a UI that has menus

@@ -9,7 +9,7 @@ use rune::{Align, Anim, AnimExt, Color, Cursor, Curve, Cx, Cycle, Easing, El, Im
 
 use rubric_window::{HAS_CORE, cards, field::{self, HasField}, options};
 
-use crate::chord::chord;
+use crate::chord::{MAIN, chord};
 use crate::compared;
 use crate::drag;
 use crate::motion;
@@ -511,7 +511,7 @@ impl Drawing<'_> {
         }
         if let Some(keys) = node.get("keys").cloned() {
             made = made.on_key_preview(move |ui: &mut Ui, event: &KeyEvent, _: &mut Tx| {
-                let Some(what) = chord(event, None).filter(|name| !ui.is_choosing(name)).and_then(|name| keys.get(&name).cloned()) else { return false };
+                let Some(what) = chord(event, None).filter(|name| !ui.is_choosing(name)).and_then(|name| keys.get(&name.replacen(MAIN, "main", 1)).cloned()) else { return false };
                 act(&what);
                 true
             });

@@ -13,7 +13,7 @@ import { away, col, part, row } from "./elements.js";
 import { awayTree, noticeTree } from "./notices.js";
 import { SEARCH, finderTree, listTree, searchTree } from "./finder.js";
 import { createForm } from "./form.js";
-import { FORMAT_KEYS, createFormat } from "./format.js";
+import { createFormat, formatKeys } from "./format.js";
 import { goalTree, headerTree } from "./header.js";
 import { createImages } from "./images.js";
 import { createKeys, pressedFor, signs } from "./keys.js";
@@ -48,7 +48,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();
-  const navigation = createNavigation({ app, sends: () => drawn.toEnd(), field, adds: () => ({ images: () => actions.images(), stickers: () => stickers.act("toggle") }), listener: () => microphone.listenerOf(app), cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: "cmd", keys: "browser", modes, showsHalf: true, menu: openHere, pickPicture: (id) => window.send({ pick: { title: "Change picture", do: ["picture", id] } }), hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
+  const navigation = createNavigation({ app, sends: () => drawn.toEnd(), field, adds: () => ({ images: () => actions.images(), stickers: () => stickers.act("toggle") }), listener: () => microphone.listenerOf(app), cards, copier, opens: () => (address) => address && window.send({ open: address }), keeps: saveDownload, redraw, main: () => window.main, keys: "browser", modes, showsHalf: true, menu: openHere, pickPicture: (id) => window.send({ pick: { title: "Change picture", do: ["picture", id] } }), hide: () => { if (!settings.isOpen()) actions.side("left"); }, widen: (...what) => edges.widen(...what), openSettings: (section) => settings.open(section),
     sure: ({ title, confirm, run }) => form.open({ title: confirm, label: title, danger: true, save: async () => run() }),
     form: ({ title, fields, save }) => form.open({ name: "view", title: titled(title), label: "Save", fields: fields.map((field) => ({ ...field, type: field.choices ? "choice" : "write" })), save }), told: (did) => places.told(did) });
   const work = createWork(app, redraw);
@@ -63,7 +63,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   const places = createPlaces({ parts: () => navigation.parts, menu, redraw, seen, favoriteAt: shift.favoriteAt });
   const isMoving = () => places.areMoving() || shift.isCarrying();
   const form = createForm({ window, redraw, menu, focus(key) { focus = key; } });
-  const own = createOwn({ form, workspaces });
+  const own = createOwn({ window, form, workspaces });
   const settings = createSettings({ app, window, form, menu, shortcuts: navigation.shortcuts, redraw, focus(key) { focus = key; }, copy: (words) => navigation.copy(words, copier), here: workspaces.here });
   const stickers = createStickers({ app, window, form, send: navigation.sendSticker, remove: navigation.removeSticker });
   const edits = createEdits({ app, window, redraw, focus(key) { focus = key; }, center: navigation.center });
@@ -107,7 +107,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
 
   const isNarrow = () => window.width < NARROW;
   /** What the person presses for a shortcut, as it is read. */
-  const keysOf = (name) => signs(navigation.shortcuts.textOf(pressedFor(navigation.shortcuts, name)));
+  const keysOf = (name) => signs(navigation.shortcuts.textOf(pressedFor(navigation.shortcuts, name)), window.main);
   /** Whether the shortcuts work: nothing that waits for an answer is open, and no field would lose what is written in it. */
   const isFree = () => !menu.isOpen() && !form.isOpen() && !edits.isOpen() && !naming.isOpen() && !settings.isWriting() && !settings.isWaiting() && (navigation.small() ? navigation.small().place && (!navigation.small().list || Boolean(navigation.small().over)) : true);
 
@@ -142,7 +142,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
 
   function drawOver() {
     if (navigation.asking() && form.name() !== "account") form.open(accountForm(navigation));
-    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list && !small.over ? listTree(navigation.drawer(), small) : isSearch() ? away("search room", ["leave"]) : small?.place ? finderTree(app, navigation.drawer(), small, placeOf(small), state.notice, window.field("find").text, breadth) : navigation.drawer().items.length > 0 && away("composer", ["outside"]);
+    const over = form.isOpen() ? form.tree(navigation.done() === "copied") : small?.list && !small.over ? listTree(navigation.drawer(), small, window.main) : isSearch() ? away("search room", ["leave"]) : small?.place ? finderTree(app, navigation.drawer(), small, placeOf(small), state.notice, window.field("find").text, breadth) : navigation.drawer().items.length > 0 && away("composer", ["outside"]);
     window.show("over", col({ pin: [0, 0, 0, 0] }, over, stickers.isOpen() && stickers.tree(), format.shortBar(), settings.shades.isOpen() && settings.shades.tree(), menu.isOpen() && menu.tree(), awayTree(linkText(app, workspaces.name()), { canRetry: app.link === "lost" }))); // always there, or what closes would have nowhere to do it
   }
 
@@ -234,9 +234,9 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
       ...sides.trees()].filter(Boolean) },
       toast(), places.toast()));
     drawOver();
-    const formats = !menu.isOpen() && !form.isOpen() && (format.hasSelected() || (writer.hasKeys() && window.hasRubric)) ? FORMAT_KEYS : {};
+    const formats = !menu.isOpen() && !form.isOpen() && (format.hasSelected() || (writer.hasKeys() && window.hasRubric)) ? formatKeys(window.main) : {};
     keys.update(menu.isOpen() ? menu.keys : form.isOpen() ? form.keys() : stickers.isOpen() ? stickers.keys() : small || ((edits.isOpen() || writer.hasKeys()) && !isLog) || naming.isOpen() ? {} : settings.isOpen() ? settings.keys() : undefined, field.text() && !navigation.center.hasKeys() ? {} : { ...(asked && questionKeys(asked)), ...((shownView || navigation.center.hasKeys()) && center.keys()), ...(open.right && isNarrow() && { escape: ["side", "right"] }) }, formats, isFree());
-    const bar = barOf(navigation.shortcuts, settings.isWaiting(), Object.keys(formats));
+    const bar = barOf(navigation.shortcuts, settings.isWaiting(), Object.keys(formats), window.main);
     if (JSON.stringify(bar) !== JSON.stringify(shownBar)) window.send({ menu: shownBar = bar });
     reveal.follow();
     if (focus !== undefined) window.send({ focus }); // the last one, when what has it is there and nothing is over it
@@ -289,7 +289,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     const known = app.places().find((one) => one.id === id);
     if (String(id).startsWith("part ")) return menu.open(navigation.parts.titleOf(id.slice(5)), () => places.imaged(navigation.options(where, id)), place);
     const rename = () => actions.rename(id);
-    const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known.name, views: app.views(), rename: app.can("member") ? rename : undefined })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: "⌃R" } : option)).filter((group) => group.length);
+    const groups = () => (where ? navigation.options(where, id) : optionsHere(navigation.options(undefined, id), { name: known.name, views: app.views(), rename: app.can("member") ? rename : undefined })).map((group) => group.filter(({ is }) => is !== "inside").map((option) => where && option.is === "rename" ? { ...option, key: signs("Ctrl+R", window.main) } : option)).filter((group) => group.length);
     if (known) navigation.changes.ask(navigation.changes.placeOf(known)); // they are one more option when they come
     menu.open("", groups, place);
   }
@@ -404,7 +404,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
     },
     send,
     stickers: (...what) => stickers.act(...what),
-    add: () => menu.open("", () => [navigation.additions().map((one) => ({ ...one, key: one.key && signs(one.key) }))], { key: "add", side: "top" }),
+    add: () => menu.open("", () => [navigation.additions().map((one) => ({ ...one, key: one.key && signs(one.key, window.main) }))], { key: "add", side: "top" }),
     voice: navigation.dictation.toggle,
     "what was heard": () => navigation.dictation.line()?.back?.(),
     images: () => window.send({ pick: { title: "Attach images", do: ["attach"] } }),

@@ -87,10 +87,10 @@ export function finderTree(app, drawer, seeking, from, notice, written, bar) {
   return finder(from === "place" && app.state.channel !== null ? "top" : "bottom", 4, { w: 400, ...BOX }, seekRow(seeking, HINT, written), problem, list);
 }
 
-/** A list to find something and do it, like all the keys. */
-export function listTree({ items, chosen }, seeking) {
+/** A list to find something and do it, like all the keys. `main` is the main key of the window. */
+export function listTree({ items, chosen }, seeking, main) {
   const { heading, isKeys } = seeking;
-  const what = ({ title, help }) => isKeys ? [text(help[0].toUpperCase() + help.slice(1), { cut: true, grow: 1, basis: 0, shrink: true }), text(signs(title), { size: 11.5, color: "quiet" })]
+  const what = ({ title, help }) => isKeys ? [text(help[0].toUpperCase() + help.slice(1), { cut: true, grow: 1, basis: 0, shrink: true }), text(signs(title, main), { size: 11.5, color: "quiet" })]
     : col({ py: 7, gap: 1, wide: true }, text(title), help && text(help, { size: 12.5, color: "quiet", cut: true, wide: true }));
   return dialog({ key: "finder", w: 420, pad: 1, pt: 17, label: heading }, ["leave"],
     text(heading, { size: 16, weight: 600, track: -0.01, px: 14, pb: 4, role: "heading" }),

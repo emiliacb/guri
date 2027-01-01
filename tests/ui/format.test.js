@@ -210,23 +210,23 @@ test.skipIf(!hasEditor)("the window has the same bars", async () => {
   await push("format bold");
   await says("draft", "water the **pots**");
   await until(() => bar("format bold").checked, "bold is on");
-  await key("cmd+i");
+  await key("main+i");
   await says("draft", "water the ***pots***");
   await push("format more");
   await push("Strike");
   await says("draft", "water the ***~~pots~~***");
-  await key("cmd+z");
+  await key("main+z");
   await says("draft", "water the ***pots***");
-  await key("cmd+b");
+  await key("main+b");
   await says("draft", "water the *pots*");
   const taken = () => desktop.said("menu").some(({ keys }) => keys === "cmd+b"); // the menu bar takes a key before the field
   await until(() => !taken(), "the menu bar leaves the key");
   await key("right");
   await until(() => !bar("short formats"), "the short bar is gone");
   await until(taken, "the menu bar has the key again");
-  await key("cmd+b");
+  await key("main+b");
   await until(() => !desktop.shown().includes("Direct messages"), "without a selection the key is the one of the sidebar");
-  await key("cmd+b");
+  await key("main+b");
   await sees("Direct messages");
   await push("Trip");
   await until(() => nodes().some(({ label }) => label === "Edit"), "the page is open");
@@ -256,7 +256,7 @@ test.skipIf(!hasEditor)("the window has the same bars", async () => {
   await key("ctrl+x");
   await key("enter");
   await key("alt+shift+left");
-  await key("cmd+b");
+  await key("main+b");
   await until(() => typed.note.split("**").length > signs, () => typed.note);
   await push("channel options");
   await push("Preview");

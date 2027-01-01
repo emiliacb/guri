@@ -17,6 +17,7 @@ const MOST_STEPS: usize = 20;
 pub fn run(app: App<Ui>, size: (f32, f32), dark: bool) -> Result<(), String> {
     let mut stepper = HeadlessStepper::new(app, HeadlessStepperConfig { size: Some(size), scale: 2.0, dark, ..Default::default() })?;
     stepper.state_mut().headless = true;
+    stepper.runtime_mut().use_clipboard(&rune::clipboard::memory()); // never the one of who runs the tests
     stepper.state_mut().cache.get_or_insert_with(|| ImageCache::new(Arc::new(|| {}))); // only a window runs the setup of the app
     stepper.step_frame()?;
     crate::ready();
