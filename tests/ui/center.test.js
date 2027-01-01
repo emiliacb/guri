@@ -150,7 +150,7 @@ test("what is half written in a page stays on the screen, which says that it is 
   await sees("Writing Notes");
   await press("half ");
   await sees("half");
-  await click("Lisbon trip", { after: "Direct messages" }); // the row of the left
+  await click("Lisbon trip", { after: "Team" }); // the row of the left
   await reads("Lisbon trip");
   await click(NOTES);
   await sees("Not saved");
@@ -196,7 +196,7 @@ test("[[ completes the name of a page while one is written", async () => {
 });
 
 test("a new page gets its name in the list of the pages", async () => {
-  await click("+", { after: "Direct messages   +" }); // of the title of the wiki
+  await click("+", { after: `Team${" ".repeat(14)}+` }); // of the title of the wiki
   await press("museums\r");
   await reads("Museums");
   await click("Edit");
@@ -240,7 +240,7 @@ test("a page gets another name, and one inside it, from its options", async () =
   await sees("Enter creates it");
   await press("blue\r");
   await until(() => seen().includes("Wiki/Tiles/Blue"));
-  await click("Tiles", { after: "Direct messages" });
+  await click("Tiles", { after: "Team" });
   await reads("Tiles");
   await press("\x0f", DOWN, DOWN, DOWN, DOWN, DOWN, DOWN);
   await chooses("Rename");

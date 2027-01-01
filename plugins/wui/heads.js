@@ -2,7 +2,7 @@
 import { button, element, hide, named, say } from "./element.js";
 import { arrow, icon } from "./icon.js";
 import { isNew, keep } from "./keep.js";
-import { newsDot } from "./news.js";
+import { callsMark } from "./news.js";
 
 const LETTER = 6.7; // pixels, more or less, of a name
 const AROUND = 18; // of a tab
@@ -11,7 +11,7 @@ const REST = 60; // what is not for the tabs
 const isCrowded = (heads, wide) => heads.reduce((sum, { title }) => sum + title.length * LETTER + AROUND, 0) > wide - REST;
 
 function tabNode({ of, title, icon: image }, isIcon) {
-  const tab = Object.assign(button("open", "part-tab", isIcon ? icon(image, { size: 15 }) : element("span", "name", title), newsDot()), { of, ariaLabel: title });
+  const tab = Object.assign(button("open", "part-tab", isIcon ? icon(image, { size: 15 }) : element("span", "name", title), callsMark()), { of, ariaLabel: title });
   if (isIcon) tab.title = title;
   return tab;
 }
@@ -31,7 +31,7 @@ function build(part, { titled, heads: [first] }) {
     head.replaceChildren(part.tabsNode, element("span", "part-end", part.total, part.turn), moreNode());
   } else {
     part.tabsNode = part.total = part.turn = undefined;
-    head.replaceChildren(Object.assign(button("open", "open", element("span", "lead", first.icon ? icon(first.icon, { size: 16 }) : element("span", "dot")), element("span", "name", first.title), newsDot()), { of: first.of }), moreNode());
+    head.replaceChildren(Object.assign(button("open", "open", element("span", "lead", first.icon ? icon(first.icon, { size: 16 }) : element("span", "dot")), element("span", "name", first.title), callsMark()), { of: first.of }), moreNode());
   }
 }
 
@@ -65,7 +65,7 @@ export function drawHead(part, group, { coming, isAway = false, now, wide, chose
         tab.classList.toggle("coming", one.of === coming);
         tab.classList.toggle("unseen", Boolean(one.news));
         tab.classList.toggle("chosen", one === chosen);
-        hide(tab.lastChild, !one.news);
+        hide(tab.lastChild, !one.notifies);
         tab.ariaExpanded = one.front ? String(!folded) : null;
       },
     });
@@ -76,7 +76,8 @@ export function drawHead(part, group, { coming, isAway = false, now, wide, chose
   } else {
     const [open] = head.children;
     open.ariaCurrent = front === current ? "page" : null;
-    hide(open.lastChild, !front.news);
+    head.classList.toggle("unseen", Boolean(front.news));
+    hide(open.lastChild, !front.notifies);
   }
   head.classList.toggle("current", !titled && front === current);
   head.classList.toggle("chosen", !titled && front === chosen);

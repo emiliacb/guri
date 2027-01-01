@@ -1,6 +1,6 @@
 /** The chats that were asked for in a page, and the channels that were opened in a conversation. */
 import { isFor, lineOf, plainText } from "guri/ui";
-import { CORNER, arrow, avatar, col, dot, icon, row, text } from "./elements.js";
+import { CORNER, arrow, avatar, callsMark, col, icon, row, text } from "./elements.js";
 
 const HIGH = 34;
 
@@ -21,7 +21,7 @@ export const linesOf = (app, places, picked) => col({ wide: true, maxw: 472, h: 
 function openedNode({ id, channel, title, rest, text: says, asks, waits, open, depth = 0, label }, isPicked) {
   const goes = channel !== undefined;
   const go = col({ key: id, minh: 32, px: 8, py: 4, radius: CORNER.medium, shrink: true, fill: asks ? "waits" : "lying", hover: "hover", role: "button", label, do: ["opened", id, ...(goes ? [channel] : [])], ...(!goes && { expanded: open }), ...(says !== undefined && { grow: 1, basis: 0 }), ...(isPicked && { ring: true }) },
-    row({ gap: 7, wide: true, ...(!asks && { minh: 24 }) }, text(title, { size: 14, weight: 500, color: "read", cut: true, shrink: true }), rest && text(rest, { size: 14, color: "quiet" }), waits && dot(), goes ? icon("chevron-right", { size: 14, color: "read" }) : arrow(open, { size: 14, color: "read" }),
+    row({ gap: 7, wide: true, ...(!asks && { minh: 24 }) }, text(title, { size: 14, weight: 500, color: "read", cut: true, shrink: true }), rest && text(rest, { size: 14, color: "quiet" }), waits && callsMark(), goes ? icon("chevron-right", { size: 14, color: "read" }) : arrow(open, { size: 14, color: "read" }),
       says && !asks && row({ grow: 1, end: true, pl: 5 }, text(says, { size: 13, color: "quiet" }))),
     asks && text(says, { size: 13, color: "told", wrap: true }));
   return row({ wide: true, maxw: 600, pl: 20 * depth }, go, goes && open !== undefined && row({ key: `turn ${id}`, w: 28, h: 28, radius: CORNER.small, center: true, hover: "hover", role: "button", label: "What it opened", expanded: open, do: ["turn", id] }, arrow(open, { size: 14 })));

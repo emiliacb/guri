@@ -80,9 +80,7 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
 .home footer { display: flex; flex-direction: column; }
 .home #voice { order: 1; padding-left: var(--start); }
 
-#box { position: relative; display: grid; grid-template-columns: calc(var(--words) - 1px) minmax(0, 1fr) auto auto; align-items: end; border: 1px solid var(--strong); border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--shadow); transition: border-color 150ms ease; }
-#box:has(#field:focus-within) { border-color: var(--link); }
-[data-by="keys"] #box { transition: none; }
+#box { position: relative; display: grid; grid-template-columns: calc(var(--words) - 1px) minmax(0, 1fr) auto auto; align-items: end; border: 1px solid var(--strong); border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--shadow); }
 #quoting { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; padding: 8px 8px 0 calc(var(--words) - 1px); }
 #quoting .quoted { flex: 1; min-width: 0; max-width: none; margin: 0; }
 #quoting .icon-button { flex: none; --icon-button: 26px; }
@@ -98,6 +96,7 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
 #box .voice { --icon-button: var(--add); grid-column: 3; grid-row: 2; margin: 0 2px calc((46px - var(--add)) / 2) 0; border-radius: var(--inside); }
 #box .voice[aria-pressed="true"] { background: var(--selected); color: var(--accent); }
 #box .send { grid-column: 4; grid-row: 2; margin: 0 calc(var(--edge) - 1px) calc(var(--edge) - 1px) 0; }
+#box :is(.add, .voice, .send) { position: relative; z-index: 3; } /* or the field is over their edge, and its shade over them */
 #box #field { grid-row: 2; }
 /* On the home it is taller: what is written has all the width, from where the name begins, and the buttons go below it. */
 .home #box #field { grid-column: 1 / -1; width: auto; min-height: 58px; margin: 0 6px 0 calc(var(--start) - 1px); padding: 12px 0 0; }
@@ -120,10 +119,28 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
   #field { padding-block: 11px; font-size: 16px; }}
 
 [data-phone] {
-  #where { height: calc(44px + var(--tuck)); }
+  --round: 24px; /* of the ends of the field, which is 48 high while it has one line */
+  footer { padding: 6px 0 max(0px, 12px - var(--low)); }
+  #box { border-radius: var(--round); }
+  #box > :not(#quoting) .icon { --size: 20px !important; }
+  #box, #box .icon-button, .send { corner-shape: round; }
   .chooser, .send { height: 44px; }
-  #box .send { width: 44px; margin: 0 1px 1px 0; border: 2px solid transparent; border-radius: calc(10px * var(--curve)); background-clip: padding-box; } /* it is smaller than what a finger can press, or the box would grow with what is around it */
-  #box .voice { margin: 0 0 1px; border: 2px solid transparent; border-radius: calc(10px * var(--curve)); background-clip: padding-box; }
-  #box .add { position: relative; z-index: 1; } /* or the field is over its edge */
+  #box .send { width: 44px; margin: 0 1px 1px 0; border: 2px solid transparent; border-radius: 50%; background-clip: padding-box; } /* it is smaller than what a finger can press, or the box would grow with what is around it */
+  #box .voice { margin: 0 0 1px; border: 2px solid transparent; border-radius: 50%; background-clip: padding-box; }
+  #box .add { margin-bottom: 1px; border-radius: 50%; }
   #quoting .icon-button { --icon-button: 44px; }
+
+  /* It comes out from behind the field only while one writes. What is on the screen makes room for it at once, so only the box itself moves. */
+  #where { --seen: 34px; --tuck: var(--round); flex: none; justify-content: space-between; height: calc(var(--seen) + var(--tuck)); margin: var(--seen) 0 calc(-1 * (var(--seen) + var(--tuck))); border-radius: var(--round) var(--round) 0 0; corner-shape: round; transform: translateY(calc(-1 * var(--seen))); transition: transform 240ms var(--ease-out), opacity 120ms ease-out; }
+  #where .chooser { align-self: end; padding-top: 10px; } /* a finger can press it from a little above the box */
+  .host::before { margin-top: 5px; } /* with its icon */
+  #where ui-tooltip-trigger { order: 1; align-self: end; }
+  .over .seek { top: calc(100% + var(--name-top) + 10px); height: calc(var(--name-height) - 10px); }
+  .over .seek .small { min-height: 0; }
+  footer:not(:focus-within, :has(#where [aria-expanded])) #where:not(.stays) { margin-top: 0; opacity: 0; transform: translateY(-10px); visibility: hidden; transition: transform 160ms var(--ease-out), opacity 160ms ease-out, visibility 0s 160ms, margin 0s 160ms; } /* its room stays until a touch on a message, which takes the keys from the field, has found what it pressed */
+  @media (prefers-reduced-motion: reduce) { #where { transform: translateY(calc(-1 * var(--seen))) !important; } }
+
+  /* On the home it is the same field. */
+  .home #box #field { grid-column: 2; width: 100%; min-height: 46px; margin: 0; padding: 11px 6px 11px 0; }
+  .home #box :is(.add, .voice, .send) { grid-row: 2; }
 }

@@ -48,7 +48,7 @@ test("the left sidebar does with the mouse what it does with the keys", async ()
   await sees("New channel inside");
   await click("guri"); // on nothing, it closes
   await until(() => !seen().includes("New channel inside"));
-  await click("+", { after: "Direct messages" });
+  await click("+", { after: "Team" });
   await sees("@Guri");
   await press(ESCAPE);
   await click("▾", { after: "emilia" });
@@ -57,7 +57,7 @@ test("the left sidebar does with the mouse what it does with the keys", async ()
   await click("⚙");
   await sees("How others see you here");
   await press(ESCAPE);
-  await until(() => seen().includes("Direct messages"));
+  await until(() => seen().includes("Team"));
 });
 
 test("what is over the conversation goes up, finds a channel and shows or hides the sidebar", async () => {
@@ -77,37 +77,37 @@ test("what is over the conversation goes up, finds a channel and shows or hides 
   await sees("New channel inside");
   await press(ESCAPE);
   await click("◧");
-  await until(() => !seen().includes("Direct messages"));
+  await until(() => !seen().includes("Team"));
   await press(LEFT);
-  await sees("Direct messages"); // while it has the keys
+  await sees("Team"); // while it has the keys
   await press("\x02");
   await press(ESCAPE);
-  await until(() => seen().includes("Direct messages"));
+  await until(() => seen().includes("Team"));
 });
 
 test("a narrow terminal shows a sidebar with a click, and a click out of it hides it", async () => {
   terminal.rows.clear();
   terminal.screen.terminal.resize(80, 24);
-  await until(() => seen().includes("◧") && !seen().includes("Direct messages"));
+  await until(() => seen().includes("◧") && !seen().includes("Team"));
   await click("◧");
-  await sees("Direct messages");
-  await wheel("Direct messages");
+  await sees("Team");
+  await wheel("Team");
   await press("\x0f");
   await click("Notify me of"); // the sidebar leaves room for the options
   await sees("All messages");
   await press(ESCAPE, ESCAPE, ESCAPE, LEFT);
   await press("\x1b[<0;60;10M", "\x1b[<0;60;10m"); // out of it
-  await until(() => !seen().includes("Direct messages"));
+  await until(() => !seen().includes("Team"));
   await click("◧");
-  await sees("Direct messages");
+  await sees("Team");
   await click("▾", { after: "emilia" }); // in it
   await sees("Log out");
   await press(ESCAPE, ESCAPE, LEFT);
   await press("\x1b[<0;60;1M", "\x1b[<0;60;1m"); // on what is over the conversation
-  await until(() => !seen().includes("Direct messages"));
+  await until(() => !seen().includes("Team"));
   terminal.rows.clear();
   terminal.screen.terminal.resize(160, 24);
-  await sees("Direct messages");
+  await sees("Team");
 });
 
 const NOTHING = ["\x1b[<0;90;6M", "\x1b[<0;90;6m"]; // a click in the middle of the conversation
@@ -129,7 +129,7 @@ test("a click outside only closes what is on top", async () => {
   await sees("Search inside");
   await click("◧");
   await until(() => !seen().includes("Search inside"));
-  expect(seen()).toContain("Direct messages"); // the button did nothing
+  expect(seen()).toContain("Team"); // the button did nothing
 });
 
 test("a channel that is dragged goes where it is left", async () => {

@@ -39,10 +39,28 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(close);
 
+test("the foot of the sidebar says what is open, and goes to the views and to the start", async () => {
+  await openSide("left");
+  await tap(".go-views");
+  await tap(".menu .item", "Wiki");
+  await gone("#left");
+  await openSide("left");
+  await has(".go-views .name", "Wiki");
+  expect(await value('document.querySelectorAll("#left .view-link").length')).toBe(0); // they are only there
+  await tap(".go-home");
+  await has("#chat.home");
+  await gone("#left");
+  await openSide("left");
+  await has(".go-views .name", "Home");
+  await tap("#left .channel .open", "sales");
+  await gone("#left");
+});
+
 test("a tap on Wiki opens the list of its pages and takes the drawer away, and over a page its button opens it in a sheet", async () => {
   await visit("sales");
   await openSide("left");
-  await tap("#left .view-link .open", "Wiki");
+  await tap(".go-views");
+  await tap(".menu .item", "Wiki");
   await gone("#left");
   await tap("#header .more"); // a view has the options of its part
   await has(".sheet h2", "Wiki");

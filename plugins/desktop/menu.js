@@ -1,5 +1,5 @@
 /** The menus: the one that is open over the window, and what guri adds to the menu bar. */
-import { CORNER, FLOATING, act, away, col, counter, dot, icon, row, text } from "./elements.js";
+import { CORNER, FLOATING, act, away, callsMark, col, icon, row, text } from "./elements.js";
 import { allPressed, pressedFor } from "./keys.js";
 
 const BOX = { minw: 200, maxw: 300, pad: 6, radius: CORNER.large, fill: "floating", border: "line", shadow: FLOATING, enter: "menu", role: "menu" };
@@ -25,10 +25,10 @@ export function createMenu({ redraw, focus }) {
     focus(back);
   }
 
-  function lineNode({ title, key, image, checked, inside, cut, quiet, news, named, more }, at) {
+  function lineNode({ title, key, image, checked, inside, cut, quiet, calls, more }, at) {
     const isOpen = inside && at.every((i, depth) => i === menu.chosen[depth]);
-    return row({ key: `menu ${at.join(" ")}`, h: 32, wide: true, pl: checked === undefined ? 9 : 34, pr: 9, gap: 9, radius: CORNER.small, role: "menuitem", label: named ? `${title}, ${named} for you` : news ? `${title}, something new` : quiet ? `${title}, ${key}` : title, checked, ...(inside && { expanded: isOpen }), ...((isOpen || isAt(at, menu.chosen)) && { fill: "hover" }), ...(more && { group: true, alt: ["menu", "more", ...at] }), near: ["menu", "near", ...at], do: ["menu", "pick", ...at] },
-      checked && icon("check", { size: 14, color: "text", pin: [9, null, null, 10] }), image && icon(image), text(title, { ...(cut && { cut: true, shrink: true }), ...(quiet && { color: "quiet" }) }), col({ grow: 1 }), (named || news || key) && row({ gap: 9, center: true, ...(more && { unhovered: true }) }, named ? counter(named) : news && dot(), key && text(key, { size: 12, color: "quiet" })), more && row({ pin: [4, 4, null, null], hovered: true }, act("more", "What to do with it", ["menu", "more", ...at])), inside && [icon("chevron-right", { size: 12 }), col({ key: `beside ${at.join(" ")}`, pin: [-6, 0, null, null], w: 1, h: 1 })]);
+    return row({ key: `menu ${at.join(" ")}`, h: 32, wide: true, pl: checked === undefined ? 9 : 34, pr: 9, gap: 9, radius: CORNER.small, role: "menuitem", label: calls ? `${title}, something for you` : quiet ? `${title}, ${key}` : title, checked, ...(inside && { expanded: isOpen }), ...((isOpen || isAt(at, menu.chosen)) && { fill: "hover" }), ...(more && { group: true, alt: ["menu", "more", ...at] }), near: ["menu", "near", ...at], do: ["menu", "pick", ...at] },
+      checked && icon("check", { size: 14, color: "text", pin: [9, null, null, 10] }), image && icon(image), text(title, { ...(cut && { cut: true, shrink: true }), ...(quiet && { color: "quiet" }) }), col({ grow: 1 }), (calls || key) && row({ gap: 9, center: true, ...(more && { unhovered: true }) }, calls && callsMark(), key && text(key, { size: 12, color: "quiet" })), more && row({ pin: [4, 4, null, null], hovered: true }, act("more", "What to do with it", ["menu", "more", ...at])), inside && [icon("chevron-right", { size: 12 }), col({ key: `beside ${at.join(" ")}`, pin: [-6, 0, null, null], w: 1, h: 1 })]);
   }
 
   function open(title, groups, place) {

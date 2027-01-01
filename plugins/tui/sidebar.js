@@ -5,7 +5,7 @@ import { rowOf, textOf, under } from "./hits.js";
 import { lineRow } from "./line.js";
 import { paint, wrap } from "./markdown.js";
 import { clean, fit, short, tint } from "./text.js";
-import { HELD, NEWS, OPTIONS, tabsRow, titleRow } from "./titles.js";
+import { CALLS, HELD, OPTIONS, tabsRow, titleRow } from "./titles.js";
 
 const STOP = "■";
 const LOCK = "🔒"; // a private channel
@@ -27,13 +27,12 @@ export function face(name, color) {
 
 /** One row of the list, with its marks at the end, which do something of their own. */
 function itemRow(row, { chosen, current, held, dragged, over, onSettings }, width, on) {
-  const { title, text, more, unfolded, depth = 0, header, folded, count, fresh, color, apart, does: shows } = row;
+  const { title, text, more, unfolded, depth = 0, header, folded, count, fresh, notifies, color, apart, does: shows } = row;
   const isAlias = Boolean(apart && (row.channel || row.favorite)); // another way to a channel, or to a row of a view
-  const style = chosen ? 7 : current ? 1 : shows && !apart && !row.listed ? "2;90" : header ? 36 : fresh ? 39 : 90;
+  const style = chosen ? 7 : current || fresh ? 1 : shows && !apart && !row.listed ? "2;90" : header ? 36 : 90;
   const marks = held || dragged ? [{ text: HELD }] : [
     ...(text ? [{ text: short(clean(text), Math.floor(width / 3)) }] : []),
     ...(row.private ? [{ text: LOCK }] : []),
-    ...(fresh ? [{ text: NEWS }] : []),
     ...((header ? folded && count : shows && !isAlias && count) ? [{ text: String(count) }] : []),
     ...((!shows || isAlias) && !header && !(row.empty && row.does) && (current || chosen) ? [{ text: OPTIONS, run: on.menu }] : []),
     ...(more ? [{ text: arrowOf(unfolded), run: on.unfold }] : []),
@@ -42,19 +41,22 @@ function itemRow(row, { chosen, current, held, dragged, over, onSettings }, widt
   ];
   const lines = ` ${"  ".repeat(depth)}`;
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
-  const name = fit(`${lines}${header ? `${arrowOf(!folded)} ` : ""}${clean(title)}`, Math.max(1, width - 2 - size));
+  const room = Math.max(1, width - 2 - size);
+  const whole = `${lines}${header ? `${arrowOf(!folded)} ` : ""}${clean(title)}`;
+  const name = notifies ? short(whole, Math.max(1, room - 2)) : fit(whole, room);
   const does = { run: on.open, menu: on.menu, drag: on.drag };
   return rowOf(
     { text: over ? paint(4, name) : chosen ? paint(7, name) : paint(90, name.slice(0, lines.length)) + painted(style, name.slice(lines.length), color), ...does },
+    ...(notifies ? [{ text: paint(chosen ? 7 : 35, fit(` ${CALLS}`, room - Bun.stringWidth(name))), ...does }] : []),
     ...marks.map(({ text: mark, run, look = style }) => ({ text: paint(look, ` ${mark}`), ...does, ...(run && { run }) })),
     { text: paint(marks.at(-1)?.look ?? style, " "), ...does },
   );
 }
 
 /** A chat: its name, which is not the one of its agent, and below what it needs or does. One that works has its clock and what stops it. */
-function jobRows({ title, text, fresh, news, live, agent, progress, color }, { chosen, current, now }, width, on) {
-  const style = chosen ? 7 : current ? 1 : fresh ? 39 : 90;
-  const marks = [...(live ? [{ text: lasted(now - progress.since) }, { text: STOP, run: on.stop }] : []), ...(fresh ? [{ text: NEWS, look: news && !chosen ? 35 : style }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
+function jobRows({ title, text, fresh, notifies, live, agent, progress, color }, { chosen, current, now }, width, on) {
+  const style = chosen ? 7 : current || fresh ? 1 : 90;
+  const marks = [...(live ? [{ text: lasted(now - progress.since) }, { text: STOP, run: on.stop }] : []), ...(notifies ? [{ text: CALLS, look: chosen ? 7 : 35 }] : []), ...(current || chosen ? [{ text: OPTIONS, run: on.menu }] : [])];
   const size = marks.map((mark) => Bun.stringWidth(mark.text) + 1).reduce((a, b) => a + b, 0);
   const does = { run: on.open, menu: on.menu, drag: on.drag };
   const words = clean(text).replace(/\n/g, " ");
@@ -69,12 +71,12 @@ function jobRows({ title, text, fresh, news, live, agent, progress, color }, { c
 const heading = (title, width) => paint(90, fit(` ${title}`, width - 1));
 
 /** The channel that has all the list: the arrow gives it back, and the marks look for what it has inside, create one more and open its options. */
-function rootRow({ id, name, title, alert, fresh }, { chosen }, width, on, seek) {
+function rootRow({ id, name, title, alert, notifies }, { chosen }, width, on, seek) {
   const marks = [["⌕", () => seek({ inside: id })], ["+", () => seek(`${name}/`)], [OPTIONS, on.menu]];
-  const back = ` ‹${alert ? NEWS : " "}`;
+  const back = ` ‹${alert ? CALLS : " "}`;
   const does = { run: on.open, menu: on.menu, drag: on.drag };
   const style = chosen ? 7 : 1;
-  return rowOf({ text: paint(chosen ? 7 : alert ? 39 : 90, back), run: on.unfold }, { text: paint(style, fit(`${clean(title)}${fresh ? ` ${NEWS}` : ""}`, width - 11)), ...does }, ...marks.map(([text, run]) => ({ text: paint(chosen ? 7 : 90, ` ${text}`), run })), " ");
+  return rowOf({ text: paint(chosen ? 7 : alert ? 35 : 90, back), run: on.unfold }, { text: paint(style, fit(`${clean(title)}${notifies ? ` ${CALLS}` : ""}`, width - 11)), ...does }, ...marks.map(([text, run]) => ({ text: paint(chosen ? 7 : 90, ` ${text}`), run })), " ");
 }
 
 /** The rows with the name of each part of the work over its first one, and some air before it or before the row that folds one. */
@@ -83,13 +85,13 @@ const partLines = (items, width) => items.flatMap((item, i) => [
 ]);
 
 /** The conversation with an agent, in one line. */
-function talkRow({ title, text, fresh }, { chosen, current }, width, on) {
-  const marks = `${fresh ? ` ${NEWS}` : ""}${current || chosen ? ` ${OPTIONS}` : ""} `;
+function talkRow({ title, text, fresh, notifies }, { chosen, current }, width, on) {
+  const marks = `${notifies ? ` ${CALLS}` : ""}${current || chosen ? ` ${OPTIONS}` : ""} `;
   const room = width - 1 - Bun.stringWidth(marks);
   const name = ` ${short(clean(title), Math.floor(room / 2))}  `;
   const said = fit(clean(text).replace(/\n/g, " "), Math.max(1, room - Bun.stringWidth(name)));
   const does = { run: on.open, menu: on.menu, drag: on.drag };
-  return rowOf(...(chosen ? [{ text: paint(7, name + said), ...does }] : [{ text: paint(1, name), ...does }, { text: paint(90, said), ...does }]), { text: paint(chosen ? 7 : 39, marks), ...does, ...((current || chosen) && { run: on.menu }) });
+  return rowOf(...(chosen ? [{ text: paint(7, name + said), ...does }] : [{ text: paint(fresh || current ? 1 : 39, name), ...does }, { text: paint(90, said), ...does }]), { text: paint(chosen ? 7 : notifies ? 35 : 39, marks), ...does, ...((current || chosen) && { run: on.menu }) });
 }
 
 /** The part of some lines that fits. It follows what is chosen, or else what is open, and stays where the wheel left it until that changes. */

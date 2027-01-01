@@ -110,7 +110,7 @@ export function createChannels(guri) {
       return pair ? pair.find(({ name }) => name !== person) ?? pair[0] : undefined;
     },
 
-    /** The channels as a person sees them, in their order. The private conversations go last, by level. */
+    /** The channels as a person sees them, in their order. The private conversations go last, by level: the ones with each person or agent stay where they are, and only what is inside one moves when somebody writes. */
     channelsOf(person) {
       const agents = guri.agents().map(({ name }) => name);
       const mine = talksOf(guri.config, person);
@@ -123,9 +123,9 @@ export function createChannels(guri) {
         const other = guri.agentIn(row.path, person);
         return { ...row, last: times.get(row.path), position: mine[row.id]?.at, ...(other && { status: other.status }), nth: agents.indexOf(other?.name) };
       }).sort((a, b) => a.nth - b.nth);
-      const levels = [...Map.groupBy(known, ({ path }) => levelOf(path, person)).values()];
+      const levels = [...Map.groupBy(known, ({ path }) => levelOf(path, person))].flatMap(([above, level]) => above.length > 1 ? byTime(level) : level.sort((a, b) => (b.position ?? 0) - (a.position ?? 0)));
       const inside = [...Map.groupBy(rest.map((row) => ({ ...row, last: times.get(row.path) })), ({ path }) => parentOf(path))].flatMap(([above, level]) => above === "/" ? level : byActivity(level));
-      return [...inside, ...levels.flatMap(byTime)].map(({ position: _, last: __, nth: ___, ...row }) => row);
+      return [...inside, ...levels].map(({ position: _, last: __, nth: ___, ...row }) => row);
     },
   };
 }

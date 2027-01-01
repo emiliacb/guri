@@ -20,7 +20,7 @@ beforeEach(() => {
   const fresh = new Set();
   app = {
     state: { channel: 5, person: "emilia" }, now: Date.now, can: () => true, fresh, known: places, views: () => views, view: (path, ask) => { if (ask) asked.push(path); return lists[path] ?? { items: [], loaded: true }; }, me: () => me, agents: () => [{ name: "emilia", model: null }, { name: "guri", model: "one" }],
-    places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", titleOf: String, work() {}, unseen: (id) => Number(fresh.has(id)), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
+    places: () => places, placeName: (id) => places.find((one) => one.id === id)?.name ?? "", titleOf: String, work() {}, unseen: (id) => Number(fresh.has(id)), notifies: (id) => fresh.has(id), hasFailed: () => false, master: () => "m", refresh() {}, hosts: () => [],
   };
   const say = (what) => (...given) => { did.push([what, ...given].join(" ")); };
   /** As the gateway does it, and its answer comes after what it tells the screens. */
@@ -42,7 +42,7 @@ const chosen = (where = "left") => { const { rows, chosen: at } = sides.sidebar(
 const run = (where, id, title) => (sides.options(where, id).flat().find((one) => one.title === title) ?? sides.parts.options(id.slice("part ".length)).flat().find((one) => one.title === title)).run(); // a part without a title has no row of its own
 
 test("each part has its title and what it lists, and only what can be seen is asked for", () => {
-  expect(titles()).toEqual(["Board", "Wiki", "Notes", "Favorites", "guri", "Trip", "Channels", "#sales", "#zoo", "Direct messages", "emilia"]);
+  expect(titles()).toEqual(["Board", "Wiki", "Notes", "Favorites", "guri", "Trip", "Channels", "#sales", "#zoo", "Team", "emilia"]);
   expect(titles("right")).toEqual(["Whose work"]); // alone in its sidebar, without a title
   expect(asked).toEqual([]);
   const before = titles();
@@ -87,9 +87,9 @@ test("a view is never a tab, and a tab comes to the front unfolded", () => {
   sides.click("left", "part direct");
   run("left", "part direct", "Together with Channels");
   sides.click("left", "part direct");
-  expect(titles().slice(-3)).toEqual(["Channels", "Direct messages", "emilia"]);
+  expect(titles().slice(-3)).toEqual(["Channels", "Team", "emilia"]);
   sides.click("left", "part channels");
-  expect(titles().slice(-5)).toEqual(["Channels", "Direct messages", "#sales", "#zoo", "emilia"]);
+  expect(titles().slice(-5)).toEqual(["Channels", "Team", "#sales", "#zoo", "emilia"]);
 });
 
 test("a favorite is only in Favorites, also in the other sidebar, and in its part when it is taken out or Favorites is hidden", async () => {
@@ -127,7 +127,7 @@ test("Wiki and one of its pages can be favorites, and a row without a conversati
   parts.aim({ side: "left", i: rest.findIndex((ids) => ids.includes("favorites")), join: true });
   parts.leave();
   expect(did.at(-1)).toBe('PATCH /favorites {"favorite":3,"before":null}');
-  expect(heads("left")).toBe("Board Notes Favorites Channels Wiki Direct messages");
+  expect(heads("left")).toBe("Board Notes Favorites Channels Wiki Team");
   me = { ...me, sidebars: { ...me.sidebars, favorites: [6, 3] } };
   expect(heads("left").split(" ").slice(0, 3)).toEqual(["Board", "Notes", "Favorites"]);
   sides.click("left", "favorite 3");
@@ -139,23 +139,23 @@ test("Wiki and one of its pages can be favorites, and a row without a conversati
   moving.leave({ out: true });
   expect(did.at(-1)).toBe('PATCH /favorites {"favorite":3,"out":true}');
   me = { ...me, sidebars: { ...me.sidebars, favorites: [6] } };
-  expect(heads("left")).toBe("Board Notes Favorites Channels Wiki Direct messages");
+  expect(heads("left")).toBe("Board Notes Favorites Channels Wiki Team");
 });
 
 test("Space takes a part, the arrows go through every spot, and Escape leaves it where it was", () => {
   sides.enter("left", "part direct");
   sides.press(" ");
-  expect(sides.sidebar("left")).toMatchObject({ held: true, carried: "direct", says: "Direct messages is taken. Up and Down move it, Left and Right change the sidebar, Enter leaves it, Escape cancels." });
+  expect(sides.sidebar("left")).toMatchObject({ held: true, carried: "direct", says: "Team is taken. Up and Down move it, Left and Right change the sidebar, Enter leaves it, Escape cancels." });
   sides.press("up");
-  expect([heads("left").endsWith("Channels+Direct messages"), sides.sidebar("left").says, did]).toEqual([true, "together with Channels", []]);
+  expect([heads("left").endsWith("Channels+Team"), sides.sidebar("left").says, did]).toEqual([true, "together with Channels", []]);
   sides.press("right");
-  expect([sides.where(), heads("right"), chosen("right")]).toEqual(["right", "Direct messages Activity", "Direct messages"]);
+  expect([sides.where(), heads("right"), chosen("right")]).toEqual(["right", "Team Activity", "Team"]);
   sides.press("escape");
-  expect([sides.where(), sides.sidebar("left").says, did, chosen()]).toEqual(["left", "Cancelled", [], "Direct messages"]);
+  expect([sides.where(), sides.sidebar("left").says, did, chosen()]).toEqual(["left", "Cancelled", [], "Team"]);
   sides.press("m");
   sides.press("right");
   sides.press("enter");
-  expect([did, told[0].text, chosen("right")]).toEqual([['PATCH /sidebars {"part":"direct","side":"right","before":"agents"}'], "Direct messages: above Activity in the right sidebar", "Direct messages"]);
+  expect([did, told[0].text, chosen("right")]).toEqual([['PATCH /sidebars {"part":"direct","side":"right","before":"agents"}'], "Team: above Activity in the right sidebar", "Team"]);
   sides.press(" ");
   sides.close();
   expect(sides.parts.carried()).toBeUndefined();
@@ -172,7 +172,7 @@ test("Undo puts all as it was, or only that part if another screen changed the r
   me = { ...me, sidebars: { ...me.sidebars, places: changed(me.sidebars.places, { part: "direct", side: "right", before: null }) } };
   told[1].undo();
   await Bun.sleep(0);
-  expect([heads("left"), heads("right")]).toEqual(["Board Wiki Notes Favorites Channels", "Activity Direct messages"]);
+  expect([heads("left"), heads("right")]).toEqual(["Board Wiki Notes Favorites Channels", "Activity Team"]);
 });
 
 test("what another screen or a plugin that goes off changes in the middle neither breaks what is carried nor its Undo", async () => {
@@ -225,7 +225,7 @@ test("what the gateway refuses goes back, and what is new in a part that is fold
   answers = true;
   app.fresh.add(5);
   const mark = () => sides.sidebar("left").rows.find(({ id }) => id === "part channels").news;
-  expect([mark(), sides.news()]).toEqual([false, { left: true, right: false }]);
+  expect([mark(), sides.calls()]).toEqual([false, { left: true, right: false }]);
   sides.click("left", "part channels");
   expect(mark()).toBe(true);
 });
@@ -420,7 +420,7 @@ test("a new page is asked for from both forms, and its field is in the tree and 
 
 test("Favorites does not count for the menu or the keys while it is empty and not seen", async () => {
   me = { name: "emilia", sidebars: { favorites: [] } };
-  const all = "Board Wiki Notes Channels Direct messages";
+  const all = "Board Wiki Notes Channels Team";
   const titled = () => sides.sidebar("left").groups.filter((group) => group.titled).map(({ front }) => front);
   expect(sides.parts.options("channels").flat().map(({ title }) => title)).not.toContain("Together with Favorites");
   for (const [part, title, lists] of [["channels", "Move up", ["direct"]], ["channels", "Move down", ["channels", "direct"]], ["GET /notes", "Move down", ["GET /notes", "channels", "direct"]]]) {
@@ -438,16 +438,16 @@ test("Favorites does not count for the menu or the keys while it is empty and no
   while (sides.parts.step("down") !== "above Favorites in the left sidebar");
   sides.parts.leave();
   await Bun.sleep(0);
-  expect([heads("left"), titled()]).toEqual(["Board Notes Wiki Channels Direct messages", ["GET /wiki", "channels", "direct"]]);
+  expect([heads("left"), titled()]).toEqual(["Board Notes Wiki Channels Team", ["GET /wiki", "channels", "direct"]]);
 });
 
 const hidden = VIEWS.slice(1).map(({ path }) => [path]);
 test.each([
-  ["between two lists", { left: [["GET /board"], ["channels"], ["favorites"], ["direct"]], right: [["agents"]], links: ["GET /board"] }, ["Board Channels Direct messages", ""], ["Board Channels Favorites Direct messages", ""]],
-  ["at the end", { left: [["GET /board"], ["channels"], ["direct"], ["favorites"]], right: [["agents"]], links: ["GET /board"] }, ["Board Channels Direct messages", ""], ["Board Channels Direct messages Favorites", ""]],
-  ["alone in the other sidebar", { left: [["GET /board"], ["channels"], ["direct"], ["agents"]], right: [["favorites"]], links: ["GET /board"] }, ["Board Channels Direct messages Activity", ""], ["Board Channels Direct messages Activity", "Favorites"]],
-  ["as a tab in front", { left: [["GET /board"], ["favorites", "channels"], ["direct"]], right: [["agents"]], links: ["GET /board"], on: ["favorites"] }, ["Board Channels Direct messages", ""], ["Board Favorites+Channels Direct messages", ""]],
-  ["as a link", { left: [["GET /board"], ["favorites"], ["channels"], ["direct"]], right: [["agents"]], links: ["GET /board", "favorites"] }, ["Board Channels Direct messages", ""], ["Board Favorites Channels Direct messages", ""]],
+  ["between two lists", { left: [["GET /board"], ["channels"], ["favorites"], ["direct"]], right: [["agents"]], links: ["GET /board"] }, ["Board Channels Team", ""], ["Board Channels Favorites Team", ""]],
+  ["at the end", { left: [["GET /board"], ["channels"], ["direct"], ["favorites"]], right: [["agents"]], links: ["GET /board"] }, ["Board Channels Team", ""], ["Board Channels Team Favorites", ""]],
+  ["alone in the other sidebar", { left: [["GET /board"], ["channels"], ["direct"], ["agents"]], right: [["favorites"]], links: ["GET /board"] }, ["Board Channels Team Activity", ""], ["Board Channels Team Activity", "Favorites"]],
+  ["as a tab in front", { left: [["GET /board"], ["favorites", "channels"], ["direct"]], right: [["agents"]], links: ["GET /board"], on: ["favorites"] }, ["Board Channels Team", ""], ["Board Favorites+Channels Team", ""]],
+  ["as a link", { left: [["GET /board"], ["favorites"], ["channels"], ["direct"]], right: [["agents"]], links: ["GET /board", "favorites"] }, ["Board Channels Team", ""], ["Board Favorites Channels Team", ""]],
 ])("Favorites is not seen while it is empty %s, and comes back there for what can be one", async (_, places, without, wanted) => {
   me = { name: "emilia", sidebars: { favorites: [], places: { ...places, hidden } } };
   const seen = () => ["left", "right"].map((where) => sides.sidebar(where).groups.map((group) => group.heads.map(({ title }) => title).join("+")).join(" ").replace(/^Activity$/, ""));
@@ -493,7 +493,7 @@ test("a part without rows keeps its title, and Left and the hints of a part with
   app.known.splice(app.known.findIndex(({ id }) => id === 6), 1);
   me.sidebars.favorites = [];
   me.sidebars.places = { left: [["channels"]], links: [], right: [["direct"]], hidden: [["agents"], ["favorites"], ...VIEWS.map(({ path }) => [path])] };
-  expect([heads("right"), titles("right")]).toEqual(["Direct messages", ["Direct messages"]]);
+  expect([heads("right"), titles("right")]).toEqual(["Team", ["Team"]]);
   expect(sides.options("right", "part direct").flat().map(({ title }) => title)).toContain("To the left sidebar");
   const { id } = sides.sidebar("left").rows.find(({ title }) => title === "#sales");
   sides.enter("left", id);

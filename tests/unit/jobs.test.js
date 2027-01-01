@@ -24,7 +24,7 @@ test("the chats are in their parts, by when they started, and what needs nothing
 
 test("there is a tab for each agent, which leaves only its chats, with a mark if one needs the person", () => {
   const { tabs } = workOf(places, agents);
-  expect(tabs.map(({ title, current, news = false }) => [title, current, news])).toEqual([["All", true, false], ["guri", false, true], ["claude", false, true], ["scout", false, false]]);
+  expect(tabs.map(({ title, current, notifies = false }) => [title, current, notifies])).toEqual([["All", true, false], ["guri", false, true], ["claude", false, true], ["scout", false, false]]);
   expect(seen({ only: "claude" })).toEqual(["prices page: Which price?", "new header: Using bash"]);
   expect(seen({ only: "gone" })).toEqual(seen());
 });
@@ -38,7 +38,7 @@ test("a person has their tab and their part as an agent does, and only what wait
     place(14, "@ana/keys", { state: "working", agent: "ana", step: "Started" }),
   ];
   const { tabs, rows } = workOf(all, agents.toSpliced(1, 0, { name: "ana", model: null }), { me: "emilia", isFolded: () => false });
-  expect(tabs.map(({ title, news = false }) => [title, news])).toEqual([["All", false], ["emilia", true], ["ana", true], ["guri", true], ["claude", true], ["scout", false]]);
+  expect(tabs.map(({ title, notifies = false }) => [title, notifies])).toEqual([["All", false], ["emilia", true], ["ana", true], ["guri", true], ["claude", true], ["scout", false]]);
   const people = rows.filter(({ agent }) => ["ana", "emilia"].includes(agent)).map(({ title, part, text, live }) => [title, part, text, live]);
   expect(people).toEqual([["menu", "needs", "ana asked you for this", false], ["invoice", "needs", "Which account?", false], ["keys", "working", "Started", false], ["contract", "todo", "Waiting for ana", false], ["photos", "waiting", "Waiting for ana", false]]);
 });
@@ -78,7 +78,7 @@ test("the subchannels with a goal are at the right, also without a chat, and no 
   ];
   const { tabs, rows } = workOf(all, agents);
   expect(rows.map(({ title, part, text, agent }) => [title, part, text, agent])).toEqual([["trip", "goals", "all is booked", "guri"], ["campaign", "goals", "it is live", undefined]]);
-  expect(tabs.some(({ news }) => news)).toBe(false);
+  expect(tabs.some(({ notifies }) => notifies)).toBe(false);
   const inTab = (only) => workOf([...all, { id: 6, name: "@ana/lunch", goal: "it is booked" }], agents, { only }).rows.map(({ title }) => title);
   expect([inTab("guri"), inTab("claude")]).toEqual([["trip", "campaign", "lunch"], ["campaign", "lunch"]]); // the ones of no agent are in every tab
 });

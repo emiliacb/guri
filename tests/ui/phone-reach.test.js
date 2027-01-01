@@ -86,9 +86,35 @@ test("a button of a page of the settings is 44 points", async () => {
 
 test("what is pressed around the field is 44 points, and does not make it taller", async () => {
   await visit("sales");
+  await tap("#field");
+  await has("#where .place", "sales");
   expect(await value('[...document.querySelectorAll("#where .place, #where .host, #box .add, #box .send")].filter((one) => one.checkVisibility()).map((one) => Math.min(one.offsetWidth, one.offsetHeight) >= 44)')).not.toContain(false);
   expect(await value('document.querySelector("#box").offsetHeight - document.querySelector("#field").offsetHeight')).toBeLessThanOrEqual(2);
   expect(await value('(({ right, top }) => Boolean(document.elementFromPoint(right - 1, top + 22).closest(".add")))(document.querySelector("#box .add").getBoundingClientRect())')).toBe(true);
+  await still();
+  expect(await value('(({ left, top, bottom }) => [top + 1, bottom - 1].map((y) => Boolean(document.elementFromPoint(left + 20, y).closest(".place"))))(document.querySelector("#where .place").getBoundingClientRect())')).toEqual([true, true]);
+});
+
+test("the place and the computer come out from behind the field while one writes, and stay while there is something for them", async () => {
+  const room = () => value('document.querySelector("footer").offsetHeight');
+  const isOut = (is) => until(async () => await value('getComputedStyle(document.querySelector("#where")).visibility') === (is ? "visible" : "hidden"), `they are ${is ? "out" : "behind"}`);
+  await value("document.activeElement.blur()");
+  await isOut(false);
+  await still();
+  const alone = await room();
+  const border = () => value('(({ borderColor, boxShadow, outlineStyle }) => [borderColor, boxShadow, outlineStyle].join())(getComputedStyle(document.querySelector("#box")))');
+  const quiet = await border();
+  await tap("#field");
+  await isOut(true);
+  expect(await border()).toBe(quiet); // the caret says where one writes
+  expect(await room() - alone).toBe(34);
+  await cdp("Input.insertText", { text: "some words" });
+  await value("document.activeElement.blur()");
+  await still();
+  await isOut(true);
+  await value('{ const field = document.querySelector("#field"); field.value = ""; field.dispatchEvent(new Event("input", { bubbles: true })); document.activeElement.blur(); }');
+  await isOut(false);
+  await until(async () => await room() === alone, "the messages have its room again");
 });
 
 test("what is pressed in a message and in the search is 44 points", async () => {
@@ -127,11 +153,19 @@ test("the channels that a message opened are a line that unfolds in its place, a
   await opens("#sales/photos");
 });
 
+test("a ? in the empty field is only written on a phone", async () => {
+  await tap("#field");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "?", code: "Slash", text: "?", windowsVirtualKeyCode: 191 });
+  await until(() => value('document.querySelector("#field").value === "?"'), "it is written");
+  await gone(".keys");
+  await cdp("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+});
+
 test("going back closes what is open over the page", async () => {
   for (const [what, open] of [
     [".sheet .item", () => tap("#header .more")],
     [".places .options", () => tap("#header .find")],
-    [".places .options", () => tap("#where .place")],
+    [".places .options", async () => { await tap("#field"); await tap("#where .place"); }],
     ["ui-dialog-content.form", () => tap("#page .setting button", "Change")],
     [".shader", () => tap("#page .setting button", "Another")],
   ]) {

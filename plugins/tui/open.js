@@ -115,8 +115,8 @@ export async function openWorkspaces({ url, unix, image, saveDownload, goOut, op
     const { address } = state;
     const { app } = state.open.get(address);
     if (unix) workspaces.toFront(address); // with --url the next time opens the one of always
-    const newsOf = (other) => state.open.get(other)?.app?.news() ?? {};
-    screen = openScreen(app, async (path) => (await app.call("POST /images", { data: image(path) })).text, { saved, save, image, saveDownload, workspaces: { list: workspaces.list, front: address, newsOf, missed: () => missed, giveBack: (text) => state.giveBack(address, text), go, add, leave, move } });
+    const callsFrom = (other) => state.open.get(other)?.app?.calls();
+    screen = openScreen(app, async (path) => (await app.call("POST /images", { data: image(path) })).text, { saved, save, image, saveDownload, workspaces: { list: workspaces.list, front: address, callsFrom, missed: () => missed, giveBack: (text) => state.giveBack(address, text), go, add, leave, move } });
     app.onName = (name) => {
       workspaces.named(address, name);
       screen?.redraw(); // its onChange draws the row with the list of before

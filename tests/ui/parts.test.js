@@ -5,7 +5,7 @@ import { createGateway, putFavorite, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, mouse, ofPart, open, press, still, value } = createBrowser(guri);
-const FIRST = "Board,Wiki,Routines,Files,Favorites,Channels,Direct messages | Activity";
+const FIRST = "Board,Wiki,Routines,Files,Favorites,Channels,Team | Activity";
 const size = (width, height, mobile = false) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
 
 /** The parts of the left and of the right, with a + between the ones that are together. */
@@ -59,7 +59,7 @@ test("a part goes where the mouse leaves it, a click still folds it, and Undo pu
   await go(from, to);
   await Bun.sleep(150);
   await mouse("mouseReleased", to);
-  await shows("Board,Wiki,Routines,Files,Channels,Favorites,Direct messages | Activity");
+  await shows("Board,Wiki,Routines,Files,Channels,Favorites,Team | Activity");
   await until(() => kept()?.left.flat().join() === "GET /board,GET /wiki,GET /routines,GET /files,channels,favorites,direct", () => JSON.stringify(kept()));
   await still();
   expect(await value('document.querySelectorAll(".fly").length + document.documentElement.className')).toBe("0");
@@ -93,7 +93,7 @@ test("Escape gives back the one that is in the hand", async () => {
 
 test("one that is thrown over the conversation goes back, and not to the other sidebar", async () => {
   await reset();
-  const from = await take("Direct messages");
+  const from = await take("Team");
   await go(from, { x: 820, y: 300 }, { steps: 10 });
   await mouse("mouseReleased", { x: 820, y: 300 });
   await still();
@@ -128,7 +128,7 @@ test("in the hand it already is what it will be there: a link among the links, a
   const { join: channel } = await guri.call("POST /wiki/pages", { name: "trip" }, { person: "emilia" });
   const rows = () => value('document.querySelectorAll(".fly-card .part-rows > *").length');
   const from = await take("Wiki");
-  const [board, direct] = [await headOf("Board"), await headOf("Direct messages")];
+  const [board, direct] = [await headOf("Board"), await headOf("Team")];
   await go(from, { ...direct, y: direct.y - 14 }, { steps: 24 });
   await until(async () => await rows() > 0, "it has its pages");
   await go({ ...direct, y: direct.y - 14 }, { ...board, y: board.y + 14 }, { steps: 24 });
@@ -147,7 +147,7 @@ test("between the last link and the first list it is one or the other by the nea
     const to = { x: from.x, y: files.y + by };
     await go(from, to);
     await mouse("mouseReleased", to);
-    await shows("Board,Routines,Files,Wiki,Favorites,Channels,Direct messages | Activity");
+    await shows("Board,Routines,Files,Wiki,Favorites,Channels,Team | Activity");
     await still();
     expect(await links()).toBe(is);
   }
@@ -182,7 +182,7 @@ test("a divider is between the links and the lists while a part is carried, and 
 test("the divider is there also without links, and without lists", async () => {
   await reset();
   for (const one of ["board", "wiki", "routines", "files"]) await guri.call("PATCH /sidebars", { part: `GET /${one}`, side: "hidden" }, { person: "emilia" });
-  await shows("Favorites,Channels,Direct messages | Activity");
+  await shows("Favorites,Channels,Team | Activity");
   await cross("Channels", -8);
   await until(() => linksOf() === "channels", linksOf);
   await cross("Channels", 8);
@@ -199,14 +199,14 @@ test("the divider is there also without links, and without lists", async () => {
 test("an empty Favorites does not come while a list is in the hand, and does not take its place", async () => {
   await reset();
   putFavorite(guri, guri.channelId("place-7"), false);
-  await shows("Board,Wiki,Routines,Files,Channels,Direct messages | Activity");
-  const from = await take("Direct messages");
+  await shows("Board,Wiki,Routines,Files,Channels,Team | Activity");
+  const from = await take("Team");
   const to = { x: from.x, y: (await headOf("Channels")).y - 14 };
   await go(from, to);
-  expect(await parts()).toBe("Board,Wiki,Routines,Files,Direct messages,Channels | Activity");
+  expect(await parts()).toBe("Board,Wiki,Routines,Files,Team,Channels | Activity");
   await mouse("mouseReleased", to);
   await still();
-  await shows("Board,Wiki,Routines,Files,Direct messages,Channels | Activity");
+  await shows("Board,Wiki,Routines,Files,Team,Channels | Activity");
 });
 
 test("Channels among the links opens in the column, with nothing unfolded in its place, and what is chosen beside it", async () => {
@@ -242,15 +242,15 @@ test("one that is thrown inside of its sidebar goes where it was seen", async ()
 
 test("to the right of the title of another one it goes together with it, as a tab", async () => {
   await reset();
-  const from = await take("Direct messages");
+  const from = await take("Team");
   const title = await headOf("Channels");
   const to = { ...title, x: title.x + 60 };
   await go(from, to, { steps: 24 });
   await go(to, { ...to, x: to.x + 2 }, { steps: 20 }); // it stays there for a moment
   await mouse("mouseReleased", to);
-  await shows("Board,Wiki,Routines,Files,Favorites,Channels+Direct messages | Activity");
+  await shows("Board,Wiki,Routines,Files,Favorites,Channels+Team | Activity");
   await still();
-  await click(".part-tab[aria-label='Direct messages']");
+  await click(".part-tab[aria-label='Team']");
   await has("#left .channel", "guri");
   await gone("#left .channel", "sales");
 });
@@ -259,22 +259,22 @@ test("an open list goes as a tab of another one from above, and stays it under t
   await reset();
   await still();
   const from = await take("Channels");
-  const title = await headOf("Direct messages");
+  const title = await headOf("Team");
   const to = { ...title, x: title.x + 60 };
   await go(from, to, { steps: 24 });
   await go(to, { ...to, x: to.x + 2 }, { steps: 30 });
   const seen = await parts();
-  expect(seen).toContain("Direct messages+Channels");
+  expect(seen).toContain("Team+Channels");
   await mouse("mouseReleased", to);
   await shows(seen);
 });
 
-/** Favorites, closed, over Direct messages, and Channels, closed, at the end of the same sidebar. */
+/** Favorites, closed, over Team, and Channels, closed, at the end of the same sidebar. */
 async function closed(side) {
   await reset();
   const { left, right } = { left: "Board,Wiki,Routines,Files", right: "Activity" };
   for (const part of ["favorites", "direct", "channels"]) await guri.call("PATCH /sidebars", { part, side, before: null, ...(part !== "direct" && { folded: true }) }, { person: "emilia" });
-  const lists = "Favorites,Direct messages,Channels";
+  const lists = "Favorites,Team,Channels";
   await shows(side === "left" ? `${left},${lists} | ${right}` : `${left} | ${right},${lists}`);
   await still();
 }
@@ -298,19 +298,19 @@ for (const side of ["left", "right"]) test(`a list goes between a closed one and
   };
   await goes(top.y - 10);
   await goes(from.y);
-  expect(seen.map(({ now }) => now)).toEqual(["Favorites,Direct messages,Channels", "Favorites,Channels,Direct messages", "Channels,Favorites,Direct messages", "Favorites,Channels,Direct messages", "Favorites,Direct messages,Channels"]);
+  expect(seen.map(({ now }) => now)).toEqual(["Favorites,Team,Channels", "Favorites,Channels,Team", "Channels,Favorites,Team", "Favorites,Channels,Team", "Favorites,Team,Channels"]);
   const [, enters, leaves, comesBack, goesOut] = seen.map(({ y }) => y);
   expect(Math.min(enters - leaves, goesOut - comesBack)).toBeGreaterThan(40);
   await goes(enters - 6);
   await mouse("mouseReleased", at);
   await still();
-  expect(await lists()).toBe("Favorites,Channels,Direct messages");
+  expect(await lists()).toBe("Favorites,Channels,Team");
 });
 
 test("a second tab that goes straight over the title of another list is not its tab", async () => {
   await closed("left");
   await guri.call("PATCH /sidebars", { part: "channels", with: "direct" }, { person: "emilia" });
-  await until(async () => await lists() === "Favorites,Direct messages+Channels", lists);
+  await until(async () => await lists() === "Favorites,Team+Channels", lists);
   await still();
   const from = await value(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(document.querySelector("#left .part-tab[aria-label='Channels']").getBoundingClientRect())`);
   const { y } = await headOf("Favorites");
@@ -323,7 +323,7 @@ test("a second tab that goes straight over the title of another list is not its 
     seen.add(await lists());
   }
   await mouse("mouseReleased", { ...from, y: y - 10 });
-  expect([...seen]).toEqual(["Favorites,Direct messages+Channels", "Favorites,Channels,Direct messages", "Channels,Favorites,Direct messages"]);
+  expect([...seen]).toEqual(["Favorites,Team+Channels", "Favorites,Channels,Team", "Channels,Favorites,Team"]);
 });
 
 test("it is a tab to the right of a title, and the same hand takes it from there to the place below", async () => {
@@ -336,19 +336,19 @@ test("it is a tab to the right of a title, and the same hand takes it from there
     return lists();
   };
   await go(from, title, { steps: 30 });
-  expect(await now(title)).toBe("Channels,Favorites,Direct messages");
+  expect(await now(title)).toBe("Channels,Favorites,Team");
   const lower = { x: right.x, y: (await value(`document.querySelector(".part-of:has([aria-label='Favorites'])").offsetTop - document.querySelector(".part-of:has([aria-label='Channels'])").offsetTop`)) + title.y }; // where the title is now
   await go(title, lower, { steps: 20 });
-  expect(await now(lower)).toBe("Favorites+Channels,Direct messages");
+  expect(await now(lower)).toBe("Favorites+Channels,Team");
   await go(lower, right, { steps: 20 });
-  expect(await now(right)).toBe("Favorites+Channels,Direct messages");
-  for (const x of [right.x - 10, right.x + 10]) expect(await now({ ...right, x })).toBe("Favorites+Channels,Direct messages");
+  expect(await now(right)).toBe("Favorites+Channels,Team");
+  for (const x of [right.x - 10, right.x + 10]) expect(await now({ ...right, x })).toBe("Favorites+Channels,Team");
   const below = { ...right, y: title.y + 23 }; // the middle of the two titles
   await go(right, below, { steps: 20 });
-  expect(await now(below)).toBe("Favorites,Channels,Direct messages");
+  expect(await now(below)).toBe("Favorites,Channels,Team");
   await mouse("mouseReleased", below);
   await still();
-  expect(await lists()).toBe("Favorites,Channels,Direct messages");
+  expect(await lists()).toBe("Favorites,Channels,Team");
 });
 
 test("a sidebar without parts leaves its room, and comes out again when one is carried near it", async () => {
@@ -364,7 +364,7 @@ test("a sidebar without parts leaves its room, and comes out again when one is c
   await Bun.sleep(400);
   expect(await value('document.querySelector("#right").getBoundingClientRect().left')).toBeLessThan(1100);
   await mouse("mouseReleased", { x: 1180, y: 300 });
-  await shows("Board,Wiki,Routines,Files,Favorites,Direct messages | Channels");
+  await shows("Board,Wiki,Routines,Files,Favorites,Team | Channels");
   await still();
   expect(await value('document.querySelector("#conversation").getBoundingClientRect().right')).toBeLessThan(1100);
 });
@@ -403,7 +403,7 @@ test("the keys take a part with Space, and it goes with the arrows", async () =>
   await press(" ", " ");
   await until(() => value('[...document.querySelectorAll("[role=status]")].some((one) => one.textContent.startsWith("Favorites is taken"))'), "what it says");
   await press("ArrowDown");
-  await shows("Board,Wiki,Routines,Files,Channels+Favorites,Direct messages | Activity");
+  await shows("Board,Wiki,Routines,Files,Channels+Favorites,Team | Activity");
   await press("ArrowRight");
   await press("Enter", "\r");
   await until(() => kept()?.right.flat().includes("favorites"), () => JSON.stringify(kept()));
@@ -413,7 +413,7 @@ test("the keys take a part with Space, and it goes with the arrows", async () =>
 test("another screen shows the same, and what it changes comes here", async () => {
   await reset();
   await guri.call("PATCH /sidebars", { part: "direct", side: "right" }, { person: "emilia" });
-  await until(async () => (await parts()).endsWith("Direct messages"), "it came");
+  await until(async () => (await parts()).endsWith("Team"), "it came");
   await guri.call("PATCH /favorites", { favorite: "sales" }, { person: "emilia" });
   await has(".part-of:has([aria-label='Favorites']) .channel", "sales");
 });
@@ -422,7 +422,7 @@ test("with less motion nothing goes across the page", async () => {
   await reset();
   await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
   const places = await value(`new Promise((done) => {
-    const part = document.querySelector(".part-of:has([aria-label='Direct messages'])"), seen = new Set();
+    const part = document.querySelector(".part-of:has([aria-label='Team'])"), seen = new Set();
     document.querySelector("#left .part-top:has([aria-label='Channels']) .part-tab").click();
     (function look(left) { seen.add(part.getBoundingClientRect().top); if (left) requestAnimationFrame(() => look(left - 1)); else done([...seen]); })(20);
   })`);
@@ -460,17 +460,17 @@ test("a finger takes a part after a moment, and before it the list scrolls", asy
   await still();
   await value('document.querySelector("#left .list").scrollTop = 0');
   await Bun.sleep(1500); // a finger that stops the list takes nothing
-  const at = await headOf("Favorites");
+  const at = await headOf("Channels");
   await touch("touchStart", at);
   await Bun.sleep(320); // held, and before it would have its menu
   await touch("touchMove", { ...at, y: at.y + 12 }); // a phone carries it once it moves
-  await has(".fly", "Favorites");
+  await has(".fly", "Channels");
   for (const type of ["pointerup", "pointercancel"]) await value(`dispatchEvent(new PointerEvent("${type}", { pointerId: 99, pointerType: "touch", isPrimary: false }))`); // of another finger, which Chrome does not let a test lift alone
   expect(await value('document.documentElement.classList.contains("carries")')).toBe(true);
-  const to = await headOf("Board");
+  const to = await headOf("Favorites");
   await go(at, { ...at, y: to.y - 20 }, { move: (one) => touch("touchMove", one), rests, steps: 20 });
   await touch("touchEnd");
-  await until(() => kept()?.left[0].join() === "favorites", () => JSON.stringify(kept()));
+  await until(() => kept()?.left.findIndex((group) => group.includes("channels")) < kept()?.left.findIndex((group) => group.includes("favorites")), () => JSON.stringify(kept()));
   await still();
   const again = await headOf("Favorites");
   await touch("touchStart", again);
