@@ -76,9 +76,10 @@ test("code that does not work is not used, and the screens are told", async () =
 test("what a plugin does on its own starts with the yes of the owner, and ends when it is taken away", async () => {
   const beats = join(dir, "beats");
   const isBeating = async () => { const before = existsSync(beats) && readFileSync(beats, "utf8"); await Bun.sleep(300); return existsSync(beats) && readFileSync(beats, "utf8") !== before; };
-  addPlugin(dir, "beat", `export const open = () => { setInterval(() => require("node:fs").writeFileSync(${JSON.stringify(beats)}, String(performance.now())), 50); };`, { "service/beat/open": { function: "open", help: "beats" } });
+  const apart = createData(); // in the folder of the data the gateway would open again, in the middle of the yes
+  addPlugin(apart, "beat", `export const open = () => { setInterval(() => require("node:fs").writeFileSync(${JSON.stringify(beats)}, String(performance.now())), 50); };`, { "service/beat/open": { function: "open", help: "beats" } });
   mkdirSync(join(dir, "drafts"), { recursive: true });
-  renameSync(join(dir, "plugins", "beat"), join(dir, "drafts", "beat"));
+  renameSync(join(apart, "plugins", "beat"), join(dir, "drafts", "beat"));
   await Bun.sleep(1_000);
   await enter();
   expect(await isBeating()).toBe(false);
