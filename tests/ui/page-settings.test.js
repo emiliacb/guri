@@ -221,6 +221,16 @@ test("another color is chosen in a surface, with the little animal in it, and sa
   await gone(".shader");
   await focused("Another");
   await has(`#page .dot-choice[aria-label="${next}"][aria-pressed="true"]`);
+  const paint = (color) => guri.call("PATCH /agents/:name", { name: "emilia", color }, { person: "emilia" }); // from another screen
+  await paint("#2b7a3d"); // the one of its own goes away
+  await has('#page .dot-choice[aria-label="Green"][aria-pressed="true"]');
+  await focused("Another");
+  await paint(next);
+  await has(`#page .dot-choice[aria-label="${next}"]`);
+  await value(`document.querySelector('#page .dot-choice[aria-label="${next}"]').focus()`);
+  await paint("#2b7a3d"); // and now it has the keys
+  await has('#page .dot-choice[aria-label="Green"][aria-pressed="true"]');
+  expect(await value('document.activeElement.matches("#page .dot-choice")')).toBe(true);
 });
 
 test("the colors are three, seen in the whole page before they are saved, and there when it opens again", async () => {

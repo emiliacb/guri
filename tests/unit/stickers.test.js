@@ -64,7 +64,7 @@ test("its name alone sends it, only from who has it, and only who reads that cha
   expect(await imageOf(ana, wave.sticker)).toBe(404);
   await expect(ana.ask("POST /stickers", { message: id })).rejects.toThrow();
   await ana.ask("POST /messages", { channel: "terminal", text: ":my-wave:" });
-  expect(last("terminal").content).toEqual({ text: ":my-wave:" });
+  expect(last("terminal").content).toEqual({ text: ":my-wave:", host: "near" });
 
   const { id: seen } = await emilia.ask("POST /messages", { channel: "terminal", text: ":my-wave:" });
   expect(await imageOf(ana, wave.sticker)).toBe(200);
