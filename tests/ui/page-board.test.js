@@ -9,8 +9,8 @@ const at = Date.now();
 const columnOf = globalThis.columnsForTests = { 1: 0, 2: 1 }; // where each card is, for the plugin
 globalThis.chosenForTests = { agents: [], active: "any", needs: false, sort: "last", hand: [] };
 const isIn = (card, column, name) => until(async () => columnOf[card] === column && await value(`document.querySelectorAll(".board section")[${column}].textContent.includes("${name}") && !document.querySelector(".carried")`), () => `${name} in the column ${column}, and not in ${columnOf[card]}`);
-/** Where to take a card, and where to leave it in the column of that number. */
-const placeOf = (name) => value(`(({ x, y }) => ({ x: x + 60, y: y + 15 }))([...document.querySelectorAll(".goal-card")].find((one) => one.textContent.includes("${name}")).getBoundingClientRect())`);
+/** Where to take a card, once it does not move, and where to leave it in the column of that number. */
+const placeOf = (name) => still().then(() => value(`(({ x, y }) => ({ x: x + 60, y: y + 15 }))([...document.querySelectorAll(".goal-card")].find((one) => one.textContent.includes("${name}")).getBoundingClientRect())`));
 const placeIn = (column) => value(`(({ x }) => ({ x: x + 60, y: 400 }))(document.querySelectorAll(".board section")[${column}].getBoundingClientRect())`);
 
 beforeAll(async () => {
@@ -95,7 +95,6 @@ test("a card is ordered by hand inside its column", async () => {
   columnOf[2] = 0;
   guri.onRefresh("GET /board");
   await has(".board section:nth-child(1)", "header");
-  await still();
   const order = () => value('[...document.querySelectorAll(".board section:nth-child(1) .goal-card b")].map((one) => one.textContent).join()');
   expect(await order()).toBe("prices,header");
   const [from, to] = [await placeOf("header"), await placeOf("prices")];
@@ -115,7 +114,6 @@ test("a card is ordered by hand inside its column", async () => {
 test("a card that an event moves while it is dragged is still the same one", async () => {
   Object.assign(globalThis.chosenForTests, { sort: "hand", hand: [2, 1] });
   guri.onRefresh("GET /board");
-  await still();
   const from = await placeOf("header");
   await mouse("mousePressed", from);
   await mouse("mouseMoved", { ...from, y: from.y - 20 });
@@ -126,7 +124,6 @@ test("a card that an event moves while it is dragged is still the same one", asy
   columnOf[2] = 0;
   guri.onRefresh("GET /board");
   await has(".board section:nth-child(1)", "header");
-  await still();
   const over = await placeOf("prices"); // where the card already is, right before this one
   await mouse("mouseMoved", over);
   await gone(".line-over");
