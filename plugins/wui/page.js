@@ -28,6 +28,7 @@ import { openTab, saveFile } from "./leave.js";
 import { enter, login } from "./login.js";
 import { selectedText } from "./markdown.js";
 import { imageFor, openMenu } from "./menu.js";
+import { createOptions } from "./options.js";
 import { closeNotices, createNotices, endNotices, startWorker } from "./notify.js";
 import { phone } from "./phone.js";
 import { createPlaces } from "./places.js";
@@ -210,9 +211,11 @@ function openChat(app) {
     places.update();
   }
 
+  const sheet = createOptions();
+
   /**
    * The options of a row, in the way of this page: what is inside has a button of its own, and the names are written in their place.
-   * @param {any} own the sidebar `where` it is, or nothing for a channel that is on the screen, what opens the fields, `create` and `rename`, if it does not leave it to createNavigation()
+   * @param {any} own its `title`, the sidebar `where` it is, or nothing for a channel that is on the screen, what opens the fields, `create` and `rename`, if it does not leave it to createNavigation()
    */
   function showMenu(title, id, place, from, own) {
     const isPart = String(id).startsWith("part ");
@@ -226,7 +229,8 @@ function openChat(app) {
     const channel = app.places().find((one) => one.id === id);
     const options = own.where ? navigation.options(own.where, id) : optionsHere(navigation.options(undefined, id), { name: app.placeName(id), views: app.views(), ...own, rename: app.can("member") ? own.rename : undefined });
     const groups = options.map((group) => group.filter(({ is }) => is !== "inside" && !(phone.matches && is === "fit")).map((option) => ({ ...option, ...(isPart && { image: imageFor(option) }), ...ways[option.is]?.(option) }))).filter((group) => group.length);
-    const menu = openMenu(title, groups, place, { from, close: () => { if (!document.activeElement?.matches(".small")) focusField(); } });
+    const close = () => { if (!document.activeElement?.matches(".small")) focusField(); };
+    const menu = phone.matches ? sheet.open(title || own.title.replace(/^#/, ""), groups, close) : openMenu(title, groups, place, { from, close });
     const changes = (all) => all.flat().find(({ is }) => is === "changes");
     if (!menu || !channel || changes(options)) return;
     navigation.changes.ask(navigation.changes.placeOf(channel)).then(() => {
@@ -279,11 +283,12 @@ function openChat(app) {
   const address = createAddress(() => { // a phone goes back also with something open
     navigation.leave();
     for (const one of document.querySelectorAll("ui-menu, ui-popover")) one.api.close();
+    sheet.close();
     redraw();
   });
   const following = createFollowing({ app, navigation, address });
   const beside = createBeside(document.getElementById("beside"), navigation, redraw);
-  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, places: () => sidebars.places, on: { redraw, close: focusField, favorites: () => sidebars.favorites, menu: (id, place, from) => showMenu("", id, place, from, { where: "center" }) } });
+  const over = createCenterPage({ node: document.getElementById("center"), app, navigation, places: () => sidebars.places, on: { redraw, close: focusField, favorites: () => sidebars.favorites, menu: (id, place, from) => showMenu("", id, place, from, { where: "center", title: navigation.center.rowOf(id).title }) } });
   const filters = createFilters({ board: document.getElementById("center"), app, center: navigation.center, on: { redraw, byKeys: keys.are } });
   /** The pages that take all the place of the chat, by the name in their address. */
   const pages = { settings: createSettings({ node: page, app, redraw, shortcuts: navigation.shortcuts, on: { go: (section) => address.go("settings", section), leave, copy: copied } }) };
@@ -299,7 +304,7 @@ function openChat(app) {
   } });
   const sidebars = createSidebars({
     navs: nodes, conversation: document.getElementById("conversation"), app, navigation, sides, byKeys: keys.are,
-    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, create: row.apart || viewOf(app.views(), row.name) ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
+    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, title: row.title, create: row.apart || viewOf(app.views(), row.name) ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
       if (isLate) redraw();
       isLate = false;
     } },
@@ -319,7 +324,7 @@ function openChat(app) {
         else sides.toggle(where);
       },
       menu(id, from) {
-        showMenu("", id, from, from, { rename: () => top.rename(id) });
+        showMenu("", id, from, from, { title: typeof id === "number" ? app.titleOf(id) : header.querySelector("h1").textContent, rename: () => top.rename(id) });
       },
       redraw,
     },

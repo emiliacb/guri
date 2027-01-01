@@ -121,9 +121,9 @@ test("in the phone a finger that holds the file takes it, and its menu opens if 
   await touch("touchStart", from);
   await has(".fly", "report.txt");
   await touch("touchEnd");
-  await has(".menu .item", "Move to a folder");
+  await has(".sheet .item", "Move to a folder");
   await press("Escape");
-  await gone(".menu .item");
+  await gone(".sheet .item");
   await still();
   await touch("touchStart", from);
   await has(".fly", "report.txt");

@@ -21,8 +21,8 @@ const written = () => value('[...document.querySelectorAll(".writer > .rubric > 
 const boxOf = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top, right, bottom }))(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`);
 const mode = async (name) => {
   await click("#header .more");
-  await click(".menu .item", name);
-  await gone(".menu");
+  await click(":is(.menu, .sheet) .item", name); // a phone has a sheet
+  await gone(":is(.menu, .deeds)");
 };
 const selectAll = () => cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", commands: ["selectAll"] });
 

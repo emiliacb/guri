@@ -316,6 +316,10 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .item.marked { padding-left: 48px; }
   .marked ui-menu-item-indicator { left: 17px; }
   :is(.label, .explains) { padding: 6px 14px; }
+  .deeds .item { width: 100%; min-height: 50px; font-size: 16px; }
+  .deeds .item:has(small) > span { flex: none; }
+  .deeds .explains { max-width: none; }
+  .deeds .item small { display: block; flex: 1; overflow: hidden; font-size: 14px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
   .mine { min-width: 240px; }
   :is(.mine, .views) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 

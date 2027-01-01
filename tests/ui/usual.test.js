@@ -28,7 +28,7 @@ test("it is chosen in the options of the start of a phone, and the terminal has 
   await has("#start");
   expect(await place()).toBe("Choose a place");
   await tap("#header .more");
-  await tap(".menu .item", "New messages go to");
+  await tap(".sheet .item", "New messages go to");
   await has(".dialog .option", "Choose each time");
   await tap(".dialog .option", "#sales");
   await gone(".dialog");

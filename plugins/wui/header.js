@@ -17,7 +17,7 @@ const NARROW = matchMedia(`(max-width: 759.98px), ${ON_ITS_SIDE}`);
  * @param {any} options.navigation
  * @param {any} options.search what createSearch() gives
  * @param {HTMLElement[]} options.presses the ones of what is in the center
- * @param {{ side: (where: string, from: Element) => void, menu: (id: number, from: Element) => void, redraw: () => void }} options.on
+ * @param {{ side: (where: string, from: Element) => void, menu: (id: number | string, from: Element) => void, redraw: () => void }} options.on
  */
 export function createHeader({ header, goal, app, navigation, search, presses, on }) {
   const { state } = app;
@@ -91,7 +91,7 @@ export function createHeader({ header, goal, app, navigation, search, presses, o
       else navigation.open(pressed.channel);
     }
     else if (pressed?.act === "rename") rename(state.channel);
-    else if (pressed?.act === "menu") on.menu(state.channel, pressed);
+    else if (pressed?.act === "menu") on.menu(pressed.of, pressed);
   });
 
   const rename = (id) => naming.ask(renameOf(app, id, navigation.edit));
@@ -105,7 +105,7 @@ export function createHeader({ header, goal, app, navigation, search, presses, o
     rename,
     /**
      * @param {{ left: boolean, right: boolean }} visible which sidebars are on the screen
-     * @param {{ title: string }} [page] what is over the conversation
+     * @param {{ title: string, path: string }} [page] what is over the conversation
      * @param {{ left?: boolean, right?: boolean }} [empty] the ones without any part
      */
     update(visible, page, empty = {}) {
@@ -118,7 +118,9 @@ export function createHeader({ header, goal, app, navigation, search, presses, o
       const renaming = naming.small();
       search.hint();
       const isStart = !page && state.channel === null;
-      more.hidden = !channel && !isStart;
+      const isPart = phone.matches && navigation.parts.all().some(({ id }) => id === page?.path); // with a mouse its title in the sidebar is as near
+      more.hidden = !channel && !isPart && !isStart;
+      more.of = isPart ? `part ${page.path}` : state.channel;
       const calls = phone.matches && isStart ? {} : navigation.calls(); // the start of a phone has all of it
       for (const { where, press, text } of sides) {
         const hint = empty[where] ? `The ${where} sidebar is empty` : `${visible[where] ? "Hide" : "Show"} ${text}`;

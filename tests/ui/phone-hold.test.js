@@ -31,7 +31,7 @@ async function drawer(side) {
 }
 const escape = async () => {
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-  await gone("ui-menu-content");
+  await gone(".sheet .deeds");
 };
 
 setDefaultTimeout(20_000);
@@ -56,11 +56,21 @@ test("the button of a row and of a title is not seen, and it is there for the ke
 test("a row and a title that are held have their menu, and lifting the finger leaves it", async () => {
   for (const [selector, text] of [["#left .row.channel .open", "sales"], ["#left .part-top", "Channels"]]) {
     await hold(selector, text);
-    await has("ui-menu-content");
+    await has(".sheet .deeds");
     await Bun.sleep(200);
-    await has("ui-menu-content");
+    await has(".sheet .deeds");
     await escape();
   }
+});
+
+test("an option with several ways opens them in the same sheet, and the one that is chosen closes it", async () => {
+  await hold("#left .row.channel .open", "sales");
+  await tap(".sheet .item", "Notify me of");
+  await has(".sheet h2", "Notify me of");
+  await has('.sheet [aria-pressed="true"]', "As usual");
+  await tap(".sheet .item", "All messages");
+  await gone(".sheet .deeds");
+  await until(() => guri.attention.levelOf("emilia", "sales") === "all", "it is saved");
 });
 
 test("a row that is held and moved is carried, and one that is moved at once is not", async () => {
@@ -74,7 +84,7 @@ test("a row that is held and moved is carried, and one that is moved at once is 
   await touch("touchStart", at);
   await touch("touchMove", { x: at.x, y: at.y - 40 });
   await Bun.sleep(600);
-  expect(await value('Boolean(document.querySelector(".row-fly, ui-menu-content"))')).toBe(false);
+  expect(await value('Boolean(document.querySelector(".row-fly, .sheet[data-open]"))')).toBe(false);
   await touch("touchEnd");
 });
 
@@ -100,7 +110,7 @@ test("the faces reach the edge of the drawer, and their button is pressed there"
   const [nav, whose, more] = [await boxOf("#right"), await boxOf("#right .whose"), await boxOf('#right .whose [aria-label="What to do with it"]')];
   expect([nav.right - whose.right, whose.right - more.right]).toEqual([12, 0]);
   await tap('#right .whose [aria-label="What to do with it"]');
-  await has("ui-menu-content");
+  await has(".sheet .deeds");
   await escape();
   expect(errors).toEqual([]);
 });

@@ -163,7 +163,7 @@ test("a ? in the empty field is only written on a phone", async () => {
 
 test("going back closes what is open over the page", async () => {
   for (const [what, open] of [
-    [".menu .item", () => tap("#header .more")],
+    [".sheet .item", () => tap("#header .more")],
     [".places .options", () => tap("#header .find")],
     [".places .options", async () => { await tap("#field"); await tap("#where .place"); }],
     ["ui-dialog-content.form", () => tap("#page .setting button", "Change")],
