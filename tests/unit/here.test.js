@@ -64,6 +64,7 @@ test("what it hears is written when it ends, and the screen knows whether there 
   speak(0.5);
   speak(0);
   await until(() => got.words.length, "a pause ends a sentence");
+  expect(asked).toEqual(names.map((name) => ["GET /voice/files/:name", { name }])); // and nothing of what was said
   expect(got).toEqual({ words: [SAID], sound: [...Array(10).fill(true), ...Array(9).fill(false)], loads: ["0 MB come to this computer, only this time", ""], ended: [] });
   speak(0.5);
   stop();
@@ -146,5 +147,5 @@ test("a file comes once, again while the gateway brings it, and only the right o
   await open();
   await until(() => got.loads.length, "it opened");
   expect(got.loads).toEqual([""]);
-  expect(asked).toEqual(Array(2).fill(["GET /voice/files/:name", { name: names[2] }])); // and nothing of what was said
+  expect(asked).toEqual(Array(2).fill(["GET /voice/files/:name", { name: names[2] }]));
 });

@@ -10,12 +10,8 @@ function late(was, [from, to, text], now) {
   const field = createDraft({ window, isClosed: () => false, giveBack() {}, redraw() {} });
   window.hear({ typed: "draft", text: was, before: was.length, n: 1 });
   field.swap(from, to, text);
-  const [{ step }] = sent;
   window.hear({ typed: "draft", text: now, before: now.length, n: 2 });
-  field.late(step);
-  const [, again] = sent;
-  if (again) field.late(again.step); // it is not put a third time
-  expect(sent.length).toBe(again ? 2 : 1);
+  field.late(sent[0].step);
   return [window.field("draft").text, window.field("draft").before];
 }
 
@@ -28,4 +24,16 @@ test.each([
   ["but not one whose words the person changed", "the ploy it", [0, 8, "deploy"], "the play it", ["the play it", 11]],
 ])("what was late goes once more: %s", (_, was, part, now, ends) => {
   expect(late(was, part, now)).toEqual(ends);
+});
+
+test("what is late again goes again, after each letter", () => {
+  const sent = [];
+  const window = createWindow((line) => sent.push(line.set));
+  const field = createDraft({ window, isClosed: () => false, giveBack() {}, redraw() {} });
+  field.swap(0, 0, "Here.");
+  for (const [n, text] of [[1, "a"], [2, "ab"], [3, "abc"]]) {
+    window.hear({ typed: "draft", text, before: n, n });
+    field.late(sent.at(-1).step);
+  }
+  expect([window.field("draft").text, sent.length]).toEqual(["abcHere.", 4]);
 });

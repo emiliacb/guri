@@ -40,8 +40,7 @@ fn listen(closed: &Receiver<()>, is_synthetic: bool) {
     };
     say(json!({ "hears": true }));
     let mut piece = [0.0_f32; PIECE];
-    let mut lost = None;
-    while lost.is_none() && matches!(closed.recv_timeout(LOOK), Err(RecvTimeoutError::Timeout)) {
+    while closed.recv_timeout(LOOK) == Err(RecvTimeoutError::Timeout) {
         if let Some(feeder) = &feeder {
             feeder.push_sine(440.0, 0.2, PIECE / 2);
         }
@@ -50,13 +49,11 @@ fn listen(closed: &Receiver<()>, is_synthetic: bool) {
             say(json!({ "heard": base64::encode(&piece.iter().flat_map(|one| one.to_le_bytes()).collect::<Vec<_>>()) }));
         }
         if let AudioInputState::DeviceLost(why) = stream.state() {
-            lost = Some(why);
+            deaf(&format!("The microphone stopped: {why}"));
+            break;
         }
     }
     stream.stop(); // in Linux its own thread would keep it open
-    if let Some(why) = lost {
-        deaf(&format!("The microphone stopped: {why}"));
-    }
 }
 
 /// Opens it once the person allows it, unless it was closed before they answered.

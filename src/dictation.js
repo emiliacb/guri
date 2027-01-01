@@ -131,6 +131,7 @@ export function createDictation({ app, field, listener, isFree, redraw }) {
     redraw();
     try {
       const { language } = await app.call(one.voice.paths.language);
+      if (one.is === "over") return;
       const microphone = await listener()({
         language,
         words: during((said) => {

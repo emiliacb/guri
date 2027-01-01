@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { findProgram } from "../../plugins/desktop/window.js";
+import { findProgram, startWindow } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
 import { newFolder } from "../folders.js";
 import { SOCKET } from "../../src/server.js";
@@ -233,12 +233,27 @@ describe.skipIf(!findProgram())("with the program", () => {
   test("its microphone gives 16,000 samples a second, until it is closed", async () => {
     const turns = ear.pieces.map((one) => one.filter((value, i) => i && value >= 0 && one[i - 1] < 0).length);
     for (const count of turns) expect(Math.abs(count - 44)).toBeLessThanOrEqual(1); // 440 a second, in a tenth of one
+    let said = 0; // also what nobody hears any more
+    const { hear: hears } = real.window();
+    real.window().hear = (line) => {
+      if (line.heard) said++;
+      hears(line);
+    };
+    await until(() => said, "it is counted");
     await real.press("voice");
-    await ask({}); // what it said before is here
-    const { length } = ear.pieces;
+    await ask({});
     ear.ended();
-    await ask({ pass: 500 });
-    expect(ear.pieces).toHaveLength(length);
+    // The microphone of another program, which opens after it, says how much time is enough.
+    let others = 0;
+    const clock = startWindow({ args: ["--headless"] });
+    clock.hear = ({ hears: isOpen, heard }) => {
+      if (isOpen) said = 0;
+      if (heard) others++;
+    };
+    clock.send({ hear: true });
+    await until(() => others >= 5, "the other one hears");
+    clock.close();
+    expect(said).toBe(0);
     await real.press("voice");
     await until(() => ear.pieces.length, "it opens again");
   });

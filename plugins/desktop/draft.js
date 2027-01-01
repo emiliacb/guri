@@ -10,9 +10,10 @@ function sameFrom(one, other, letterOf, most = Math.min(one.length, other.length
 /** @param {{ window: any, isClosed: () => boolean, giveBack: (text: string) => void, redraw: () => void }} options `giveBack` as in createChat() */
 export function createDraft({ window, isClosed, giveBack, redraw }) {
   /** The cursor stays with its letter. */
-  function put(from, to, text, step) {
-    const { text: all, before } = window.field("draft");
-    window.write("draft", all.slice(0, from) + text + all.slice(to), before >= to ? before + text.length - (to - from) : Math.min(before, from), step);
+  function swap(from, to, text) {
+    if (isClosed()) return;
+    const { text: was, before } = window.field("draft");
+    window.write("draft", was.slice(0, from) + text + was.slice(to), before >= to ? before + text.length - (to - from) : Math.min(before, from), { from, to, text, was });
     redraw(); // the program does not say what the person did not type
   }
 
@@ -28,19 +29,16 @@ export function createDraft({ window, isClosed, giveBack, redraw }) {
       const start = all.slice(0, before - typed.length) + (/^@.*\S$/.test(word) ? `${word} ` : word);
       window.write("draft", start + all.slice(before), start.length);
     },
-    swap(from, to, text) {
-      if (!isClosed()) put(from, to, text, { from, to, text, was: window.field("draft").text });
-    },
-    /** A letter was on its way when swap() put something: it goes once more in the text of now, after that letter, unless what it takes the place of was changed. */
+    swap,
+    /** A letter was on its way when swap() put something: it goes in the text of now, after that letter, unless what it takes the place of was changed. */
     late({ from, to, text, was }) {
-      if (isClosed() || was === undefined) return;
       const now = window.field("draft").text;
       const start = sameFrom(was, now, (all, i) => all[i]);
       const end = sameFrom(was, now, (all, i) => all.at(-1 - i), Math.min(was.length, now.length) - start);
       const more = now.length - was.length;
-      if (from >= was.length - end) put(from + more, to + more, text, {});
-      else if (to <= start) put(from, to, text, {});
-      else if (from === to) put(now.length - end, now.length - end, text, {});
+      if (from >= was.length - end) swap(from + more, to + more, text);
+      else if (to <= start) swap(from, to, text);
+      else if (from === to) swap(now.length - end, now.length - end, text);
     },
   };
 }
