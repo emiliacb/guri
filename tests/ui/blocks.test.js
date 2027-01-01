@@ -79,7 +79,10 @@ test("a code that is shown alone is as wide as the ones of the page, with its bu
 });
 
 const desktop = createDesktop(guri, undefined, ["1000", "900"]);
-afterAll(() => desktop.stop?.());
+afterAll(async () => {
+  await desktop.stop?.();
+  desktop.close();
+});
 
 test.skipIf(!findProgram())("in the window", async () => {
   await desktop.open();

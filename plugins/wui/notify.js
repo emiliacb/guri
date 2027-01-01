@@ -2,7 +2,7 @@
  * The notifications of the browser, with the page open and, where the person turned it on, also closed: then the gateway sends them, and
  * worker.js shows them. All of them are of the worker, so the ones of both take the place of each other and a click does the same.
  */
-import { noticeOf } from "./notice.js";
+import { inTurn, noticeOf } from "./notice.js";
 import { phone } from "./phone.js";
 
 const PUSH = "/sessions/current/push";
@@ -29,9 +29,13 @@ export function startWorker() {
 }
 
 const trayNow = () => navigator.serviceWorker?.getRegistration();
+async function shownNow() {
+  const tray = await trayNow();
+  return tray ? inTurn(() => tray.getNotifications()) : [];
+}
 
 /** Takes away all that are shown: they are of who was here. */
-export const closeNotices = async () => { for (const one of await (await trayNow())?.getNotifications() ?? []) one.close(); };
+export const closeNotices = async () => { for (const one of await shownNow()) one.close(); };
 
 /** The person leaves: this browser is not told anymore, whichever of their sessions said that it could. */
 export const endNotices = () => Promise.race([
@@ -96,7 +100,7 @@ export function createNotices(app) {
   async function show({ channel, message, title, text }) {
     if (notifyState() !== "on") return;
     const tray = await navigator.serviceWorker.ready;
-    await tray.showNotification(title, noticeOf({ name: app.placeName(channel), channel, message, text: phone.matches ? undefined : text })); // a phone shows it locked
+    await inTurn(() => tray.showNotification(title, noticeOf({ name: app.placeName(channel), channel, message, text: phone.matches ? undefined : text }))); // a phone shows it locked
     const to = await tray.pushManager.getSubscription();
     if (to) await say(to, { message });
   }
@@ -105,7 +109,7 @@ export function createNotices(app) {
   async function clear() {
     timer = undefined;
     if (notifyState() !== "on") return;
-    for (const one of await (await trayNow())?.getNotifications() ?? []) if (one.data.message <= app.last() && !app.unseen(one.data.channel)) one.close();
+    for (const one of await shownNow()) if (one.data.message <= app.last() && !app.unseen(one.data.channel)) one.close();
   }
 
   const quietly = (run) => (given) => { run(given).catch(() => {}); };
