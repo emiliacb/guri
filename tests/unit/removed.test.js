@@ -10,7 +10,6 @@ afterEach(() => {
 });
 const texts = (path) => guri.find("c.path = ?", path).map(({ content }) => content.text);
 const write = (text, channel, author) => guri.send(text, { channel, author });
-const NOWHERE = "cannot run commands: there is no isolated place for them yet"; // said once, when somebody who is not the owner writes
 const join = (name) => guri.sessions.setPassword(name, { password: "another one", code: guri.sessions.invite(name).code }, {});
 
 test("their turns that run or wait stop, and the ones of others go on", async () => {
@@ -19,14 +18,14 @@ test("their turns that run or wait stop, and the ones of others go on", async ()
   guri.join("trip", "ana");
   provider.at = { trip: [new Promise(() => {}), "for emilia"] };
   write("@guri first", "trip", "ana");
-  await until(() => guri.turns.size === 1);
+  await until(() => provider.requests.length); // or the next turn would take its answer, which never ends
   write("@guri of emilia", "trip", "emilia");
   write("@guri second", "trip", "ana");
   await Bun.sleep(5); // its time has to be before
   guri.sessions.remove("ana", "emilia");
   await join("ana");
   await settle(guri);
-  expect(texts("trip").filter(Boolean)).toEqual(["@guri first", NOWHERE, "@guri of emilia", "@guri second", "emilia stopped guri.", "for emilia", "emilia stopped guri."]);
+  expect(texts("trip").filter(Boolean)).toEqual(["@guri first", "@guri of emilia", "@guri second", "emilia stopped guri.", "for emilia", "emilia stopped guri."]);
 
   provider.at = { trip: ["for the new one"] };
   write("@guri hello", "trip", "ana");
@@ -49,7 +48,7 @@ test("what they asked is not answered together with what somebody new with their
   write("@guri new", "trip", "ana");
   busy.resolve("for emilia");
   await settle(guri);
-  expect(texts("trip").filter(Boolean)).toEqual(["@guri of emilia", "@guri old", NOWHERE, "@guri new", "for emilia", "emilia stopped guri.", "for the new one"]);
+  expect(texts("trip").filter(Boolean)).toEqual(["@guri of emilia", "@guri old", "@guri new", "for emilia", "emilia stopped guri.", "for the new one"]);
 });
 
 test("a chat of theirs that waits for a time does not go on then", async () => {

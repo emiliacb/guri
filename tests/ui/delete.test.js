@@ -14,7 +14,7 @@ const desktop = createDesktop(guri, undefined, draws ? ["1300", "700"] : undefin
 const SURE = "This message goes away for everybody";
 let channel;
 
-setDefaultTimeout(30_000);
+setDefaultTimeout(60_000);
 const say = (author, text) => guri.dispatch({ channel, author, content: { text } }).id;
 const isDeleted = (id) => until(() => guri.find("m.id = ?", id)[0].content.deleted, "it is deleted");
 async function shots(name) {

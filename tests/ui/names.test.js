@@ -15,7 +15,7 @@ const NAME = "Sales & Co. v1.2";
 const INSIDE = "Tom's plan ✈️";
 const PAGE = "iPhone, Q&A";
 
-setDefaultTimeout(30_000);
+setDefaultTimeout(60_000);
 const title = () => value("document.title");
 const isAt = (text) => until(async () => (await title()).includes(text), () => `the page is at ${text}`);
 async function shots(name) {

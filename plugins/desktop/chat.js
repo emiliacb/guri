@@ -92,7 +92,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   let list = ""; // which lists the sidebars and the board have
   let lines = ""; // what is in them, in its order
   let changed = 0; // when that changed in the same lists. Only then their lines go to their place, and not because the window or a text is different
-  let board; // the view in the center
+  let board; // the path of the one in the center, if there is a board there
   let isKnown = false; // whether it has what it asked for since it opened. Until then it shows what it had
   let breadth = 0; // how wide the one over the field is
   let over = false; // whether the right sidebar is over the conversation, when it does not fit beside it
