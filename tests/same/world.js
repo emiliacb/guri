@@ -1,7 +1,7 @@
 /** A gateway that the page and the window open, with its things in it, in a process of its own. Nothing that a state does changes it, so all that are open at once see the same. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { keep as keepImage } from "../../src/gateway.js";
+import { saveImage } from "../../src/gateway.js";
 import { servePage } from "../browser.js";
 import { SECRET, createGoogle, dataWith } from "../google.js";
 import { PASSWORD, addChats, addPlugin, addRoutine, chatWith, createGateway, listView, newPort, provider, until } from "../setup.js";
@@ -79,8 +79,9 @@ async function createCrowd() {
   put(guri, "b-table", "ana", "| One | Two | Three |\n| --- | --- | --- |\n| a cell that is quite long and needs a lot of room | another one that is shorter | and the last one, which is the longest of the three, so it takes more |\n\n| Name | What it does | Command |\n| --- | --- | ---: |\n| **guri** | an agent that is always there, and that does *what somebody asks for* | `bun run send ideas` |");
   put(guri, "a-table", "ana", "| Who | What | How many |\n| --- | :---: | ---: |\n| guri | `bun run send` | 7 |\n\n| Short | Row |\n| --- | --- |\n| one | two | three, which the header does not have |\n| only one |\n| the | last |\n\n| One | Two |\n| --- | --- |\n| a cell that is longer than the widest that a column can be, which are thirty letters of the largest size | short |");
   guri.join("images", "ana");
-  const [wide, tall, small] = ["wide", "tall", "small"].map((name) => keepImage(guri.images, readFileSync(join(import.meta.dir, "images", `${name}.jpg`)).toString("base64")));
-  const broken = keepImage(guri.images, Buffer.from("ffd8ffc0000b08001e005a01011100", "hex").toString("base64")); // it only says how large it is
+  const keep = (bytes) => `[image ${saveImage(guri.images, bytes, "jpg")}]`;
+  const [wide, tall, small] = ["wide", "tall", "small"].map((name) => keep(readFileSync(join(import.meta.dir, "images", `${name}.jpg`))));
+  const broken = keep(Buffer.from("ffd8ffc0000b08001e005a01011100", "hex")); // it only says how large it is
   guri.send(`the wide one ${wide}`, { channel: guri.channelId("images"), author: "ana" });
   guri.send(`${tall} and the small one ${small}`, { channel: guri.channelId("images"), author: "emilia" });
   guri.send(`the broken one ${broken}`, { channel: guri.channelId("images"), author: "ana" });
