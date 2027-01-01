@@ -187,7 +187,7 @@
   .seek > .icon { color: var(--text); }
   .seek input { height: 38px; min-height: 0; }
   .seek :is(input, .piece) { position: relative; opacity: 0; transition: opacity 80ms ease, transform var(--lasts) var(--ease-out); }
-  .options { --hover: var(--hover4); --push: var(--push4); flex: 1; min-height: 0; max-height: none; padding: 4px 9px max(12px, var(--low)); overscroll-behavior: contain; }
+  .options { --fill: var(--s4); --hover: var(--hover4); --push: var(--push4); --above: 4px; --below: max(12px, var(--low)); flex: 1; min-height: 0; max-height: none; padding: var(--above) 9px var(--below); overscroll-behavior: contain; }
   ui-command > :not(.seek) { opacity: 0; transform: translateY(-8px); transition: opacity 70ms ease, transform 160ms var(--ease-out); }
   .seek, .seek::before, .seek > .icon { transition: transform var(--lasts) var(--ease-out); }
   .leave { display: inline-grid; position: absolute; top: var(--from-top); right: calc(2px + env(safe-area-inset-right)); opacity: 0; transition: opacity 160ms ease; }
