@@ -57,6 +57,6 @@ test("in the terminal", async () => {
   await terminal.open();
   await terminal.press("#sales\r");
   await terminal.sees("the first price");
-  const row = terminal.seen().split("\n").find((one) => one.includes("│ <b>Ana</b> Rivers <b>"));
+  const row = terminal.seen().split("\n").find((one) => /│ ?<b>Ana<\/b> Rivers <b>/.test(one)); // the space is of the prompt of who runs this
   expect([row.includes("…"), Bun.stringWidth(row) <= 160]).toEqual([true, true]);
 });
