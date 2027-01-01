@@ -2,7 +2,7 @@
 import { element } from "./element.js";
 import { icon } from "./icon.js";
 import { phone } from "./phone.js";
-import { newsDot } from "./news.js";
+import { callsMark } from "./news.js";
 import "./sdk.js";
 
 /** Of a finger that stays: after `ms` it drags what is under it if it moves more than `still` pixels, and after `menu` without that it has its options. */
@@ -71,9 +71,9 @@ function choices(option) {
 }
 
 function itemNode(option) {
-  const { title, key, news, checked, inside, run } = option;
+  const { title, key, notifies, checked, inside, run } = option;
   if (inside) return choices(option);
-  if (checked === undefined) return part("item", "item", [...imageOf(option), element("span", "", title), ...(news ? [newsDot()] : []), element("small", "", key ?? "")], "select", run);
+  if (checked === undefined) return part("item", "item", [...imageOf(option), element("span", "", title), ...(notifies ? [callsMark()] : []), element("small", "", key ?? "")], "select", run);
   const node = marked("checkbox-item", option);
   node.setAttribute("value", title);
   node.addEventListener("checkedchange", run);

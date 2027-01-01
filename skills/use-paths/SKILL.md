@@ -81,6 +81,7 @@ In a turn that runs in its machine, a bot has the same routes at `$GURI_URL`, wi
 | PATCH /agents/:name/config | admin | name, and any of effort, max_steps, max_tokens, history_chars: how that agent works |
 | PUT /keys | guest | name, keys. Changes a shortcut of theirs, or the main key with `main`, which is ctrl, cmd or option. keys is like main+k or alt+up. Without it that one is the usual one again, and without a name all of them are. The ones that they changed are the `keys` of their own row in GET /agents |
 | PUT /colors | guest, bot | start, end and accent, each one like #0b7285. The three colors that all the screens of the person who asks are made of: the two ends of the gradient of the surfaces, and what waits for them. How light each thing is stays, so every text can be read. Without any, the usual ones |
+| PUT /usual | guest | channel. Where what they write while no conversation is open goes, if they pick no other place. Without it they choose each time |
 | PUT /url | owner | url, the address that people open, or several with commas. Empty takes it away |
 | PUT /plugins/:name | admin | on, true or false. What config.json has for the plugin stays. The answer says if it waits for the gateway to open again |
 | config/save | plugin | values. What `plugins` of config.json has under the name of the plugin. An empty value is taken away |

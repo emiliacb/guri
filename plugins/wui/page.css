@@ -28,7 +28,7 @@
   *, ::before, ::after { corner-shape: squircle; }
 }
 /* A circle or a capsule has to be here, or it would be a squircle too. */
-.pulse, .news, .dot, .badge, [role="radio"] .tick, .switch, .switch::after, .dot-choice, .shades i, .handle, #latest, .rubric .rubric-bullet::before, [data-phone] .row.channel.holding::before,
+.pulse, .dot, .badge, [role="radio"] .tick, .switch, .switch::after, .dot-choice, .shades i, .handle, #latest, .rubric .rubric-bullet::before, [data-phone] .row.channel.holding::before,
 [data-phone] :is(#header .icon-button, .find, .filter-button, .row.channel, .row.channel .open, .views .item) { corner-shape: round; }
 
 body {
@@ -125,10 +125,9 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 .locked { position: absolute; right: -4px; bottom: -4px; padding: 2px; border-radius: 50%; background: var(--fill); color: var(--quiet); }
 .avatar.medium { width: 26px; height: 26px; }
 .avatar.big { width: 34px; height: 34px; }
-/* There is something new for the person: the only mark of the sidebars. It has the color of what waits only where an agent waits. */
-.news { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--quiet); }
-.side { position: relative; }
-.side .news { position: absolute; top: calc(50% - 12px); right: calc(50% - 13px); box-shadow: 0 0 0 2px var(--fill); }
+/* Something notifies the person: the only mark of the sidebars. */
+.calls, .called { color: var(--accent) !important; }
+.calls { flex: none; }
 
 .small { width: 100%; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--accent); border-radius: var(--corner-small); outline: 0; background: var(--fill); color: var(--text); font: inherit; caret-color: var(--accent); }
 .small::placeholder { color: var(--quiet); }
@@ -212,7 +211,6 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
   #header { padding: 0 8px; }
   @media (max-width: 759.98px) { #header { padding: 0 2px; } } /* so the icons end where the messages do */
   .icon:is([style*="/panel-"], [style*="/more."]) { --size: 24px !important; }
-  .side .news { top: calc(50% - 15px); right: calc(50% - 16px); }
 
   .find { flex: none; width: 44px; height: 44px; }
   #header :is(.icon-button, .find) { border: 3px solid transparent; border-radius: 50%; background: var(--fill) padding-box; color: var(--text); } /* it is smaller than what a finger can press */

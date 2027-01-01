@@ -6,7 +6,7 @@
 
 @supports (animation-timeline: scroll()) {
   :root { --long: 40px; }
-  :where(#scroll, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #box, ui-toast-title, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options, .page-bar, .agents, .part-tabs, .formats, .dialog code, .wide, .rubric-wide, .board) {
+  :where(#scroll, #start, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #box, ui-toast-title, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options, .page-bar, .agents, .need-cards, .part-tabs, .formats, .dialog code, .wide, .rubric-wide, .board) {
     --above: 0px;
     --below: 0px;
     --beside: 0px;
@@ -38,7 +38,7 @@
       animation-range: calc(100% - 12px) 100%;
     }
   }
-  :where(.agents, .part-tabs, .dialog code, .wide) {
+  :where(.agents, .need-cards, .part-tabs, .dialog code, .wide) {
     isolation: isolate; /* or they would be over the message that stays at the top */
     scroll-padding-inline: var(--long);
     &::before, &::after { flex: none; order: -1; width: 0; margin-right: calc(-1 * var(--between)); animation-timeline: scroll(nearest x); }
@@ -52,8 +52,8 @@
     &::after { right: anchor(--scrolls right); left: auto; background: linear-gradient(270deg, var(--turn)); }
   }
   /* Without a line over and under it the edge of what goes to the side would be in the air. The others have theirs. */
-  :where(.agents, .part-tabs, .of-board) { --seam: color-mix(in srgb, var(--fill), light-dark(#1a0c05, #dcc3b2) 6%); --thick: 0px; box-shadow: inset 0 var(--thick) var(--seam), inset 0 calc(-1 * var(--thick)) var(--seam); animation: sides linear both; animation-timeline: scroll(self x); }
-  :where(#scroll, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #field, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options) { scroll-padding-block: var(--long); } /* what the keys choose is whole */
+  :where(.agents, .need-cards, .part-tabs, .of-board) { --seam: color-mix(in srgb, var(--fill), light-dark(#1a0c05, #dcc3b2) 6%); --thick: 0px; box-shadow: inset 0 var(--thick) var(--seam), inset 0 calc(-1 * var(--thick)) var(--seam); animation: sides linear both; animation-timeline: scroll(self x); }
+  :where(#scroll, #start, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #field, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options) { scroll-padding-block: var(--long); } /* what the keys choose is whole */
 
   #scroll.held::before, .page:has(.page-bar:not(.away))::before, .page-bar::before, [data-phone] .views::before, [data-phone] .views::after, .keys::before, .keys::after { content: none; } /* something else is there */
   .page-bar::after { --fill: var(--s4); position: absolute; top: 100%; bottom: auto; border-image: linear-gradient(var(--seam) 1px, var(--turn)) fill 0 / 0 / 0 100vw var(--long); animation-direction: normal; animation-range: 0px 12px; }
@@ -71,6 +71,7 @@
   .of-board { --above: 18px; --below: 18px; }
   #page > .page { --above: 44px; }
   .list { --below: 10px; &::before, &::after { z-index: 60; } } /* over the parts, and not over the one that is carried */
+  #start { --above: 10px; --below: 24px; }
   .options { --above: 5px; --below: 5px; }
   #question .options { --above: 0px; --below: 0px; }
   .picker { --above: 6px; --below: 6px; }
@@ -83,6 +84,7 @@
   .rubric-options { --above: 4px; --below: 4px; }
   .sheet :is(.filters, nav) { --below: calc(20px + env(safe-area-inset-bottom)); }
   .agents { --between: 2px; --beside: 10px; }
+  .need-cards { --between: 10px; --beside: 14px; }
   .wide { --beside: 14px; }
   .code .wide { --beside: 12px; }
   :is(.code .wide, .agents:not(:last-child))::after { border-image-source: linear-gradient(270deg, var(--seam) 1px, var(--turn)); } /* there is a button after it, on the same surface */

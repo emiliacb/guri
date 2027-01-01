@@ -3,7 +3,7 @@
  * the ones of its messages without what they had: without them the next channel or message could get their ids, which the screens, the computers and the chats keep.
  */
 import { setFavorite } from "./arranging.js";
-import { renamedSettings } from "./config.js";
+import { renamedSettings, setSidebars, sidebarsOf } from "./config.js";
 import { Fatal } from "./db.js";
 
 /** Leaves a message without what it had, but with its row: without one the next message could get its id, and no screen would get that one. */
@@ -79,7 +79,10 @@ export async function deleteChannel(guri, id, by) {
     guri.config = before;
     throw error;
   } finally { guri.saveConfig(guri.config); }
-  for (const person of Object.keys(guri.config.sidebars ?? {})) setFavorite(guri, person, id, false);
+  for (const person of Object.keys(guri.config.sidebars ?? {})) {
+    setFavorite(guri, person, id, false);
+    if (sidebarsOf(guri.config, person).usual === id) setSidebars(guri, person, { usual: undefined });
+  }
   for (const [key, { channel }] of guri.states) if (channel === id) guri.states.delete(key);
   if (guri.sealed) guri.locks.settle();
   guri.attention.forget();

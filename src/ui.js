@@ -392,7 +392,7 @@ export function createApp(where, { state, quit }) {
       if (error.status !== 404 || /^@[^/]*$/.test(place)) return offer(error);
     }
     try {
-      return await gateway.call("POST /channels", { channel: place, goal, mine, host: app.host(state.channel ?? state.to)?.name });
+      return await gateway.call("POST /channels", { channel: place, goal, mine, host: app.host(app.goesTo())?.name });
     } catch (error) {
       if (error.needs !== "goal" || !app.onGoal) return offer(error);
       app.onGoal(place, stays);
@@ -453,6 +453,8 @@ export function createApp(where, { state, quit }) {
     },
     /** Gets the `text` and the `quoted` of a message that send() gave back, when it is known that it had arrived. */
     onArrived: () => {},
+    /** Where what is written goes: to the conversation on the screen or, while none is open, to the place that was picked for it, or else to the usual one of the person. */
+    goesTo: () => state.channel ?? (rows.channel.has(state.to) ? state.to : app.me().sidebars?.usual),
     /** Picks the place that the next message goes to. What was chosen before there was one goes with it. */
     aim(channel) {
       if (state.hosts[""]) state.hosts[channel] = state.hosts[""];
@@ -534,13 +536,12 @@ export function createApp(where, { state, quit }) {
     looking: alerts.looking,
     /** How many messages of a channel the person has not seen. */
     unseen: (channel) => channel === alerts.looking() ? 0 : rows.channel.get(channel)?.unseen ?? 0,
+    /** Whether one of those notifies them, as attention.js says. */
+    notifies: (channel) => app.unseen(channel) > 0 && rows.channel.get(channel).notifies,
     /** Whether one of those says that something failed, so it is not taken for an answer. */
     hasFailed: (channel) => app.unseen(channel) > 0 && rows.channel.get(channel)?.failed > 0,
-    /** What is new in all of it: whether there is anything, and how many messages name the person. */
-    news() {
-      const fresh = sorted("channel").filter(({ id }) => app.unseen(id) > 0);
-      return { isNew: fresh.length > 0, named: fresh.reduce((all, { named }) => all + named, 0) };
-    },
+    /** Whether there is one of those anywhere. */
+    calls: () => sorted("channel").some(({ id }) => app.notifies(id)),
     places: () => sorted("channel"),
     placeName: (channel) => rows.channel.get(channel)?.name ?? "",
     /** The same as a person reads it, as shownPlace() says. */

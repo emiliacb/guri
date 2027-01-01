@@ -43,7 +43,6 @@ nav:not(.drawer > nav) .hide { display: none; }
 .part-rows > * { flex: none; }
 .view-link { display: flex; align-items: center; height: var(--row); border-radius: var(--corner); color: var(--quiet); }
 .view-link .open { flex: 1; padding-left: 8px; }
-.view-link .news { margin-right: 8px; }
 
 .list { isolation: isolate; flex: 1; min-height: 0; overflow: hidden auto; padding: 0 10px 10px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
 .note { padding: 6px 8px; color: var(--quiet); font-size: 13px; overflow-wrap: anywhere; }
@@ -55,9 +54,9 @@ nav:not(.drawer > nav) .hide { display: none; }
 .name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lead { display: grid; flex: none; place-items: center; width: 20px; color: var(--faint); }
 .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.open > .calls { margin-left: -4px; }
 .row-text:empty { display: none; }
 .row-text { flex: 1 10 0; min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.row .news { margin: 0 8px 0 4px; }
 .acts { display: flex; flex: none; padding-right: 4px; }
 .act { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: var(--corner-small); color: var(--quiet); }
 .current:is(.row, .view-link) { background: var(--fill); box-shadow: var(--shadow); color: var(--text); font-weight: 500; }
@@ -73,7 +72,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .root { color: var(--text); font-weight: 600; }
 .root .open { padding-left: 6px; }
 .root .back { position: relative; margin-left: 6px; }
-.root .back .news { position: absolute; top: calc(50% - 11px); right: calc(50% - 11px); margin: 0; box-shadow: 0 0 0 2px var(--fill); }
+.root .back .calls { position: absolute; top: calc(50% - 15px); right: calc(50% - 15px); }
 .nested .lead { width: auto; }
 .nested .lead:empty { display: none; }
 
@@ -100,18 +99,17 @@ nav:not(.drawer > nav) .hide { display: none; }
 :is(.part-content, .listing):has(.whose) > .note { order: 1; }
 .row.chat-line { color: var(--text); }
 .chat-line b { flex: none; max-width: 50%; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.chat-line.unseen b { font-weight: 600; }
 .chat-line small { flex: 1; min-width: 0; overflow: hidden; color: var(--quiet); font-size: 12.5px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.chat-line .news { margin: 0; }
 .job { height: auto; min-height: 48px; color: var(--text); }
 .job .open { flex: 1; gap: 10px; height: auto; min-height: 48px; padding-block: 6px; padding-right: 8px; }
 .about-job { flex: 1; min-width: 0; line-height: 19px; }
 .about-job b, .about-job small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow-wrap: anywhere; }
 .about-job b { font-weight: 500; }
 .about-job small { color: var(--quiet); font-size: 12.5px; font-weight: 400; line-height: 17px; }
-.job:has(.news) small { -webkit-line-clamp: 2; }
+.job.unseen small { -webkit-line-clamp: 2; }
 .job .since { align-self: start; padding-top: 1px; color: var(--quiet); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .about-job:has(small:empty) ~ .since { align-self: center; padding: 0; }
-.job .news { margin: 0; }
 .old .avatar { opacity: 0.55; }
 .old b { color: var(--quiet); }
 .row.dragged { opacity: 0.4; }
@@ -145,7 +143,7 @@ nav:not(.drawer > nav) .hide { display: none; }
 .part-tab:has(> .icon) { padding: 0 6px; }
 .together .part-tab:not(.on) { color: var(--faint); }
 .part-tab:is(.on, .unseen) { color: var(--text) !important; }
-.part-tab .news { flex: none; margin-left: 6px; }
+.part-tab .calls { margin-left: 4px; }
 .part-tab.leaves { position: absolute; top: 0; pointer-events: none; }
 .part-end { position: relative; display: flex; flex: 1; align-items: center; height: 100%; margin-left: -4px; color: var(--quiet); font-size: 12px; font-weight: 500; pointer-events: none; }
 .part-total { margin-right: 4px; font-variant-numeric: tabular-nums; }
@@ -193,15 +191,12 @@ nav:not(.drawer > nav) .hide { display: none; }
 .me .icon { color: var(--quiet); }
 
 @media (hover: hover) and (pointer: fine) {
-  .job .acts { position: absolute; inset: 0 0 0 auto; align-items: center; } /* in the place of the clock or the dot, so the text does not move */
-  :is(.job:hover, .job:focus-within, [data-by="keys"] .job.chosen) :is(.since, .news) { visibility: hidden; }
+  .job .acts { position: absolute; inset: 0 0 0 auto; align-items: center; } /* in the place of the clock or the mark, so the text does not move */
+  :is(.job:hover, .job:focus-within, [data-by="keys"] .job.chosen) :is(.since, .calls) { visibility: hidden; }
   .row:not(:hover, :focus-within, .chosen) .extra { visibility: hidden; } /* their room stays, so the name is cut at the same place */
   .whose:not(:hover, :focus-within, :has(.chosen)) > .extra { visibility: hidden; }
   .drawer #right .list:has(.part-top.bare + .part-body .whose) { margin-top: 5px; }
   .row:not(:hover, :focus-within, .chosen) .turn { opacity: 0; }
-  .row.channel .news { position: absolute; right: 0; } /* where its buttons come */
-  .row.channel.unseen .acts { min-width: 28px; }
-  .row.channel:is(:hover, :focus-within, [data-by="keys"] .chosen) .news { visibility: hidden; }
   .part-more { visibility: hidden; }
   :is(.part-top:hover, .part-top:focus-within, [data-by="keys"] .part-top:has(.chosen), [data-by="keys"] .part-top.chosen) .part-more, .part-more[aria-expanded="true"] { visibility: visible; }
   .part-tab:hover { color: var(--text) !important; }
@@ -278,7 +273,6 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   .job, .job .open { height: auto; border-radius: var(--corner-large); }
   .job .open { gap: 12px; padding: 9px 8px 9px 12px; }
   .job .avatar { width: 24px; height: 24px; }
-  .agent .news { box-shadow: 0 0 0 2px var(--fill); }
   .row.chat-line { height: 48px; }
   .row.chat-line .open { height: 100%; }
 }
