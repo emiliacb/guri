@@ -66,4 +66,14 @@ test("a tap on Wiki opens the list of its pages and takes the drawer away, and o
   await gone("#left .open", "Menu");
 });
 
+test("going to the settings with the sheet open does not leave it over them", async () => {
+  await tap("#left .hide");
+  await gone("#left");
+  await tap(".listing-button");
+  await has(".sheet .current", "Menu");
+  await value("location.hash = '#/settings'");
+  await has("#page .sections .open", "Profile");
+  await gone(".sheet");
+});
+
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
