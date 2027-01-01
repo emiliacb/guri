@@ -44,7 +44,7 @@ export function machineTree(computer, how) {
 }
 
 /** What the voice does, and how to undo what the model corrected. On the home it goes below the field, or the button would move while it is pressed. */
-const voiceNode = ({ text: says, back }, tall) => row({ key: "what the voice does", wide: true, minh: 26, gap: 10, pl: tall ? START : WORDS, ...(tall ? { pt: 6 } : { pt: 6, pb: 8 }) },
+const voiceNode = ({ text: says, back }, tall) => row({ key: "what the voice does", wide: true, minh: 26, gap: 10, pl: tall ? START : WORDS, pt: 6, pb: tall ? 0 : 8 },
   text(says, { size: 13, color: "quiet", role: "status", label: says }), back && button("Bring back what was heard", ["what was heard"], "", { small: true }));
 
 /**

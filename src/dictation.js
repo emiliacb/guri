@@ -127,7 +127,7 @@ export function createDictation({ app, field, listener, isFree, redraw }) {
       if (text() !== before) redraw();
     };
     all.push(one);
-    state.notice = ""; // of the time before
+    state.notice &&= ""; // of the time before
     redraw();
     try {
       const { language } = await app.call(one.voice.paths.language);
