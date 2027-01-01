@@ -85,7 +85,7 @@ test("what waits for the person is over them, and one answer is given there", as
   guri.onChange();
   await has("#start .need", "Which price goes first?");
   await has("#start .place-row", "Needs you");
-  expect(await value('(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth)(document.querySelector("#start .cards"))')).toBe(true);
+  expect(await value('(({ scrollWidth, clientWidth }) => scrollWidth > clientWidth)(document.querySelector("#start .need-cards"))')).toBe(true);
   await tap("#start .need button", "Month");
   await until(() => answers.length === 1, "it was answered");
   expect([answers[0], await isHome()]).toEqual([{ id: 2, answers: ["Month"] }, true]);

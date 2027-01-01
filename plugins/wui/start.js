@@ -26,7 +26,7 @@ const does = (run, className, ...children) => Object.assign(button("", className
  */
 export function createStart({ node, app, navigation, on }) {
   const count = element("small");
-  const cards = element("div", "cards");
+  const cards = element("div", "need-cards");
   const needs = element("section", "needs", element("h2", "", "Needs attention ", count), cards);
   const hello = element("section", "hello");
   const [channels, team] = [element("div"), element("div")];
