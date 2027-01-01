@@ -4,7 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, 
 import { join } from "node:path";
 import { QUIET, isSaid } from "../../src/asks.js";
 import { NEVER } from "../../src/programs.js";
-import { ROOT, client, createData, createGateway, lastRead, provider, say } from "../setup.js";
+import { LEAST_OF_WUI, ROOT, client, createData, createGateway, lastRead, provider, say } from "../setup.js";
 
 const dir = createData();
 const guri = createGateway(dir);
@@ -15,7 +15,7 @@ beforeEach(() => { globalThis.ranForTests = []; });
 function draft(name, says, paths = { [`GET /${name}`]: { function: "read", by: "member", help: "says what it is" } }) {
   const folder = join(dir, "drafts", name);
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, `${name}.js`), `globalThis.ranForTests.push("${says}"); export const read = () => ({ says: "${says}" });`);
+  writeFileSync(join(folder, `${name}.js`), `globalThis.ranForTests?.push("${says}"); export const read = () => ({ says: "${says}" });`);
   writeFileSync(join(folder, "plugin.json"), JSON.stringify(paths));
 }
 const optionOf = async (name) => (await emilia.ask("GET /settings?section=plugins")).sections[0].groups.flatMap(({ options }) => options).find((one) => one.name === name);
@@ -74,7 +74,7 @@ test("with the yes nothing waits, and going back to the one from before is anoth
   const { version } = (await optionOf("used.tide")).change.input;
   writeFileSync(join(dir, "used", "tide", "plugin.json"), JSON.stringify({ "GET /tide": { function: "missing", by: "member", help: "x" } }));
   await expect(emilia.ask("POST /plugins/tide/back", { version })).rejects.toMatchObject({ status: 409 });
-  await expect(back("tide")).rejects.toThrow("needs missing");
+  await expect(back("tide")).rejects.toThrow("'missing' not found");
   expect(await says()).toBe("fourth");
   expect(readFileSync(join(dir, "used", "tide", "plugin.json"), "utf8")).toContain("missing");
   await expect(emilia.ask("POST /plugins/nothing/back", { version })).rejects.toMatchObject({ status: 404 });
@@ -83,6 +83,7 @@ test("with the yes nothing waits, and going back to the one from before is anoth
 test("a yes is only for what the owner saw, and one that does not work changes nothing", async () => {
   draft("coin", "heads");
   await use("coin");
+  await emilia.ask("GET /coin");
   draft("coin", "tails");
   const { version } = (await optionOf("draft.coin")).change.input;
   draft("coin", "stolen");
@@ -90,7 +91,7 @@ test("a yes is only for what the owner saw, and one that does not work changes n
   await expect(emilia.ask("PUT /drafts/coin", {})).rejects.toMatchObject({ status: 400 });
   expect(globalThis.ranForTests).toEqual(["heads"]);
   draft("coin", "broken", { "GET /coin": { function: "missing", by: "member", help: "x" } });
-  await expect(use("coin")).rejects.toThrow("needs missing");
+  await expect(use("coin")).rejects.toThrow("'missing' not found");
   expect(await emilia.ask("GET /coin")).toEqual({ says: "heads" });
   expect(drafts()).toContain("coin");
 
@@ -159,7 +160,7 @@ test("an agent in another machine writes a draft with the paths, only for the ow
   };
   const files = "PATCH /drafts/:name/files";
   expect(await does("GET /guides/:name", { name: "make-plugin" })).toContain("Make it in");
-  expect(await does(files, { name: "clock", files: { "clock.js": "globalThis.ranForTests.push('clock'); export const read = () => ({ says: 'noon' });" } })).toContain("It cannot be used yet");
+  expect(await does(files, { name: "clock", files: { "clock.js": "globalThis.ranForTests?.push('clock'); export const read = () => ({ says: 'noon' });" } })).toContain("It cannot be used yet");
   expect(await does(files, { name: "clock", files: { "plugin.json": JSON.stringify({ "GET /clock": { function: "read", by: "member", help: "the time" } }) } })).toContain("look at it in the settings");
   expect(globalThis.ranForTests).toEqual([]);
   await use("clock");
@@ -197,7 +198,7 @@ test("a draft of wui has only the files that it changes, and the others are the 
   };
   expect(await write({ "thread.css": { old: ".system { font-size: 14px; }", new: ".system { font-size: 18px; }" } }, true)).toContain("Saved. When it is ready");
   expect(await write({ "page.css": { old: "font: 14px/1.5 ", new: "font: 15px/1.5 " } })).toContain("Saved. When it is ready"); // not in the draft yet
-  expect(readdirSync(join(dir, "drafts", "wui")).sort()).toEqual(["page.css", "plugin.json", "thread.css", "wui.js"]);
+  expect(readdirSync(join(dir, "drafts", "wui")).sort()).toEqual([...LEAST_OF_WUI, "page.css", "thread.css"].sort());
   await use("wui");
   const page = async (file) => (await fetch(`${guri.url}/plugins/wui/${file}`)).text();
   expect(await page("thread.css")).toContain(".system { font-size: 18px; }");
@@ -210,7 +211,7 @@ test("a draft of wui has only the files that it changes, and the others are the 
   // By hand with less files than the one in use: what it does not have is of guri, before and after the yes.
   const mine = join(dir, "drafts", "wui");
   mkdirSync(mine);
-  for (const file of ["plugin.json", "wui.js"]) cpSync(join(included, file), join(mine, file));
+  for (const file of LEAST_OF_WUI) cpSync(join(included, file), join(mine, file));
   provider.answers = [[["call", { path: "GET /drafts/:name/files", input: JSON.stringify({ name: "wui", path: "sidebar.css" }) }]], "done"];
   await say(guri, "@guri read it");
   expect(lastRead()).not.toContain("/* mine */");

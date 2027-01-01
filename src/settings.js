@@ -258,9 +258,10 @@ function hostSwitches(guri) {
 }
 
 async function plugins(guri, who, _isWanted, views) {
-  const from = (parent, is, label, path, refuse) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem }) => {
+  const from = (parent, is, label, path, refuse) => foldersOf(guri, parent).map(({ name, folder, title, help, version, asks, problem, trying, why }) => {
+    if (trying) return text(`${is}.${name}`, title, "guri is trying it. This can take a minute");
     const [remove, wrong, where] = [refuse?.(name), `It cannot be used: ${problem}`, `It is in ${folder}.`];
-    if (!problem) return action(`${is}.${name}`, title, help, { label, confirm: asks, folder: where, change: change(path, { name, version }), remove });
+    if (!problem) return action(`${is}.${name}`, title, why ? `It was not used: ${why}` : help, { label, confirm: asks, folder: where, change: change(path, { name, version }), remove });
     return remove ? action(`${is}.${name}`, title, wrong, { ...remove, folder: where, danger: true }) : text(`${is}.${name}`, title, wrong, { value: folder });
   });
   const drafts = from(guri.plugins.drafts, "draft", "Use it", "PUT /drafts/:name", (name) => ({ label: "Refuse", confirm: REFUSES, change: change("DELETE /drafts/:name", { name }) }));
