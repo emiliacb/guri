@@ -30,7 +30,7 @@ const CHECK_MS = 5_000;
 const ROOMS_MS = 2_000;
 export const MAX_IMAGE = 4 * 1024 * 1024; // bytes of one that is already reduced
 const IMAGE_MARK = /\[image ([0-9a-f]{16}\.jpg)\]/g; // how the text of a message names an image of the images folder
-const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
+export const IMAGE_SIDE = 1568; // pixels, larger ones are reduced
 
 /** @typedef {(label: string, secret?: boolean) => Promise<string>} Ask */
 /**
@@ -327,18 +327,16 @@ function runSync(command) {
 /**
  * A reduced copy of an image, as JPEG, with the tools of macOS. It is synchronous so that Enter cannot get ahead of it.
  * @param {string} [path] the clipboard if there is none
- * @param {Buffer} [given] the image itself, instead of a path
  * @returns {Buffer}
  */
-function reduce(path, given) {
+function reduce(path) {
   const base = join(tmpdir(), `guri-${crypto.randomUUID()}`);
   const [copied, reduced] = [`${base}.png`, `${base}.jpg`];
   const source = path ?? copied;
 
   try {
-    if (!Bun.which("sips")) throw new Fatal(path || given ? "this computer cannot reduce an image: send a JPEG that is not large" : "there is no image in the clipboard");
-    if (given) writeFileSync(copied, given, { mode: 0o600 });
-    else if (!path) {
+    if (!Bun.which("sips")) throw new Fatal("there is no image in the clipboard");
+    if (!path) {
       try {
         runSync(["osascript", "-e", "set picture to the clipboard as «class PNGf»", "-e", `set f to open for access POSIX file "${copied}" with write permission`, "-e", "write picture to f", "-e", "close access f"]);
       } catch {
@@ -353,18 +351,6 @@ function reduce(path, given) {
   } finally {
     for (const file of [copied, reduced]) rmSync(file, { force: true });
   }
-}
-
-/**
- * Saves an image that a request brings. Where it was attached reduces it when it can, and otherwise it is done here.
- * @param {string} folder where the images are
- * @param {string} data in base64
- * @returns {string} the mark that names it in a message
- */
-export function keep(folder, data) {
-  const given = Buffer.from(String(data), "base64");
-  const bytes = given.length <= MAX_IMAGE && given.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ? given : reduce(undefined, given);
-  return `[image ${saveImage(folder, bytes, "jpg")}]`;
 }
 
 /** @returns {string} the name of its file, which is of what it has, so the same image is only there once */

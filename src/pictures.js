@@ -5,14 +5,31 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { EMPTY, Fatal } from "./db.js";
-import { MAX_IMAGE, keep, saveImage } from "./gateway.js";
+import { IMAGE_SIDE, MAX_IMAGE, saveImage } from "./gateway.js";
 import { seenBy } from "./rows.js";
 import { MAX_SIDE, imageOf, readPixels, stillOf } from "./stickers.js";
 import { viewOf } from "./view.js";
 
 const IMAGE = /^[0-9a-f]{16}\.(jpg|webp)$/;
 const SIDE = 256; // pixels
+const MOST = 50_000_000; // pixels of one that a message brings, as the largest photo of a phone. Each one takes 4 bytes of memory while it is reduced
 const LONGEST = 16; // times longer than wide, at most: all of it is in memory before it is cut
+
+/**
+ * Saves an image that a request brings. Where it was attached reduces it when it can, and otherwise it is done here.
+ * @param {string} folder where the images are
+ * @param {string} data in base64
+ * @returns {Promise<string>} the mark that names it in a message
+ */
+export async function keep(folder, data) {
+  let bytes = Buffer.from(String(data), "base64");
+  if (bytes.length > MAX_IMAGE || !bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) {
+    try {
+      bytes = await new Bun.Image(stillOf(bytes), { maxPixels: MOST }).resize(IMAGE_SIDE, IMAGE_SIDE, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85 }).bytes();
+    } catch ({ message }) { throw new Fatal(`that image cannot be read: ${message}`, 400); }
+  }
+  return `[image ${saveImage(folder, bytes, "jpg")}]`;
+}
 
 /** The square in the middle. Bun cannot cut an image, and in a PNG each row is written from the one over it, so all of them are read. */
 async function middleOf(image) {

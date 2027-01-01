@@ -399,6 +399,12 @@ test("a JPEG that somebody made to be slow to measure is not", () => {
   expect(performance.now() - start).toBeLessThan(1500);
 });
 
+test("one that is not a JPEG, or is too large, is reduced in any computer", async () => {
+  const data = await new Bun.Image(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")).resize(2000, 1000).png().toBase64();
+  const { text } = await emilia.ask("POST /images", { data });
+  expect(Object.values(sizesIn(text, guri.images))).toEqual([[1568, 784]]);
+});
+
 test("an image is only for who can read a message that names it", async () => {
   const mark = (await emilia.ask("POST /images", { data: JPEG })).text;
   const name = mark.match(/^\[image ([0-9a-f]{16}\.jpg)\]$/)[1];
