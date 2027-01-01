@@ -3,7 +3,7 @@
  * stream where the gateway writes each job, and requests with what happened to them. A job is only a command or its end, and whose
  * it is: how it is kept apart is up to the computer.
  *
- * A computer does only the work of who added it, while they have access, and it is not a session: with its token nobody can ask for anything else.
+ * A computer does only the work of who added it, while they have access, or of everybody if that is the owner: who has the computer can read what runs there, and the owner has the gateway already. It is not a session: with its token nobody can ask for anything else.
  * Whoever has it reads the commands that run there and can answer anything for them, so what it says is not trusted.
  * computers.json, in the folder of the data, has them with the hash of their token, and in which one the files of each agent are.
  */
@@ -40,6 +40,10 @@ function linkOf(id) {
   if (!links.has(id)) links.set(id, { jobs: new Map(), stops: new Set(), arrived: Promise.withResolvers() });
   return links.get(id);
 }
+
+/** Whether a computer is for everybody: it is of who is the owner now. The `owner` of a request is who was when it began, and one can wait for minutes. */
+const isShared = async ({ call }, { person: holder }) => (await call("person/access", { holder })).role === "owner";
+const withShared = (who) => Promise.all(memoryOf(who.dir).computers.map(async (one) => ({ ...one, isShared: await isShared(who, one) })));
 
 /** Changes what is saved of a computer. */
 const update = (dir, id, changes) => save(dir, { computers: memoryOf(dir).computers.map((one) => one.id === id ? { ...one, ...changes } : one) });
@@ -163,21 +167,24 @@ export function reset({ owner }, { dir }) {
 }
 
 /** GET /computers, for the settings: how to add one. The ones that there are come with `host/computer/status`. */
-export const options = (_, { url }) => ({ title: "", options: [
-  { name: "add", type: "action", title: "Add a computer", help: `Run "${joinWith(url)}" on it`, copy: joinWith(url), label: "Get a code", here: "join", change: { path: "POST /computers/codes" } },
+export const options = (_, { person, owner, url }) => ({ title: "", options: [
+  { name: "add", type: "action", title: "Add a computer", help: `Run "${joinWith(url)}" on it.${person === owner ? " The agents of everybody in this guri who is not a guest can run commands there" : " Only your agents run commands there"}`, copy: joinWith(url), label: "Get a code", here: "join", change: { path: "POST /computers/codes" } },
 ] });
 
 /** host/computer/status */
-export const statusFar = ({ load } = {}, { dir }) => ({ places: memoryOf(dir).computers.map(({ id, name, person, at }) => {
+export const statusFar = async ({ load } = {}, who) => ({ places: (await withShared(who)).map(({ id, name, person, at, isShared }) => {
   const away = !links.get(id)?.send;
   return {
-    id, name, person, away, at: away ? at : undefined, load: load && !away ? loadNow(links.get(id)) : undefined,
+    id, name, person, facts: [isShared ? "for the agents of everybody who is not a guest" : "only for the agents of its person"], away, at: away ? at : undefined, load: load && !away ? loadNow(links.get(id)) : undefined,
     options: [{ name: "remove", type: "action", title: "Disconnect it", label: "Disconnect", danger: true, confirm: `No agent will run in ${name} anymore, and their files stay in it`, change: { path: "DELETE /computers/:computer", input: { computer: id } } }],
   };
 }) });
 
 /** host/computer/people */
-export const peopleFar = (_, { dir }) => [...new Set(memoryOf(dir).computers.map(({ person }) => person))];
+export async function peopleFar(_, who) {
+  const all = await withShared(who);
+  return all.some(({ isShared }) => isShared) ? undefined : [...new Set(all.map(({ person }) => person))];
+}
 
 // ─── The connection ──────────────────────────────────────────────────────────────────────────────
 
@@ -211,8 +218,10 @@ function hear(link) {
 
 /** POST /computers/stream. `open` changes each time that the program of the computer opens, and `jobs` are the ones that it has. */
 export async function stream({ token, open, jobs, machines, load }, who) {
-  const { id } = await computerOf(who, token);
+  const computer = await computerOf(who, token);
   check(machines);
+  const isOfAll = await isShared(who, computer);
+  const { id } = computer;
   const link = linkOf(id);
   link.cut?.();
   heardLoad(link, load);
@@ -243,6 +252,11 @@ export async function stream({ token, open, jobs, machines, load }, who) {
       write(": hello\n\n");
       for (const job of link.jobs.values()) {
         clearTimeout(job.late);
+        if (!isOfAll && job.order.person !== computer.person) {
+          link.stops.add(job.id);
+          job.fail(new Fatal(`${computer.name} is not of the owner anymore, so it only runs the agents of its person. It may have been done: check it before you do it again`));
+          continue;
+        }
         if (jobs.includes(job.id)) continue;
         if (job.sent && job.sent !== open) job.fail(lostIn(who.dir, id)); // it closed in the middle, and doing it again could do it twice
         else sendTo(link, job, open);
@@ -290,10 +304,11 @@ export async function results({ token, events, machines, load }, who) {
 
 // ─── The host ────────────────────────────────────────────────────────────────────────────────────
 
-/** The computer that has the files of an agent, or for a new one the first that is connected. */
-function choose({ dir, holder }, key) {
-  const { computers, places } = memoryOf(dir);
-  const mine = computers.filter((one) => one.person === holder);
+/** The computer that has the files of an agent, or for a new one the first that is connected: of its person, and then of the owner. */
+async function choose(who, key) {
+  const isMine = ({ person }) => person === who.holder;
+  const mine = (await withShared(who)).filter((one) => isMine(one) || one.isShared).toSorted((a, b) => isMine(b) - isMine(a));
+  const { places } = memoryOf(who.dir);
   return mine.find(({ id }) => id === places[key]) ?? mine.find(({ id }) => links.get(id)?.send) ?? mine[0];
 }
 
@@ -306,7 +321,7 @@ async function reach(who) {
   try {
     for (const end = Date.now() + AWAY_MS; ;) {
       who.signal?.throwIfAborted();
-      const computer = choose(who, key);
+      const computer = await choose(who, key);
       if (!computer) throw new Fatal("you have no computer connected. Add one in the computers of your settings, or choose another place next to where you write");
       const link = linkOf(computer.id);
       if (link.send) {
@@ -348,14 +363,14 @@ async function giveTo(who, program, patience) {
 export const runFar = (program, who) => giveTo(who, Object.fromEntries(PROGRAM.map((name) => [name, program[name]])), program.seconds * 1_000 + 60_000);
 
 /** host/computer/list, with only what one that runs here has: it comes from another computer. */
-export const listFar = (_, { dir }) => memoryOf(dir).computers.flatMap(({ id, person }) => (links.get(id)?.machines ?? []).filter((one) => one.person === person)
-  .map(({ bot, channel, removed, state, at, text }) => ({ bot, channel, person, removed, state, at, text: text?.slice(0, TEXT_CHARS), place: id })));
+export const listFar = async (_, who) => (await withShared(who)).flatMap(({ id, person: its, isShared }) => (links.get(id)?.machines ?? []).filter(({ person }) => isShared || person === its)
+  .map(({ bot, channel, person, removed, state, at, text }) => ({ bot, channel, person, removed, state, at, text: text?.slice(0, TEXT_CHARS), place: id })));
 
 /** host/computer/called: the names of the computers of each person. */
 export const calledFar = (_, { dir }) => Object.fromEntries(Object.entries(Object.groupBy(memoryOf(dir).computers, ({ person }) => person)).map(([person, all]) => [person, all.map(({ name }) => name).join(" or ")]));
 
 /** host/computer/place */
-export function placeFar(_, who) {
-  const { name = "a computer" } = choose(who, computerKey(who)) ?? {};
-  return { text: inLinux(`${name}, which is of the person`), commands: `in ${name}, in a folder of its own` };
+export async function placeFar(_, who) {
+  const { name = "a computer", person } = await choose(who, computerKey(who)) ?? {};
+  return { text: inLinux(`${name}, which is of ${person === who.holder ? "the person" : "the owner of this guri"}`), commands: `in ${name}, in a folder of its own` };
 }

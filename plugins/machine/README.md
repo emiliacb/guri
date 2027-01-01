@@ -24,8 +24,6 @@ The first command downloads 515 MB of fixed files, from Debian, Node, nono and w
 - **The processor, the memory and the disk of the machine** are of all: one agent can leave the others without them.
 - **What a plugin gives to the commands.** A token of `bash/env`, like the one of GitHub that lasts an hour, is for the commands, so an agent can read it.
 
-Only the owner can use the computer of the gateway.
-
 `guri join` makes the same machine in the Mac of a person, for a gateway in another computer.
 
 `bun test tests/real/machine.test.js` makes the machine and tries to get out of it, with secrets that it makes up.

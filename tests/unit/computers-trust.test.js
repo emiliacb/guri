@@ -1,7 +1,7 @@
-/** What a computer cannot do: stay when its person loses their access, be trusted with what it says, or run for another person. */
+/** What a computer cannot do: stay when its person loses their access, be trusted with what it says, or run for another person, if it is not of the owner. */
 import { expect, setSystemTime, test } from "bun:test";
 import { connect as connectTo } from "../../src/client.js";
-import { PASSWORD, client, close, createGateway, until } from "../setup.js";
+import { PASSWORD, client, close, createGateway, provider, settle, until } from "../setup.js";
 
 function end(guri) {
   guri.close();
@@ -13,9 +13,11 @@ const listed = async (guri, person) => (await guri.call("GET /settings", {}, { p
 const who = (guri, person, bot = "guri") => ({ bot, person, channel: guri.channelId("terminal"), wrote: true });
 const post = (guri, path, body) => fetch(`${guri.url}${path}`, { method: "POST", body: JSON.stringify(body) });
 
+const join = async (guri, person) => (await (await post(guri, "/computers", { code: await codeOf(guri, person), name: "fake" })).json()).token;
+
 /** A computer that says what the test wants. */
-async function fake(guri, person) {
-  const { token } = await (await post(guri, "/computers", { code: await codeOf(guri, person), name: "fake" })).json();
+async function fake(guri, person, token) {
+  token ??= await join(guri, person);
   const stream = await post(guri, "/computers/stream", { token, open: "a", jobs: [], machines: [] });
   const reader = stream.body.pipeThrough(new TextDecoderStream()).getReader();
   let text = "";
@@ -149,6 +151,100 @@ test("a computer only gets the work of who added it", async () => {
   end(guri);
 });
 
+const run = { command: ["true"], seconds: 5 };
+/** Runs something for a person, and returns the order that the computer gets. */
+async function orderOf(guri, computer, person) {
+  const ran = guri.call("program/run", run, { ...who(guri, person), host: "computer" });
+  const { job, ...order } = await computer.order();
+  await computer.say([{ job, n: 1, ran: { output: "", errors: "", code: 0 } }]);
+  expect((await ran).code).toBe(0);
+  return order;
+}
+
+test("the computer of the owner is for everybody but the guests, each one with their own place, and follows who is the owner", async () => {
+  const guri = createGateway();
+  const has = (person) => guri.hosts.of(person).some(({ name }) => name === "computer");
+  const hers = await fake(guri, "emilia");
+  await until(() => has("ana"), "ana can use it");
+  expect(guri.hosts.titleOf("computer", "ana")).toBe("fake");
+  expect([(await orderOf(guri, hers, "emilia")).person, (await orderOf(guri, hers, "ana")).person]).toEqual(["emilia", "ana"]);
+  expect((await guri.call("host/computer/place", {}, who(guri, "ana"))).text).toContain("fake, which is of the owner of this guri");
+
+  const machines = ["emilia", "ana"].map((person) => ({ bot: "guri", channel: guri.channelId("terminal"), person, state: "on", at: 1 }));
+  await post(guri, "/computers/results", { token: hers.token, events: [], machines });
+  await until(() => guri.machines.length === 2);
+  const seen = JSON.stringify((await guri.call("GET /settings", { section: "machines" }, { person: "ana" })).sections);
+  expect([seen.includes("1 environment on"), seen.includes("for emilia"), seen.includes("for the agents of everybody")]).toEqual([true, false, true]);
+
+  const adding = async (person) => JSON.stringify(await guri.call("GET /computers", {}, { person }));
+  expect([(await adding("emilia")).includes("everybody"), (await adding("ana")).includes("Only your agents")]).toEqual([true, true]);
+
+  guri.people.give("ana", "guest", "emilia");
+  await expect(guri.call("program/run", run, { ...who(guri, "ana"), host: "computer" })).rejects.toThrow("only a member");
+  guri.people.give("ana", "member", "emilia");
+
+  await guri.call("PUT /owner", { name: "ana", password: PASSWORD }, { person: "emilia" });
+  expect([has("emilia"), has("ana")]).toEqual([true, false]);
+  await expect(guri.call("host/computer/run", run, who(guri, "ana"))).rejects.toThrow("you have no computer connected");
+  const theirs = await fake(guri, "ana");
+  expect((await orderOf(guri, theirs, "ana")).person).toBe("ana");
+  await hers.close();
+  await theirs.close();
+  end(guri);
+});
+
+test("what another person waits for never goes to the computer of who is not the owner anymore", async () => {
+  const guri = createGateway();
+  const token = await join(guri, "emilia");
+  const waits = guri.call("host/computer/run", run, who(guri, "ana")).catch(({ message }) => message);
+  await Bun.sleep(300); // it waits for the computer, which is away
+  const give = (from, name) => guri.call("PUT /owner", { name, password: PASSWORD }, { person: from });
+  await give("emilia", "ana");
+  const first = await fake(guri, "emilia", token);
+  expect(await waits).toContain("you have no computer connected");
+  expect((await orderOf(guri, first, "emilia")).person).toBe("emilia"); // and it is the first one that it gets
+
+  await give("ana", "emilia");
+  const sent = guri.call("host/computer/run", run, who(guri, "ana")).catch(({ message }) => message);
+  expect((await first.order()).person).toBe("ana");
+  await give("emilia", "ana");
+  const again = await fake(guri, "emilia", token); // it did not get that order, so it would be sent again
+  expect(await sent).toContain("is not of the owner anymore");
+  expect((await orderOf(guri, again, "emilia")).person).toBe("emilia");
+  await Promise.all([first.close(), again.close()]);
+  end(guri);
+});
+
+test("who has a computer uses theirs before the one of the owner, which is for when theirs is away", async () => {
+  const guri = createGateway();
+  const hers = await fake(guri, "emilia");
+  await join(guri, "ana"); // it never connects
+  expect((await orderOf(guri, hers, "ana")).person).toBe("ana");
+  const theirs = await fake(guri, "ana");
+  const ran = guri.call("host/computer/run", run, who(guri, "ana", "helper"));
+  const { job, bot } = await theirs.order();
+  await theirs.say([{ job, n: 1, ran: { code: 0 } }]);
+  expect([bot, (await ran).code]).toEqual(["helper", 0]);
+  expect((await orderOf(guri, hers, "ana")).person).toBe("ana"); // the files of this one are there
+  await Promise.all([hers.close(), theirs.close()]);
+  end(guri);
+});
+
+test("what runs in the computer of the owner for somebody who loses their access is ended", async () => {
+  const guri = createGateway();
+  const computer = await fake(guri, "emilia");
+  await until(() => guri.hosts.of("ana").some(({ name }) => name === "computer"));
+  provider.answers = [[["bash", { command: "sleep 60" }]]];
+  await guri.call("POST /messages", { channel: "terminal", text: "@guri run it", host: "computer" }, { person: "ana" });
+  const { job } = await computer.order();
+  await guri.call("DELETE /agents/:name/password", { name: "ana" }, { person: "emilia" });
+  expect(await computer.order()).toEqual({ stop: job });
+  await computer.say([{ job, n: 1, ran: { code: 1 } }]);
+  await settle(guri);
+  await computer.close();
+  end(guri);
+});
+
 test("a computer tells its load with what it already sends, only to who sees it, and only what is a load", async () => {
   const guri = createGateway();
   const [mine, hers] = [await fake(guri, "emilia"), await fake(guri, "ana")];
@@ -158,7 +254,7 @@ test("a computer tells its load with what it already sends, only to who sees it,
   const boxes = async (person) => (await guri.call("GET /settings", { section: "machines" }, { person })).sections[0].groups.flatMap(({ options }) => options).find(({ type }) => type === "map").around;
   const loadsOf = async (person) => (await boxes(person)).map(({ title, load }) => [title, load.map((one) => `${one.title} ${one.text}`)]).sort();
   expect(await loadsOf("emilia")).toEqual([["fake of ana", []], ["fake", ["Processor 50%", "Memory 1 of 4 GB"]]]);
-  expect(await loadsOf("ana")).toEqual([["fake", ["Processor 25%"]]]);
+  expect(await loadsOf("ana")).toEqual([["fake of emilia", []], ["fake", ["Processor 25%"]]]);
   await Promise.all([mine.close(), hers.close()]);
   end(guri);
 });
