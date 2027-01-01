@@ -57,6 +57,7 @@ test("a tap on Wiki opens the list of its pages and takes the drawer away, and o
 });
 
 test("the foot of the sidebar says what is open, and goes to the views and to the start", async () => {
+  await visit("sales");
   await openSide("left");
   await tap(".go-views");
   await tap(".menu .item", "Wiki");

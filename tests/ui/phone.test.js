@@ -406,8 +406,7 @@ test("the person is at the bottom of the left sidebar, the last row can leave th
   guri.create("dates", "emilia");
   guri.join("dates", "guri");
   guri.send("one more, @emilia", { channel: guri.channelId("dates"), author: "guri" });
-  await has(".go-views .calls:not([hidden])");
-  await tap(".go-views");
+  await tap(".go-views:has(.calls:not([hidden]))");
   await has(".menu .item:has(.calls)", "Dates");
   await tap(".menu .item", "Dates");
   await has("#header .last", "Dates");
