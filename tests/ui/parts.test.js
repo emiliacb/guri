@@ -460,17 +460,17 @@ test("a finger takes a part after a moment, and before it the list scrolls", asy
   await still();
   await value('document.querySelector("#left .list").scrollTop = 0');
   await Bun.sleep(1500); // a finger that stops the list takes nothing
-  const at = await headOf("Favorites");
+  const at = await headOf("Channels");
   await touch("touchStart", at);
   await Bun.sleep(320); // held, and before it would have its menu
   await touch("touchMove", { ...at, y: at.y + 12 }); // a phone carries it once it moves
-  await has(".fly", "Favorites");
+  await has(".fly", "Channels");
   for (const type of ["pointerup", "pointercancel"]) await value(`dispatchEvent(new PointerEvent("${type}", { pointerId: 99, pointerType: "touch", isPrimary: false }))`); // of another finger, which Chrome does not let a test lift alone
   expect(await value('document.documentElement.classList.contains("carries")')).toBe(true);
-  const to = await headOf("Board");
+  const to = await headOf("Favorites");
   await go(at, { ...at, y: to.y - 20 }, { move: (one) => touch("touchMove", one), rests, steps: 20 });
   await touch("touchEnd");
-  await until(() => kept()?.left[0].join() === "favorites", () => JSON.stringify(kept()));
+  await until(() => kept()?.left.findIndex((group) => group.includes("channels")) < kept()?.left.findIndex((group) => group.includes("favorites")), () => JSON.stringify(kept()));
   await still();
   const again = await headOf("Favorites");
   await touch("touchStart", again);
