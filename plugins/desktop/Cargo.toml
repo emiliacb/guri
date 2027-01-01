@@ -25,6 +25,7 @@ rune-update = { git = "https://github.com/anomalyco/rune", rev = "fe9b5cfd5409a3
 name = "guri"
 id = "guri.desktop"
 copyright = "guri"
+publisher = "guri"
 min_macos = "26.0"
 
 # Without a workspace of its own cargo looks for one in the folders above.
