@@ -103,8 +103,7 @@ test("the way back leaves everything as it was, or changes nothing while a chann
   expect(again.sql("SELECT 1 FROM agents WHERE key IS NOT NULL OR keys <> '{}' UNION ALL SELECT 1 FROM channels WHERE key IS NOT NULL")).toEqual([]);
   close(again);
 
-  expect(() => new Db(dir, KEY)).toThrow("If you turned the encryption off");
-  const clear = settle(new Db(dir), dir, only);
+  const clear = settle(new Db(dir, KEY), dir, only); // one that is still there changes nothing
   expect(all(clear)).toEqual(before);
   convert(clear, KEY, join(dir, "chat.second.db"));
   expect([clear.sealed, clear.find("TRUE")]).toEqual([true, before[0]]);

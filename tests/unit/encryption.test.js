@@ -9,7 +9,7 @@ const dir = createData();
 const copy = join(dir, "chat.before.db");
 let guri = createGateway(dir);
 let key;
-const keep = (to) => Object.assign(to, { keepKey: async (given) => Boolean(key = given), dropKey: async () => { key = undefined; return true; } });
+const keep = (to) => Object.assign(to, { keepKey: async (given) => Boolean(key = given) });
 keep(guri);
 const guest = client(guri);
 const [emilia, ana] = [await client(guri).login("emilia"), await client(guri).login("ana")];
@@ -60,13 +60,13 @@ test("nothing is encrypted until the owner reads what it does, gets the code and
   guri.sql("UPDATE sessions SET key = ? WHERE agent = 'emilia'", kept);
   const done = await emilia.ask("PUT /encryption", { code: code.toUpperCase() });
   expect(done.text).toContain(`The copy from before is in clear, in ${copy}`);
-  expect(done.text).toContain("Its key is in the keychain of this computer");
+  expect(done.text).toContain("Their key is in the keychain of this computer");
   expect([guri.sealed, key.length, outside().includes(key.toString("base64"))]).toEqual([true, 32, false]);
   for (const word of ["compass", "anchor"]) expect([outside().includes(word), readFileSync(copy).toString("latin1").includes(word)]).toEqual([false, true]);
   expect(await options(emilia)).toMatchObject([{ name: "encryption.state", value: "On", note: expect.stringContaining(copy) }, { name: "encryption.stop", danger: true, confirm: expect.stringContaining("reads all of the messages again") }]);
   await expect(emilia.ask("POST /encryption", { password: PASSWORD })).rejects.toMatchObject({ status: 409 });
   expect(keyByCode(dir, code)).toBe(key.toString("base64"));
-  expect(() => keyByCode(dir, "0000")).toThrow("not the recovery code");
+  expect(keyByCode(dir, "0000")).toBeUndefined();
 });
 
 test("what guri did before, it does with the messages encrypted", async () => {
@@ -315,7 +315,7 @@ test("the recovery code brings back what only one person held", async () => {
 
 test("the code that opens the key of the gateway is the one of who was the owner until the new one has theirs", async () => {
   const current = await client(guri).login("ana", "a fourth password");
-  const opens = (code) => { try { return keyByCode(dir, code) === key.toString("base64"); } catch { return false; } };
+  const opens = (code) => keyByCode(dir, code) === key.toString("base64");
   await emilia.ask("PUT /owner", { name: "ana", password: PASSWORD });
   expect(guri.find("c.path = 'guri/ana'").at(-1).content.text).toContain("Get a recovery code in your profile");
   for (const input of [{}, { renew: true }]) expect(opens((await emilia.ask("POST /code", { password: PASSWORD, ...input })).copy)).toBe(true);
@@ -332,7 +332,7 @@ test("the code that opens the key of the gateway is the one of who was the owner
   expect(guri.find("c.path = 'guri/emilia'").at(-1).content.text).not.toContain("recovery code");
 });
 
-test("the owner turns it off without losing anything, and the gateway opens without the key", async () => {
+test("the owner turns it off without losing anything, and the gateway opens with the key still there", async () => {
   await expect(ana.ask("DELETE /encryption", { password: PASSWORD })).rejects.toThrow();
   await expect(emilia.ask("DELETE /encryption", { password: "wrong" })).rejects.toMatchObject({ status: 401 });
   await Bun.sleep(2_050);
@@ -341,7 +341,7 @@ test("the owner turns it off without losing anything, and the gateway opens with
   const { text } = await emilia.ask("DELETE /encryption", { password: PASSWORD });
   expect(text).toContain("in clear again");
   expect(text).toContain(`is still in ${copy}: take it away before`);
-  expect([guri.sealed, key, guri.find("TRUE")]).toEqual([false, undefined, before]);
+  expect([guri.sealed, guri.find("TRUE")]).toEqual([false, before]);
   reopen();
   expect(guri.find("TRUE")).toEqual(before);
   expect(await options(emilia)).toContainEqual(expect.objectContaining({ name: "encryption.state", value: "Off" }));
@@ -349,16 +349,33 @@ test("the owner turns it off without losing anything, and the gateway opens with
   expect(outside()).toContain("one more thing");
 });
 
-test("without a keychain the owner is told to keep the key, and gets it again, until a gateway opens with it", async () => {
+test("decrypted and encrypted again without opening in between, the keychain has the key that opens", async () => {
   rmSync(copy);
-  guri.keepKey = async () => false;
+  key = undefined; // somebody took it out by hand
   const { copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
-  const { copy: given } = await emilia.ask("PUT /encryption", { code });
-  expect((await options(emilia)).find(({ name }) => name === "encryption.key")).toMatchObject({ help: expect.stringContaining("GURI_KEY"), note: expect.stringContaining("does not open again") });
-  expect((await emilia.ask("POST /encryption/key", { password: PASSWORD })).copy).toBe(given);
-  await expect(emilia.ask("POST /encryption/key", { password: "wrong" })).rejects.toMatchObject({ status: 401 });
-  key = Buffer.from(given, "base64");
+  const both = await Promise.allSettled([1, 2].map(() => emilia.ask("PUT /encryption", { code })));
+  expect(both.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
   reopen();
-  expect((await options(emilia)).map(({ name }) => name)).toEqual(["encryption.state", "encryption.stop"]);
-  await expect(emilia.ask("POST /encryption/key", { password: PASSWORD })).rejects.toMatchObject({ status: 409 });
+  expect([guri.sealed, guri.find("TRUE").some(({ content }) => content.text)]).toEqual([true, true]);
+});
+
+test("nothing is encrypted with a key that the next gateway does not have", async () => {
+  await emilia.ask("DELETE /encryption", { password: PASSWORD });
+  rmSync(copy);
+  const { copy: code } = await emilia.ask("POST /encryption", { password: PASSWORD });
+  const stays = async () => {
+    await expect(emilia.ask("PUT /encryption", { code })).rejects.toMatchObject({ status: 409, message: expect.stringContaining(`GURI_KEY, in the environment of the server, and come back to encrypt: ${key.toString("base64")}`) });
+    expect([guri.sealed, existsSync(copy)]).toEqual([false, false]);
+  };
+  guri.keepKey = async () => false;
+  await stays();
+  Object.assign(guri, { given: false, keepKey: async () => true }); // GURI_KEY has another one, and goes before the keychain
+  await stays();
+  Object.assign(guri, { given: undefined, hasKeychain: false });
+  expect((await options(emilia)).find(({ name }) => name === "encryption.code")).toMatchObject({ label: "Get the key", help: expect.stringContaining("GURI_KEY") });
+  expect((await emilia.ask("POST /encryption", { password: PASSWORD })).copy).toBe(key.toString("base64"));
+  Object.assign(guri, { given: true, keepKey: async () => false });
+  expect((await emilia.ask("PUT /encryption", { code })).text).toContain("Their key is in GURI_KEY");
+  reopen();
+  expect(guri.sealed).toBe(true);
 });
