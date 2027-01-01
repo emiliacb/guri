@@ -5,6 +5,9 @@ import { load } from "./writer.js";
 const SHARED = ["value", "placeholder", "readOnly", "selectionStart", "selectionEnd"];
 const DOES = ["focus", "setSelectionRange", "setAttribute", "removeAttribute", "dispatchEvent"];
 
+/** Where the cursor of a field goes when a part of its text is another one: with the letters that were after it, and not inside of it. */
+const placesAfter = ({ selectionStart, selectionEnd }, from, to, text) => [selectionStart, selectionEnd].map((at) => at >= to ? at + text.length - (to - from) : Math.min(at, from));
+
 /** Gives the element of an editor what a textarea has, with its places in letters. */
 function asField(root, editor) {
   const focus = root.focus.bind(root);
@@ -52,6 +55,15 @@ function asField(root, editor) {
       const [from, to] = [editor.note.anchor, editor.note.head].sort((a, b) => a - b);
       if (!readOnly) editor.replace(from, to, text);
     },
+    swap(from, to, text) {
+      editor.settle();
+      if (readOnly) return;
+      const places = placesAfter(root, from, to, text);
+      root.contentEditable = String(document.activeElement === root); // the editor puts the cursor there, and with that the browser would give it the keys
+      editor.replace(byteOf(from), byteOf(to), text);
+      root.contentEditable = "true";
+      editor.select(...places.map(byteOf));
+    },
     addLine() { if (!readOnly) editor.enter(); },
     canFormat: () => !readOnly,
     format(name) { if (!readOnly) editor.format(name); },
@@ -66,6 +78,12 @@ export function createDraft(area) {
   let editor;
   let now = Object.assign(area, {
     insert: (text) => document.execCommand(text ? "insertText" : "delete", false, text), // the only way that undo knows about
+    swap(from, to, text) {
+      const places = placesAfter(area, from, to, text);
+      area.setRangeText(text, from, to);
+      area.setSelectionRange(...places);
+      area.dispatchEvent(new Event("input"));
+    },
     addLine: () => area.insert("\n"),
     canFormat: () => false,
   });
@@ -112,6 +130,8 @@ export function createDraft(area) {
     },
     completes: () => Boolean(editor && pages),
     insert: (text) => now.insert(text),
+    /** Changes a part of the text. It does not take the keys, which would open the keyboard of a phone. */
+    swap: (from, to, text) => now.swap(from, to, text),
     addLine: () => now.addLine(),
     canFormat: () => now.canFormat(),
     /** Only where it can. */

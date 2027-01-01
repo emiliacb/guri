@@ -122,6 +122,7 @@ export function createEditor(field, state, on) {
       field.setSelectionRange(field.selectionStart - typed.length, field.selectionStart);
       field.insert(/^@.*\S$/.test(word) ? `${word} ` : word);
     },
+    swap: field.swap,
     set: put,
     open(text) {
       put(text);

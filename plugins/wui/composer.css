@@ -72,7 +72,15 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
   #question .option span { white-space: normal; }
 }
 
-#box { position: relative; display: grid; grid-template-columns: calc(var(--words) - 1px) minmax(0, 1fr) auto; align-items: end; border: 1px solid var(--strong); border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--shadow); transition: border-color 150ms ease; }
+/* What the voice does. It is always there, or a screen reader would not say the first thing that it says. */
+#voice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-left: var(--words); color: var(--quiet); font-size: 13px; }
+#voice:not(:has(> span:empty)) { min-height: 26px; margin: 6px 0 8px; }
+#voice [hidden] { display: none; }
+/* On the home it goes below the field, or the button would move while it is pressed. */
+.home footer { display: flex; flex-direction: column; }
+.home #voice { order: 1; padding-left: var(--start); }
+
+#box { position: relative; display: grid; grid-template-columns: calc(var(--words) - 1px) minmax(0, 1fr) auto auto; align-items: end; border: 1px solid var(--strong); border-radius: var(--corner-large); background: var(--fill); box-shadow: var(--shadow); transition: border-color 150ms ease; }
 #box:has(#field:focus-within) { border-color: var(--link); }
 [data-by="keys"] #box { transition: none; }
 #quoting { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; padding: 8px 8px 0 calc(var(--words) - 1px); }
@@ -87,11 +95,13 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
 [data-by="keys"]:has(nav .chosen) #field { caret-color: transparent; }
 
 #box .add { --icon-button: var(--add); grid-column: 1; grid-row: 2; margin: 0 0 calc((46px - var(--add)) / 2) calc(var(--edge) - 1px); border-radius: var(--inside); }
-#box .send { grid-column: 3; grid-row: 2; margin: 0 calc(var(--edge) - 1px) calc(var(--edge) - 1px) 0; }
+#box .voice { --icon-button: var(--add); grid-column: 3; grid-row: 2; margin: 0 2px calc((46px - var(--add)) / 2) 0; border-radius: var(--inside); }
+#box .voice[aria-pressed="true"] { background: var(--selected); color: var(--accent); }
+#box .send { grid-column: 4; grid-row: 2; margin: 0 calc(var(--edge) - 1px) calc(var(--edge) - 1px) 0; }
 #box #field { grid-row: 2; }
 /* On the home it is taller: what is written has all the width, from where the name begins, and the buttons go below it. */
 .home #box #field { grid-column: 1 / -1; width: auto; min-height: 58px; margin: 0 6px 0 calc(var(--start) - 1px); padding: 12px 0 0; }
-.home #box :is(.add, .send) { grid-row: 3; }
+.home #box :is(.add, .voice, .send) { grid-row: 3; }
 .send { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--inside); background: var(--accent); color: var(--on); }
 .send.stops { background: var(--text); color: var(--fill); }
 .send[aria-disabled="true"] { background: var(--selected); color: var(--quiet); }
@@ -113,6 +123,7 @@ footer { --edge: 8px; --add: max(32px, var(--icon-button)); --inside: calc((12px
   #where { height: calc(44px + var(--tuck)); }
   .chooser, .send { height: 44px; }
   #box .send { width: 44px; margin: 0 1px 1px 0; border: 2px solid transparent; border-radius: calc(10px * var(--curve)); background-clip: padding-box; } /* it is smaller than what a finger can press, or the box would grow with what is around it */
+  #box .voice { margin: 0 0 1px; border: 2px solid transparent; border-radius: calc(10px * var(--curve)); background-clip: padding-box; }
   #box .add { position: relative; z-index: 1; } /* or the field is over its edge */
   #quoting .icon-button { --icon-button: 44px; }
 }

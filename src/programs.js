@@ -6,7 +6,7 @@
  * A request is POST /<plugin>/<function> with { input, file, who, gateway } in JSON, where `file` is the code of the plugin, and the answer is what the function returns, or { error, name, stack, fatal, badAccount }.
  * DELETE / with the pass in that header, or closing the request, stops the function, whose answer still counts: its `who.signal` ends with either,
  * and its `who.signal.stopped` only with the DELETE, so what has to go on while the gateway is closed can tell them apart. A program opens with the first request, and again with the next one if it died: that is an error
- * that can pass, so the bot asks again. An answer that is a stream of events is passed on as it comes, and its request goes on until it ends.
+ * that can pass, so the bot asks again. An answer that is not JSON is passed on as it comes, and its request goes on until it ends: if its program stops in the middle, a stream of events ends, and anything else fails.
  *
  * In `gateway` there is where the plugin can ask for other paths while it does that one, and a pass: a token that says for whom, so the plugin
  * never does. With it the plugin reaches its own paths, the ones that its "uses" names if that person or bot can, and the one that it is
@@ -212,8 +212,8 @@ export function createPrograms(guri) {
         fetch("http://guri/", { unix, method: "DELETE", headers: { authorization: `Bearer ${token}`, pass }, signal: AbortSignal.timeout(LOOP_MS) }).catch(() => me.forget(programOf(one.plugin)));
       }, me.lateMs);
       const stopped = () => { throw ended.signal.aborted ? ended.signal.reason : Object.assign(own(new Error(`the program of the plugin ${one.plugin} stopped in the middle`)), { stopped: true }); };
-      let lasts = false; // an answer that is a stream of events keeps its pass while it is read
-      const through = (body) => {
+      let lasts = false; // an answer that is passed on keeps its pass while it is read
+      const through = (body, isEvents) => {
         const reader = body.getReader();
         const over = () => {
           setTimeout(() => passes.delete(pass), STOP_MS).unref(); // the plugin can still say that it ended
@@ -221,9 +221,10 @@ export function createPrograms(guri) {
         };
         return new ReadableStream({
           async pull(to) {
-            const { done, value } = await reader.read().catch(() => ({ done: true }));
+            const { done, value, error } = await reader.read().catch((error) => ({ done: true, error }));
             if (!done) return to.enqueue(value);
-            to.close();
+            if (error && !isEvents) to.error(error); // or half a file would look like a whole one
+            else to.close();
             over();
           },
           cancel: over,
@@ -239,9 +240,9 @@ export function createPrograms(guri) {
         if (response.headers.has(PAGE)) {
           clearTimeout(slow);
           response.headers.delete(PAGE);
-          if (response.headers.get("content-type") !== "text/event-stream") return new Response(await response.arrayBuffer(), response);
+          if (!response.body) return new Response(null, response);
           lasts = true;
-          return new Response(through(response.body), response);
+          return new Response(through(response.body, response.headers.get("content-type") === "text/event-stream"), response);
         }
         const output = await response.json().catch(stopped);
         if (response.ok) return output;

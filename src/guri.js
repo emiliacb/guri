@@ -233,6 +233,12 @@ export class Guri extends Db {
   /** What the plugins put in the + of the field, for a person. */
   additions = (person) => [...this.paths.values()].filter(({ plus, by }) => plus && this.can({ person }, by)).map(({ path, plus, icon, shortcut }) => ({ id: path, title: plus, image: icon, keys: shortcut }));
 
+  /** What listens to a person who writes by voice, and what corrects it. Only of a plugin that comes with guri, because its file runs in the page of everybody. */
+  voiceOf(person) {
+    const { path, plugin, voice, paths } = [...this.paths.values()].find((one) => one.voice && this.plugins.comesWithGuri(one.plugin) && this.can({ person }, one.by)) ?? {};
+    return path && { path, file: `/plugins/${plugin}/${voice}`, paths };
+  }
+
   // The agents and the settings
 
   /** What answers for a bot. Nothing for a person. */

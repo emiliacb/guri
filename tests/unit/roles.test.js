@@ -163,7 +163,7 @@ test("a guest only sees the channels where they are, and who is there", async ()
     expect([response.status, await response.json()], channel).toEqual([404, expect.objectContaining({ error: "that is not there, or you are not in it" })]);
   }
   expect((await gus.ask("GET /paths")).paths.filter(({ by }) => !allows("guest", by))).toEqual([]);
-  expect((await gus.ask("GET /settings")).sections.map(({ name }) => name)).toEqual(["profile", "sessions", "shortcuts", "colors", "sidebars", "plugins/mcp-server"]);
+  expect((await gus.ask("GET /settings")).sections.map(({ name }) => name)).toEqual(["profile", "sessions", "shortcuts", "colors", "sidebars", "plugins/mcp-server", "plugins/voice"]);
 });
 
 test("where a guest is, no agent says what they cannot read, whoever asks", async () => {

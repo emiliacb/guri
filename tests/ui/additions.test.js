@@ -50,7 +50,7 @@ test("in the page the menu has the same list, with icons and keys, and what the 
   await click('[aria-label="Add"]');
   await has(".menu .item", "Roll a die");
   const items = await value('[...document.querySelectorAll(".menu .item")].map((one) => [one.querySelector("span").textContent, one.querySelector(".icon")?.style.getPropertyValue("--icon").match(/(\\w+)\\.svg/)[1] ?? "", one.querySelector("small").textContent].join("|"))');
-  expect(items.map((one) => one.replace(/(Ctrl\+Shift\+|⌘⇧)A/, "keys").replace(/Alt\+J|⌥J/, "keys"))).toEqual(["Images|image|keys", "Stickers|sticker|", "Roll a die|target|keys", "Taken keys||", "Of the owner||", "Pressed keys||"]);
+  expect(items.map((one) => one.replace(/(Ctrl\+Shift\+|⌘⇧)[AE]/, "keys").replace(/Alt\+J|⌥J/, "keys"))).toEqual(["Images|image|keys", "Stickers|sticker|", "Write by voice|microphone|keys", "Roll a die|target|keys", "Taken keys||", "Of the owner||", "Pressed keys||"]);
   await click(".menu .item", "Roll a die");
   await until(async () => await written() === "rolled nowhere", "it is written");
   await value('document.querySelector("#field").value = ""');

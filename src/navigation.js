@@ -2,6 +2,7 @@
 import { createAdditions } from "./additions.js";
 import { createCenter } from "./center.js";
 import { createChanges } from "./changes.js";
+import { createDictation } from "./dictation.js";
 import { createEditing } from "./editing.js";
 import { ACROSS, STEP, createShortcuts, hints, moves } from "./keys.js";
 import { createPeeks } from "./peeks.js";
@@ -27,8 +28,8 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * What the keys do with the sidebars, the commands and the subchannels on the screen, before the text gets them.
  * @param {object} options
  * @param {any} options.app
- * @param {{ text: () => string, before: () => string, replace: (typed: string, word: string) => void, set: (text: string) => void }} options.field where the
- *   person writes: all the text, the part before the cursor, and how to put a word where there was the start of one
+ * @param {{ text: () => string, before: () => string, replace: (typed: string, word: string) => void, set: (text: string) => void, swap?: (from: number, to: number, text: string) => void }} options.field where the
+ *   person writes: all the text, the part before the cursor, how to put a word where there was the start of one, and for a screen that listens, as createDictation() takes it, how to change a part
  * @param {() => import("./opened.js").Opened[]} options.cards what opened() gives that can be seen, from top to bottom
  * @param {(text: string) => any} options.copier copies a text
  * @param {() => void} options.redraw everything
@@ -42,6 +43,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {boolean} [options.showsHalf] for createCenter()
  * @param {() => boolean} [options.titles] shows or hides the titles of a page where the keys can, for createCenter() as `listsTitles`
  * @param {() => Record<string, (() => void) | undefined>} [options.adds] for createAdditions()
+ * @param {() => Function | undefined} [options.listener] for createDictation(), in a screen that can have a microphone
  * @param {"ctrl" | "cmd"} [options.main] the main key of who did not choose one
  * @param {() => void} [options.hide] shows or hides the left sidebar
  * @param {(where: string, step: 1 | -1) => void} options.widen makes a sidebar a step wider or narrower, and keeps it
@@ -53,7 +55,7 @@ const HELD_MS = 110; // two Backspaces closer than this are one that is held dow
  * @param {() => import("./options.js").Option[]} [options.mine] more of what the person can do, for a UI without its own menu for it
  * @param {{ isThere: () => boolean, hasKeys: () => boolean, enter: () => void, leave: () => void }} [options.above] a part over all the others, with its own keys
  */
-export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, pickPicture, sure, mine = () => [], above }) {
+export function createNavigation({ app, field, cards, copier, redraw, keys, modes, showsHalf, main, hide, widen, menu, openSettings, form, adds, told, resize, opens, keeps, sends, titles, readPicture, pickPicture, sure, mine = () => [], listener = () => undefined, above }) {
   const { state } = app;
   const drawer = { chosen: 0, hidden: false }; // the words that fit, which Escape hides until something is typed
   let passed; // the text of a page whose links were not completed
@@ -64,7 +66,8 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const erased = { at: 0, times: 0 }; // the last Backspace, and how many in a row found nothing to erase
 
   const shortcuts = createShortcuts({ mine: () => app.me().keys ?? {}, terminal: keys === "terminal", usual: main, inSidebar: () => sides.isOpen(), added: () => additions.all() });
-  const additions = createAdditions({ app, field, adds, edit, shortcuts, terminal: keys === "terminal" });
+  const dictation = createDictation({ app, field, listener, isFree: () => center.hasInput() && !secrets.asking(), redraw });
+  const additions = createAdditions({ app, field, adds: () => ({ ...adds?.(), voice: dictation.can() ? dictation.toggle : undefined }), edit, shortcuts, terminal: keys === "terminal" });
   const changes = createChanges({ app, redraw });
   const editing = createEditing({ app, field, redraw });
   const optionsFor = createLinkWords(app, redraw);
@@ -457,10 +460,11 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   function submit(text) {
     if (!secrets.asking()) Object.assign(state, { notice: "", scroll: 0 });
     if (secrets.submit(text)) return;
-    if (editing.now()) return void editing.save(text);
+    if (editing.now()) return void (dictation.sent(text, state.channel), editing.save(text));
     if (text === "/quit") return app.quit();
     if (openSettings && /^\/settings(\s|$)/.test(text)) return openSettings(text.slice("/settings".length).trim());
     if (app.link && text) return void (field.set(text), redraw()); // it waits in the field for the gateway
+    const from = state.channel;
     try {
       const place = readPlace(text);
       const quoted = text && !place && !text.startsWith("/") ? quoting.take() : undefined;
@@ -470,8 +474,9 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
           return seek(undefined, true);
         }
         go(state.to);
-        if (question.shown()) return void (field.set(text), redraw()); // nobody answers what they have not seen
+        if (question.shown()) return void (dictation.moved(), field.set(text), redraw()); // nobody answers what they have not seen
       }
+      if (text) dictation.sent(text, from);
       if (text && !place && !text.startsWith("/") && !quoted && (telling.submit(text) || question.submit(text))) return redraw();
       if (text) send(text, quoted);
     } catch (error) {
@@ -552,11 +557,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
   const api = {
     ...drawn,
     /** Tab in the search. @returns {boolean} whether it completed an operator */
-    complete() {
-      const isDone = seeker.complete();
-      if (isDone) redraw();
-      return isDone;
-    },
+    complete: () => { const isDone = seeker.complete(); if (isDone) redraw(); return isDone; },
     /**
      * @param {string} pressed up, down, left, right, enter, tab, escape, a combination like ctrl+k, or anything else for what is typed
      * @returns {boolean} false if it is for the text
@@ -568,6 +569,7 @@ export function createNavigation({ app, field, cards, copier, redraw, keys, mode
       return taken;
     },
     submit,
+    dictation,
     sendSticker,
     removeSticker,
     copy,
