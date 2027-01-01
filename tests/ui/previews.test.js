@@ -76,7 +76,7 @@ test("what does not answer is a link and nothing else", async () => {
 });
 
 test("what is erased while a page is written comes back with its pictures, however many came in between", async () => {
-  const some = (name, count) => Array.from({ length: count }, (_, i) => `![${i}](${at(`/file/16-9.png?${name}${i}`)})`).join("\n\n");
+  const some = (name, count) => Array.from({ length: count }, (_, i) => `![${i}](${at(`/file/dot.png?${name}${i}`)})`).join("\n\n");
   const selectAll = () => cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Unidentified", commands: ["selectAll"] });
   await page("many", "nothing yet");
   await mode("Live preview");
@@ -85,7 +85,7 @@ test("what is erased while a page is written comes back with its pictures, howev
   for (const [name, count] of [["old", 45], ["new", 15]]) {
     await selectAll();
     await cdp("Input.insertText", { text: `${some(name, count)}\n\nthe ${name} end` });
-    await shows(`${PICTURES}.length`, count, 30_000); // each one is made small by the gateway
+    await shows(`${PICTURES}.length`, count, 30_000);
   }
   for (let i = 0; i < 5 && !await value('document.querySelector(".writer").textContent.includes("the old end")'); i++) await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: MAIN });
   await shows(`${PICTURES}.length`, 45, 30_000);

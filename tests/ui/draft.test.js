@@ -167,4 +167,4 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.ask({ do: "key", key: "enter" });
   await sent("[[Kitchen#Pots]]");
   desktop.close();
-});
+}, 120_000); // a window without a graphics card is slow
