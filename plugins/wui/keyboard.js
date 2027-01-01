@@ -14,18 +14,18 @@ function show(field) {
   (focusNode?.nodeType === Node.TEXT_NODE ? focusNode.parentElement : focusNode)?.scrollIntoView({ block: "end" });
 }
 
-/** What is at the foot goes with the height of the page that a `change` leaves, and the messages with it. */
+/** What is at the foot goes with the height of the page that a `change` leaves, and the messages with it. The start stays, and the foot goes over it. */
 function follow(change) {
-  const [view, ...rest] = ["#view", "#greeting", "footer"].map((one) => document.querySelector(one));
-  const was = view.getBoundingClientRect().bottom;
-  const go = isCalm() ? undefined : shift([view, ...rest], "bottom");
-  view.style.marginTop = "";
+  const [start, view, greeting, foot] = ["#start", "#view", "#greeting", "footer"].map((one) => document.querySelector(one));
+  const go = isCalm() ? undefined : shift([view, greeting, foot], "bottom");
+  const was = foot.getBoundingClientRect().bottom;
+  const end = () => { start.style.marginBottom = view.style.marginTop = ""; };
+  end();
   change();
   if (!go) return;
-  view.style.marginTop = `${Math.min(0, view.getBoundingClientRect().bottom - was)}px`; // what it loses goes below the header, or there would be nothing over it while it goes up
+  start.style.marginBottom = view.style.marginTop = `${Math.min(0, foot.getBoundingClientRect().bottom - was)}px`; // what they lose is still there while the foot goes up, below it or below the header
   go();
-  const end = () => { view.style.marginTop = ""; };
-  if (view.moving) view.moving.finished.then(end, () => {}); // another change stopped it
+  if (foot.moving) foot.moving.finished.then(end, () => {}); // another change stopped it
   else end();
 }
 

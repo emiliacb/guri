@@ -138,6 +138,28 @@ test("the field goes with the keyboard at once when it is touched and when it is
   await until(() => value('document.querySelector("#view").style.marginTop === ""'), "all the room is of the messages again");
 });
 
+test("the start stays where it is, and the field goes over it", async () => {
+  await value("document.activeElement.blur(), location.hash = ''");
+  await has("#start");
+  await tap("#field");
+  await KEYBOARDS.iPhone(430);
+  await value('document.querySelector("#field").blur()');
+  await KEYBOARDS.iPhone(760);
+  await still();
+  const boxOf = (selector) => value(`(({ top, bottom }) => [top, bottom].map(Math.round))(document.querySelector("${selector}").getBoundingClientRect())`);
+  const [top] = await boxOf("#start .columns");
+  await cdp("Animation.setPlaybackRate", { playbackRate: 0.001 });
+  await value('document.querySelector("#field").focus()');
+  expect(await value("document.body.offsetHeight")).toBe(430);
+  expect((await boxOf("#start .columns"))[0]).toBe(top);
+  expect((await boxOf("#start"))[1]).toBeGreaterThan(600); // what the field did not reach yet is still seen
+  await cdp("Animation.setPlaybackRate", { playbackRate: 20 });
+  await until(async () => (await boxOf("#start"))[1] < 430, "it ends over the field");
+  expect((await boxOf("#start .columns"))[0]).toBe(top);
+  await value("document.activeElement.blur()");
+  await still();
+});
+
 test("the button to the latest messages is not over a message that is written again", async () => {
   await visit("#/channels/sales", "#sales");
   await has("#thread .message", "line 29");
