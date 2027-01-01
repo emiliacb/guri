@@ -150,5 +150,5 @@ export function updateOption(node, option) {
   const at = alike().indexOf(activeElement);
   control.replaceChildren(...made);
   if (option.type === "choice" && control.firstChild.act === "choose") control.firstChild.append(arrow(13));
-  if (at >= 0) alike()[at]?.focus();
+  if (at >= 0) (alike()[at] ?? alike().at(-1))?.focus();
 }
