@@ -76,6 +76,7 @@ export function createStack({ nav, stage, rows }) {
     return isOn;
   }
 
+  /** Apart from the frames of the stage, which give all the parts their style again, and that would be at each scroll. */
   function tick(time) {
     const isOn = step(within((time - last) / 1000, 0, 0.032));
     last = time;

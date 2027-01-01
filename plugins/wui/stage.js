@@ -4,6 +4,7 @@
  */
 import { element } from "./element.js";
 import { isCalm } from "./motion.js";
+import { phone } from "./phone.js";
 import { FOLD, Spring, moveOf, within } from "./spring.js";
 
 const AIR = 14; // pixels over a part with a title, and between the others only the one of the rows
@@ -98,7 +99,7 @@ export function createStage({ navs, byKeys, draw, also, still }) {
     const { group } = part;
     part.full = part.content.offsetHeight;
     part.open = !group.folded && (group.rows.length > 0 || Boolean(group.note));
-    part.tall = group.most ? Math.min(part.full, group.most * (stage.row + GAP) - GAP) : part.full;
+    part.tall = group.most && !phone.matches ? Math.min(part.full, group.most * (stage.row + GAP) - GAP) : part.full;
     const isWaiting = group.note === "…";
     part.isLoaded = Boolean(part.isWaiting) && !isWaiting;
     part.isWaiting = isWaiting && (part.isNew || part.isWaiting); // not what the person unfolds

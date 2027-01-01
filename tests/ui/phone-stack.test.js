@@ -107,11 +107,18 @@ test("a card of the fan goes to its place, and with only one left a tap goes str
   await gone(".stack-more");
   await tap(FRONT);
   await opens("#place-22");
+  send("place-15", "place-18");
+  await openSide();
+  await until(async () => (await waiting()).length === 2, "two wait again");
+  await opensFan();
+  const { right, top, bottom } = await boxOf(FRONT);
+  await tapAt(right - 40, (top + bottom) / 2); // where it said how many more there are
+  await opens("#place-18");
 });
 
 test("who asks for less motion has the cards in the stack or on their rows, and nothing between", async () => {
   await cdp("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
-  send("place-15", "place-18");
+  send("place-15", "place-22");
   await openSide();
   await until(async () => (await waiting()).length === 2, "two wait");
   for (const top of [60, 150, 220, 300, 420]) {
