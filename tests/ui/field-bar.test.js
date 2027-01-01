@@ -8,7 +8,7 @@ addPlugin(dir, "far", 'export const run = () => ({ output: "", errors: "", code:
   "host/far/run": { function: "run", title: "Far server", help: "run it far" }, "host/far/place": { function: "place", help: "how far is" },
 });
 const guri = createGateway(dir);
-const { cdp, click, close, errors, has, login, open, opens, press, still, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, open, opens, press, still, value, write } = createBrowser(guri);
 const LONG = "a very long name of a channel for the plans of the whole year";
 
 async function shot(name) {
@@ -113,7 +113,7 @@ test("the field has four round corners, its place has its icon, and the messages
   await press("Escape");
 }, 60_000);
 
-test("on a phone too, also with a long name", async () => {
+test("on a phone the list comes in a sheet, whole until its field is touched, also with a long name", async () => {
   await write(`#'${LONG}'`);
   await opens(`#${LONG}`);
   await type("@guri go");
@@ -125,6 +125,23 @@ test("on a phone too, also with a long name", async () => {
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await until(() => value("document.documentElement.scrollWidth === 390 && !document.querySelector('#left').offsetWidth"), "it is a phone");
-  await opensInPlace("phone-");
+  for (const [which, title, name] of [["place", "Choose a place", "Guri"], ["host", "Where it runs", "Auto"]]) {
+    await click("#field"); // the box behind it is there while one writes
+    await click(`#where .${which}`);
+    await has(".sheet.places h2", title);
+    await has(".sheet.places [aria-selected=true]", name);
+    await still();
+    expect(await value('document.activeElement.matches("input, #field")')).toBe(false); // so there is no keyboard
+    expect(await value('(({ left, right, bottom }) => [left, right, bottom])(document.querySelector(".sheet.places").getBoundingClientRect())')).toEqual([0, 390, 844]);
+    expect(await value('document.querySelector(".sheet.places .seek").checkVisibility()')).toBe(which === "place");
+    await shot(`phone-open-${which}`);
+    await press("Escape");
+    await gone(".sheet.places");
+  }
+  await click("#where .place");
+  await click(".sheet.places input");
+  await type("sa");
+  await click(".sheet.places .option", "sales");
+  await opens("#sales");
   expect(errors).toEqual([]);
 }, 60_000);

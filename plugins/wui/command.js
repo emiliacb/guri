@@ -55,8 +55,8 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
       pieces.replaceChildren();
       command.query = "";
     },
-    /** @param {{ start: string, text: string }} now what is asked for */
-    update(now) {
+    /** @param {{ start: string, text: string }} now what is asked for @param {boolean} [takes] whether its field takes the keys, which opens the keyboard */
+    update(now, takes = true) {
       const { items, chosen } = navigation.drawer();
       keep(list, items, { key: keyOf, update, make: (item) => Object.assign(make(item), { value: keyOf(item) }) });
       list.classList.toggle("with-operators", items.some(({ writes }) => writes));
@@ -64,7 +64,7 @@ export function createCommand(navigation, { placeholder, label, make, update }, 
       if (isWritten) {
         pieces.replaceChildren(...(now.pieces ?? []).map((piece, at) => Object.assign(button("drop", "piece", element("span", "", operatorText(piece)), icon("x", { size: 12 })), { at, ariaLabel: `Remove ${operatorText(piece)}` })));
         command.query = now.start;
-        input.focus({ preventScroll: true });
+        if (takes) input.focus({ preventScroll: true });
         input.setSelectionRange(now.turn || /[@#/]$/.test(now.start) ? now.start.length : 0, now.start.length);
         turned = now.turn;
       } else if (typed === now.text && ![undefined, given].includes(list.querySelector("[aria-selected=true]")?.value)) return; // what a search found comes later

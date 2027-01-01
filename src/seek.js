@@ -42,8 +42,9 @@ function endedOf(places) {
  * @param {(message: { id: number, channel: number }) => void} [options.find]
  * @param {() => void} options.redraw
  * @param {() => any[]} [options.known] the places that there are
+ * @param {() => boolean} [options.listsAll] whether there is room for every name, and not only for a few over the field
  */
-export function createSeeker({ app, go, find, redraw, known = app.places }) {
+export function createSeeker({ app, go, find, redraw, known = app.places, listsAll = () => false }) {
   const { state, goesTo: here } = app;
   let seeking; // the field that is open
   /** A page is only read, so nobody writes to it from outside. */
@@ -157,7 +158,7 @@ export function createSeeker({ app, go, find, redraw, known = app.places }) {
     const name = [isInside ? user : first, ...rest].join("/");
     const operators = stays ? [] : nameItems(text);
     /** Over the field, so the best one is the last: the one next to it. */
-    const upward = (found, created = []) => found.length + created.length ? [...found.slice(0, MOST - created.length).map(itemOf), ...created].reverse() : [NOBODY];
+    const upward = (found, created = []) => found.length + created.length ? [...found.slice(0, listsAll() ? undefined : MOST - created.length).map(itemOf), ...created].reverse() : [NOBODY];
     if (over && (!name || text === start && !seeking.turn && !/[@#/]$/.test(name))) {
       return upward(places.filter((one) => !isEnded(one)).toSorted((a, b) => (b.id === here()) - (a.id === here()) || urgency(a) - urgency(b)));
     }
