@@ -466,8 +466,9 @@ test("whose work it is can be chosen in a row of avatars, the first line of thei
   expect(await value('document.querySelector("#right .part-top").checkVisibility()')).toBe(false); // alone in its sidebar
   expect([all.right - all.left, all.bottom - all.top]).toEqual([52, 52]);
   expect(await value('[...document.querySelectorAll("#right .agent")].map((one) => [one.innerText, one.ariaLabel])')).toEqual([["", "The work of everybody"], ["", "The work of guri"]]);
+  await value("window.wentBack = false; addEventListener('popstate', () => { wentBack = true; })");
   await swipe(90, 340, { y: all.top + 26 });
-  expect((await boxOf("#right")).right).toBe(390);
+  expect([await value("wentBack"), (await boxOf("#right"))?.right]).toEqual([false, 390]);
   await tap('#right .agent[aria-label$="guri"]');
   await has('#right .agent[aria-label$="guri"][aria-pressed="true"]');
   await tap("#right .agent");
