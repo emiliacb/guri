@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import { test, expect } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "../../src/server.js";
@@ -174,6 +174,22 @@ test("a failure in the middle leaves everything", async () => {
   expect(guri.channels()).toContain("terminal");
   expect(readFileSync(join(guri.dir, "config.json"), "utf8")).toBe(config);
   expect(readFileSync(join(guri.dir, "workspace", "notes.txt"), "utf8")).toBe("of an agent");
+  expect(existsSync(join(guri.dir, "before-reset"))).toBe(false);
+  guri.close();
+  close(guri);
+});
+
+test("a plugin that never answers does not leave guri closed", async () => {
+  const gateway = open();
+  const { guri } = gateway;
+  const emilia = await client(guri).login("emilia");
+  guri.paths.set("echo/reset", { run: () => new Promise(() => {}) });
+  const { sleep } = Bun;
+  const limit = spyOn(Bun, "sleep").mockImplementation((ms) => sleep(ms === 30_000 ? 200 : ms));
+  try {
+    expect((await emilia.ask("POST /reset", { name: "emilia" })).text).toContain("A plugin kept what it had: echo/reset: it did not answer");
+    await until(() => gateway.restarts === 1);
+  } finally { limit.mockRestore(); }
   guri.close();
   close(guri);
 });
