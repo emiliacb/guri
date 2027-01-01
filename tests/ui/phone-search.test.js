@@ -91,8 +91,11 @@ test("with less motion it only fades", async () => {
   await tap("#header .search");
   await isOpen(true);
   expect(await value(`[...new Set(${moves}.map((one) => one.transitionProperty))]`)).toEqual(["opacity"]);
+  await value('document.querySelector(".leave").click()');
+  await isOpen(false);
+  expect(await value(`[getComputedStyle(document.querySelector(".search")).opacity, ${moves}.length > 0]`)).toEqual(["1", true]); // its parts fade, and not at once
   await slowly(1);
-  await tap(".search .leave");
+  await goOn();
   await gone(".search .options");
   await cdp("Emulation.setEmulatedMedia", { features: [] });
   expect(errors).toEqual([]);

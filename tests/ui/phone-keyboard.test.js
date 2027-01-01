@@ -133,6 +133,8 @@ test("the field goes with the keyboard at once when it is touched and when it is
   await isAt(430);
   expect(await bottom("#thread .message")).toBeLessThan(430);
   await isAt(760); // no keyboard came
+  await value('document.querySelector("#field").blur(), document.querySelector("#field").focus()');
+  expect(await value("document.body.offsetHeight")).toBe(760); // and it is not expected again
   await until(() => value('document.querySelector("#view").style.marginTop === ""'), "all the room is of the messages again");
 });
 

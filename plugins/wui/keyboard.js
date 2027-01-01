@@ -53,6 +53,7 @@ export function followKeyboard() {
     coming = is;
     follow(() => put(is, is ? known[innerWidth] : innerHeight));
     late = setTimeout(() => {
+      if (coming) delete known[innerWidth]; // it has keys of its own now
       coming = undefined;
       fit();
     }, LATE);

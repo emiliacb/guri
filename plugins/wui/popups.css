@@ -337,7 +337,7 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .tile:active { transform: none; }
   .search { transition: none; }
   .search:popover-open { transition: opacity 150ms var(--ease-out); }
-  .search.places:not([data-open]) { --open: 1; opacity: 0; }
+  :root:not([data-phone]) .search.places:not([data-open]) { --open: 1; opacity: 0; }
   :is(.tooltip, .menu, .popup, .dialog):is([data-starting-style], [data-ending-style]) { transform: none; }
 }
 
