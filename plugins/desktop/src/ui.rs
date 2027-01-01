@@ -46,9 +46,8 @@ pub const DRAFT: &str = "draft";
 
 pub struct Ui {
     pub draft: field::Field,
-    /// Whether it is the one that is shown, whether it has the keys, and whether the ones that are pressed go to a sidebar.
+    /// Whether it is the one that is shown, and whether the keys that are pressed go to a sidebar.
     shows_draft: bool,
-    pub in_draft: bool,
     pub is_away: bool,
     /// As the ones of a Field.
     pub typed: u64,
@@ -198,7 +197,7 @@ impl Default for Ui {
             field.picture = Box::new(move |name| own.borrow().get(name).map(|image| field::Picture { image: image.clone(), size: None }));
         }
         (draft.limit, draft.opens_links) = (Some(HIGHEST), false);
-        Self { draft, shows_draft: false, in_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, composing: false, parts: HashMap::new(), compared: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, over_link: None, on_link: None, near: false, over: String::new(), line: None, ghost: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), cursor: Cell::default(), waits: Vec::new(), microphone: None, selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
+        Self { draft, shows_draft: false, is_away: false, typed: 0, note, previews, is: 0, edits: 0, composing: false, parts: HashMap::new(), compared: HashMap::new(), embeds: HashMap::new(), fields: HashMap::new(), gone: HashMap::new(), icons: HashMap::new(), images: HashMap::new(), played: HashSet::new(), cache: None, places: Places::default(), light: HashMap::new(), dark: HashMap::new(), by_keys: false, over_link: None, on_link: None, near: false, over: String::new(), line: None, ghost: None, keys: Value::default(), handle: None, headless: false, formats: RefCell::default(), cursor: Cell::default(), waits: Vec::new(), microphone: None, selected: Cell::default(), width: Cell::new(0.0), builds: Cell::new(0), is_late: Cell::new(false), seen: [0.0; 2], heights: HashMap::new(), moved: HashSet::new(), held: None }
     }
 }
 
@@ -216,11 +215,9 @@ impl HasField for Ui {
         self.shows_draft
     }
     fn focus_changed(&mut self, is_focused: bool, _: &mut Tx) {
-        if self.shows_draft {
-            self.in_draft = is_focused;
-            return;
+        if !self.shows_draft {
+            say(json!({ "within": is_focused, "is": self.is as i64 }));
         }
-        say(json!({ "within": is_focused, "is": self.is as i64 }));
     }
     fn link_pressed(&mut self, link: &str, _: &mut Tx) {
         say(json!({ "act": [NOTE, "follow", link] }));
@@ -357,7 +354,6 @@ impl Ui {
             return;
         }
         self.field_mut().leave();
-        self.in_draft = false;
         self.shows_draft = shows;
     }
 

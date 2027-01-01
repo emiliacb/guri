@@ -111,6 +111,8 @@ export function createComposer({ where, box, field, app, computer: computerNow, 
         place.ariaLabel = title || "Choose a channel, a person or an agent";
       }
       computer();
+      const now = computerNow();
+      where.classList.toggle("stays", written || Boolean(state.to || now?.failed || now?.moves)); // on a phone it is there only while there is something to say
       field.placeholder = asks || `Message ${title}`;
       note.hidden = !written || !working || !(face || field.value.toLowerCase().includes(`@${working.bot}`)); // another agent does not wait
       sending.toggleAttribute("disabled", !written && !stops);

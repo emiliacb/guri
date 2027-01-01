@@ -7,7 +7,7 @@
 @supports (animation-timeline: scroll()) {
   :root { --long: 40px; }
   * { --seam: color-mix(in srgb, var(--fill), light-dark(#1a0c05, #dcc3b2) 6%); }
-  :where(#scroll, .page, .list, .options, .picker, .outline-list, .part-body.rolls, #door, #box, ui-toast-title, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options, .page-bar, .agents, .part-tabs, .formats, .dialog code, .wide, .rubric-wide, .board) {
+  :where(#scroll, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #box, ui-toast-title, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options, .page-bar, .agents, .part-tabs, .formats, .dialog code, .wide, .rubric-wide, .board) {
     --above: 0px;
     --below: 0px;
     --beside: 0px;
@@ -53,7 +53,7 @@
   }
   /* Without a line over and under it the edge of what goes to the side would be in the air. The others have theirs. */
   :where(.agents, .part-tabs, .of-board) { --thick: 0px; box-shadow: inset 0 var(--thick) var(--seam), inset 0 calc(-1 * var(--thick)) var(--seam); animation: sides linear both; animation-timeline: scroll(self x); }
-  :where(#scroll, .page, .list, .options, .picker, .outline-list, .part-body.rolls, #door, #field, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options) { scroll-padding-block: var(--long); } /* what the keys choose is whole */
+  :where(#scroll, .page, .list, .sheet nav, .options, .picker, .outline-list, .part-body.rolls, #door, #field, .menu, .dialog, #question, #beside, .column, .sheet .filters, .rubric-options) { scroll-padding-block: var(--long); } /* what the keys choose is whole */
 
   #scroll.held::before, .page:has(.page-bar:not(.away))::before, .page-bar::before, [data-phone] .views::before, [data-phone] .views::after, .keys::before, .keys::after { content: none; } /* something else is there */
   .page-bar::after { --fill: var(--s4); position: absolute; top: 100%; bottom: auto; border-image: linear-gradient(var(--seam) 1px, var(--turn)) fill 0 / 0 / 0 100vw var(--long); animation-direction: normal; animation-range: 0px 12px; }
@@ -63,7 +63,6 @@
     timeline-scope: --written;
     &::before, &::after { grid-area: 2 / 1 / 3 / -1; place-self: start stretch; animation-timeline: --written; }
     &::after { place-self: end stretch; }
-    .add, .voice, .send { position: relative; z-index: 3; }
   }
   #door { > *, &::before, &::after { grid-area: 1 / 1; } &::before { place-self: start; } &::after { place-self: end; } }
 
@@ -82,7 +81,7 @@
   .column { --above: 10px; --below: 20px; }
   .column.over { --above: 6px; --below: 6px; }
   .rubric-options { --above: 4px; --below: 4px; }
-  .sheet .filters { --below: calc(20px + env(safe-area-inset-bottom)); }
+  .sheet :is(.filters, nav) { --below: calc(20px + env(safe-area-inset-bottom)); }
   .agents { --between: 2px; --beside: 10px; }
   .wide { --beside: 14px; }
   .code .wide { --beside: 12px; }

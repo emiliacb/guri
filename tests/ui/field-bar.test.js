@@ -66,7 +66,7 @@ test("the computer is only there while an agent is going to work", async () => {
 
 async function opensInPlace(prefix) {
   await shot(`${prefix}closed`);
-  for (const [which, name] of [["place", "guri"], ["host", "Auto: Far server"]]) {
+  for (const [which, name] of [["place", "guri"], ["host", "Auto"]]) {
     const before = await boxes(which);
     await click(`#where .${which}`);
     await has(".places .option");
