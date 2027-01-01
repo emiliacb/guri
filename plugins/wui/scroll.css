@@ -22,7 +22,7 @@
   }
   #page > .page { --above: 44px; --beside: 20px; --below: 44px; mask: none; animation: none; }
   @media (max-width: 759.98px) { #page > .page { --above: 0px; --beside: 14px; --below: 32px; } }
-  :where(.agents, .cards, .part-tabs, .formats, .dialog code, .wide, .rubric-wide, .of-board) {
+  :where(.agents, .need-cards, .part-tabs, .formats, .dialog code, .wide, .rubric-wide, .of-board) {
     --fade: 16px;
     scroll-padding-inline: var(--fade);
     --across: linear-gradient(90deg, transparent, #000 var(--fade-left), #000 calc(100% - var(--fade-right)), transparent);
