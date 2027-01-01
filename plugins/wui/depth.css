@@ -18,7 +18,7 @@
 /* Floating: what is over all, and what is carried */
 :where(.search, .popup, .menu, .tooltip, .column.over, .drawer, .drawer :is(nav, .filters), .dialog, .toast, .did, .away, .selected-bar, .fly, .row-fly, .taken, .held:not(#scroll), .carried, .rubric-options) { --fill: var(--s7); --hover: var(--hover7); --push: var(--push7); --line: var(--line7); --strong: var(--strong7); --selected: var(--s5); }
 /* What is on something that floats goes a depth back, because there is none over it */
-:where(:is(.dialog, .did, .away, .popup) :is(.button:not(.primary, .danger), input, select, button:not([class])), :is(.drawer, .column.over) .current:is(.row, .view-link), .drawer .agent[aria-pressed="true"]) { --fill: var(--s5); --hover: var(--hover5); --push: var(--push5); --line: var(--line5); --strong: var(--strong5); --selected: var(--s6); }
+:where(:is(.dialog, .did, .away, .popup) :is(.button:not(.primary, .danger), input, select, button:not([class])), :is(.drawer, .column.over) .current:is(.row, .view-link), .drawer .agent[aria-pressed="true"], .go-views, .go-home[aria-current]) { --fill: var(--s5); --hover: var(--hover5); --push: var(--push5); --line: var(--line5); --strong: var(--strong5); --selected: var(--s6); }
 
 /* What waits for the person is the only thing that has the accent as its fill, and only the nearest one: a job of a sidebar has it while nothing in the middle asks. */
 :root:not(:has(#question:not([hidden]), .opened.asks, .goal-card.waits)) .job.waits, .drawer .job.waits, .opened.asks > .opened-go, .goal-card.waits {

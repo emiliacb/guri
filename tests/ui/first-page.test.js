@@ -39,7 +39,8 @@ test("in a phone", async () => {
   await browser.gone("#left");
   await tap('#header [aria-label="Show the left sidebar"]');
   await until(() => value('Math.round(document.getElementById("left").getBoundingClientRect().left) === 0'), "the drawer is in its place");
-  await tap("#left .view-link", "Wiki");
+  await tap(".go-views");
+  await tap(".menu .item", "Wiki");
   await tap(".stop.button", "New page");
   await until(() => value('document.activeElement.matches(".small") && document.activeElement.checkVisibility()'), "the field of its name");
   await write("Food");

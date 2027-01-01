@@ -138,8 +138,9 @@ test("nothing to press is under the camera, the corners or the bar of the phone"
   await value('document.querySelector("#left .list").scrollTop = 0');
   await inside("#left .hide");
   await inside("#left .me");
-  await inside("#left .go-settings");
-  await tap(".go-settings");
+  await inside("#left .go-views");
+  await tap("#left .me");
+  await tap(".menu .item", "Settings");
   await has("#page .sections .open");
   await inside("#page .sections .top button");
   await tap("#page .sections .open", "Profile");
@@ -259,7 +260,8 @@ test("a table or a code that goes on at the right shows it, and the date of a ro
   await has("#thread .wide");
   await until(() => value('[...document.querySelectorAll("#thread .wide")].map((one) => getComputedStyle(one).getPropertyValue("--fade-right")).join() === "16px,16px"'), "both show it");
   await openSide("left");
-  await tap("#left .view-link .open", "Dates");
+  await tap(".go-views");
+  await tap(".menu .item", "Dates");
   await has(".entry small", "here)");
   expect(await value(`(${seen(".entry small")}).scrollWidth <= (${seen(".entry small")}).clientWidth`)).toBe(true);
 });
@@ -404,8 +406,10 @@ test("the person is at the bottom of the left sidebar, the last row can leave th
   guri.create("dates", "emilia");
   guri.join("dates", "guri");
   guri.send("one more, @emilia", { channel: guri.channelId("dates"), author: "guri" });
-  await has("#left .view-link:has(.calls:not([hidden]))", "Dates");
-  await tap("#left .view-link .open", "Dates");
+  await has(".go-views .calls:not([hidden])");
+  await tap(".go-views");
+  await has(".menu .item:has(.calls)", "Dates");
+  await tap(".menu .item", "Dates");
   await has("#header .last", "Dates");
   await gone("#left");
   await visit("sales");
