@@ -240,7 +240,7 @@ a:is(:not([class]), [class=""]):focus-visible, a.preview:not(.rubric, .frame, .w
 .paged :is(#goal, #view, #question, #telling, #where) { display: none; }
 .reading #view { display: none; }
 .silent footer { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); pointer-events: none; } /* its field still has the keys. Its opacity is 1 while it moves to the side */
-.page { flex: 1; min-height: 0; background: var(--fill); overflow: hidden auto; scrollbar-gutter: stable; padding: 36px max(20px, (100% - 640px) / 2) 44px; }
+.page { flex: 1; min-height: 0; background: var(--fill); overflow: hidden auto; padding: 36px max(20px, (100% - 640px) / 2) 44px; }
 .page h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.35; overflow-wrap: anywhere; }
 .quiet { color: var(--quiet); }
 .settings { margin-top: 24px; border: 1px solid var(--line); border-radius: var(--corner-large); background: var(--fill); }
