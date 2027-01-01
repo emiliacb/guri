@@ -85,6 +85,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
   }
 
   const desktop = {
+    main: "cmd", // the key of the system that it has without the program
     parts, sent, secrets, nodes, shown, sees, said, hear,
     /** Until no conversation is open. */
     isHome: () => until(() => nodes().some(({ key }) => key === "start"), () => `no conversation is open in:\n${shown()}`),
@@ -106,7 +107,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     async open(where = { unix: join(guri.dir, SOCKET), url: "http://guri" }) {
       const { open } = await desktop.plugins.load("desktop");
       const { createWindow, startWindow } = await import(join(ROOT, "plugins", "desktop", "window.js"));
-      const start = () => window = createWindow(send);
+      const start = () => window = Object.assign(createWindow(send), !args && { main: desktop.main });
       if (args) {
         program = startWindow({ args: ["--headless", ...args] });
         program.hear = (said) => {

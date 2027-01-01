@@ -46,7 +46,7 @@ export function createWindow(send) {
     speaks: SPEAKS, // of the program, which ends if it says another one
     width: Infinity, // until the program says it
     hasRubric: true, // until the program says that there is none for this computer
-    main: "cmd", // the main key of its system, until the program says it
+    main: process.platform === "darwin" ? "cmd" : "ctrl", // of the program too: it is in this computer, or in the Windows of this Linux
     languages: [], // of the system of the person, the first one that they want first
     send,
     /** Gets what the program says. */
@@ -56,7 +56,6 @@ export function createWindow(send) {
         return window.onEnd();
       }
       if (said.rubric === false) window.hasRubric = false;
-      if (said.main) window.main = said.main;
       if (said.languages) window.languages = said.languages;
       if (said.width !== undefined) window.width = said.width;
       if (said.cursor !== undefined) return void (fields.has(said.cursor) && fields.set(said.cursor, { ...fields.get(said.cursor), before: said.before }));

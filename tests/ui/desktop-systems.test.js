@@ -1,6 +1,6 @@
 /** The main key of the window is the one of its system: ⌘ on a Mac, and Ctrl in Linux and Windows. */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { SPEAKS, findProgram } from "../../plugins/desktop/window.js";
+import { findProgram } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
@@ -10,8 +10,8 @@ for (const path of ["alpha", "beta"]) guri.create(path, "emilia");
 const mine = guri.dispatch({ channel: guri.channelId("beta"), author: "emilia", content: { text: "the price" } }).id;
 guri.dispatch({ channel: guri.channelId("beta"), author: "emilia", content: { text: "it is **high**" } });
 
-async function open(args) {
-  const desktop = createDesktop(guri, undefined, args);
+async function open(main, args) {
+  const desktop = Object.assign(createDesktop(guri, undefined, args), { main });
   await desktop.open();
   await desktop.login();
   await desktop.press("#beta");
@@ -19,14 +19,11 @@ async function open(args) {
   return desktop;
 }
 
-describe.each([["cmd", "⌘K", "⌥↑"], ["ctrl", "Ctrl+K", "Alt+↑"]])("a window that says %s", (main, search, above) => {
+describe.each([["cmd", "⌘K", "⌥↑"], ["ctrl", "Ctrl+K", "Alt+↑"]])("a window where the main key is %s", (main, search, above) => {
   let desktop;
   const other = main === "cmd" ? "ctrl" : "cmd";
   const taken = () => Object.keys(desktop.said("keys"));
-  beforeAll(async () => {
-    desktop = await open();
-    await desktop.hear({ ready: true, speaks: SPEAKS, main, languages: [] }); // after the chat is there, as it can come
-  });
+  beforeAll(async () => { desktop = await open(main); });
   afterAll(() => desktop.stop());
 
   test("has its shortcuts with that key, and the ones of the workspaces", async () => {
@@ -72,13 +69,13 @@ describe.skipIf(!findProgram())("the program", () => {
   const draft = () => desktop.window().field("draft").text;
   const press = (key) => desktop.ask({ do: "key", key });
   const isSeen = () => desktop.nodes().some(({ key }) => key === "left");
-  beforeAll(async () => { desktop = await open(["1300", "700"]); });
+  beforeAll(async () => { desktop = await open(MAIN, ["1300", "700"]); });
   afterAll(() => {
     desktop.stop();
     desktop.close();
   });
 
-  test("says the main key of its system, and each shortcut works with it", async () => {
+  test("has the main key of its system, and each shortcut works with it", async () => {
     expect(desktop.window().main).toBe(MAIN);
     await press(`${MAIN}+b`);
     await until(() => !isSeen());
@@ -115,6 +112,22 @@ describe.skipIf(!findProgram())("the program", () => {
     await until(() => desktop.nodes().some(({ ring }) => ring));
     await press("escape");
     await until(() => !desktop.nodes().some(({ ring }) => ring));
+  });
+
+  test("Ctrl+X chooses a message too while the keys are not in the field, whatever is selected there", async () => {
+    await desktop.write("a draft");
+    await press(`${MAIN}+a`);
+    const all = [(await desktop.ask({ tree: true })).tree];
+    for (const node of all) all.push(...(node.children ?? []));
+    const [x, y, w, h] = all.find(({ name }) => name === "it is high").bounds;
+    await desktop.ask({ do: "drag", x: x + 1, y: y + h / 2, tox: x + w - 1, toy: y + h / 2 });
+    await press("ctrl+x");
+    await until(() => desktop.nodes().some(({ ring }) => ring));
+    expect(draft()).toBe("a draft");
+    await press("escape");
+    await desktop.hear({ act: ["focus", "draft"] });
+    for (const key of [`${MAIN}+a`, "backspace"]) await press(key);
+    await until(() => draft() === "", draft);
   });
 
   test("saves a message that is changed with Enter and the main key", async () => {

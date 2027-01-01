@@ -27,8 +27,8 @@ export function createOwn({ window, form, workspaces }) {
 
 /** The window as the screens of a workspace see it: it has the shortcuts of all of them, and its notifications say which one they are of. */
 export function ofWorkspace(window, ticketOf) {
-  const nths = () => Object.fromEntries(Array.from({ length: SHORTCUTS }, (_, i) => [`${window.main}+${i + 1}`, ["nth workspace", i]]));
+  const nths = Object.fromEntries(Array.from({ length: SHORTCUTS }, (_, i) => [`${window.main}+${i + 1}`, ["nth workspace", i]]));
   return Object.create(window, {
-    send: { value: ({ keys, notify, ...line }) => window.send({ ...line, ...(keys && { keys: { ...nths(), ...keys } }), ...(notify && { notify: { ...notify, id: ticketOf(Number(notify.id)) } }) }) },
+    send: { value: ({ keys, notify, ...line }) => window.send({ ...line, ...(keys && { keys: { ...nths, ...keys } }), ...(notify && { notify: { ...notify, id: ticketOf(Number(notify.id)) } }) }) },
   });
 }

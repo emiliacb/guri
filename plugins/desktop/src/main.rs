@@ -77,7 +77,7 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     if name == "shift+enter" && tx.focus_within(DRAFT) && HAS_CORE && field::enter(ui, tx) {
         return true; // Enter sends
     }
-    if name.strip_prefix(MAIN) == Some("+x") && ui.fields.get(DRAFT).is_some_and(|field| field.edit.range().0 != field.edit.range().1) {
+    if name.strip_prefix(MAIN) == Some("+x") && tx.focus_within(DRAFT) && ui.fields.get(DRAFT).is_some_and(|field| field.edit.range().0 != field.edit.range().1) {
         return false; // it cuts
     }
     let free = if is_writing { None } else { ui.keys.get(&format!("free {name}")) };
@@ -111,7 +111,7 @@ fn listen(handle: AppHandle<Ui>) {
 /// The first thing that it says.
 pub fn ready() {
     let languages = rune::system_languages().into_iter().map(Value::from).collect();
-    say(json!({ "ready": true, "speaks": SPEAKS, "rubric": HAS_CORE, "main": MAIN, "languages": Value::Array(languages) }));
+    say(json!({ "ready": true, "speaks": SPEAKS, "rubric": HAS_CORE, "languages": Value::Array(languages) }));
 }
 
 fn main() {

@@ -153,12 +153,12 @@ export function warningOf(mine, name) {
 
 /**
  * The shortcuts of the person in a screen.
- * @param {{ mine: () => Mine, terminal?: boolean, usual?: () => "ctrl" | "cmd", inSidebar?: () => boolean, added?: () => import("./additions.js").Addition[] }} options `usual` is the main key of who did not choose one, `inSidebar` whether a sidebar has the keys, and `added` what the + of the field has, whose `keys` are shortcuts too
+ * @param {{ mine: () => Mine, terminal?: boolean, usual?: "ctrl" | "cmd", inSidebar?: () => boolean, added?: () => import("./additions.js").Addition[] }} options `usual` is the main key of who did not choose one, `inSidebar` whether a sidebar has the keys, and `added` what the + of the field has, whose `keys` are shortcuts too
  */
-export function createShortcuts({ mine, terminal = false, usual = () => "ctrl", inSidebar = () => true, added = () => [] }) {
+export function createShortcuts({ mine, terminal = false, usual = "ctrl", inSidebar = () => true, added = () => [] }) {
   /** Cmd does not arrive to a terminal. */
-  const main = () => terminal && mine().main === "cmd" ? "ctrl" : MAINS[mine().main] ?? usual();
-  const here = (keys) => keys.replace("main", main()).replace("usual", usual());
+  const main = () => terminal && mine().main === "cmd" ? "ctrl" : MAINS[mine().main] ?? usual;
+  const here = (keys) => keys.replace("main", main()).replace("usual", usual);
   const now = ({ name, keys }) => here(mine()[name] ?? keys);
   const has = (one) => terminal || !one.terminal;
   const listed = (one) => has(one) ? now(one) : one.keys.replace("main", "ctrl");
