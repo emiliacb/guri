@@ -8,7 +8,7 @@ import { pixelsOf } from "../corners.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, putFavorite, until } from "../setup.js";
 
-setDefaultTimeout(180_000);
+setDefaultTimeout(600_000); // without a graphics card each frame takes up to half a second
 const RIGHT = [1100, 300];
 const FIRST = JSON.stringify([["left", ["Board", "Wiki", "Routines", "Files", "Favorites", "Channels", "Direct messages"]], ["right", ["Activity"]]]);
 const guri = createGateway();
@@ -17,7 +17,7 @@ const { ask, hear, isStill, key, nodes, press, sees } = desktop;
 
 const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
 const drawn = async (name) => all((await ask({ tree: true })).tree).filter((node) => node.name === name).map(({ bounds: [x, y, w, h] }) => [x + w / 2, y + h / 2]);
-const mouse = (what, [x, y], frames = 1) => ask({ do: what, x, y, frames });
+const mouse = (what, [x, y], frames = 1) => ask({ do: what, x, y, pass: frames * 1000 / 60 });
 /** Where each part is: the ones that are together have a + between them. */
 const sides = () => nodes().filter(({ t }) => t === "places").map(({ side, in: groups }) => [side, groups.map(({ in: heads }) => heads.filter(({ t }) => t === "head").map(({ label }) => label).join("+"))]);
 const on = (where) => Object.fromEntries(sides())[where] ?? [];
@@ -99,7 +99,7 @@ if (findProgram()) {
 
   test("a sidebar comes and goes in less than 250 ms, turns around halfway, and is there at once with the keys", async () => {
     const at = async () => (await drawn("Wiki"))[0]?.[0] ?? -Infinity;
-    await ask({ frames: 60 }); // while a part flies to its place a sidebar goes at its pace
+    await ask({ pass: 1000 }); // while a part flies to its place a sidebar goes at its pace
     const first = await at();
     /** The mouse on the button, and then the frames that it moves. */
     const toggle = async (says, next, frames) => {
@@ -185,7 +185,7 @@ if (findProgram()) {
       await mouse("up", to);
       await until(() => on("left").slice(0, 4).join() === wanted, () => `${title} ${by}: ${wanted}, and not ${on("left")}`);
       await isStill();
-      await ask({ frames: 60 });
+      await ask({ pass: 1000 });
     }
   });
 
@@ -199,7 +199,7 @@ if (findProgram()) {
       await mouse("up", [x, y + by]);
       await until(() => on("left").slice(0, 5).join() === "Board,Routines,Files,Wiki,Favorites" && titled() === isList, () => `${by}: ${titled()} ${on("left")}`);
       await isStill();
-      await ask({ frames: 60 });
+      await ask({ pass: 1000 });
     }
   });
 
@@ -210,7 +210,7 @@ if (findProgram()) {
     async function cross(name, id, by) {
       expect(await divider()).toBeUndefined();
       const from = await take(name);
-      await ask({ frames: 30 });
+      await ask({ pass: 500 });
       const near = [from[0], await divider() - 40 * Math.sign(by)];
       await carry(from, near, 12);
       await mouse("move", near, 40);

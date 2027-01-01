@@ -35,7 +35,7 @@ describe.skipIf(!findProgram())("Search", () => {
     await desktop.login();
     await desktop.sees("sales");
     await ask({ do: "hold" });
-    await ask({ frames: 60 });
+    await ask({ pass: 1000 });
   }, 180_000);
   afterAll(() => {
     desktop.stop();
