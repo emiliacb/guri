@@ -18,8 +18,8 @@ test("in a channel only what is for the person notifies: an answer, a failure or
   const guri = createGuri();
   provider.answers = ["hi", new Fatal("no money"), "hi ana", "tell @emilia"];
   for (const [text, author] of [["@guri hello", "emilia"], ["@guri again", "emilia"], ["@guri hello", "ana"], ["@guri tell her", "ana"], ["look, @emilia", "ana"], ["nothing", "ana"]]) await say(guri, text, "terminal", author);
-  expect(reasons(guri, "terminal")).toBe("- answer - failed - - - - mention mention -");
-  expect(reasons(guri, "terminal", "ana")).toBe("- - - - - - answer - answer - -");
+  expect(reasons(guri, "terminal")).toBe("- answer - failed - - - mention mention -");
+  expect(reasons(guri, "terminal", "ana")).toBe("- - - - - answer - answer - -");
 });
 
 test("the level of the channel decides the rest", async () => {
@@ -28,9 +28,9 @@ test("the level of the channel decides the rest", async () => {
   await say(guri, "@guri hello", "terminal", "ana");
   await say(guri, "@emilia look", "terminal", "ana");
   setLevel(guri, "terminal", "all");
-  expect(reasons(guri, "terminal")).toBe("new - new mention");
+  expect(reasons(guri, "terminal")).toBe("new new mention");
   setLevel(guri, "terminal", "nothing");
-  expect(reasons(guri, "terminal")).toBe("- - - -");
+  expect(reasons(guri, "terminal")).toBe("- - -");
   await say(guri, "hello", "guri/emilia");
   expect(reasons(guri, "guri/emilia")).toBe("- answer");
   setLevel(guri, "guri/emilia", "nothing");
@@ -106,7 +106,7 @@ test("who stops a bot is not told that it stopped, and who asked is", async () =
   [...guri.turns.values()][0].stop.abort("emilia");
   await settle(guri);
   setLevel(guri, "terminal", "all");
-  expect([reasons(guri, "terminal"), reasons(guri, "terminal", "ana")]).toEqual(["new - -", "- - failed"]);
+  expect([reasons(guri, "terminal"), reasons(guri, "terminal", "ana")]).toEqual(["new -", "- failed"]);
 });
 
 test("what a bridge takes whole to the person does not, unless it is not theirs anymore", async () => {
