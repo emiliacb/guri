@@ -6,7 +6,6 @@ import { Db } from "../../src/db.js";
 import { convert } from "../../src/locks.js";
 import { CLOSED, newKey, newPair, sealTo, show } from "../../src/sealed.js";
 import { keyOf, newSalt } from "../../src/vault.js";
-import { newFolder } from "../folders.js";
 import { KEY, PEOPLE, close, create, kept, keptOf, out, outside, say, textsOf } from "../sealed.js";
 import { createGuri, close as closeGuri } from "../setup.js";
 
@@ -81,8 +80,8 @@ test("where a bot reads the gateway opens by itself, and only with the key that 
   expect(again.locks.people.size).toBe(0);
   again.db.exec("PRAGMA user_version = 0");
   close(again);
-  expect(() => new Db(db.dir)).toThrow("they were encrypted");
-  expect(() => new Db(newFolder(), KEY)).toThrow("they were encrypted");
+  expect(() => new Db(db.dir)).toThrow("some are encrypted");
+  expect(() => new Db(db.dir, KEY)).toThrow("some are encrypted");
   new Database(join(db.dir, "chat.db")).exec("PRAGMA user_version = 1");
   expect(() => new Db(db.dir)).toThrow("their key is not in the keychain");
   expect(() => new Db(db.dir, newKey())).toThrow("that is not the key of the messages");
