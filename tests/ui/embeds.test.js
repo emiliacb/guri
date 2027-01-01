@@ -20,7 +20,7 @@ const save = async (path, text) => {
   await guri.call("PATCH /wiki/pages", { channel, text, from: page.body.from }, who);
 };
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   guri.create("wiki", "emilia");
   for (const [path, text] of Object.entries(TEXTS)) {

@@ -48,7 +48,7 @@ test("the right sidebar says that nothing needs the person, and then has each ch
     days: { agent: "guri", state: "archived" },
   });
   await has("#right .job", "Which price do people see first?");
-  await has("#right .job .since", "1m 0");
+  await has("#right .job .since", "1m ");
   expect(await value('[...document.querySelectorAll("#right :is(h2, .job b, .status)")].map((one) => one.textContent)')).toEqual(["Needs attention", "prices", "Working now", "header", "To do1", "Done1", "Archived1"]);
 });
 

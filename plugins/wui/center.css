@@ -221,7 +221,7 @@
   .agent:hover:not([aria-pressed="true"]) { background: var(--hover); }
 }
 [data-phone] {
-  .agents { gap: 16px; padding: 8px 10px; overscroll-behavior-x: contain; }
+  .agents { gap: 16px; padding: 8px 10px; }
   .agent { width: 52px; height: 52px; padding: 0; }
   .agent[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
   &[data-by="keys"] .agent.chosen { outline-color: var(--accent); }
@@ -231,7 +231,7 @@
 
 /* ─── A page of the wiki ─── */
 
-.of-pages { --over: 52px; --under: 40px; padding: var(--over) 20px var(--under); } /* what sticks to a side counts from them */
+.of-pages { --over: 52px; --under: 40px; padding: var(--over) 20px var(--under); scrollbar-gutter: stable; } /* what sticks to a side counts from them */
 .wiki { max-width: 600px; margin-inline: auto; } /* a longer line is hard to read */
 .wiki .goal-lines { margin-inline: -8px; }
 .wiki .text > p > .embed:not(.quiet) { width: 100%; } /* a bar far from its text says nothing, so it does not grow as a code does */

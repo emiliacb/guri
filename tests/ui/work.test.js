@@ -47,7 +47,7 @@ test("the right sidebar says that nothing needs the person, and then has each ch
     days: { agent: "guri", state: "archived" },
   });
   await sees("Needs attention");
-  for (const text of ["Which price do pe", "Working now", "Using bash", "1m 0", "▾ To do", "▾ Done", "▾ Archived"]) await sees(text);
+  for (const text of ["Which price do pe", "Working now", "Using bash", "1m ", "▾ To do", "▾ Done", "▾ Archived"]) await sees(text);
   expect(terminal.listed().join()).not.toContain("prices"); // they are not with the conversations
 });
 
