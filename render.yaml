@@ -13,3 +13,5 @@ services:
     envVars:
       - key: ANTHROPIC_API_KEY
         sync: false
+      - key: GURI_KEY # what the messages are encrypted with, if the owner wants
+        generateValue: true
