@@ -42,7 +42,7 @@ export function foldersOf(guri, parent) {
     const folder = join(parent, name);
     try {
       const version = versionOf(folder);
-      if (!existsSync(join(folder, `${name}.js`))) throw new Fatal(`it has no ${name}.js`);
+      if (!plugins.fileOf(name, folder)) throw new Fatal(`it has no ${name}.js`);
       const { about, ...paths } = JSON.parse(readFileSync(join(folder, "plugin.json"), "utf8"));
       const does = Object.keys(paths);
       if (!does.length) throw new Fatal("its plugin.json has no paths");
@@ -120,7 +120,7 @@ export async function useFolder(guri, parent, name, version, who) {
       if (plugin !== name) continue;
       if (run && !exported.includes(run)) throw new Fatal(`${path} needs ${run}, and it does not export it`);
     }
-  }, () => (same(folder), guri.programs.check(name, join(folder, `${name}.js`)))).finally(() => busy.delete(name));
+  }, () => (same(folder), guri.programs.check(name, plugins.fileOf(name, folder)))).finally(() => busy.delete(name));
   const { title, on, keys } = pluginsOf(guri).find((one) => one.name === name);
   if (!on) return `${title} is there, but off. Turn it on here.`;
   return [`${title} is on.`, keys.length && `The gateway asks in its terminal for the ${keys.join(" and the ")} when it opens again.`, (waited || waitsFor(guri, name)) && "Part of it changes only when the gateway opens again."].filter(Boolean).join(" ");
@@ -191,7 +191,7 @@ export function draftsPaths(guri) {
         const texts = Object.entries(files).map(([path, given]) => [path, changed(plugins.foldersOf(name, from), path, given)]);
         if (from !== draft) {
           if (existsSync(draft)) renameSync(draft, older(draft));
-          const least = plugins.isOver(name) && !plugins.isOwn(name) && ["", "plugin.json", `${name}.js`].map((file) => join(from, file));
+          const least = plugins.isOver(name) && !plugins.isOwn(name) && ["", "plugin.json"].map((file) => join(from, file));
           cpSync(from, draft, { recursive: true, filter: (file) => !least || least.includes(file) });
         }
         for (const [path, text] of texts) {

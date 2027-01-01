@@ -58,7 +58,7 @@ export class Plugins {
   comesWithGuri = (name) => this.isIncluded(name) && !this.isOwn(name);
 
   /** Whether it is in the folder of the data, and used. */
-  isOwn = (name) => /^[a-z0-9_-]+$/.test(name) && !Object.hasOwn(this.without, name) && existsSync(join(this.own, name, `${name}.js`));
+  isOwn = (name) => /^[a-z0-9_-]+$/.test(name) && !Object.hasOwn(this.without, name) && (existsSync(join(this.own, name, `${name}.js`)) || (existsSync(join(this.own, name, "plugin.json")) && this.isOver(name)));
 
   /** @returns {string | undefined} nothing if there is no plugin with that name. None of them has to be */
   folderOf(name) {
@@ -102,9 +102,10 @@ export class Plugins {
     return page && { plugins, page };
   }
 
-  fileOf(name) {
-    if (!this.has(name)) throw new guri.Fatal(`there is no plugin called "${name}"`);
-    return join(this.folderOf(name), `${name}.js`);
+  /** Its code, or the one of its draft in `first`. */
+  fileOf(name, first = this.folderOf(name)) {
+    if (!first) throw new guri.Fatal(`there is no plugin called "${name}"`);
+    return this.foldersOf(name, first).map((folder) => join(folder, `${name}.js`)).find((file) => existsSync(file));
   }
 
   /** @returns {Promise<Record<string, any>>} what a plugin exports */

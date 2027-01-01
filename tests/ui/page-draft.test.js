@@ -14,7 +14,7 @@ afterAll(() => page.close());
 test("a draft of the page with one file opens over the one of guri", async () => {
   const mine = join(guri.dir, "drafts", "wui");
   mkdirSync(mine, { recursive: true });
-  for (const file of ["plugin.json", "wui.js"]) copyFileSync(join(ROOT, "plugins", "wui", file), join(mine, file));
+  copyFileSync(join(ROOT, "plugins", "wui", "plugin.json"), join(mine, "plugin.json"));
   writeFileSync(join(mine, "thread.css"), `${readFileSync(join(ROOT, "plugins", "wui", "thread.css"), "utf8")}\n.message .text { font-size: 19px; }`);
   guri.create("sales", "emilia");
   await page.open();
