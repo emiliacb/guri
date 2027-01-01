@@ -97,7 +97,7 @@ test("turned off, what an agent runs there ends", async () => {
   const computer = await turnOn("ana", newFolder());
   const ran = guri.call("host/computer/run", { command: ["/bin/sh", "-c", "sleep 61.23"], seconds: 100 }, { bot: "guri", person: "ana", channel: guri.channelId("terminal") });
   const failed = expect(ran).rejects.toThrow("was disconnected");
-  const isRunning = () => Bun.spawnSync(["pgrep", "-f", "sleep 61.23"]).success;
+  const isRunning = () => Bun.spawnSync(["pgrep", "-f", "sleep 61[.]23"]).success;
   await until(isRunning, "it runs", 20_000);
   await computer.stop({ off: true });
   await failed;
