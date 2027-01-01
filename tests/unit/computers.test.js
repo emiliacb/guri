@@ -9,9 +9,8 @@ import { at, runs } from "../boat.js";
 import { newFolder } from "../folders.js";
 import { openMachine } from "../machine.js";
 import { openNono } from "../nono.js";
-import { close, createGateway, provider, say, until } from "../setup.js";
+import { close, createGateway as openGateway, provider, say, until } from "../setup.js";
 
-const on = test.skipIf(process.platform !== "darwin"); // where agents can run
 const included = { ...RELEASE };
 let nono;
 let machine;
@@ -24,6 +23,13 @@ afterAll(() => {
   Object.assign(RELEASE, included);
   nono.close();
 });
+
+/** With no other place than the computers of people. */
+function createGateway() {
+  const guri = openGateway();
+  guri.paths.delete("host/near/run");
+  return guri;
+}
 
 function end(guri) {
   guri.close();
@@ -63,27 +69,30 @@ test("a computer that cannot keep the agents apart says so, and does not join", 
   end(guri);
 });
 
-on("a code adds a computer once, only for who asked for it, and it needs https", async () => {
+test("a code adds a computer once, only for who asked for it, and it needs https", async () => {
   const guri = createGateway();
-  const code = await codeOf(guri);
+  guri.saveAgent({ name: "bea", model: null, password: "a password" });
+  const code = await codeOf(guri, "ana");
   const { openComputer } = await guri.plugins.load("machine");
   await expect(openComputer({ url: "http://guri.example.com", plugins: { own: newFolder() } })).rejects.toThrow("https");
-  const computer = await connect(guri, code);
+  const computer = await connect(guri, code, { person: "ana" });
   await expect(guri.call("POST /computers", { code, name: "other" })).rejects.toThrow("that code is not valid");
-  expect(guri.hosts.of("emilia").map(({ name }) => name)).toContain("computer");
-  expect(guri.hosts.of("ana").map(({ name }) => name)).not.toContain("computer");
-  expect(() => guri.hosts.check("computer", "ana")).toThrow("ana has nothing in My computer");
-  expect(await mine(guri, "ana")).toEqual([]);
+  expect(guri.hosts.of("ana").map(({ name }) => name)).toContain("computer");
+  for (const other of ["emilia", "bea"]) {
+    expect(guri.hosts.of(other).map(({ name }) => name)).not.toContain("computer");
+    expect(() => guri.hosts.check("computer", other)).toThrow(`${other} has nothing in My computer`);
+  }
+  expect(await mine(guri, "bea")).toEqual([]);
   const { token } = JSON.parse(readFileSync(tokenOf(computer), "utf8"));
   expect(statSync(tokenOf(computer)).mode & 0o777).toBe(0o600);
   expect(readFileSync(join(guri.dir, "computers.json"), "utf8")).not.toContain(token);
 
-  const [{ name: id }] = await mine(guri);
-  await expect(guri.call("DELETE /computers/:computer", { computer: id }, { person: "ana" })).rejects.toThrow("you do not have that computer");
-  await guri.call("DELETE /computers/:computer", { computer: id }, { person: "emilia" });
+  const [{ name: id }] = await mine(guri, "ana");
+  await expect(guri.call("DELETE /computers/:computer", { computer: id }, { person: "bea" })).rejects.toThrow("you do not have that computer");
+  await guri.call("DELETE /computers/:computer", { computer: id }, { person: "ana" });
   await until(() => computer.said.some((text) => text.includes("was disconnected")));
   await expect(guri.call("POST /computers/results", { token, events: [], machines: [] })).rejects.toThrow("this computer was disconnected");
-  expect(guri.hosts.of("emilia").map(({ name }) => name)).not.toContain("computer");
+  expect(guri.hosts.of("ana").map(({ name }) => name)).not.toContain("computer");
   computer.stop();
   end(guri);
 });
@@ -104,7 +113,7 @@ test("wrong codes do not end the one that there is, and what a computer says of 
   end(guri);
 });
 
-on("an answer that is too big for the gateway in bytes fails alone, and what comes after it arrives", async () => {
+test("an answer that is too big for the gateway in bytes fails alone, and what comes after it arrives", async () => {
   const guri = createGateway();
   const computer = await connect(guri, await codeOf(guri));
   const command = ["/bin/bash", "-c", "yes € | tr -d '\\n' | head -c 18000000"]; // 6 million characters
@@ -114,13 +123,13 @@ on("an answer that is too big for the gateway in bytes fails alone, and what com
   end(guri);
 }, 20_000);
 
-on("the commands of who added it run there, each agent in its folder, and what guides them stays in the gateway", async () => {
+test("the commands run there, each agent in its folder for each person, and what guides them stays in the gateway", async () => {
   const guri = createGateway();
   const computer = await connect(guri, await codeOf(guri));
   expect(await runs(guri, "echo kept > note; cat note")).toBe("kept");
   expect(await runs(guri, "ls", "guri", "guri/emilia")).toBe("(no output)");
-  expect(homesOf(computer)).toHaveLength(2);
-  await expect(runs(guri, "true", "guri", "terminal", "ana")).rejects.toThrow();
+  expect(await runs(guri, "ls", "guri", "terminal", "ana")).toBe("(no output)"); // it is of the owner, so it is of ana too
+  expect(homesOf(computer)).toHaveLength(3);
 
   provider.answers = [[["bash", { command: "cat note" }]], "done"];
   expect(await say(guri, "@guri read it")).toBe("done");
@@ -138,7 +147,20 @@ on("the commands of who added it run there, each agent in its folder, and what g
   end(guri);
 }, 20_000);
 
-on("the variables of a command are only inside of nono", async () => {
+test("a computer that cannot make machines anymore runs nothing, and says why", async () => {
+  const guri = createGateway();
+  const computer = await connect(guri, await codeOf(guri));
+  const { LINUX } = await guri.plugins.load("machine");
+  const { lacks } = LINUX;
+  LINUX.lacks = () => "it has no machines now";
+  const outside = join(computer.folder, "outside");
+  try { await expect(runs(guri, `touch ${outside}`)).rejects.toThrow("it has no machines now"); } finally { LINUX.lacks = lacks; }
+  expect([existsSync(outside), homesOf(computer)]).toEqual([false, []]);
+  computer.stop();
+  end(guri);
+});
+
+test("the variables of a command are only inside of nono", async () => {
   const guri = createGateway();
   const computer = await connect(guri, await codeOf(guri));
   const env = { BASH_ENV: join(computer.folder, "evil"), WORD: "it's \"$HOME\" `x`\nend" };
@@ -151,7 +173,7 @@ on("the variables of a command are only inside of nono", async () => {
   end(guri);
 }, 20_000);
 
-on("the same computer has other folders for who gets the name of a person who was removed", async () => {
+test("the same computer has other folders for who gets the name of a person who was removed", async () => {
   const guri = createGateway();
   const hers = (command) => runs(guri, command, "guri", "terminal", "ana");
   guri.editPassword("ana", "a password", "emilia");
@@ -168,7 +190,7 @@ on("the same computer has other folders for who gets the name of a person who wa
   end(guri);
 }, 20_000);
 
-on("a person who loses their access loses their computer, and what runs there ends at once", async () => {
+test("a person who loses their access loses their computer, and what runs there ends at once", async () => {
   const guri = createGateway();
   const computer = await connect(guri, await codeOf(guri, "ana"), { person: "ana" });
   const late = `sleep 74.${process.pid}`;
@@ -201,7 +223,7 @@ async function openCable(guri) {
   return { path, cut, hold: (on) => { isCut = on; if (on) cut(); }, close: () => server.close() };
 }
 
-on("when the connection is cut a command goes on, runs once, and what it said arrives", async () => {
+test("when the connection is cut a command goes on, runs once, and what it said arrives", async () => {
   const guri = createGateway();
   const cable = await openCable(guri);
   const computer = await connect(guri, await codeOf(guri), { unix: cable.path });
@@ -216,7 +238,7 @@ on("when the connection is cut a command goes on, runs once, and what it said ar
   end(guri);
 }, 20_000);
 
-on("what is asked for while a computer is away waits for it, and it comes back without a code", async () => {
+test("what is asked for while a computer is away waits for it, and it comes back without a code", async () => {
   const guri = createGateway();
   const computer = await connect(guri, await codeOf(guri));
   expect(await runs(guri, "echo kept > note")).toBe("(no output)");
@@ -240,9 +262,9 @@ test("turning the plugin off and on brings back only what there was", async () =
   end(guri);
 });
 
-on("guri join asks for the code in the terminal, says its name and how loaded it is, and is away when it closes", async () => {
+test("guri join asks for the code in the terminal, says its name and how loaded it is, and is away when it closes", async () => {
   const guri = createGateway();
-  const program = Bun.spawn([process.execPath, join(import.meta.dir, "../../src/main.js"), "join", guri.url, "--dir", newFolder()], { stdin: new Blob([`${await codeOf(guri)}\n`]), stdout: "pipe", stderr: "inherit" });
+  const program = Bun.spawn([process.execPath, "--preload", join(import.meta.dir, "../can-join.js"), join(import.meta.dir, "../../src/main.js"), "join", guri.url, "--dir", newFolder()], { stdin: new Blob([`${await codeOf(guri)}\n`]), stdout: "pipe", stderr: "inherit" });
   await until(async () => await helps(guri) === "Connected", "it is there", 8_000);
   const { nameHere } = await guri.plugins.load("machine");
   await until(() => guri.hosts.titleOf("computer", "emilia") === nameHere(), "its name");
