@@ -4,7 +4,7 @@ use rune::{Anim, AnimExt, Curve, Easing, El, Spring, Transition, Vec2};
 
 use crate::draw::is;
 use crate::places::FRAME;
-use crate::ui::{DRAFT, Ui, number, string};
+use crate::ui::{Ui, number, string};
 
 const OUT: Easing = Easing::cubic(0.23, 1.0, 0.32, 1.0);
 
@@ -76,9 +76,6 @@ pub fn change(node: &Value, mut made: El, ui: &Ui, less: bool) -> El {
     }
     if let Some(shown) = node.get("shown").and_then(Value::as_bool) {
         made = made.opacity(f32::from(shown)).opacity_motion(curve(slow));
-    }
-    if let Some(field) = node.get("with").and_then(Value::as_str) {
-        made = made.opacity(f32::from(ui.fields.get(field).map_or(field == DRAFT && ui.in_draft, |field| field.edit.focused))).opacity_motion(curve(slow));
     }
     if !less && node.get("sinks").and_then(Value::as_bool) == Some(true) {
         made = made.press_scale(0.97).press_motion(out(0.16), out(0.16));
