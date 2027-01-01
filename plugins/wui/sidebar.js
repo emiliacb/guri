@@ -157,7 +157,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     const holder = isLow ? sheet.content : column.node;
     if ((open?.isBeside || open?.isOver) && places.parentElement !== holder) holder.append(places);
     drawRows({ content: places }, group, itemsOf(group), was === open?.id && !isNew(places, "root", group.root), foldedIn(places, group.rows));
-    sheet.show(isLow, open?.title);
+    sheet.show(isLow && conversation.checkVisibility(), open?.title); // it is not inside, so it would stay over the settings
     column.show(isLow ? undefined : open?.isBeside ? "beside" : open?.isOver ? "over" : undefined, was !== undefined && was === open?.id);
     press.hidden = !open || (app.state.isNarrow && !navigation.center.goesBack()); // the center itself is the list
     if (press.hidden) return;
