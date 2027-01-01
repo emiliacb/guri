@@ -14,7 +14,7 @@ const wheel = async (by) => {
   await ask({});
 };
 
-setDefaultTimeout(300_000);
+setDefaultTimeout(600_000); // without a graphics card each place takes up to some seconds
 beforeAll(async () => {
   guri.create("sales", "emilia");
   const channel = guri.channelId("sales");
@@ -50,24 +50,27 @@ async function places() {
 }
 
 test("what is read stays where it is when more are drawn above it", async () => {
-  await wheel(1_500); // to the older half of what is drawn, which stays when more are drawn above
-  for (let i = 0; i < 4; i++) await ask({});
-  const before = await places();
-  const [line, y] = [...before].find(([, at]) => at > 100 && at < 300);
+  const seen = (at) => [...at].find(([, y]) => y > 100 && y < 300);
+  let before = await places();
+  while (seen(before)[0] > Math.min(...before.keys()) + 75) { // in the older half of what is drawn, which stays when more are drawn above
+    await wheel(500);
+    before = await places();
+  }
+  const [line, y] = seen(before);
   await desktop.hear({ act: ["before"] });
-  await until(async () => (await ask({}), Math.min(...(await places()).keys()) < Math.min(...before.keys())), "the older ones", 120_000); // a window without a graphics card takes seconds for each place
+  await until(async () => (await ask({}), Math.min(...(await places()).keys()) < Math.min(...before.keys())), "the older ones", 60_000);
   expect(Math.round((await places()).get(line))).toBe(Math.round(y));
 });
 
 /** Turns the wheel, and after each turn a message that was seen has to be where the wheel left it. */
 async function reads(by, isOver) {
   const jumps = [];
-  for (let i = 0; i < 90; i++) {
-    const before = await places();
-    if (isOver(before)) break;
+  let before = await places();
+  for (let i = 0; i < 90 && !isOver(before); i++) {
     const [line, y] = [...before].find(([, at]) => at > 250 && at < 450) ?? [];
     await wheel(by);
-    const moved = Math.round((await places()).get(line) - y);
+    before = await places();
+    const moved = Math.round(before.get(line) - y);
     if (Math.abs(moved) !== Math.abs(by)) jumps.push([i, line, moved]);
   }
   return jumps;
