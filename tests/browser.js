@@ -12,7 +12,10 @@ const TITLE = `((row) => (row.matches(".status") ? row.matches(".folded") ? "▸
 
 const PREFERENCES = { credentials_enable_service: false, profile: { password_manager_enabled: false, password_manager_leak_detection: false } }; // its window about the password takes the keys and the mouse from the page
 
+const MOUSE = "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2"; // as in a computer that has one, which a Linux without a screen does not
 const FASTER = 20; // what moves in the page
+
+export const MAIN = process.platform === "darwin" ? 4 : 2; // Cmd or Ctrl, as the modifier of a key
 
 export { FASTER, PORT, URL };
 
@@ -58,7 +61,7 @@ export async function startChrome(more = []) {
   const downloads = newFolder(); // instead of the ones of who runs this
   mkdirSync(join(profile, "Default"));
   writeFileSync(join(profile, "Default", "Preferences"), JSON.stringify({ ...PREFERENCES, download: { default_directory: downloads, prompt_for_download: false } }));
-  const chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", ...more, ...(more.some((one) => one.startsWith("--app=")) ? [] : ["about:blank"])], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
+  const chrome = Bun.spawn([CHROME, "--headless=new", "--remote-debugging-port=0", "--remote-debugging-pipe", `--user-data-dir=${profile}`, "--window-size=1300,760", "--no-first-run", MOUSE, ...more, ...(more.some((one) => one.startsWith("--app=")) ? [] : ["about:blank"])], { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"] }); // the last two are of --remote-debugging-pipe: Chrome ends when they close, as they do when the tests are killed
   let said = "";
   for await (const part of chrome.stderr) {
     said += new TextDecoder().decode(part);
@@ -108,6 +111,13 @@ export function createBrowser(guri, more = [], there = {}) {
     await cdp("Input.insertText", { text });
     await settled(); // nobody presses Enter in the same instant, before the options that the text opens
     await press("Enter", "\r");
+  }
+
+  /** A letter with Ctrl. */
+  async function control(key) {
+    const code = key.toUpperCase();
+    for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${code}`, windowsVirtualKeyCode: code.charCodeAt(0), modifiers: 2 });
+    await settled(); // the next key is for what this one shows
   }
 
   const mouse = (type, { x, y }, button = "left") => cdp("Input.dispatchMouseEvent", { type, x, y, button, buttons: type === "mouseReleased" || button === "none" ? 0 : button === "right" ? 2 : 1, clickCount: button === "none" ? 0 : 1 });
@@ -219,5 +229,5 @@ export function createBrowser(guri, more = [], there = {}) {
     await server?.exited; // the next page has the same port
   }
 
-  return { boxOf, cdp, click, clickOn, close, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, makes, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, tap, unfold, value, write };
+  return { boxOf, cdp, click, clickOn, close, control, get context() { return context; }, get downloads() { return chrome.downloads; }, errors, gone, has, isHome, login, makes, mouse, open, opens, place, press, ofPart, rows, settled, shows, still, tap, unfold, value, write };
 }

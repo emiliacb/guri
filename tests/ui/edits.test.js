@@ -4,11 +4,10 @@ import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
+const { cdp, click, close, control, errors, gone, has, login, open, opens, press, value, write } = createBrowser(guri);
 const type = (text) => cdp("Input.insertText", { text });
 const change = (id, text, from) => guri.call("PATCH /messages/:id", { id, text, from }, { person: "ana" });
 let id;
-const control = async (key, code) => { for (const type of ["rawKeyDown", "keyUp"]) await cdp("Input.dispatchKeyEvent", { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, modifiers: 2 }); };
 
 beforeAll(async () => {
   guri.create("sales", "emilia");
@@ -61,7 +60,7 @@ test("the changes of a channel are in its options, only when there is one", asyn
   await press("Escape");
   await gone(".menu");
   await guri.call("PATCH /channels/:channel", { channel: guri.channelId("sales"), goal: "ten new clients" }, { person: "ana" });
-  await control("o", 79);
+  await control("o");
   await click(".menu .item", "Changes");
   await has("#header h1", "Changes of #sales");
   await has(".change", "ana set the goal");
@@ -73,14 +72,14 @@ test("the changes of a channel are in its options, only when there is one", asyn
 });
 
 test("the keys choose a message, change it and show its changes", async () => {
-  await control("x", 88);
+  await control("x");
   await has(".message.chosen", "the plan is short");
   await has("#where .ways", "Enter changes it");
   await press("h", "h");
   await has(".change", "ana changed the text");
   await press("Escape");
   await gone(".change");
-  await control("x", 88);
+  await control("x");
   await press("Enter", "\r");
   await has(".message textarea");
   await press("Escape");
@@ -107,7 +106,7 @@ test("an edit that starts again is the one that is half written", async () => {
   await click(".message:hover .edit");
   await type(" and more");
   await click("#field");
-  await control("x", 88);
+  await control("x");
   await has(".message.chosen", "my plan");
   await press("e", "e");
   await until(() => value('document.activeElement.value === "my plan and more"'));

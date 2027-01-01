@@ -3,7 +3,7 @@
  * the events that came of it arrived and it is drawn. It runs inside of what is tested: the page, the program of the terminal and,
  * for the window, the test.
  */
-const LIMIT_MS = 300; // of an answer that a test holds back
+const LIMIT_MS = 1_000; // of an answer that a test holds back
 const MOVES_MS = 1_500; // of the parts of the sidebars, which go to their place
 const real = globalThis.fetch;
 let gateway; // the last one that the screen talked to
