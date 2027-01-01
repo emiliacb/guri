@@ -6,8 +6,8 @@ import { attend, createNaming } from "./field.js";
 import { createHand } from "./hand.js";
 import { drawHead } from "./heads.js";
 import { icon } from "./icon.js";
-import { phone } from "./phone.js";
 import { isNew, keep } from "./keep.js";
+import { phone } from "./phone.js";
 import { createRows } from "./rows.js";
 import { createShift } from "./shift.js";
 import { createStage, newInside } from "./stage.js";
@@ -289,7 +289,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
   return {
     left: sideOf("left"), right: sideOf("right"), column: sideOf("column"),
     /** What the foot goes to on a phone. */
-    views: () => shown.left.groups.filter(isBelow).map(({ heads: [head] }) => ({ title: head.title, icon: head.icon, notifies: head.notifies, isCurrent: shown.left.rows[shown.left.current] === head, run: () => open("left", head) })),
+    views: () => shown.left.groups.filter(isBelow).map(({ heads: [head] }) => ({ title: head.title, icon: head.icon, notifies: head.notifies, isCurrent: shown.left.rows[shown.left.current] === head, more: () => navigation.options("left", head.id), run: () => open("left", head) })),
     /** The rows of the column. */
     places,
     favorites: shift.favorites,
