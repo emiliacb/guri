@@ -1,8 +1,7 @@
 /** What ![[page]] shows of a page inside of another one, in the page and in the window. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
-import { createDesktop } from "../desktop.js";
+import { createDesktop, hasEditor } from "../desktop.js";
 import { createGateway, listView, say, until } from "../setup.js";
 
 const guri = createGateway();
@@ -175,7 +174,7 @@ test("one click on Wiki opens it once it is a link again, and nothing is unfolde
 
 test("nothing failed in the page", () => expect(errors).toEqual([]));
 
-test.skipIf(!findProgram())("in the window", async () => {
+test.skipIf(!hasEditor)("in the window", async () => {
   const desktop = createDesktop(guri, undefined, ["1000", "900"]);
   await desktop.open();
   await desktop.login();

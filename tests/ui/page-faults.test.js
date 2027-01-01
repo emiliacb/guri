@@ -4,7 +4,7 @@ import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, has, login, open, opens, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, has, login, open, opens, still, value, write } = createBrowser(guri);
 const person = { person: "emilia" };
 const LONG = Array.from({ length: 60 }, (_, i) => `line ${i}`).join("\n\n");
 
@@ -78,7 +78,8 @@ test("at every width the title, the words of the bar and the text start in one c
   await has(".part.writable .rubric");
   for (const [width, height, mobile] of [[1440, 900], [1024, 700], [700, 700], [390, 760, true]]) {
     await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: Boolean(mobile) });
-    await Bun.sleep(300);
+    await until(() => value(`innerWidth === ${width}`), "the page has that width");
+    await still();
     const measure = () => value('(() => { const x = (s) => Math.round(document.querySelector(s).getBoundingClientRect().x); const row = document.querySelector(".page-bar .formats"); const seen = [...row.querySelectorAll("button")].filter((one) => one.checkVisibility()); return [x(".wiki h1"), x(".writer > .rubric > div > div"), document.querySelector(".page-bar").checkVisibility() && x(".page-bar .kind > span"), new Set(seen.map((one) => Math.round(one.getBoundingClientRect().y))).size, row.scrollWidth - row.clientWidth]; })()');
     const [title, text, kind, lines, over] = await measure();
     expect([width, title - text]).toEqual([width, 0]);

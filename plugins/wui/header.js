@@ -62,7 +62,6 @@ export function createHeader({ header, goal, app, navigation, search, presses, o
   /** The field of another name, as wide as what is written in it. */
   function retype(renaming) {
     const input = smallField(renaming, retyping);
-    input.size = 1; // or it is as wide as twenty letters, not as what is written
     const box = element("span", "retype", input);
     box.dataset.text = input.value;
     input.addEventListener("input", () => { box.dataset.text = input.value; });
