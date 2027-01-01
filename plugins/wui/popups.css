@@ -124,7 +124,7 @@
   color: var(--text);
   transition: --open 160ms linear(0, 0.038, 0.124, 0.232, 0.343, 0.45, 0.547, 0.631, 0.704, 0.765, 0.815, 0.856, 0.89, 0.917, 0.938, 0.955, 0.969, 0.98, 0.988, 0.995, 1);
 }
-@media (min-width: 760px) { .search:not(.places) { border-top-color: var(--rim); box-shadow: 0 1px 2px var(--dim), 0 3px 8px var(--dim); } } /* the light is on its border, and not below it */
+@media (min-width: 760px) { :root:not([data-phone]) .search:not(.places) { border-top-color: var(--rim); box-shadow: 0 1px 2px var(--dim), 0 3px 8px var(--dim); } } /* the light is on its border, and not below it */
 .search[data-open] { --open: 1; transition-duration: 240ms; transition-property: --open, --from-tall; } /* what it finds changes how tall it is */
 .search:popover-open {
   position: fixed;
