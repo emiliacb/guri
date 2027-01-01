@@ -59,6 +59,12 @@ fn guri_lives_in_its_linux() {
     fs::copy(Path::new("dist").join("guri.tar.gz"), &tar).unwrap();
     let windows = Windows { system: from("SystemRoot").join("System32"), wsl: from("ProgramFiles").join("WSL").join("wsl.exe"), own: here.join("own"), tar, downloads: downloads.clone(), is_arm: false, is_off: false };
 
+    // This Windows has WSL2, so the programs of the administrator have nothing to do, and one that fails says it.
+    let without = Windows { wsl: here.join("none"), own: here.join("without"), system: windows.system.clone(), tar: windows.tar.clone(), downloads: downloads.clone(), is_arm: false, is_off: false };
+    assert_eq!(prepare(&without, true), (Now::Restart, vec![Now::Installing]));
+    let why = windows.as_administrator("wsl.exe", &["--no-such-thing"]).unwrap_err();
+    assert!(why.contains("wsl.exe --no-such-thing ended with"), "{why}");
+
     assert_eq!(prepare(&windows, false), (Now::First, vec![]));
     assert_eq!(prepare(&windows, true), (Now::Ready, vec![Now::Importing]));
     opens(&windows);
@@ -66,7 +72,7 @@ fn guri_lives_in_its_linux() {
     opens(&windows); // and what the first one left is no problem
 
     let in_linux = |args: &[&str]| {
-        let output = Command::new("wsl").args(["-d", "guri", "-u", "root", "--exec"]).args(args).stdin(Stdio::null()).output().unwrap();
+        let output = Command::new("wsl").args(["-d", "guri-desktop", "-u", "root", "--exec"]).args(args).stdin(Stdio::null()).output().unwrap();
         assert!(output.status.success(), "{output:?}");
     };
     in_linux(&["touch", "/home/guri/Downloads/invoice.exe"]);
@@ -79,7 +85,7 @@ fn guri_lives_in_its_linux() {
     in_linux(&["test", "-d", "/home/guri/.guri"]);
 
     // As WSL leaves one whose import was cut: registered, and with 3, which is "installing".
-    powershell("wsl --terminate guri; Get-ChildItem HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss | Where-Object { $_.GetValue('DistributionName') -eq 'guri' } | Set-ItemProperty -Name State -Value 3");
+    powershell("wsl --terminate guri-desktop; Get-ChildItem HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss | Where-Object { $_.GetValue('DistributionName') -eq 'guri-desktop' } | Set-ItemProperty -Name State -Value 3");
     assert!(matches!(prepare(&windows, true).0, Now::Failed(_)), "it has a disk, and this run did not find a cut import");
     fs::write(windows.own.join("installing"), "import").unwrap();
     assert_eq!(prepare(&windows, false), (Now::Ready, vec![Now::Importing]));

@@ -5,6 +5,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 const WSL: &str = "wsl.exe";
+/// The name of its Linux. Not only `guri`, which a person can have given to one of theirs: this one is written over, and deleted with guri.
+const LINUX: &str = "guri-desktop";
+/// What WSL says when Windows makes no virtual machines.
+const NO_MACHINES: [&str; 3] = ["HCS_E_HYPERV_NOT_INSTALLED", "0x80370102", "WSL_E_VIRTUAL_MACHINE_PLATFORM_REQUIRED"];
 const RUN: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 /// What the file `installing` says: that the computer has to restart, or that an import began and did not end.
 const RESTART: &str = "restart";
@@ -42,6 +46,8 @@ pub enum Now {
 enum Look {
     /// With the version of guri that it has, if it has one whole.
     Linux(String),
+    /// It was imported now, so it has no version yet.
+    New,
     NoLinux,
     NoWsl,
     NoMachines(String),
@@ -60,6 +66,10 @@ pub fn inside(path: &str) -> String {
 pub fn mark_of(downloads: &str, name: &str) -> Option<String> {
     let is_name = !name.is_empty() && !name.contains(['/', '\\', ':']) && name != "." && name != "..";
     is_name.then(|| format!(r"\\?\{downloads}\{name}:Zone.Identifier"))
+}
+
+fn has_no_machines(text: &str) -> bool {
+    NO_MACHINES.iter().any(|code| text.contains(code))
 }
 
 impl Windows {
@@ -99,12 +109,12 @@ impl Windows {
 
     /// Runs something of the Linux as its root.
     fn root(&self, args: &[&str], input: impl Read) -> Result<String, String> {
-        self.run(WSL, &[&["-d", "guri", "-u", "root", "--exec"], args].concat(), input)
+        self.run(WSL, &[&["-d", LINUX, "-u", "root", "--exec"], args].concat(), input)
     }
 
-    /// With the box of Windows that asks for permission. Nothing of the person goes in the line.
-    fn as_administrator(&self, program: &str, args: &[&str]) -> Result<String, String> {
-        let line = format!("Start-Process -FilePath '{}' -ArgumentList '{}' -Verb RunAs -Wait", self.system.join(program).display(), args.join("','"));
+    /// With the box of Windows that asks for permission. Nothing of the person goes in the line. 1641 and 3010 say that it went well and Windows has to restart.
+    pub fn as_administrator(&self, program: &str, args: &[&str]) -> Result<String, String> {
+        let line = format!("$code = (Start-Process -FilePath '{}' -ArgumentList '{}' -Verb RunAs -Wait -PassThru -ErrorAction Stop).ExitCode; if ($code -notin 0, 1641, 3010) {{ '{program} {} ended with ' + $code; exit 1 }}", self.system.join(program).display(), args.join("','"), args.join(" "));
         self.run("WindowsPowerShell/v1.0/powershell.exe", &["-NoProfile", "-NonInteractive", "-Command", &line], io::empty())
     }
 
@@ -138,12 +148,26 @@ impl Windows {
         if !self.wsl.is_file() {
             return Look::NoWsl;
         }
-        match self.wsl(&["-d", "guri", "--exec", "cat", "/etc/guri-id"]) {
+        match self.wsl(&["-d", LINUX, "--exec", "cat", "/etc/guri-id"]) {
             Ok(version) => Look::Linux(version),
             Err(text) if text.contains("WSL_E_DISTRO_NOT_FOUND") => Look::NoLinux,
-            Err(text) if ["HCS_E_HYPERV_NOT_INSTALLED", "0x80370102", "WSL_E_VIRTUAL_MACHINE_PLATFORM_REQUIRED"].iter().any(|code| text.contains(code)) => Look::NoMachines(text),
+            Err(text) if has_no_machines(&text) => Look::NoMachines(text),
             Err(text) if text.contains("Wsl/") || text.contains("0x8") => Look::Other(text),
             Err(_) => Look::Linux(String::new()), // it is of cat: an import leaves no version, and the update writes it
+        }
+    }
+
+    /// Looks, and puts the Linux if it is not there and it may. Only then WSL says that Windows makes no virtual machines: of a Linux that it does not have, it only says that.
+    fn find(&self, may: bool, was_cut: bool, show: &mut dyn FnMut(Now)) -> Result<Look, String> {
+        let look = self.look();
+        if !may || !matches!(look, Look::NoLinux) {
+            return Ok(look);
+        }
+        show(Now::Importing);
+        match self.import(was_cut) {
+            Ok(()) => Ok(Look::New),
+            Err(text) if has_no_machines(&text) => Ok(Look::NoMachines(text)),
+            Err(text) => Err(text),
         }
     }
 
@@ -157,7 +181,8 @@ impl Windows {
             return Ok(Now::Arm);
         }
         let step = self.step();
-        let mut look = self.look();
+        let was_cut = step == IMPORT;
+        let mut look = self.find(pressed || !step.is_empty(), was_cut, show)?;
         if self.is_off && matches!(look, Look::NoMachines(_)) {
             return Ok(Now::Firmware);
         }
@@ -174,40 +199,30 @@ impl Windows {
             }
             show(Now::Installing);
             self.as_administrator(WSL, &["--install", "--no-distribution"])?;
-            look = self.look();
+            look = self.find(true, was_cut, show)?;
             if matches!(look, Look::NoWsl) {
                 self.as_administrator(WSL, &["--update"])?;
-                look = self.look();
+                look = self.find(true, was_cut, show)?;
             }
             if matches!(look, Look::NoWsl | Look::NoMachines(_)) {
                 self.write_step(RESTART)?;
                 return Ok(Now::Restart);
             }
         }
-        let is_new = matches!(look, Look::NoLinux);
-        if is_new {
-            if !pressed && step.is_empty() {
-                return Ok(Now::First);
-            }
-            show(Now::Importing);
-            self.import(step == IMPORT)?;
-            look = self.look();
-        }
         match look {
+            Look::New => self.update()?,
             Look::Linux(version) => {
                 self.forget_step()?; // from here it can have data
                 if version != self.version()? {
-                    if !is_new {
-                        show(Now::Updating);
-                    }
+                    show(Now::Updating);
                     self.update()?;
                 }
-                self.ready()?;
-                Ok(Now::Ready)
             }
-            Look::NoMachines(text) | Look::Other(text) => Err(text),
-            Look::NoLinux | Look::NoWsl => Err("Windows says that it put the Linux of guri, and it is not there.".into()),
+            Look::NoMachines(text) | Look::Other(text) => return Err(text),
+            Look::NoLinux | Look::NoWsl => return Ok(Now::First),
         }
+        self.ready()?;
+        Ok(Now::Ready)
     }
 
     /// `was_cut` says that the one of the run before did not end, and only then what it left can be taken away: guri never opened in it.
@@ -218,11 +233,11 @@ impl Windows {
         }
         self.write_step(IMPORT)?;
         let (own, tar) = (self.own.to_string_lossy(), self.tar.to_string_lossy());
-        let args = ["--import", "guri", &own, &tar, "--version", "2"];
+        let args = ["--import", LINUX, &own, &tar, "--version", "2"];
         let mut done = self.wsl(&args);
         // Here the code says that it is registered and not whole. When a Linux opens it says it also of a good one that is busy.
         if was_cut && done.as_ref().is_err_and(|text| text.contains("E_ILLEGAL_STATE_CHANGE")) {
-            self.wsl(&["--unregister", "guri"])?;
+            self.wsl(&["--unregister", LINUX])?;
             self.write_step(IMPORT)?; // the folder can go with it
             done = self.wsl(&args);
         }
@@ -236,7 +251,7 @@ impl Windows {
         self.root(&["flock", "/home/guri", "tar", "-xzC", "/", "usr/local"], tar)?;
         self.ready()?;
         self.root(&["tee", "/etc/guri-id"], self.version()?.as_bytes())?;
-        self.wsl(&["--terminate", "guri"]).map(|_| ()) // it reads its wsl.conf when it starts
+        self.wsl(&["--terminate", LINUX]).map(|_| ()) // it reads its wsl.conf when it starts
     }
 
     fn ready(&self) -> Result<String, String> {
@@ -246,7 +261,7 @@ impl Windows {
     /// The gateway, which speaks with the window by its pipes.
     pub fn open(&self) -> Command {
         let mut command = self.command(WSL);
-        command.args(["-d", "guri", "--cd", "~", "--exec", "/usr/local/bin/guri-open"]);
+        command.args(["-d", LINUX, "--cd", "~", "--exec", "/usr/local/bin/guri-open"]);
         command
     }
 
@@ -263,6 +278,6 @@ impl Windows {
 
     /// With all that the person has in it.
     pub fn delete(&self) -> Result<String, String> {
-        self.wsl(&["--unregister", "guri"])
+        self.wsl(&["--unregister", LINUX])
     }
 }

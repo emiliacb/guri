@@ -10,11 +10,11 @@ In a workspace that is in another computer, Use this computer, in Computers of i
 
 ## In Windows
 
-Only the window runs in Windows 11. The rest of guri is in a Linux of its own, called `guri`, in the WSL2 that Windows brings: the first time it asks with a button, and then it installs what is missing and can need a restart. It changes no other Linux that you have. The commands of its agents run in a machine inside that Linux, which needs virtualization inside virtualization: without it the agents answer and run nothing, and Computers, in the settings, says why. It does not work yet with an Arm processor.
+Only the window runs in Windows 11. The rest of guri is in a Linux of its own, called `guri-desktop`, in the WSL2 that Windows brings: the first time it asks with a button, and then it installs what is missing and can need a restart. It changes no other Linux that you have. The commands of its agents run in a machine inside that Linux, which needs virtualization inside virtualization: without it the agents answer and run nothing, and Computers, in the settings, says why. It does not work yet with an Arm processor.
 
 - **Windows says that it protected your PC.** The app is not signed: More info, Run anyway. Smart App Control, which some new computers have on, does not let it open at all.
-- **Your data** is in `%LOCALAPPDATA%\guri`. Uninstall asks whether to delete it too. `wsl --export guri guri.tar` makes a copy of it, with guri closed.
-- **It says that there is a disk that Windows does not know.** Copy `ext4.vhdx` of that folder to another one, and `wsl --import-in-place guri <the path of the copy>` brings it back.
+- **Your data** is in `%LOCALAPPDATA%\guri`. Uninstall asks whether to delete it too. `wsl --export guri-desktop guri.tar` makes a copy of it, with guri closed.
+- **It says that there is a disk that Windows does not know.** Copy `ext4.vhdx` of that folder to another one, and `wsl --import-in-place guri-desktop <the path of the copy>` brings it back.
 - **The login with another service does not come back.** The browser of Windows comes back to guri by the localhost that WSL passes to Linux: look at `localhostForwarding` in `.wslconfig`. The page is at http://127.0.0.1:4821 the same way.
 - **Docker Desktop** uses the default Linux, which is the one of guri if there is no other: `wsl --set-default` changes it.
 - To take WSL2 out too: `wsl --uninstall`, if nothing else uses it.

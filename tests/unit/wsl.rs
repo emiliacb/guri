@@ -21,14 +21,13 @@ exit 0
 "#;
 
 const VERSION: &str = "3132333435363738";
-const LOOK: &str = "wsl.exe|-d|guri|--exec|cat|/etc/guri-id";
-const INSTALL: &str = "Start-Process -FilePath 'HERE/System32/wsl.exe' -ArgumentList '--install','--no-distribution' -Verb RunAs -Wait";
-const UPDATE_WSL: &str = "Start-Process -FilePath 'HERE/System32/wsl.exe' -ArgumentList '--update' -Verb RunAs -Wait";
-const ADMINISTRATOR: &str = "powershell.exe|-NoProfile|-NonInteractive|-Command|";
-const IMPORT: &str = "wsl.exe|--import|guri|HERE/own|HERE/guri.tar.gz|--version|2";
-const UNREGISTER: &str = "wsl.exe|--unregister|guri";
-const READY: &str = "wsl.exe|-d|guri|-u|root|--exec|/usr/local/bin/guri-ready < /mnt/d/José O'Brien & Co/Downloads$";
-const UPDATE: [&str; 4] = ["wsl.exe|-d|guri|-u|root|--exec|flock|/home/guri|tar|-xzC|/|usr/local < the Linux 12345678", READY, "wsl.exe|-d|guri|-u|root|--exec|tee|/etc/guri-id < 3132333435363738", "wsl.exe|--terminate|guri"];
+const LOOK: &str = "wsl.exe|-d|guri-desktop|--exec|cat|/etc/guri-id";
+const INSTALL: &[&str] = &["wsl.exe", "--install", "--no-distribution"];
+const UPDATE_WSL: &[&str] = &["wsl.exe", "--update"];
+const IMPORT: &str = "wsl.exe|--import|guri-desktop|HERE/own|HERE/guri.tar.gz|--version|2";
+const UNREGISTER: &str = "wsl.exe|--unregister|guri-desktop";
+const READY: &str = "wsl.exe|-d|guri-desktop|-u|root|--exec|/usr/local/bin/guri-ready < /mnt/d/José O'Brien & Co/Downloads$";
+const UPDATE: [&str; 4] = ["wsl.exe|-d|guri-desktop|-u|root|--exec|flock|/home/guri|tar|-xzC|/|usr/local < the Linux 12345678", READY, "wsl.exe|-d|guri-desktop|-u|root|--exec|tee|/etc/guri-id < 3132333435363738", "wsl.exe|--terminate|guri-desktop"];
 
 const NO_LINUX: &str = "There is no distribution with the supplied name.\nError code: Wsl/Service/WSL_E_DISTRO_NOT_FOUND";
 const NO_MACHINES: &str = "WSL2 is not supported with your current machine configuration.\nError code: Wsl/Service/CreateInstance/CreateVm/HCS/HCS_E_HYPERV_NOT_INSTALLED";
@@ -104,8 +103,9 @@ impl Drop for Made {
     }
 }
 
-fn admin(line: &str) -> String {
-    format!("{ADMINISTRATOR}{line}")
+fn admin(line: &[&str]) -> String {
+    let (program, args, all) = (line[0], line[1..].join("','"), line.join(" "));
+    format!("powershell.exe|-NoProfile|-NonInteractive|-Command|$code = (Start-Process -FilePath 'HERE/System32/{program}' -ArgumentList '{args}' -Verb RunAs -Wait -PassThru -ErrorAction Stop).ExitCode; if ($code -notin 0, 1641, 3010) {{ '{all} ended with ' + $code; exit 1 }}")
 }
 
 fn failed(text: &str) -> Now {
@@ -140,20 +140,20 @@ fn the_first_time_nothing_is_done_before_the_button() {
 
 #[test]
 fn a_new_import_opens_without_a_text() {
-    let mut made = Made::new("import", &[(1, 1, NO_LINUX), (3, 1, NO_VERSION)]);
+    let mut made = Made::new("import", &[(1, 1, NO_LINUX)]);
     assert_eq!(made.prepare(true), Now::Ready);
-    assert_eq!(made.calls(), [&[LOOK, IMPORT, LOOK], UPDATE.as_slice(), &[READY]].concat());
+    assert_eq!(made.calls(), [&[LOOK, IMPORT], UPDATE.as_slice(), &[READY]].concat());
     assert_eq!(made.seen, [Now::Importing]);
     assert_eq!(made.is_at(), "");
 }
 
 #[test]
 fn windows_without_wsl_restarts_once_and_goes_on_by_itself() {
-    let mut made = Made::new("restart", &[(1, 0, ""), (2, 1, NO_MACHINES), (3, 1, NO_LINUX), (5, 1, NO_VERSION)]).without_wsl();
+    let mut made = Made::new("restart", &[(2, 1, NO_LINUX), (3, 1, NO_MACHINES), (4, 1, NO_LINUX)]).without_wsl();
     made = { let path = made.windows.wsl.display().to_string(); made.when(1, &format!("touch \"{path}\"")) };
     assert_eq!(made.prepare(true), Now::Restart);
-    assert_eq!(made.calls(), [admin(INSTALL), LOOK.into()]);
-    assert_eq!((made.is_at().as_str(), made.seen.as_slice()), ("restart", [Now::Installing].as_slice()));
+    assert_eq!(made.calls(), [admin(INSTALL), LOOK.into(), IMPORT.into()]);
+    assert_eq!((made.is_at().as_str(), made.seen.as_slice()), ("restart", [Now::Installing, Now::Importing].as_slice()));
     assert_eq!(made.prepare(false), Now::Ready);
     assert_eq!(made.calls()[..2], [LOOK, IMPORT]);
 }
@@ -171,13 +171,19 @@ fn a_wsl_that_never_appears_ends_after_one_restart() {
 
 #[test]
 fn virtual_machines_that_never_come_end_after_one_restart() {
-    let answers: Vec<_> = [1, 3, 4, 5].map(|n| (n, 1, NO_MACHINES)).into();
-    let mut made = Made::new("no machines", &answers);
+    // Of a Linux that is not there WSL says only that, and the import says the rest.
+    let answers = [1, 4, 6, 8].map(|n| (n, 1, NO_LINUX)).into_iter().chain([2, 5, 7].map(|n| (n, 1, NO_MACHINES)));
+    let mut made = Made::new("no machines", &answers.collect::<Vec<_>>());
     assert_eq!(made.prepare(true), Now::Restart);
-    assert_eq!(made.calls(), [LOOK.into(), admin(INSTALL), LOOK.into()]);
+    assert_eq!(made.calls(), [LOOK.into(), IMPORT.into(), admin(INSTALL), LOOK.into(), IMPORT.into()]);
     assert_eq!(made.prepare(false), failed(NO_MACHINES));
     assert_eq!(made.prepare(false), Now::First);
-    assert_eq!(made.calls(), [LOOK, LOOK]);
+    assert_eq!(made.calls(), [LOOK, IMPORT, LOOK]);
+
+    // And if they go away after guri was there, opening it says so.
+    let mut made = Made::new("no machines any more", &[1, 3, 4].map(|n| (n, 1, NO_MACHINES)));
+    assert_eq!([made.prepare(true), made.prepare(false)], [Now::Restart, failed(NO_MACHINES)]);
+    assert_eq!(made.calls(), [LOOK.into(), admin(INSTALL), LOOK.into(), LOOK.into()]);
 }
 
 #[test]
@@ -189,8 +195,10 @@ fn no_to_the_box_of_windows_shows_its_text_and_asks_for_no_restart() {
 
 #[test]
 fn a_firmware_with_it_off_is_said_before_installing() {
-    let mut made = Made::new("firmware", &[(1, 1, NO_MACHINES)]);
+    let mut made = Made::new("firmware", &[(1, 1, NO_LINUX), (2, 1, NO_MACHINES), (3, 1, NO_MACHINES)]);
     made.windows.is_off = true;
+    assert_eq!(made.prepare(true), Now::Firmware);
+    assert_eq!(made.calls(), [LOOK, IMPORT]);
     assert_eq!(made.prepare(false), Now::Firmware);
     assert_eq!(made.calls(), [LOOK]);
 }
@@ -228,9 +236,9 @@ fn a_disk_that_windows_does_not_know_stops_it() {
 
 #[test]
 fn a_cut_import_is_taken_away_and_done_again() {
-    let mut made = Made::new("cut", &[(1, 1, NO_LINUX), (2, 1, HALF), (5, 1, NO_VERSION)]).disk().step("import");
+    let mut made = Made::new("cut", &[(1, 1, NO_LINUX), (2, 1, HALF)]).disk().step("import");
     assert_eq!(made.prepare(false), Now::Ready);
-    assert_eq!(made.calls(), [&[LOOK, IMPORT, UNREGISTER, IMPORT, LOOK], UPDATE.as_slice(), &[READY]].concat());
+    assert_eq!(made.calls(), [&[LOOK, IMPORT, UNREGISTER, IMPORT], UPDATE.as_slice(), &[READY]].concat());
     assert_eq!(made.is_at(), "");
 }
 
@@ -271,7 +279,7 @@ fn a_restart_opens_guri_again_once() {
     let run = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run|/v|guri";
     assert_eq!(made.calls(), [
         format!("reg.exe|add|{run}|/t|REG_SZ|/d|\"C:\\José O'Brien & Co\\guri-desktop.exe\"|/f"), "shutdown.exe|/r|/t|0".into(),
-        format!("reg.exe|add|{run}|/t|REG_SZ|/d|\"guri\"|/f"), admin("Start-Process -FilePath 'HERE/System32/shutdown.exe' -ArgumentList '/r','/fw','/t','0' -Verb RunAs -Wait"),
+        format!("reg.exe|add|{run}|/t|REG_SZ|/d|\"guri\"|/f"), admin(&["shutdown.exe", "/r", "/fw", "/t", "0"]),
         format!("reg.exe|delete|{run}|/f"),
     ]);
 }
@@ -280,7 +288,7 @@ fn a_restart_opens_guri_again_once() {
 fn guri_opens_by_its_whole_path() {
     let made = Made::new("open", &[]);
     made.windows.open().spawn().unwrap().wait_with_output().unwrap();
-    assert_eq!(made.calls(), ["wsl.exe|-d|guri|--cd|~|--exec|/usr/local/bin/guri-open"]);
+    assert_eq!(made.calls(), ["wsl.exe|-d|guri-desktop|--cd|~|--exec|/usr/local/bin/guri-open"]);
 }
 
 #[test]
