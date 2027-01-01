@@ -112,3 +112,23 @@ test("one that waits for a time is in Blocked and in Waiting, with its time", as
   await press("Board");
   await until(() => /mail.*Waiting until 31 Jan/.test(inColumn("Blocked")));
 });
+
+test("its cards do not go to their place with what it asked for to open, and do with what changes right after", async () => {
+  const place = inColumn("Done").includes("people can buy") ? "Blocked" : "Done";
+  const { carries } = desktop.nodes().find((node) => node.carries && node.label === "page");
+  const goes = async (title) => {
+    const { drop } = (await guri.call("GET /board", {}, { person: "emilia" })).columns.find((column) => column.title === title);
+    await guri.call(drop.path, { ...drop.input, [drop.as]: carries.id }, { person: "emilia" });
+  };
+  const moved = (from) => desktop.sent.slice(from).some(({ part, tree }) => part === "said" && JSON.stringify(tree).includes('"key":"board","moves":true'));
+  await press("#terminal");
+  await goes(place);
+  await until(() => desktop.app.view("GET /board").stale);
+  const from = desktop.sent.length;
+  await press("Board");
+  await until(() => inColumn(place).includes("people can buy"));
+  expect(moved(from)).toBe(false);
+  await goes("To do");
+  await until(() => inColumn("To do").includes("people can buy"));
+  expect(moved(from)).toBe(true);
+});

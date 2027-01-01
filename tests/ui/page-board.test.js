@@ -1,10 +1,11 @@
 /** The board in the browser, with the mouse and with the keyboard. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { FASTER, createBrowser } from "../browser.js";
-import { addPlugin, addChats, createGateway, until } from "../setup.js";
+import { addPlugin, addChats, createGateway, showsSince, until } from "../setup.js";
 
 const guri = createGateway();
-const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, still, value, write } = createBrowser(guri);
+const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, settled, still, value, write } = createBrowser(guri);
+const at = Date.now();
 const columnOf = globalThis.columnsForTests = { 1: 0, 2: 1 }; // where each card is, for the plugin
 globalThis.chosenForTests = { agents: [], active: "any", needs: false, sort: "last", hand: [] };
 const isIn = (card, column, name) => until(async () => columnOf[card] === column && await value(`document.querySelectorAll(".board section")[${column}].textContent.includes("${name}") && !document.querySelector(".carried")`), () => `${name} in the column ${column}, and not in ${columnOf[card]}`);
@@ -16,7 +17,7 @@ beforeAll(async () => {
   guri.create("sales", "emilia");
   guri.saveAgent({ name: "helper", model: "mine", password: null });
   const opens = (channel) => `actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "${channel}" } }]`;
-  addPlugin(guri.dir, "board", `const cards = [{ id: 1, title: "prices", text: "the page of the prices", note: "Which one do people see first?", agent: "helper", mark: true, ${opens("sales")} }, { id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, ${opens("terminal")} }];
+  addPlugin(guri.dir, "board", `const cards = [{ id: 1, title: "prices", text: "the page of the prices", note: "Which one do people see first?", agent: "helper", mark: true, ${opens("sales")} }, { id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: ${at - 65_000}, ${opens("terminal")} }];
     export const read = () => ({ kind: "board", title: "Board", filters: { chosen: globalThis.chosenForTests, path: "PUT /chosen" }, columns: ["Needs attention", "Working now", "Waiting", "Archived"].map((title, i) => ({ title, drop: { path: "POST /moves", input: { column: i }, as: "card" }, cards: cards.filter(({ id }) => globalThis.columnsForTests[id] === i) })) });
     export const move = ({ card, column }) => { if (column === 3) throw new Error("not there"); globalThis.columnsForTests[card] = column; return {}; };
     export const choose = (change) => { Object.assign(globalThis.chosenForTests, change); return {}; };`, { "PUT /chosen": { function: "choose", by: "member", params: ["agents?", "active?", "needs?", "sort?", "hand?"], help: "keeps what is chosen" }, "POST /moves": { function: "move", by: "member", params: ["card", "column"], help: "moves one" }, "GET /board": { function: "read", by: "member", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
@@ -33,7 +34,7 @@ test("the board has a column for each state, and the right sidebar stays", async
   await has("#right", "header");
   await click(".view-link", "Board");
   await has(".board section", "Which one do people see first?");
-  await has(".goal-card .since", "1m 0");
+  await showsSince(at - 65_000, () => value('document.querySelector(".goal-card .since")?.textContent'));
   expect(await value('[...document.querySelectorAll(".board h2")].map((one) => one.textContent)')).toEqual(["Needs attention1", "Working now1", "Waiting", "Archived"]);
   expect(await value("location.hash")).toBe("#/board");
   await has("#right", "header");
@@ -178,9 +179,10 @@ test("nothing moves when the page is loaded, nor in a board that changed while i
   await gone(".board");
   columnOf[2] = 1;
   guri.onRefresh("GET /board");
+  await settled(); // what arrives once the board is open does move
   await click(".view-link", "Board");
   await has(".board section:nth-child(2)", "header");
-  await Bun.sleep(300);
+  await settled();
   expect(await value("moved")).toEqual([]);
 });
 

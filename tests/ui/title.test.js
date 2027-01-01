@@ -1,5 +1,5 @@
 /** The name over the conversation, in the three screens: a click on another part goes there, and on the last one writes another name. */
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
@@ -153,9 +153,12 @@ test("two clicks on the title of a page that is read give it another name, in th
   await terminal.sees("Enter renames it");
   await terminal.press(ESCAPE);
   await desktop.hear({ act: ["go", guri.channelId("wiki/notes")] });
-  await desktop.press("Rename this page");
-  expect(desktop.focus()).not.toBe("small name");
-  await desktop.press("Rename this page");
+  const clock = spyOn(Date, "now").mockReturnValue(Date.now()); // two clicks are of the same moment, however long the window takes
+  try {
+    await desktop.press("Rename this page");
+    expect(desktop.focus()).not.toBe("small name");
+    await desktop.press("Rename this page");
+  } finally { clock.mockRestore(); }
   await until(() => desktop.focus() === "small name");
   await desktop.key("escape");
 });

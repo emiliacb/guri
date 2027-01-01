@@ -1,6 +1,6 @@
 /** What opens in the center of the terminal, with the keys and with the mouse. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { addPlugin, addRoutine, createGateway, listView, say, until } from "../setup.js";
+import { addPlugin, addRoutine, createGateway, listView, say, showsSince, until } from "../setup.js";
 import { DOWN, ESCAPE, LEFT, RIGHT, UP, createTerminal, inkOf } from "../terminal.js";
 
 const guri = createGateway();
@@ -8,6 +8,7 @@ const terminal = createTerminal(guri);
 const { chooses, click, listed, press, seen, sees } = terminal;
 const columnOf = globalThis.columnsForTests = { 1: 0, 2: 1 }; // where each card of the board is, for the plugin
 const NOTES = ` Notes${" ".repeat(12)}`; // its row, and not its name over the page
+const at = Date.now();
 const place = () => seen().split("\n").at(-1);
 const goes = (name) => until(() => place().includes(name), () => `${name} in the input:\n${seen()}`);
 
@@ -24,7 +25,7 @@ async function opens(link) {
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   guri.create("sales", "emilia");
-  addPlugin(guri.dir, "board", `const cards = [{ id: 1, title: "prices", text: "the page", note: "Which one do people see first?", agent: "claude", mark: true, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "sales" } }] }, { id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: Date.now() - 65000, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "terminal" } }] }];
+  addPlugin(guri.dir, "board", `const cards = [{ id: 1, title: "prices", text: "the page", note: "Which one do people see first?", agent: "claude", mark: true, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "sales" } }] }, { id: 2, title: "header", text: "the logo and three links", agent: "guri", live: true, since: ${at - 65_000}, actions: [{ title: "open", path: "GET /channels/:channel", input: { channel: "terminal" } }] }];
     export const read = () => ({ kind: "board", title: "Board", columns: ["Needs attention", "Working now", "Waiting", "Archived"].map((title, i) => ({ title, drop: { path: "POST /moves", input: { column: i }, as: "card" }, cards: cards.filter(({ id }) => globalThis.columnsForTests[id] === i) })) });
     export const move = ({ card, column }) => { globalThis.columnsForTests[card] = column; return {}; };`, { "POST /moves": { function: "move", by: "member", params: ["card", "column"], help: "moves one" }, "GET /board": { function: "read", by: "member", help: "the work", view: "Board", kind: "board", icon: "board", place: "center", order: 0 } });
   guri.readPaths();
@@ -65,7 +66,7 @@ test("a board has its columns, and the arrows go from one card to another", asyn
   await click("Board");
   await chooses("prices");
   await sees("Which one do people");
-  await sees("1m 0");
+  await showsSince(at - 65_000, seen);
   await press(RIGHT);
   await chooses("header");
   await press(LEFT);

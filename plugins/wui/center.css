@@ -231,7 +231,7 @@
 
 /* ─── A page of the wiki ─── */
 
-.of-pages { --over: 52px; --under: 40px; padding: var(--over) 20px var(--under); } /* what sticks to a side counts from them */
+.of-pages { --over: 52px; --under: 40px; padding: var(--over) 20px var(--under); scrollbar-gutter: stable; } /* what sticks to a side counts from them */
 .wiki { max-width: 600px; margin-inline: auto; } /* a longer line is hard to read */
 .wiki .goal-lines { margin-inline: -8px; }
 .wiki .text > p > .embed:not(.quiet) { width: 100%; } /* a bar far from its text says nothing, so it does not grow as a code does */

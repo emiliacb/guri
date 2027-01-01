@@ -5,6 +5,7 @@ import { newFolder } from "./folders.js";
 import { setFavorite } from "../src/arranging.js";
 import { createJoin } from "../src/client.js";
 import { Guri } from "../src/guri.js";
+import { lasted } from "../src/jobs.js";
 import { runProgram } from "./programs.js";
 import { isFixed, servePlugins } from "../src/programs.js";
 import { SOCKET, serve } from "../src/server.js";
@@ -307,6 +308,9 @@ export const listView = (guri, path = "GET /wiki") => guri.call("PATCH /sidebars
 /** Puts a channel, or a row of a view, in the favorites, or takes it out. */
 export const putFavorite = (guri, favorite, isOne = true) => setFavorite(guri, "emilia", favorite, isOne);
 export const lastRead = () => JSON.stringify(provider.requests.at(-1).messages);
+
+/** Waits until what is drawn has the time since a moment, which a busy computer draws some seconds late. */
+export const showsSince = (since, shown) => until(async () => { const text = await shown(); return [0, 1, 2, 3].some((late) => text?.includes(lasted(Date.now() - since - late * 1_000))); }, "the time");
 
 /** @returns {Promise<any>} what check returns, when it is not false anymore */
 export async function until(check, what = String(check), ms = 10_000) {
