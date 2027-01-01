@@ -85,6 +85,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
   }
 
   const desktop = {
+    main: "cmd", // the key of the system that it has without the program
     parts, sent, secrets, nodes, shown, sees, said, hear,
     /** Until no conversation is open. */
     isHome: () => until(() => nodes().some(({ key }) => key === "start"), () => `no conversation is open in:\n${shown()}`),
@@ -106,7 +107,7 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
     async open(where = { unix: join(guri.dir, SOCKET), url: "http://guri" }) {
       const { open } = await desktop.plugins.load("desktop");
       const { createWindow, startWindow } = await import(join(ROOT, "plugins", "desktop", "window.js"));
-      const start = () => window = createWindow(send);
+      const start = () => window = Object.assign(createWindow(send), !args && { main: desktop.main });
       if (args) {
         program = startWindow({ args: ["--headless", ...args] });
         program.hear = (said) => {
@@ -138,12 +139,13 @@ export function createDesktop(guri, secrets = createSecrets(), args) {
       fields[focus] = { text: before + text, n: n + 1 };
       await hear({ typed: focus, text: before + text, before: (before + text).length, n: n + 1 });
     },
-    /** A key goes to who asked for it, and then to the field. */
+    /** A key goes to who asked for it, and then to the field. With main it is the main key of the window. */
     async key(name) {
       if (program) return ask({ do: "key", key: name });
       const field = nodes().find((node) => ["field", "note"].includes(node.t) && node.key === focus);
       const { any, ...keys } = said("keys") ?? {};
-      const action = any ? [...any, name] : keys[name] ?? field?.keys?.[name] ?? (name === "enter" ? field?.submit : undefined);
+      const pressed = name.replace("main", window.main);
+      const action = any ? [...any, pressed] : keys[pressed] ?? field?.keys?.[name.replace(window.main, "main")] ?? (name === "enter" ? field?.submit : undefined);
       if (action) await hear({ act: action });
       return Boolean(action);
     },

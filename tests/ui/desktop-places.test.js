@@ -123,7 +123,7 @@ if (findProgram()) {
     await isStill();
     expect(await at()).toBe(first);
     for (const isThere of [false, true]) {
-      await key("cmd+b");
+      await key("main+b");
       await until(() => nodes().some(({ label }) => label === `${isThere ? "Hide" : "Show"} the left sidebar`));
       await ask({ frames: 1 });
       expect(await at()).toBe(isThere ? first : -Infinity);

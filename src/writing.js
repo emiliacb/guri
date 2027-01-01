@@ -137,7 +137,7 @@ export function createWriting({ app, center, field, redraw }) {
     /** What a key does before the field gets it. @returns {boolean} false if it is for the field */
     press(key) {
       const { length } = now ? found().items : [];
-      if (now && /^(cmd|ctrl)\+enter$/.test(key)) void save(now.message);
+      if (now && /^(main|cmd|ctrl)\+enter$/.test(key)) void save(now.message);
       else if (!length) return false;
       else if (key === "enter" || key === "tab") complete(chosen);
       else if (key === "escape") passed = true;

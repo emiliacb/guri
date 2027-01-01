@@ -105,7 +105,7 @@ test("the + and its shortcut do the same", async () => {
   await hear({ act: item().do });
   await until(isOpen, "it opens");
   await hear({ hears: true });
-  await desktop.key("cmd+shift+e");
+  await desktop.key("main+shift+e");
   await until(() => !isOpen(), "the shortcut ends it");
   await tell("ended");
 });
@@ -211,7 +211,7 @@ describe.skipIf(!findProgram())("with the program", () => {
   const now = () => real.window().field("draft");
   const has = (text) => until(() => now().text === text, () => `${text} in: ${now().text}`);
   const clear = async () => {
-    await key("cmd+a");
+    await key("main+a");
     await key("backspace");
     await has("");
   };
@@ -302,7 +302,7 @@ describe.skipIf(!findProgram())("with the program", () => {
     ear.words("Here.");
     await has("So Here.");
     await ask({});
-    await key("cmd+z");
+    await key("main+z");
     await has("So");
     ear.words("There.");
     await until(() => now().text.endsWith("There."));
@@ -310,7 +310,7 @@ describe.skipIf(!findProgram())("with the program", () => {
     await real.press("Send");
     await has("");
     await ask({});
-    await key("cmd+z");
+    await key("main+z");
     await write("x");
     await has("x");
   });

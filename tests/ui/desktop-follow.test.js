@@ -29,7 +29,7 @@ test.skipIf(!hasEditor)("what is typed after somebody else saves goes where the 
   await desktop.press("mode");
   await until(() => desktop.sent.some((line) => line.note));
   await Bun.sleep(500);
-  await desktop.key("cmd+down");
+  await desktop.key("main+down");
   await save("first\n\nalpha\n\nomega");
   await until(() => desktop.sent.some((line) => line.reopen));
   await Bun.sleep(500);

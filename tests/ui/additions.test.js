@@ -74,7 +74,7 @@ test("in the window too", async () => {
   await until(() => desktop.text("draft") === "rolled nowhere", "it is written");
   await desktop.key("alt+j");
   await until(() => desktop.text("draft") === "rolled nowhererolled nowhere", "the shortcut writes it too");
-  await desktop.key("cmd+shift+a");
+  await desktop.key("main+shift+a");
   expect(desktop.said("pick").do).toEqual(["attach"]);
 });
 

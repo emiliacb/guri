@@ -208,7 +208,7 @@ test("in the page each conversation has its address, which opens it again, and w
 
 test("the window and the terminal go to the start screen with the name of guri and with the keys", async () => {
   const row = guri.channelId("sales");
-  for (const goHome of [() => desktop.press("home"), () => desktop.key("cmd+g")]) {
+  for (const goHome of [() => desktop.press("home"), () => desktop.key("main+g")]) {
     await desktop.press(`row ${row}`);
     await until(() => desktop.said("title") === "#sales");
     await goHome();

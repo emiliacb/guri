@@ -12,7 +12,7 @@ let waiting = 0;
 
 globalThis.fetch = async (address, options) => {
   const { origin, pathname } = new URL(address.url ?? address, globalThis.location?.href);
-  if (pathname === "/events") return real(address, options); // it does not end
+  if (pathname === "/events" || options?.headers?.pass) return real(address, options); // it does not end, or it is not of the screen: the gateway of this same process asks a plugin, which can be an answer of an agent that never comes
   gateway = [`${origin}/health`, { unix: options?.unix }];
   asked++;
   waiting++;

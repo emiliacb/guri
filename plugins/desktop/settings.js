@@ -176,7 +176,7 @@ export function createSettings({ app, window, focus, form, menu, shortcuts, redr
     if (option.type === "write" && option.kind !== "long") follow(option);
     if (option.type === "palette") return paletteNode(option, shown.push(option) - 1);
     const isHere = writing?.name === option.name;
-    const keysOf = (one) => ({ ...one, keys: waiting === one.name ? "Press the keys…" : signs(shortcuts.textOf(one.value)) });
+    const keysOf = (one) => ({ ...one, keys: waiting === one.name ? "Press the keys…" : signs(shortcuts.textOf(one.value), window.main) });
     const at = shown.push(option) - 1;
     const pair = option.pair && { ...keysOf(option.pair), at: shown.push(option.pair) - 1 };
     const isWaiting = Boolean(waiting) && [option.name, pair?.name].includes(waiting);

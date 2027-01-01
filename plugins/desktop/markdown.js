@@ -161,7 +161,7 @@ const textsIn = (nodes) => nodes.flatMap((node) => node.select ? [node] : textsI
  * @param {any[]} messages
  */
 export function selectedText(app, { text, texts }, messages) {
-  const found = Object.entries(Object.groupBy(texts, ({ path }) => path.match(/message (\d+)\//)?.[1] ?? ""));
+  const found = Object.entries(Object.groupBy(texts, ({ path }) => path.match(/.*message (\d+)\//)?.[1] ?? ""));
   const sourceOf = ([id, parts]) => {
     const { text: source = "", images } = messages.find((one) => String(one.id) === id)?.content ?? {};
     return parts.every(({ whole }) => whole) && parts.length === textsIn(markdownNodes(app, { text: source, images }, "")).length ? source : undefined;

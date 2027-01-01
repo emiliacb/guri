@@ -27,7 +27,7 @@ afterAll(() => desktop.stop());
 test("the search opens from anywhere, also from the settings, and Escape goes back", async () => {
   await hear({ act: ["settings"] });
   await sees("How others see you here");
-  await key("cmd+k");
+  await key("main+k");
   await until(() => focus() === "searched");
   expect(shown()).not.toContain("How others see you here");
   await key("escape");
@@ -48,9 +48,9 @@ test("Alt and the arrows go to the next conversation, and the draft stays", asyn
 
 test("the left sidebar is shown and hidden", async () => {
   const isSeen = () => desktop.nodes().some((node) => node.key === "left");
-  await key("cmd+b");
+  await key("main+b");
   await until(() => !isSeen());
-  await key("cmd+b");
+  await key("main+b");
   await until(isSeen);
 });
 
@@ -62,7 +62,7 @@ test("? shows all the keys, which are found and pressed, and is a letter while s
   await key("?");
   await sees("Searches");
   for (const says of ["Anywhere", "Sidebars", "⌘K", "⌥↑"]) expect(shown().split("\n")).toContain(says);
-  await key("cmd+b"); // the list has the keys
+  await key("main+b"); // the list has the keys
   expect(desktop.nodes().some((node) => node.key === "left")).toBe(true);
   await write("searches");
   await until(() => !shown().includes("Shows or hides"));
@@ -145,6 +145,9 @@ test("what is selected is only copied with its keys: a whole message as it was w
   await sees("copied");
   await hear({ act: ["copy"], text: "is hi", texts: [{ path, text: "is hi", whole: false }] });
   await until(() => said("copy") === "is hi");
+  const after = `root/messages/exchange around message ${ids.mine}/around message ${ids.other}/message ${ids.other}/text`; // one that follows another of the same person
+  await hear({ act: ["copy"], text: "it is high", texts: [{ path: after, text: "it is high", whole: true }] });
+  await until(() => said("copy") === "it is **high**", () => said("copy"));
 });
 
 test.skipIf(!findProgram())("the program says what is selected when Cmd+C is pressed, and a letter is for the field", async () => {
@@ -158,7 +161,7 @@ test.skipIf(!findProgram())("the program says what is selected when Cmd+C is pre
   const [x, y, w, h] = all.find(({ name }) => name === "it is high").bounds;
   await window.ask({ do: "drag", x: x + 1, y: y + h / 2, tox: x + w - 1, toy: y + h / 2 });
   expect(window.said("copy")).toBeUndefined();
-  await window.ask({ do: "key", key: "cmd+c" });
+  await window.ask({ do: "key", key: "main+c" });
   await until(() => window.said("copy") === "it is **high**", () => window.said("copy"));
   await window.ask({ do: "key", key: "x" });
   await window.ask({ do: "write", text: "yz" });
@@ -175,7 +178,7 @@ test("a shortcut is changed by pressing it, and the menu bar has it too", async 
   expect(barKeys("Search")).toBe("");
   await key("a");
   await sees("a shortcut is a letter");
-  await key("cmd+y");
+  await key("main+y");
   await sees("⌘Y");
   expect(guri.config.shortcuts.people.emilia).toEqual({ search: "main+y" });
   expect(barKeys("Search")).toBe("cmd+y");

@@ -30,7 +30,7 @@ const writes = async () => {
 };
 /** Saves it, and reads it. */
 const saves = async () => {
-  await key("cmd+enter");
+  await key("main+enter");
   await until(() => !desktop.nodes().some(({ key: name }) => name === "save the change"), "the page saved");
   await key("escape");
   await mode("Preview");

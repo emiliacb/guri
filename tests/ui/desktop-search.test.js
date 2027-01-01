@@ -18,7 +18,7 @@ beforeAll(async () => {
 afterAll(() => desktop.stop());
 
 test("an operator becomes a piece, the words are marked, and Backspace takes it away", async () => {
-  await key("cmd+k");
+  await key("main+k");
   await until(() => desktop.focus() === "searched");
   await write("@from:@emilia museums");
   await sees("of Lisbon");
@@ -51,7 +51,7 @@ test("a click outside closes the words that fit until something is typed, and th
 test("the button and the field say Search, and what is not found says so and can be created", async () => {
   const button = () => desktop.nodes().find((node) => node.key === "search");
   expect(button().label).toBe("Search…");
-  await key("cmd+k");
+  await key("main+k");
   await until(() => desktop.focus() === "searched");
   await write("zzz");
   await sees("No results");
@@ -65,7 +65,7 @@ test("with the wiki open, Search has only its pages until in:wiki is taken away"
   await sees("Museums");
   await press(desktop.nodes().findLast(({ label, do: does }) => label === "Wiki" && does).key); // the page, below the title of its part
   await sees("Edited lately");
-  await key("cmd+k");
+  await key("main+k");
   await sees("where to go when it rains");
   expect(pieces()).toEqual(["Remove in:wiki"]);
   await press("Remove in:wiki");

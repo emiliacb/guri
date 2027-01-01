@@ -106,7 +106,7 @@ test.skipIf(!findProgram())("the date of its form is chosen in a calendar, with 
   await key("enter");
   const written = date();
   expect(written).toEndWith(":15");
-  await key("cmd+enter");
+  await key("main+enter");
   await until(() => !shown().includes("How often"));
   expect(guri.find("c.path = ?", "routines").findLast(({ content }) => content.every).content.first).toBe(new Date(written.replace(" ", "T")).toISOString());
 });

@@ -24,7 +24,7 @@ test("a message is changed in its place, and the one from before is kept", async
   expect([desktop.focus(), text()]).toEqual(["edit", "the first price"]);
   expect(desktop.nodes().some(({ key }) => key === `exchange around message ${id}`)).toBe(true); // else it is mounted again, and can jump
   await write(" is ten");
-  await key("cmd+enter");
+  await key("main+enter");
   await sees("edited by emilia, ");
   expect(shown()).toContain("the first price is ten");
   expect(desktop.focus()).toBe("draft");
@@ -85,7 +85,7 @@ test("a change that cannot be saved after its conversation was left says so, and
   app.call = (path, input) => path === "PATCH /messages/:id" ? new Promise((_, no) => { fail = no; }) : call(path, input);
   await press(`change ${id}`);
   await write(" or six");
-  await key("cmd+enter");
+  await key("main+enter");
   await press(`row ${guri.channelId("guri/emilia")}`);
   await until(() => desktop.said("title") === "guri");
   fail(new Error("the gateway is closed"));
@@ -141,7 +141,7 @@ test("what is half written is there again after another message or another conve
   await key("escape");
   await press(`change ${other}`);
   await write(" is two");
-  await key("cmd+enter");
+  await key("main+enter");
   await hear({ act: ["told", guri.channelId("terminal")] });
   await until(() => desktop.said("title") === "#terminal");
   await until(() => guri.find("m.content ->> '$.text' = 'the second price is two'").length);
@@ -232,7 +232,7 @@ test("what an agent or another person wrote is changed too, and not what the gat
   for (const one of [ofAgent, ofAna, ofRoutine]) {
     await press(`change ${one}`);
     await write(", maybe");
-    await key("cmd+enter");
+    await key("main+enter");
     await until(() => desktop.nodes().some((node) => node.key === `versions ${one}`));
   }
   for (const text of ["/prices is the page, maybe", "ten is a lot, maybe", "look at the prices, maybe"]) expect(shown()).toContain(text);
@@ -250,7 +250,7 @@ test("one of somebody else that waits for the agent is changed too", async () =>
   await sees("and then this");
   await press(desktop.nodes().findLast(({ label }) => label === "Change what ana wrote").key);
   await write(" too");
-  await key("cmd+enter");
+  await key("main+enter");
   await sees("@Guri and then this too");
 });
 

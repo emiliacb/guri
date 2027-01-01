@@ -8,8 +8,8 @@ const HISTORY = 100;
 const SIGNS = { Ctrl: "⌃", Cmd: "⌘", Alt: "⌥", Shift: "⇧" };
 const SHORTCUTS = Object.values(KEYS).flat().filter(({ name, terminal }) => name && !terminal).map(({ name }) => name);
 
-/** What textOf() of the shortcuts says, as a Mac writes it. */
-export const signs = (text) => text.replace(/(Ctrl|Cmd|Alt|Shift)\+/g, (_, key) => SIGNS[key]);
+/** What textOf() of the shortcuts says, with the signs of a Mac there. @param {string} main the main key of the window */
+export const signs = (text, main) => main === "cmd" ? text.replace(/(Ctrl|Cmd|Alt|Shift)\+/g, (_, key) => SIGNS[key]) : text;
 
 /** What the person presses for a shortcut, by its name in keys.js of the core. */
 export const pressedFor = (shortcuts, name) => shortcuts.hintsOf("Sidebars", name)[0].key;

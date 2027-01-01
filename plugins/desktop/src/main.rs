@@ -30,12 +30,12 @@ mod written;
 use rune::rune_json::{Value, json};
 use rune::{App, AppHandle, AppSpec, ImageCache, Key, KeyEvent, Titlebar, Tx};
 
-use chord::chord;
+use chord::{MAIN, chord};
 use rubric_window::{HAS_CORE, field};
 use ui::{DRAFT, NOTE, Ui, act, say};
 
 /// Of the lines between this program and the plugin, so an old one is not used. window.js has the same.
-pub const SPEAKS: u64 = 25;
+pub const SPEAKS: u64 = 26;
 
 fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     if ui.places.hand.is_some() {
@@ -77,10 +77,16 @@ fn captured(ui: &mut Ui, event: &KeyEvent, tx: &mut Tx) -> bool {
     if name == "shift+enter" && tx.focus_within(DRAFT) && HAS_CORE && field::enter(ui, tx) {
         return true; // Enter sends
     }
+    if name.strip_prefix(MAIN) == Some("+x") && tx.focus_within(DRAFT) && ui.fields.get(DRAFT).is_some_and(|field| field.edit.range().0 != field.edit.range().1) {
+        return false; // it cuts
+    }
     let free = if is_writing { None } else { ui.keys.get(&format!("free {name}")) };
     if let Some(what) = ui.keys.get(&name).or(free) {
         act(what);
         return true;
+    }
+    if event.mods.logo && !event.mods.cmd && matches!(event.key, Key::Text(_)) {
+        return true; // Rune would write the letter of the Super key
     }
     // A key that is for the text goes on being for it.
     let is_typed = !event.mods.cmd && !event.mods.ctrl && !matches!(event.key, Key::Command(_));
