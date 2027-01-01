@@ -16,9 +16,17 @@
     "models": ["claude-code"],
     "color": "#d97757",
     "program": {
-      "name": "claude", "path": "package/claude", "sha256": "8e28298e689f84b8fbe66f09ecf9acade601a50383a2bf4631bb33dd1c21c401",
-      "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.358.tgz", "size": 170289348,
-      "sha512": "620a7a730050aee0e000124c1ae36a53dbf30647b4e936365e74ba4d6afeecb8107e2292070aabad3166282202755411648c35f99f0e4e8c4032abd4abe71a12"
+      "name": "claude", "path": "package/claude",
+      "arm64": {
+        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-arm64/-/claude-code-linux-arm64-2.1.358.tgz", "size": 170289348,
+        "sha256": "8e28298e689f84b8fbe66f09ecf9acade601a50383a2bf4631bb33dd1c21c401",
+        "sha512": "620a7a730050aee0e000124c1ae36a53dbf30647b4e936365e74ba4d6afeecb8107e2292070aabad3166282202755411648c35f99f0e4e8c4032abd4abe71a12"
+      },
+      "x64": {
+        "url": "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-2.1.358.tgz", "size": 165747343,
+        "sha256": "b4867406bbf4053e627d466a46dde08b509962e4f0cd240deefc08ed440617d5",
+        "sha512": "849ceaecafa85b02d901ee95969080be4d961376502b26f34af7811376bef550f920240792873e279c2ed5a89a6c9b9369f308987112f62f4241823a2df17528"
+      }
     }
   },
   "agent/claude/turn": { "function": "runCode", "params": ["account", "system", "messages", "effort"], "help": "a whole turn of @claude, for its machine: Claude Code with its own tools and the ones of guri" },

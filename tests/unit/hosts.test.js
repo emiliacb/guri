@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { seenBy } from "../../src/rows.js";
 import { offerOf } from "../../src/thread.js";
 import { at, openBoat, turnOn } from "../boat.js";
+import { isHere } from "../machine-files.js";
 import { openMachine } from "../machine.js";
 import { addPlugin, chatWith, client, close, createData, createGateway, createGuri, lastRead, provider, settle, until } from "../setup.js";
 
@@ -307,7 +308,7 @@ test("the computer of the gateway is for everybody but the guests, and each one 
   machine.close();
 });
 
-test.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("this Mac is a place, and the one of Auto before one that costs, with what config.json still says of one that is gone", async () => {
+test.skipIf(!isHere)("this computer is a place, and the one of Auto before one that costs, with what config.json still says of one that is gone", async () => {
   const boat = openBoat();
   guri = turnOn(boat);
   guri.saveConfig(guri.config = { ...guri.config, plugins: { ...guri.config.plugins, machine: {}, containers: {} }, defaults: { ...guri.config.defaults, host: "containers" } });

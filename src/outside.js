@@ -31,12 +31,12 @@ export const underOf = (guri) => ["/bin/sh", "-c", `${CLEAN}; d=$(mktemp -d /var
 export const nonoPath = ({ plugins }) => ({ by: "plugin", help: "the code of src/nono.js, for a machine that a plugin makes", run: () => ({ code: readFileSync(join(plugins.root, "src", "nono.js"), "utf8") }) });
 
 /**
- * What the agents that are programs need in a machine for Linux on arm64, as `program` of their paths says: the `name` that it gets, the `path` of its file in the .tgz
- * of `url`, with its `sha256`, and the `size` and the `sha512` of all of it.
+ * What the agents that are programs need in a machine for Linux with the processor of this computer, as `program` of their paths says: the `name` that it gets, the `path` of its file in
+ * the .tgz of `url`, with its `sha256`, and the `size` and the `sha512` of all of it. In `program` all but the first two are by processor, in `arm64` and `x64`.
  * @param {{ plugins: import("./plugins.js").Plugins, config?: Record<string, any> }} guri
  * @returns {{ name: string, path: string, sha256: string, url: string, size: number, sha512: string }[]}
  */
-export const programsOf = ({ plugins, config = {} }) => plugins.names().filter((name) => !isOff(name, config)).flatMap((name) => Object.values(readJson(join(plugins.folderOf(name), "plugin.json"))).flatMap(({ program }) => program ?? []));
+export const programsOf = ({ plugins, config = {} }) => plugins.names().filter((name) => !isOff(name, config)).flatMap((name) => Object.values(readJson(join(plugins.folderOf(name), "plugin.json"))).flatMap(({ program }) => program?.[process.arch] ? { name: program.name, path: program.path, ...program[process.arch] } : []));
 
 /**
  * Runs a turn there, or goes on with the one that runs there since before the gateway closed. When it closes now the program is left alone.

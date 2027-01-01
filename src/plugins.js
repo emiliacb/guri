@@ -14,6 +14,9 @@ import * as firstUi from "./ui.js";
 /** @type {Record<string, string | { base64: string }> | undefined} the files inside a binary, by path. build.js defines FILES */
 const PACKED = typeof FILES === "undefined" ? undefined : FILES;
 
+/** How a plugin opens one of its files as a program, which gets what comes after it in the last of its arguments. The binary has no command of Bun. */
+export const asProgram = (path) => PACKED ? [process.execPath, "run-file", path] : [process.execPath, path];
+
 /** What the screens share: ui.js, and what it imports. */
 export const SHARED = ["ui.js", "client.js", "named.js", "navigation.js", "keys.js", "additions.js", "alerts.js", "sidebar.js", "arrangement.js", "parts.js", "lists.js", "favorites.js", "moving.js", "inside.js", "view.js", "filters.js", "filtering.js", "into.js", "jobs.js", "opened.js", "unfolding.js", "words.js", "center.js", "profile.js", "page-text.js", "none-open.js", "question.js", "telling.js", "editing.js", "quoting.js", "writing.js", "links.js", "embeds.js", "blocks.js", "formats.js", "changes.js", "compare.js", "dictation.js", "log.js", "places.js", "roles.js", "secrets.js", "panel.js", "shades.js", "palette.js", "seek.js", "operators.js", "options.js", "machines.js", "running.js", "thread.js", "drawn.js", "markdown.js", "previews.js", "who.js", "peeks.js", "works.js", "critters.js", "critters-art.js", "widths.js", "arrows.js", "rescue.js"];
 
