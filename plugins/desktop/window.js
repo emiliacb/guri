@@ -95,8 +95,9 @@ export function createWindow(send) {
  * @param {{ root?: string, program?: string, args?: string[] }} [options]
  */
 export function startWindow({ root, program = findProgram(root), args = [] } = {}) {
-  if (!program) throw new Error(HOW_TO_BUILD);
-  const child = Bun.spawn([args.length ? program : bundled(program), ...args], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
+  const isApp = process.env.GURI_WINDOW; // app.rs: the window is who opened this
+  if (!program && !isApp) throw new Error(HOW_TO_BUILD);
+  const child = isApp ? { stdin: Bun.stdout.writer(), stdout: Bun.stdin.stream() } : Bun.spawn([args.length ? program : bundled(program), ...args], { stdin: "pipe", stdout: "pipe", stderr: "inherit" });
   let ended = false;
   const window = createWindow((line) => {
     if (ended) return;

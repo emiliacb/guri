@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createBrowser } from "../browser.js";
 import { createDesktop } from "../desktop.js";
+import { findProgram } from "../../plugins/desktop/window.js";
 import { createGateway, putFavorite, until } from "../setup.js";
 import { discOf } from "../stickers.js";
 import { DOWN, createTerminal } from "../terminal.js";
@@ -18,7 +19,7 @@ const image = discOf(300, 200);
 const pictureOf = () => guri.channelRows().find(({ path }) => path === "sales").picture;
 let channel;
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 beforeAll(() => {
   channel = guri.create("sales", "emilia");
   putFavorite(guri, channel);
@@ -63,7 +64,7 @@ test("in the page, in the sidebar, Favorites, the top bar, the place and what is
   expect(browser.errors).toEqual([]);
 });
 
-test("in the window, where a file is chosen", async () => {
+test.skipIf(!findProgram())("in the window, where a file is chosen", async () => {
   await desktop.open();
   await desktop.login();
   await desktop.press(`row favorite ${channel}`);

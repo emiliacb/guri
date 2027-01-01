@@ -1,7 +1,7 @@
 /** What a phone has to leave room for: what a finger presses, what is read, and the camera. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway, until } from "../setup.js";
+import { addRoutine, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, close, errors, gone, has, login, open, opens, still, value } = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
@@ -28,6 +28,8 @@ async function visit(name) {
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   guri.create("sales", "emilia");
+  guri.create("prices-of-all", "emilia");
+  guri.join("prices-of-all", "guri");
   await open();
   await login();
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -123,6 +125,67 @@ test("the channels that a message opened are a line that unfolds in its place, a
   await opens("#sales");
   await tap("#thread .opened:last-child .opened-go", "photos");
   await opens("#sales/photos");
+});
+
+test("going back closes what is open over the page", async () => {
+  for (const [what, open] of [
+    [".menu .item", () => tap("#header .more")],
+    [".places .options", () => tap("#header .find")],
+    [".places .options", () => tap("#where .place")],
+    ["ui-dialog-content.form", () => tap("#page .setting button", "Change")],
+    [".shader", () => tap("#page .setting button", "Another")],
+  ]) {
+    await value("location.hash = '#/channels/prices-of-all'");
+    await opens("#prices-of-all");
+    await value(`location.hash = '${/Change|Another/.test(open) ? "#/settings/profile" : "#/channels/sales"}'`);
+    await has(/Change|Another/.test(open) ? "#page .setting button" : "#thread .message");
+    await open();
+    await has(what);
+    await value("history.back()");
+    await gone(what);
+    await opens("#prices-of-all");
+  }
+});
+
+test("on a computer a notification, which changes the address, leaves what is half written", async () => {
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await cdp("Emulation.clearDeviceMetricsOverride");
+  await value("location.hash = '#/settings/profile'");
+  await has("#page .setting button", "Change");
+  await value('[...document.querySelectorAll("#page .setting button")].find((one) => one.textContent === "Change").click()');
+  await has("ui-dialog-content.form");
+  await cdp("Input.insertText", { text: "half" });
+  await value("location.hash = '#/channels/sales'");
+  await opens("#sales");
+  expect(await value('document.querySelector("ui-dialog-content.form input").value')).toBe("half");
+  await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await gone("ui-dialog-content.form");
+  await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await size(390, 760);
+  await gone("#left");
+});
+
+test("a phone on its side reads how loaded a computer is, and the name of a routine", async () => {
+  await size(852, 393);
+  await value("location.hash = '#/settings/machines'");
+  await has("#page .meter", "Memory");
+  expect(await value('Math.max(...[...document.querySelectorAll("#page .meter > span:first-child")].map((one) => one.offsetHeight))')).toBeLessThan(30);
+  await addRoutine(guri);
+  await value("location.hash = '#/routines'");
+  await tap("#center button", "check the mail");
+  await has("#beside h2", "check the mail");
+  await still();
+  expect((await boxOf("#beside h2")).left).toBeGreaterThanOrEqual((await boxOf(".listing-button")).right);
+  await size(390, 760);
+});
+
+test("a code that stays at the top has no button to copy under the other one", async () => {
+  const channel = guri.channelId("prices-of-all");
+  guri.send(`\`\`\`js\n${"1\n".repeat(12)}\`\`\``, { channel, author: "emilia" });
+  guri.send("a line\n\n".repeat(60), { channel, author: "guri" });
+  await value("location.hash = '#/channels/prices-of-all'");
+  await has("#thread .message.stuck .code");
+  expect(await value('getComputedStyle(document.querySelector("#thread .message.stuck .copy-code")).visibility')).toBe("hidden");
 });
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));

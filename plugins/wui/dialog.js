@@ -6,6 +6,8 @@ import { icon } from "./icon.js";
 import { signs } from "./shortcuts.js";
 import "./sdk.js";
 
+const touch = matchMedia("(pointer: coarse)");
+
 /** A dialog of UI SDK that is on the page only while it is open. `leave` attends Escape. */
 export function openDialog(className, title, leave, ...children) {
   const content = element("ui-dialog-content", `dialog ${className}`, element("ui-dialog-title", "", title), ...children);
@@ -15,7 +17,9 @@ export function openDialog(className, title, leave, ...children) {
   content.setAttribute("final-focus", "none");
   dialog.setAttribute("close-on-outside-press", "false");
   dialog.addEventListener("openchange", (event) => {
-    if (event.detail.value || event.detail.reason === "imperative") return;
+    const { value, reason } = event.detail;
+    if (value) return touch.matches && addEventListener("hashchange", leave); // a phone goes back also with it open. On a computer a notification changes the address, and would lose what is half written
+    if (reason === "imperative") return removeEventListener("hashchange", leave);
     event.preventDefault(); // it closes when createNavigation() says that nothing is asked for
     queueMicrotask(leave); // it cannot be closed while it says this
   });
@@ -101,7 +105,7 @@ function listDialog(navigation) {
     : element("ui-command-item", "option two", element("span", "", title), ...(help ? [element("small", "", help)] : []));
   const command = createCommand(navigation, { placeholder: hint, label: heading, make: (item) => item.header ? element("h2", "", item.title) : itemNode(item) });
   const { dialog } = openDialog("keys", heading, navigation.leave, command.node);
-  dialog.setAttribute("close-on-outside-press", String(matchMedia("(pointer: coarse)").matches)); // a phone has no Escape
+  dialog.setAttribute("close-on-outside-press", String(touch.matches)); // a phone has no Escape
   dialog.api.open();
   return Object.assign(dialog, { update: () => command.update(navigation.small()) });
 }

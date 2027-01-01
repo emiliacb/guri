@@ -15,7 +15,7 @@ const say = (text) => guri.send(text, { channel: "sales", author: "ana" });
 const pictures = () => nodes().filter(({ t, name }) => t === "image" && name?.startsWith("preview "));
 const waiting = () => nodes().filter(({ nears }) => nears).map(({ nears }) => nears[1]);
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   addPreviews(guri);
   guri.create("sales", "emilia");
@@ -59,11 +59,11 @@ test("a GIF moves, and for less motion it is still until it is pressed", async (
   };
   const bird = () => pictures().find(({ name }) => name.includes("moving.gif"));
   say(`![a bird](${at("/file/moving.gif")})`);
-  await until(async () => (await desktop.ask({}), bird()), "the GIF"); // a frame, which says that it is near
+  await until(async () => (await desktop.ask({}), bird()), "the GIF", 60_000); // a frame, which says that it is near
   await desktop.ask({ do: "hold" }); // or a whole second goes on before each picture, which is what the GIF lasts
   expect(await moves("window-gif.png")).toBe(true);
   await desktop.ask({ do: "still" });
   expect(await moves("window-gif-still.png")).toBe(false);
   await desktop.press(bird().key);
   expect(await moves("window-gif-played.png")).toBe(true);
-});
+}, 180_000); // each picture of a window without a graphics card takes some seconds

@@ -42,7 +42,7 @@ const silent = Bun.serve({ port: 0, hostname: "127.0.0.1", idleTimeout: 0, fetch
 const opened = (address) => desktop.state.open?.get(address)?.app;
 const buttons = () => nodes().filter(({ role }) => role === "button").map(({ label }) => label);
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 
 beforeAll(async () => {
   one.create("kitchen", "emilia");
@@ -438,4 +438,26 @@ test("the one that is open is not added again, and leaving one closes its sessio
   await until(() => workspaces.list().length === 1, "it is not in the list");
   await until(async () => await client(two, token).status("GET /settings") === 401, "its session is closed");
   await until(async () => !(await listed()).length, "the menu has no list");
+});
+
+test("the door goes to another guri with its address or its invitation, whose code does not reach the one of this computer", async () => {
+  const [here, server] = [createGateway(createData()), createGateway(createData())];
+  const window = createDesktop(here);
+  await window.open();
+  await window.sees("Log in to");
+  const link = `https://127.0.0.1:1/#invite=${"x".repeat(43)}`;
+  await window.write(link);
+  await window.sees("https://127.0.0.1:1 does not answer");
+  expect(window.shown()).not.toContain("Welcome");
+  await window.hear({ typed: "name", text: server.url, before: server.url.length, n: 2 });
+  await window.press("Log in");
+  await until(() => window.state.address === server.url, "the other one is in front");
+  await window.sees("Log in to");
+  await window.hear({ typed: "name", text: "", before: 0, n: 3 });
+  await window.login();
+  await window.sees("What are we working on?");
+  window.stop();
+  window.close();
+  here.close();
+  server.close();
 });

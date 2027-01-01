@@ -6,6 +6,10 @@ guri is an autonomous agent that lives in a gateway of your own: it remembers, g
 
 ## Install
 
+**As an app**, for a Mac with macOS 26 or Linux: download it from the [releases](https://github.com/emiliacb/guri/releases/latest) and open it. There is nothing else to install: its agents work while it is open, and it asks for a username and a password the first time. The key of Claude goes in its settings. The first time macOS says that it cannot check it: open System Settings, Privacy & Security, and choose Open Anyway.
+
+**From the code**, for the browser and the terminal too.
+
 You need [Bun](https://bun.sh), and a key of the API of [Claude](https://platform.claude.com) for the agents to answer. There is nothing else to install.
 
 ```sh

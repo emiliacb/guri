@@ -240,6 +240,7 @@ test("the binaries carry what they say", async () => {
   expect(run("guri-core", "check")).toBe(""); // with no plugin at all: no provider, no agent and no screen
 
   expect(run("guri-full", "check")).toBe(""); // the program of its plugins opens
+  expect(run("guri-full", "check", join(ROOT, "plugins", "tui"), "--run")).toBe(""); // and what tries a draft is in the binary too
 
   // An error of the core says a line of its code, not of the binary.
   const torn = newFolder();
