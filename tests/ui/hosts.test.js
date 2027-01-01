@@ -28,7 +28,7 @@ async function shot(name) {
   await browser.still();
   await Bun.write(`${process.env.SHOTS}/${name}.png`, Buffer.from((await cdp("Page.captureScreenshot")).data, "base64"));
 }
-const named = (name) => until(() => value(`document.querySelector("#where .host").getAttribute("aria-label").replace("Auto: ", "Runs in ") === "${name}"`), name);
+const named = (name) => until(() => value(`document.querySelector("#where .host").getAttribute("aria-label").replace("Auto. ", "") === "${name}"`), name);
 const runsIn = (place) => named(`Runs in ${place}`);
 const shotOfTerminal = async (name) => { if (process.env.SHOTS) await Bun.write(`${process.env.SHOTS}/${name}.txt`, terminal.seen()); };
 
@@ -53,7 +53,7 @@ test("with only one place there is nothing to choose, and with more it is next t
   setFar({});
   await runsIn("Far server");
   await shot("web-closed");
-  expect(await value('[...document.querySelectorAll("#where .chooser")].map((one) => one.textContent.trim())')).toEqual(["terminal", "Auto: Far server"]);
+  expect(await value('[...document.querySelectorAll("#where .chooser")].map((one) => one.textContent.trim())')).toEqual(["terminal", "Auto"]);
   await click("#where .host");
   await has(".places .option", "Near computer");
   await has(".places .explains", "Auto runs in Far server now");
@@ -166,10 +166,10 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await type("sales");
   await Bun.sleep(200);
   await type("\r");
-  await sees("Auto: Far server ▾");
-  await clickOn("Auto: Far server ▾");
+  await sees("Auto ▾");
+  await clickOn("Auto ▾");
   await sees("Auto runs in Far server now");
-  await clickOn("Auto: Far server ▴");
+  await clickOn("Auto ▴");
   await Bun.sleep(200);
   expect(seen()).toContain("Auto runs in Far server now"); // a click in its field does not close it
   await clickOn("Near computer");
@@ -181,11 +181,11 @@ test("the terminal has it over where they write, for the mouse and for the keys"
   await type("it is done\r");
   await wrote("it is done", "near");
   await type("#terminal\r");
-  await until(() => /#terminal ▾ .*(Auto: )?Far server ▾/.test(seen()), "both choosers, one beside the other");
+  await until(() => /#terminal ▾ .*(Auto|Far server) ▾/.test(seen()), "both choosers, one beside the other");
   await shotOfTerminal("terminal-closed");
-  await clickOn(/(Auto: )?Far server ▾/.exec(seen())[0]);
+  await clickOn(/(Auto|Far server) ▾/.exec(seen())[0]);
   await sees("Near computer");
-  expect(seen()).toMatch(/╭─+╮[^]*Near computer[^]*╰─+╯.*\n.*#terminal ▾ .*(Auto: )?Far server ▴/); // its name is written where it is
+  expect(seen()).toMatch(/╭─+╮[^]*Near computer[^]*╰─+╯.*\n.*#terminal ▾ .*(Auto|Far server) ▴/); // its name is written where it is
   await shotOfTerminal("terminal-open");
   await clickOn("Near computer");
   await sees("Near computer ▾");
@@ -204,7 +204,7 @@ test("a chosen place that cannot be used any more sends in Auto, and says so", a
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
   setFar({});
   await click("#where .host");
-  await click(".places .option ~ .option", "Far server"); // and not Auto, which names it too
+  await click(".places .option", "Far server");
   await runsIn("Far server");
   globalThis.farGone = true;
   guri.keys["shut-key"] = "a key"; // Auto then has another place to take
@@ -217,15 +217,15 @@ test("a chosen place that cannot be used any more sends in Auto, and says so", a
   await press("Enter", "\r");
   await wrote("three", "near"); // the other one needs a key
   await terminal.click("Near computer ▾");
-  await terminal.sees("Auto: Near computer");
+  await terminal.sees("as Far server cannot be used now");
   for (let i = 0; i < 2; i++) await terminal.press("\x1b[A"); // to Auto, which is the first one
   await terminal.press("\r");
-  await terminal.sees("Auto: Near computer ▾");
+  await terminal.sees("Auto ▾");
   const { run, ...near } = guri.paths.get("host/near/run");
   guri.paths.delete("host/near/run");
   guri.onChange();
-  await until(() => value('document.querySelector("#where .host").textContent === "Auto: Shut server"'), "the one that costs is named");
-  await terminal.sees("Auto: Shut server ▾");
+  await runsIn("Shut server"); // the one that costs
+  expect(await value('document.querySelector("#where .host").textContent')).toBe("Auto");
   guri.paths.set("host/near/run", { ...near, run });
   guri.onChange();
   globalThis.farGone = false;
