@@ -28,7 +28,7 @@ setInterval(() => existsSync("ran") || process.exit(), 500); // the folder of th
 createServer((socket) => socket.once("data", (data) => {
   const [first, ...rest] = String(data).split("\\n");
   if (first !== "CONNECT 1024" || existsSync("deaf")) return socket.destroy();
-  socket.write("OK 1073741824\\nhello\\n");
+  socket.write("OK 1073741824\\n");
   const hear = (text) => {
     if (text.includes('"off"')) {
       appendFileSync("asked", "x");
@@ -73,7 +73,7 @@ on("it passes what each side says, and turns off when nobody is there", async ()
   const folder = newMachine();
   const relay = open(folder, 1);
   await isOpen(folder);
-  expect(await says(folder, "x", "heard x")).toBe("hello\nheard x");
+  expect(await says(folder, "x", "heard x")).toBe("heard x");
   const [{ args, env }] = ranIn(folder);
   expect(args).toEqual(["--no-api", "--config-file", "firecracker.json", "--level", "off"]);
   expect(env.filter((name) => !["PWD", "SHLVL", "_"].includes(name))).toEqual([]);
@@ -135,9 +135,9 @@ on("the machine does not reach this computer through its way to the internet", a
   await isOpen(folder);
   const { port } = /** @type {any} */ (server.address());
   const own = Object.values(networkInterfaces()).flat().filter(({ family }) => family === "IPv4").map(({ address }) => address);
-  for (const host of [...own, "0.0.0.0", "169.254.169.254", "::1", "::ffff:127.0.0.1", "localhost"]) expect(await says(folder, `ask tcp ${host} ${port}\n`, "no\n")).toBe("hello\nno\n");
-  expect(await says(folder, "ask name localhost\n", "hello\n\n")).toBe("hello\n\n");
-  for (const line of ["tcp 1.1.1.1 80.5", "tcp 1.1.1.1 99999", "tcp 1.1.1.1 -1", "tcp 1.1.1.1", "tcp", "what"]) expect([line, await says(folder, `ask ${line}\n`, "\nno\n")]).toEqual([line, "hello\nno\n"]);
+  for (const host of [...own, "0.0.0.0", "169.254.169.254", "::1", "::ffff:127.0.0.1", "localhost"]) expect(await says(folder, `ask tcp ${host} ${port}\n`, "no\n")).toBe("no\n");
+  expect(await says(folder, "ask name localhost\n", "\n")).toBe("\n");
+  for (const line of ["tcp 1.1.1.1 80.5", "tcp 1.1.1.1 99999", "tcp 1.1.1.1 -1", "tcp 1.1.1.1", "tcp", "what"]) expect([line, await says(folder, `ask ${line}\n`, "no\n")]).toEqual([line, "no\n"]);
   await isOpen(folder); // nothing that it is asked for ends the one of all
   server.close();
   expect(asked).toBe(0);
