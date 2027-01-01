@@ -14,7 +14,7 @@ import { ROOT, addPlugin, close, createGateway, until } from "../setup.js";
 
 const { answer, isPublic, pass } = await import("../../plugins/machine/internet.js");
 const { configOf, lacks } = await import("../../plugins/machine/firecracker.js");
-const { systemOf } = await import("../../plugins/machine/linux.js");
+const { answers, systemOf } = await import("../../plugins/machine/linux.js");
 const { writeDisc } = await import("../../plugins/machine/iso.js");
 const { unpack } = await import("../../plugins/machine/qcow2.js");
 const on = test.skipIf(process.platform !== "linux");
@@ -68,6 +68,14 @@ const says = (folder, line, text) => new Promise((done) => {
   });
 });
 const isOpen = (folder) => until(async () => (await says(folder, "x", "x")).includes("heard x"), "it is open", 20_000);
+
+on("its Linux can take a while to answer, in a slow computer", async () => {
+  const path = join(newFolder(), "socket");
+  const slow = createServer((socket) => socket.once("data", () => setTimeout(() => socket.write('{"hello":true,"system":"one"}\n'), 2_500))).listen(path);
+  expect(await answers(path)).toEqual({ system: "one" });
+  slow.close();
+  expect(await answers(path)).toBeUndefined();
+}, 10_000);
 
 on("it passes what each side says, and turns off when nobody is there", async () => {
   const folder = newMachine();
