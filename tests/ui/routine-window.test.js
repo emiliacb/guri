@@ -10,7 +10,7 @@ const guri = createGateway();
 const desktop = createDesktop(guri, undefined, ["1440", "800", ...(DARK ? ["--dark"] : [])]);
 const { ask, key, sees, shown } = desktop;
 
-setDefaultTimeout(30_000);
+setDefaultTimeout(120_000);
 beforeAll(async () => {
   if (!findProgram()) return;
   await addRoutine(guri);

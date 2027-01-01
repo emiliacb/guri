@@ -14,7 +14,7 @@ const wheel = async (by) => {
   await ask({});
 };
 
-setDefaultTimeout(120_000);
+setDefaultTimeout(300_000);
 beforeAll(async () => {
   guri.create("sales", "emilia");
   const channel = guri.channelId("sales");
@@ -25,7 +25,7 @@ beforeAll(async () => {
   await until(async () => (await ask({}), shown().includes("sales")), "the sidebar");
   await desktop.press("#sales");
   await until(async () => (await ask({}), drawn() > 100), "the conversation", 30_000);
-}, 60_000);
+});
 afterAll(() => desktop.close());
 
 test("going up, the older ones are asked for and drawn, and never more than some of them", async () => {

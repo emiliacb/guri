@@ -1,12 +1,11 @@
-/** What changed in a message, line by line in the window, with its program where somebody built it. */
+/** What changed in a message, line by line in the window, with its program where it has the editor. */
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { SPEAKS, findProgram } from "../../plugins/desktop/window.js";
-import { createDesktop } from "../desktop.js";
+import { SPEAKS } from "../../plugins/desktop/window.js";
+import { createDesktop, hasEditor } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
 const guri = createGateway();
-const isBuilt = Boolean(findProgram());
-const desktop = createDesktop(guri, undefined, isBuilt ? ["1000", "760"] : undefined);
+const desktop = createDesktop(guri, undefined, hasEditor ? ["1000", "760"] : undefined);
 const { ask, hear, key, nodes, press, sees } = desktop;
 const same = Array.from({ length: 12 }, (_, i) => `Line ${i} says the same.`).join("\n");
 const page = (boats, owner, end) => `# The boats\n\nWe have ${boats} boats in the port.\n\n${same}\n\n| Boat | Owner |\n| --- | --- |\n| Ana | ${owner} |\n| Rio | Lucy |\n\n${end}`;
@@ -46,13 +45,13 @@ test("the mouse opens what is folded", async () => {
   await press("changed 0");
   await until(compared, "the changes");
   const part = compared().parts.findIndex(({ is }) => is === "folded");
-  if (isBuilt) await ask({ do: "click", key: `compared 0/part ${part}` });
+  if (hasEditor) await ask({ do: "click", key: `compared 0/part ${part}` });
   else await hear({ act: [...compared().opens, part] });
   await until(() => compared().opened.includes(part), "its lines");
   expect(compared().chosen).toBeUndefined();
 });
 
-test.skipIf(!isBuilt)("changes that cannot be shown say why", async () => {
+test.skipIf(!hasEditor)("changes that cannot be shown say why", async () => {
   const tree = desktop.parts.root;
   desktop.window().send({ part: "root", tree: { t: "changes", key: "compared 9", before: "one", after: "one", parts: [], opened: [] } });
   expect(JSON.stringify((await ask({ tree: true })).tree)).toContain("What changed cannot be shown: the parts of the changes are not the lines of their texts");

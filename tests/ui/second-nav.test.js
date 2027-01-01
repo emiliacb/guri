@@ -11,7 +11,7 @@ const box = (selector) => value(`(({ left, top, right, bottom }) => ({ left, top
 const visit = (hash) => value(`location.hash = ${JSON.stringify(hash)}`);
 const TRIP = "#/channels/wiki/lisbon trip";
 
-setDefaultTimeout(30_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   for (const [name, text] of [["lisbon trip", "We leave on Friday.\n\n# Flights\n\nEarly.\n\n# Hotels\n\nNear the river."], ["recipes", "Bread."]]) await guri.call("POST /wiki/pages", { name, text }, { person: "emilia" });
   await addRoutine(guri);

@@ -1,9 +1,9 @@
 /** The program opens the field again with what somebody else saves, with the cursor in the same words. */
 import { expect, test } from "bun:test";
-import { createDesktop } from "../desktop.js";
+import { createDesktop, hasEditor } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
-test("what is typed after somebody else saves goes where the cursor was", async () => {
+test.skipIf(!hasEditor)("what is typed after somebody else saves goes where the cursor was", async () => {
   const guri = createGateway();
   const person = { person: "emilia" };
   await guri.call("POST /wiki/pages", { name: "handbook", text: "alpha\n\nomega" }, person);

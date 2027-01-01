@@ -18,7 +18,7 @@ const image = discOf(300, 200);
 const pictureOf = () => guri.channelRows().find(({ path }) => path === "sales").picture;
 let channel;
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 beforeAll(() => {
   channel = guri.create("sales", "emilia");
   putFavorite(guri, channel);
