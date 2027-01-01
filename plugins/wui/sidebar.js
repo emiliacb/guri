@@ -10,6 +10,7 @@ import { phone } from "./phone.js";
 import { isNew, keep } from "./keep.js";
 import { createRows } from "./rows.js";
 import { createShift } from "./shift.js";
+import { createStack } from "./stack.js";
 import { createStage, newInside } from "./stage.js";
 import { FOLD } from "./spring.js";
 import { withHint } from "./tooltip.js";
@@ -62,6 +63,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
       on.redraw();
     },
   });
+  const stack = createStack({ nav: navs.left, stage, rows });
   const hand = createHand({ stage, parts, sides, on: { copy, draw: drawNow, taken: on.taken } });
   const shift = createShift({ navigation, stage, places, on: { draw: drawAll, taken: on.taken, redraw: on.redraw } });
   const borderOf = createBorders({ stage, parts, draw: drawNow });
@@ -175,6 +177,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     tops.root = roots[0];
 
     stage.lay(groups(), isElsewhere ? { now: true } : how);
+    stack.update();
     hand.settle();
     stage.sides.left.divider.classList.toggle("seen", Boolean(shown.left.carried));
     if (isElsewhere) scroller.scrollTop = tops.get(roots[0]) ?? Math.min(scroller.scrollTop, stage.partOf("channels")?.y.to ?? 0);
