@@ -305,7 +305,7 @@ export function createChat({ app, window, image, saveDownload, address, saved, s
   /** The ones of a row of the center, or without one of the channel on the screen. */
   function openHere(row) {
     if (row !== undefined) openOptions(row, "center", { key: `row ${row}`, align: "start" });
-    else if (app.placeName(state.channel)) openOptions(state.channel, undefined, { key: "channel options", align: "start" });
+    else openOptions(state.channel, undefined, { key: "channel options", align: "start" });
   }
 
   /** Who goes to the channel where they are sees its end. */
