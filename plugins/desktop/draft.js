@@ -7,12 +7,13 @@ function sameFrom(one, other, letterOf, most = Math.min(one.length, other.length
   return at;
 }
 
-/** @param {{ window: any, isClosed: () => boolean, giveBack: (text: string) => void }} options `giveBack` as in createChat() */
-export function createDraft({ window, isClosed, giveBack }) {
+/** @param {{ window: any, isClosed: () => boolean, giveBack: (text: string) => void, redraw: () => void }} options `giveBack` as in createChat() */
+export function createDraft({ window, isClosed, giveBack, redraw }) {
   /** The cursor stays with its letter. */
   function put(from, to, text, step) {
     const { text: all, before } = window.field("draft");
     window.write("draft", all.slice(0, from) + text + all.slice(to), before >= to ? before + text.length - (to - from) : Math.min(before, from), step);
+    redraw(); // the program does not say what the person did not type
   }
 
   return {

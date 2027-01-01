@@ -44,7 +44,7 @@ const NARROW = 1100; // of the window, below which the right sidebar is over the
  */
 export function createChat({ app, window, image, saveDownload, address, saved, save, workspaces, microphone, giveBack }) {
   const { state } = app;
-  const field = createDraft({ window, isClosed: () => closed, giveBack });
+  const field = createDraft({ window, isClosed: () => closed, giveBack, redraw });
   const copier = (words) => window.send({ copy: words });
   const modesHere = () => MODES.filter(({ name }) => window.hasRubric || name !== "live");
   const modes = modesHere();

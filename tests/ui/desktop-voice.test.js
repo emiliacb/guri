@@ -120,6 +120,7 @@ test("a microphone that cannot be used says what the program says, and the butto
   await start();
   expect(shown()).not.toContain(no);
   await tell("words", "The end.");
+  await until(() => !nodes().find(({ key }) => key === "send").off, "it can be sent");
   await hear({ deaf: "The microphone stopped: it is not there" }); // it was disconnected
   await sees("The microphone stopped: it is not there");
   await written("The end.");

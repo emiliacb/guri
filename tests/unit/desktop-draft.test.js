@@ -7,7 +7,7 @@ import { createWindow } from "../../plugins/desktop/window.js";
 function late(was, [from, to, text], now) {
   const sent = [];
   const window = createWindow((line) => sent.push(line.set));
-  const field = createDraft({ window, isClosed: () => false, giveBack() {} });
+  const field = createDraft({ window, isClosed: () => false, giveBack() {}, redraw() {} });
   window.hear({ typed: "draft", text: was, before: was.length, n: 1 });
   field.swap(from, to, text);
   const [{ step }] = sent;
