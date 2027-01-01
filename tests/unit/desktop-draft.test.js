@@ -37,3 +37,16 @@ test("what is late again goes again, after each letter", () => {
   }
   expect([window.field("draft").text, sent.length]).toEqual(["abcHere.", 4]);
 });
+
+test("what was late in a workspace is not written in the next one", () => {
+  const sent = [];
+  const window = createWindow((line) => line.set && sent.push(line.set));
+  let isClosed = false;
+  const before = createDraft({ window, isClosed: () => isClosed, giveBack() {}, redraw() {} });
+  before.swap(0, 0, "Of the first one.");
+  isClosed = true;
+  window.forget("draft");
+  const after = createDraft({ window, isClosed: () => false, giveBack() {}, redraw() {} });
+  for (const field of [before, after]) field.late(sent[0].step);
+  expect([after.text(), sent.length]).toEqual(["", 1]);
+});
