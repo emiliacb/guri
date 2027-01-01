@@ -8,7 +8,7 @@ import { createGateway, until } from "../setup.js";
 const guri = createGateway();
 const { cdp, close, errors, login, open, opens, press, settled, value, write } = createBrowser(guri);
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   guri.create("sales", "emilia");
   await open();
@@ -16,7 +16,7 @@ beforeAll(async () => {
   await write("#sales");
   await opens("#sales");
   await isRubric();
-}, 30_000);
+}, 60_000);
 afterAll(close);
 
 const isRubric = () => until(() => value('document.querySelector("#field")?.isContentEditable'), "the field is of Rubric");

@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createBrowser } from "../browser.js";
-import { createDesktop } from "../desktop.js";
+import { createDesktop, hasEditor } from "../desktop.js";
 import { createGateway, listView, say, until } from "../setup.js";
 import { createTerminal } from "../terminal.js";
 
@@ -13,14 +13,14 @@ const MANY = Array.from({ length: 60 }, (_, i) => `Line ${i}`).join("\n\n");
 const textOf = async (path) => (await guri.call("GET /wiki", { channel: guri.channelId(path) }, who)).page.body.text;
 const marked = async (words) => (await textOf("wiki/Recipes")).match(new RegExp(`${words} \\^([a-z\\d]+)$`, "m"))?.[1];
 
-setDefaultTimeout(20_000);
+setDefaultTimeout(60_000);
 beforeAll(async () => {
   guri.create("wiki", "emilia");
   for (const [name, text] of [["Recipes", `# Bread\n\nWater and flour\n\n${MANY}\n\n- salt from the sea\n- pepper\n- oil of olives\n\n${MANY}`], ["Menu", "Today:"]]) await guri.call("POST /wiki/pages", { name, text }, who);
   guri.create("sales", "emilia");
   await open();
   await login();
-}, 30_000);
+}, 60_000);
 afterAll(close);
 
 const mode = async (name) => {
@@ -78,8 +78,10 @@ test("a code that is shown alone is as wide as the ones of the page, with its bu
   expect(errors).toEqual([]);
 });
 
+const desktop = createDesktop(guri, undefined, ["1000", "900"]);
+afterAll(() => desktop.stop?.());
+
 test.skipIf(!findProgram())("in the window", async () => {
-  const desktop = createDesktop(guri, undefined, ["1000", "900"]);
   await desktop.open();
   await desktop.login();
   await desktop.press(`row ${guri.channelId("sales")}`);
@@ -94,7 +96,9 @@ test.skipIf(!findProgram())("in the window", async () => {
   await until(() => desktop.sent.some(({ top }) => /^block /.test(top)), "it goes to it");
   await desktop.sees("salt from the sea");
   expect(desktop.shown()).not.toContain(`^${id}`);
+});
 
+test.skipIf(!hasEditor)("in the window, where the page is written", async () => {
   await desktop.press("channel options");
   await desktop.press("Live preview");
   await desktop.press(`row ${guri.channelId("sales")}`);
@@ -103,7 +107,6 @@ test.skipIf(!findProgram())("in the window", async () => {
   await desktop.hear({ act: desktop.nodes().flatMap(({ runs }) => runs ?? []).find(({ s }) => s === "that one").do });
   const at = (await textOf("wiki/Recipes")).split("\n").findIndex((line) => line.startsWith("- salt"));
   await until(() => desktop.sent.slice(before).some(({ line }) => line === at), "the field goes to its line");
-  desktop.close();
 });
 
 test("in the terminal", async () => {

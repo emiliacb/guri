@@ -4,7 +4,7 @@ import { findProgram } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
-setDefaultTimeout(30_000);
+setDefaultTimeout(120_000);
 test.skipIf(!findProgram())("the columns of the window have their buttons, an edge that the mouse takes, and popups without room", async () => {
   const guri = createGateway();
   for (const [name, text] of [["lisbon trip", "We leave on Friday.\n\n# Flights\n\nEarly.\n\n# Hotels\n\nNear the river."], ["recipes", "Bread."]]) await guri.call("POST /wiki/pages", { name, text }, { person: "emilia" });

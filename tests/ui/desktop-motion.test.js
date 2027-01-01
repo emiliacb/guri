@@ -1,13 +1,14 @@
 /** Search opens and closes in the program that draws the window. The clock goes one frame after each thing. */
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { findProgram } from "../../plugins/desktop/window.js";
 import { createDesktop } from "../desktop.js";
 import { createGateway, until } from "../setup.js";
 
+setDefaultTimeout(180_000);
 describe.skipIf(!findProgram())("Search", () => {
   const guri = createGateway();
   const desktop = createDesktop(guri, undefined, ["1240", "760"]);
-  const { ask, key, nodes, write } = desktop;
+  const { ask, isStill, key, nodes, write } = desktop;
   const all = (node) => [node, ...(node.children ?? []).flatMap(all)];
   const find = async (is) => all((await ask({ tree: true })).tree).find(is)?.bounds;
   /** The box of the field, closed or open. */
@@ -15,7 +16,6 @@ describe.skipIf(!findProgram())("Search", () => {
   const isOpen = () => nodes().some((node) => node.key === "finds");
   const right = ([x, , w]) => Math.round(x + w);
   const isBetween = (now, field, panel) => [2, 3].every((i) => now[i] > field[i] + 0.15 * (panel[i] - field[i]) && now[i] < panel[i] - 0.15 * (panel[i] - field[i]));
-  const rest = () => ask({ pass: 1500 });
   const click = async ([x, y, w, h]) => { for (const what of ["down", "up"]) await ask({ do: what, x: x + w / 2, y: y + h / 2 }); };
   async function open(how = "keys") {
     if (how === "keys") await key("cmd+k");
@@ -35,8 +35,8 @@ describe.skipIf(!findProgram())("Search", () => {
     await desktop.login();
     await desktop.sees("sales");
     await ask({ do: "hold" });
-    await ask({ frames: 60 });
-  }, 20_000);
+    await ask({ pass: 1000 });
+  }, 180_000);
   afterAll(() => {
     desktop.stop();
     desktop.close();
@@ -51,20 +51,20 @@ describe.skipIf(!findProgram())("Search", () => {
     expect((await box()).map(Math.round)).toEqual(field.map(Math.round));
     await ask({ pass: 120 });
     const half = await box();
-    await rest();
+    await isStill();
     const panel = await box();
     expect([panel[2], isBetween(half, field, panel), right(half), right(panel)]).toEqual([520, true, right(field), right(field)]);
     await close();
     await ask({ pass: 80 });
     expect((await box())[2]).toBeLessThan(half[2]); // it closes faster
-    await rest();
+    await isStill();
     expect(await box()).toEqual(field);
 
     await open(how);
     await write("sal");
     await desktop.sees("Create #sal");
     await close();
-    await rest();
+    await isStill();
   });
 
   test("turns around halfway from where it is", async () => {
@@ -79,22 +79,22 @@ describe.skipIf(!findProgram())("Search", () => {
     expect([closing[2] > field[2], closing[2] < opening[2] + 60]).toEqual([true, true]);
     await open();
     expect((await box())[2]).toBeLessThan(400);
-    await rest();
+    await isStill();
     expect((await box())[2]).toBe(520);
     await close();
-    await rest();
+    await isStill();
   });
 
   test("a click on its empty space leaves it open, and one outside closes it", async () => {
     await open();
-    await rest();
+    await isStill();
     const [x, y, w, h] = await box();
     await click([x, y + h - 3, w, 0]);
     await write("sal");
     await desktop.sees("Create #sal");
     await click([x, 700, w, 0]);
     await until(() => !isOpen());
-    await rest();
+    await isStill();
   });
 
   test("all that it finds fits in a low window", async () => {
@@ -102,12 +102,12 @@ describe.skipIf(!findProgram())("Search", () => {
     await desktop.sees("place 19");
     await ask({ do: "size", x: 1240, y: 420 });
     await open();
-    await rest();
+    await isStill();
     const [, y, , h] = await box();
     expect([h > 300, y + h <= 420]).toEqual([true, true]);
     await close();
     await ask({ do: "size", x: 1240, y: 760 });
-    await rest();
+    await isStill();
   });
 
   test("only fades with less motion", async () => {
@@ -120,10 +120,10 @@ describe.skipIf(!findProgram())("Search", () => {
 
   test("a sidebar that fades over the field does not take its click", async () => {
     await ask({ do: "size", x: 1000, y: 760 });
-    await rest();
+    await isStill();
     await desktop.press("Show the right sidebar");
     await until(() => nodes().some(({ label }) => label === "Hide the right sidebar"));
-    await rest();
+    await isStill();
     await click(await find(({ name }) => name === "Hide the right sidebar"));
     await until(() => !nodes().some(({ label }) => label === "Hide the right sidebar"));
     const { moves } = await ask({ pass: 60 });

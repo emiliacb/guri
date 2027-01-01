@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { findProgram, startWindow } from "../../plugins/desktop/window.js";
 import { paletteOf } from "../../src/palette.js";
 import { ICONS } from "../../plugins/desktop/icons.js";
+import { hasEditor } from "../desktop.js";
 import { until } from "../setup.js";
 
 await import("../../src/plugins.js"); // what makes "guri/ui" be there
@@ -328,8 +329,7 @@ check("Page Up goes half of what is seen", async () => {
   expect(await topOf("line 99")).toBeLessThan(400);
 });
 
-check("what is read stays where it was when it is written, with a bar that was not there", async () => {
-  if (!window.hasRubric) return;
+test.skipIf(!hasEditor)("what is read stays where it was when it is written, with a bar that was not there", async () => {
   const lines = Array.from({ length: 60 }, (_, i) => `place ${i}`);
   const title = () => row({ key: "page title", h: 30, wide: true }, text("The garden"));
   const page = (...all) => col({ key: "read", scroll: "y", grow: 1, basis: 0, wide: true }, ...all);
