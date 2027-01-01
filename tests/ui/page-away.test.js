@@ -1,5 +1,6 @@
 /** The page when guri cannot be reached: opened then, and open already. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { openClosed } from "../../src/closed.js";
 import { createBrowser } from "../browser.js";
 import { createGateway, newPort, until } from "../setup.js";
 
@@ -54,6 +55,16 @@ test("a proxy without a gateway is the same, and the pages of a plugin say what 
   await cdp("Page.navigate", { url: `${far}/failed` });
   await has("h1", "Bad gateway");
   await cdp("Page.navigate", { url: far });
+  await isBack();
+});
+
+test("closed for its key it says why, also in a browser that had guri, and it is guri again by itself", async () => {
+  await proxy.stop(true);
+  const closed = openClosed(`127.0.0.1:${port}`);
+  await cdp("Page.reload");
+  await has("p", "guri is closed: its messages are encrypted");
+  await closed.stop(true);
+  proxy = start();
   await isBack();
 });
 

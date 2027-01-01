@@ -151,9 +151,6 @@ export const keyNameOf = (dir) => ({ service: "guri", name: `messages of ${resol
 /** Keeps the key of the messages of a folder in the keychain. @returns {Promise<boolean>} false if there is none here */
 const keepKey = (dir, key) => Bun.secrets.set({ ...keyNameOf(dir), value: key.toString("base64") }).then(() => true, () => false);
 
-/** Takes the key of a folder away from the keychain. @returns {Promise<boolean>} false if it was not there, or if it could not be taken out */
-const dropKey = (dir) => Bun.secrets.delete(keyNameOf(dir)).catch(() => false);
-
 /**
  * The key that opens the messages, if the owner encrypted them: the one in the keychain, or the one in GURI_KEY on a server that has
  * none. It is never in the folder, and the commands of the bots do not get it. When both are lost, GURI_CODE with the recovery code of
@@ -164,17 +161,20 @@ const dropKey = (dir) => Bun.secrets.delete(keyNameOf(dir)).catch(() => false);
 export async function messagesKey(dir) {
   const { GURI_KEY: given, GURI_CODE: code } = process.env;
   for (const name of ["GURI_KEY", "GURI_CODE"]) delete process.env[name];
-  const saved = given ?? (code ? keyByCode(dir, code) : await Bun.secrets.get(keyNameOf(dir)).catch(() => null));
-  if (code && !given) await keepKey(dir, Buffer.from(saved, "base64"));
+  const byCode = code ? keyByCode(dir, code) : undefined; // first: one that opens gives the right key, and a platform can put a GURI_KEY of its own
+  const saved = byCode || given || await Bun.secrets.get(keyNameOf(dir)).catch(() => null);
+  if (byCode) await keepKey(dir, Buffer.from(byCode, "base64"));
   return saved ? Buffer.from(saved, "base64") : undefined;
 }
 
-/** @returns {string} the key of the messages, from the copy that the recovery code of the owner opens */
+/** @returns {string | undefined} the key of the messages, from the copy that the recovery code of the owner opens. Nothing if it opens none, or if they were never encrypted */
 export function keyByCode(dir, code) {
-  const file = new Database(join(dir, "chat.db"), { readonly: true });
-  const [{ gate } = {}] = file.query("SELECT key ->> '$.gate' AS gate FROM agents WHERE key ->> '$.gate' IS NOT NULL").all();
-  file.close();
-  try { return unseal(codeKey(code), "gateway", gate); } catch { throw new Fatal("GURI_CODE is not the recovery code of the owner"); }
+  let file;
+  try {
+    file = new Database(join(dir, "chat.db"), { readonly: true });
+    const [{ gate }] = file.query("SELECT key ->> '$.gate' AS gate FROM agents WHERE key ->> '$.gate' IS NOT NULL").all();
+    return unseal(codeKey(code), "gateway", gate);
+  } catch { return undefined; } finally { file?.close(); }
 }
 
 /** Runs what the plugins do on their own, without waiting for it. One that breaks runs again after a while, and one that says with a Fatal that it cannot run does not. */
@@ -244,7 +244,7 @@ export async function openGateway(guri, changeKey) {
   for (const { key } of guri.paths.values()) if (key) guri.keys[key.name] ??= await findKey(key, terminal.ask, changeKey);
   terminal.close();
   guri.keepKey = (key) => keepKey(guri.dir, key);
-  guri.dropKey = () => dropKey(guri.dir);
+  guri.hasKeychain = await Bun.secrets.get(keyNameOf(guri.dir)).then(() => true, () => false);
   guri.hasKey = async ({ name, env = "" }) => Boolean(guri.keys[name] || process.env[env] || await Bun.secrets.get({ service: "guri", name }).catch(() => null));
   guri.setKey = async ({ name, env = "" }, value) => {
     const place = { service: "guri", name };
@@ -484,7 +484,8 @@ export async function openUi(name, dir, url, secrets = Bun.secrets) {
     }
   }
 
-  if (url || !workspaces.front()) await connect(host).call("GET /health"); // one that is away does not stop the others
+  const { closed } = url || !workspaces.front() ? await connect(host).call("GET /health") : {}; // one that is away does not stop the others
+  if (closed) throw new Fatal(closed);
   let open = await prepare(true);
   let stop = await open();
 

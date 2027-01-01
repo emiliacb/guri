@@ -173,6 +173,7 @@ export function openGuri(dir, key) {
 export function createGuri(dir = createData(), key) {
   Object.assign(provider, { requests: [], answers: [], at: {} });
   const guri = openGuri(dir, key);
+  Object.assign(guri, { hasKeychain: true, keepKey: async () => true });
   guri.channelId("terminal");
   for (const name of ["emilia", "ana"]) {
     if (!guri.agent(name)) guri.saveAgent({ name, model: null, password: hash });
