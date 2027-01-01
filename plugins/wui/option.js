@@ -145,8 +145,10 @@ export function updateOption(node, option) {
     old.ariaChecked = made.at(-1).ariaChecked;
     return;
   }
-  const at = [...control.querySelectorAll("button, input")].indexOf(document.activeElement);
+  const { activeElement } = document;
+  const alike = () => [...control.querySelectorAll("button, input")].filter(({ act }) => act === activeElement.act); // a color of its own is one more button before Another
+  const at = alike().indexOf(activeElement);
   control.replaceChildren(...made);
   if (option.type === "choice" && control.firstChild.act === "choose") control.firstChild.append(arrow(13));
-  if (at >= 0) control.querySelectorAll("button, input")[at]?.focus();
+  if (at >= 0) (alike()[at] ?? alike().at(-1))?.focus();
 }
