@@ -7,6 +7,7 @@ mod compared;
 mod compare;
 mod drag;
 mod draw;
+mod files;
 mod fly;
 mod frame;
 mod hand;
