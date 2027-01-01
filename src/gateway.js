@@ -177,16 +177,17 @@ export function keyByCode(dir, code) {
   } catch { return undefined; } finally { file?.close(); }
 }
 
-/** Runs what the plugins do on their own, without waiting for it. One whose program died runs again. */
+/** Runs what the plugins do on their own, without waiting for it. One that breaks runs again after a while, and one that says with a Fatal that it cannot run does not. */
 export function openServices(guri) {
   const run = async (path) => {
     for (let tries = 0; !guri.stopped;) {
       const began = Date.now();
       try { return await guri.call(path); } catch (error) {
-        if (!guri.stopped) console.error(`${path}: ${error.message}`);
-        if (!error.stopped) return;
+        if (guri.stopped) return;
         if (Date.now() - began > STEADY_MS) tries = 0;
-        await guri.bridges.pause(waitOf(tries++, error));
+        const wait = waitOf(tries++, error);
+        if (!wait) return guri.errors.down(path, error);
+        await guri.bridges.pause(wait);
       }
     }
   };
@@ -202,7 +203,7 @@ export async function startWork(guri, most = ROOMS_MS) {
 /** Says something to the owner in their conversation with guri, and in the terminal. */
 function tellOwner(guri, text) {
   console.error(text);
-  if (guri.owner()) guri.attention.fail(text, { channel: guri.channelId(guri.pathOf(`@${BOT}`, guri.owner())), author: BOT });
+  guri.errors.tellOwner(text);
 }
 
 /** Says to the owner which plugins of the folder of the data are not used. */
@@ -293,8 +294,8 @@ export async function tryOut(dir, key) {
     const person = `check-${Date.now()}`;
     for (const { plugin, function: run } of new Set(guri.models.map(({ path }) => guri.paths.get(path)))) {
       const file = guri.plugins.fileOf(plugin);
-      const exported = run && await guri.programs.check(plugin, file).catch(({ message }) => { throw new Error(`the plugin ${plugin}: ${message}`); });
-      if (run && !exported.includes(run)) throw new Error(`the plugin ${plugin} does not export ${run}`);
+      const exported = run && await guri.programs.check(plugin, file).catch(({ message }) => { throw new Fatal(`the plugin ${plugin}: ${message}`); });
+      if (run && !exported.includes(run)) throw new Fatal(`the plugin ${plugin} does not export ${run}`);
     }
     guri.saveAgent({ name: person, model: null, password: await Bun.password.hash(person, { algorithm: "bcrypt", cost: 4 }) });
     guri.config = { ...guri.config, server: { ...guri.config.server, web: false, listen: undefined } }; // only its file: the port is of the gateway that is running
@@ -319,7 +320,7 @@ export async function tryOut(dir, key) {
  */
 function runSync(command) {
   const { success, stdout, stderr } = Bun.spawnSync(command, { timeout: 10_000 });
-  if (!success) throw new Error(cut(stderr.toString().trim(), 200) || `${command[0]} failed`);
+  if (!success) throw new Fatal(cut(stderr.toString().trim(), 200) || `${command[0]} failed`);
   return stdout.toString();
 }
 
@@ -335,17 +336,17 @@ function reduce(path, given) {
   const source = path ?? copied;
 
   try {
-    if (!Bun.which("sips")) throw new Error(path || given ? "this computer cannot reduce an image: send a JPEG that is not large" : "there is no image in the clipboard");
+    if (!Bun.which("sips")) throw new Fatal(path || given ? "this computer cannot reduce an image: send a JPEG that is not large" : "there is no image in the clipboard");
     if (given) writeFileSync(copied, given, { mode: 0o600 });
     else if (!path) {
       try {
         runSync(["osascript", "-e", "set picture to the clipboard as «class PNGf»", "-e", `set f to open for access POSIX file "${copied}" with write permission`, "-e", "write picture to f", "-e", "close access f"]);
       } catch {
-        throw new Error("there is no image in the clipboard");
+        throw new Fatal("there is no image in the clipboard");
       }
     }
     const sides = [...runSync(["sips", "-g", "pixelWidth", "-g", "pixelHeight", source]).matchAll(/pixel\w+: (\d+)/g)].map((match) => Number(match[1]));
-    if (sides.length < 2) throw new Error("that file is not an image");
+    if (sides.length < 2) throw new Fatal("that file is not an image");
     const resize = Math.max(...sides) > IMAGE_SIDE ? ["-Z", String(IMAGE_SIDE)] : []; // -Z would also enlarge
     runSync(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "85", ...resize, source, "--out", reduced]);
     return readFileSync(reduced);
@@ -466,7 +467,7 @@ export async function openUi(name, dir, url, secrets = Bun.secrets) {
   const image = (path) => (path && (!Bun.which("sips") || !statSync(path).size) ? readFileSync(path) : reduce(path)).toString("base64");
   const workspaces = createWorkspaces(dir, secrets, name);
   // `state` is what the plugin keeps when it is loaded again, and `saved` when it is closed too, if it gives it to `save`.
-  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, programs: programsHere(plugins, config), state: {}, ...savedIn(join(dir, `${name}.json`)) };
+  const host = { plugins, url: url?.replace(/\/$/, "") ?? "http://guri", unix: url ? undefined : join(dir, SOCKET), settings: ownOf(name, config) ?? {}, image, saveDownload, goOut, serveWeb, openTerminal, workspaces, programs: programsHere(plugins, config), reopen: () => changed(), state: {}, ...savedIn(join(dir, `${name}.json`)) };
   let timer;
 
   /** The first time, one of the folder of the data that does not load leaves its place to the included one. Then what was open stays. */

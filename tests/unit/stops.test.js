@@ -114,6 +114,21 @@ test("a copy that fails while room is made leaves the stop that was coming, whic
   close(guri);
 });
 
+test("a host that fails to stop its computer is asked again, and the gateway goes on", async () => {
+  const { guri, runs, soon, stops } = start();
+  await runs("echo hello > note");
+  const path = guri.paths.get("host/boat/stop");
+  const { run } = path;
+  path.run = async () => {
+    path.run = run;
+    throw new Error("no wind");
+  };
+  await soon();
+  await until(() => stops() === 1, "the stop", 10_000);
+  expect(guri.errors.all()).toHaveLength(1);
+  close(guri);
+}, 20_000);
+
 test("without a plugin that does something first, a computer stops when its host always does", async () => {
   const { guri, runs, soon, stops } = start();
   delete guri.config.plugins.files;

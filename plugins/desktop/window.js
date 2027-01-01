@@ -115,7 +115,9 @@ export function startWindow({ root, program = findProgram(root), args = [] } = {
       }
     }
     ended = true;
-    window.onEnd();
+    const code = await child.exited;
+    if (code) console.error(`the window ended with ${child.signalCode ?? code}`);
+    window.onEnd(code);
   }
 
   void listen();

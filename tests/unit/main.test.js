@@ -41,7 +41,7 @@ beforeAll(async () => {
   export const answer = async ({ messages }) => {
     if (JSON.stringify(messages.at(-1)).includes("tool_result")) return { content: [{ type: "text", text: "changed it" }], stop: "end_turn" };
     writeFileSync(path, readFileSync(path, "utf8").replace("this list", "the list of a bot"));
-    await Bun.sleep(2_000);
+    await Bun.sleep(6_000); // more than the check of the new code lasts
     return { content: [{ type: "tool_use", id: "call_1", name: "call", input: { path: "GET /channels" } }], stop: "tool_use" };
   };`, { "provider/claude/ask": { function: "answer", help: "answers", models: ["sonnet"] } });
   close(createGuri(dir));
@@ -89,9 +89,18 @@ test("what a plugin does on its own starts with the yes of the owner, and ends w
   await until(async () => !await isBeating() && !await isBeating(), "it ends", 10_000);
 }, 40_000);
 
+const pid = () => Bun.spawnSync(["pgrep", "-f", `${main} run-gateway --dir ${dir}`]).stdout.toString().trim();
+
+test("one that is killed opens again, and says it", async () => {
+  await enter();
+  for (let before; before !== pid(); await Bun.sleep(10_500)) before = pid(); // one that ends sooner was broken from the start, and the change of the last test can still open another
+  process.kill(Number(pid()), "SIGKILL");
+  await until(() => existsSync(join(dir, "errors.json")) && readFileSync(join(dir, "errors.json"), "utf8").includes("ended with SIGKILL"), "another one", 20_000);
+  await enter();
+}, 60_000);
+
 test("the owner restarts only the gateway, and not if it could not open again", async () => {
   await enter();
-  const pid = () => Bun.spawnSync(["pgrep", "-f", `${main} run-gateway --dir ${dir}`]).stdout.toString().trim();
   let before = pid();
   const isAnother = () => until(() => { const now = pid(); return now && now !== before; }, "another process", 20_000);
   await screen.call("POST /restart");

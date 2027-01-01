@@ -43,6 +43,15 @@ function addressesOf(one) {
 }
 const wrong = (to, headers) => client(to).raw("POST /sessions", { name: "nobody", password: "no" }, headers).then((response) => response.status);
 
+test("what breaks out of the API is an answer in JSON too, and is kept", async () => {
+  const { names } = guri.plugins;
+  guri.plugins.names = () => { throw new TypeError("no folder"); };
+  const response = await fetch(guri.url).finally(() => { guri.plugins.names = names; });
+  expect([response.status, (await response.json()).error]).toEqual([500, expect.stringContaining("Something broke here")]);
+  expect(guri.errors.all()).toMatchObject([{ path: "the web", text: "no folder" }]);
+  expect(await status(guri.url)).toBe(200);
+});
+
 test("the gateway gives the page of the UI for the browser, with only its files and a policy that lets nothing else in", async () => {
   const page = await fetch(guri.url);
   expect([page.status, page.headers.get("content-type"), page.headers.get("content-security-policy")]).toEqual([200, "text/html; charset=utf-8", CSP]);

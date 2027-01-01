@@ -84,7 +84,7 @@ export async function inMachine(run, what, values) {
   const { code, output, errors = "", stopped } = await run({ command: nodeOf(MACHINE), input: JSON.stringify({ what, ...values }), seconds: SECONDS, maxChars: MOST_CHARS });
   let answer;
   try { answer = JSON.parse(output); } catch { throw new Error(stopped ? "it took more than 10 minutes" : `the program of the copy ended with code ${code}: ${errors.slice(-200)}`); }
-  if (answer.error) throw new Error(answer.error);
+  if (answer.error) throw Object.assign(new Error(answer.error), { fatal: answer.fatal });
   return answer;
 }
 

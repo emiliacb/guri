@@ -87,12 +87,12 @@ export function createOffers(guri) {
   }
 
   return {
-    /** Gives what a person just wrote to the plugins that hear it. Nobody waits for them, and what they throw could have what was said. */
+    /** Gives what a person just wrote to the plugins that hear it. Nobody waits for them. */
     hear(message) {
       if (!message.person || isCommand(message)) return;
       const { id, author, channel } = message;
-      for (const { path, plugin, run } of hearers()) {
-        if (hears(channel, plugin, author)) run({ message: lineOf(message), people: peopleIn(guri.channelPath(channel)) }, { person: author, channel, heard: id }).catch(() => console.error(`${path} failed`));
+      for (const { plugin, run } of hearers()) {
+        if (hears(channel, plugin, author)) run({ message: lineOf(message), people: peopleIn(guri.channelPath(channel)) }, { person: author, channel, heard: id }).catch(() => {});
       }
     },
 

@@ -49,6 +49,7 @@ import { take } from "./taking.js";
 import { Logins } from "./logins.js";
 import { routeOf } from "./manifest.js";
 import { computerKey, computerOf, createHosts, inLinux } from "./hosts.js";
+import { createErrors } from "./errors.js";
 import { createPaths } from "./paths.js";
 import { createPeople } from "./people.js";
 import { Plugins } from "./plugins.js";
@@ -159,6 +160,7 @@ export class Guri extends Db {
     this.sessions = new Sessions(this);
     this.logins = new Logins(this);
     Object.assign(this, createScreens(this));
+    this.errors = createErrors(this);
     this.attention = createAttention(this);
     this.members = createMembers(this);
     this.hosts = createHosts(this);
