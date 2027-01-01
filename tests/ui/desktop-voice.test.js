@@ -117,6 +117,7 @@ test("a microphone that cannot be used says what the program says, and the butto
   await sees(no);
   expect(button().checked).toBe(false);
   await start();
+  expect(shown()).not.toContain(no);
   await tell("words", "The end.");
   await hear({ deaf: "The microphone stopped: it is not there" }); // it was disconnected
   await sees("The microphone stopped: it is not there");

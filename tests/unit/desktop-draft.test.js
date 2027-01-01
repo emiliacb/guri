@@ -1,0 +1,31 @@
+/** What swap() of the window does when the person wrote while it was on its way. With the real program it is in tests/ui/desktop-voice.test.js. */
+import { expect, test } from "bun:test";
+import { createDraft } from "../../plugins/desktop/draft.js";
+import { createWindow } from "../../plugins/desktop/window.js";
+
+/** Puts a part in a text, and then the program says that it was late because it has `now`. @returns what the field has at the end, and the cursor */
+function late(was, [from, to, text], now) {
+  const sent = [];
+  const window = createWindow((line) => sent.push(line.set));
+  const field = createDraft({ window, isClosed: () => false, giveBack() {} });
+  window.hear({ typed: "draft", text: was, before: was.length, n: 1 });
+  field.swap(from, to, text);
+  const [{ step }] = sent;
+  window.hear({ typed: "draft", text: now, before: now.length, n: 2 });
+  field.late(step);
+  const [, again] = sent;
+  if (again) field.late(again.step); // it is not put a third time
+  expect(sent.length).toBe(again ? 2 : 1);
+  return [window.field("draft").text, window.field("draft").before];
+}
+
+test.each([
+  ["at the end of what is being written", "So fa", [5, 5, " Here."], "So far", ["So far Here.", 12]],
+  ["before what is written at the end", "So. Then", [3, 3, " Here."], "So. Then x", ["So. Here. Then x", 16]],
+  ["after what is written at the start", "So.", [3, 3, " Here."], "And so.", ["And so. Here.", 13]],
+  ["where the text was taken away", "So far away", [6, 6, " Here"], "So", ["So Here", 7]],
+  ["a correction whose words are still there", "the ploy", [0, 8, "deploy"], "the ploy now", ["deploy now", 10]],
+  ["but not one whose words the person changed", "the ploy it", [0, 8, "deploy"], "the play it", ["the play it", 11]],
+])("what was late goes once more: %s", (_, was, part, now, ends) => {
+  expect(late(was, part, now)).toEqual(ends);
+});

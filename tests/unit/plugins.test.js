@@ -235,7 +235,7 @@ test("the binaries carry what they say", async () => {
   const has = (name, path) => existsSync(join(folder, name, "included", path));
   expect(["skills/make-plugin/SKILL.md", "src/ui.js", "src/client.js", "src/navigation.js", "src/keys.js", "src/sidebar.js", "src/view.js", "src/jobs.js", "src/words.js", "src/center.js", "src/question.js", "src/editing.js", "src/quoting.js", "src/writing.js", "src/links.js", "src/changes.js", "src/places.js", "src/secrets.js", "src/seek.js", "src/options.js", "src/machines.js", "src/thread.js", "src/markdown.js", "src/who.js", "src/peeks.js", "src/works.js"].every((path) => has("guri-core", path) && has("guri-full", path))).toBe(true);
   expect([has("guri-core", "plugins"), has("guri-full", "plugins/tui/tui.js")]).toEqual([false, true]);
-  expect(["page.js", "ear.js", "cuts.js", "tiny.js", "files.js", "mic.js"].filter((file) => !has("guri-full", `plugins/voice/${file}`))).toEqual([]); // the browser asks for them
+  expect(["page.js", "ear.js", "cuts.js", "tiny.js", "files.js", "mic.js", "here.js", "keep.js"].filter((file) => !has("guri-full", `plugins/voice/${file}`))).toEqual([]); // the browser and the window ask for them
   const library = "plugins/desktop/rubric/lib/aarch64-apple-darwin/librubric.a";
   expect(readFileSync(join(folder, "guri-full", "included", library)).equals(readFileSync(join(ROOT, library)))).toBe(true); // it is not a text
   expect(run("guri-core", "check")).toBe(""); // with no plugin at all: no provider, no agent and no screen
