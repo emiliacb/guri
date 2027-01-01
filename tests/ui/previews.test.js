@@ -46,7 +46,7 @@ test("an address alone is a text, one with words is a link, and only ![words](ad
 });
 
 test("a page and its pictures are seen the same where it is written and where it is read, and asked once", async () => {
-  const names = ["16-9.png", "9-16.png", "wide.png", "tall.png", "moving.gif", ...(process.platform === "darwin" ? ["still.avif"] : []), "letters.svg", "script.svg"]; // only the system of a Mac reads AVIF
+  const names = ["16-9.png", "9-16.png", "wide.png", "tall.png", "moving.gif", "still.avif", "letters.svg", "script.svg"];
   await page("tomatoes", [`Before ![the pot](${at("/card/16-9.png")}) after`, `![](${at("/video")})`, ...names.map((name) => `![${name}](${at(`/file/${name}`)})`)].join("\n\n"));
   const cards = ["Tomatoesin a pot", "Grow"];
   await shows(CARDS, cards);
@@ -85,10 +85,22 @@ test("what is erased while a page is written comes back with its pictures, howev
   for (const [name, count] of [["old", 45], ["new", 15]]) {
     await selectAll();
     await cdp("Input.insertText", { text: `${some(name, count)}\n\nthe ${name} end` });
-    await shows(`${PICTURES}.length`, count, 60_000); // each one is made small by the gateway
+    await shows(`${PICTURES}.length`, count, 30_000);
   }
   for (let i = 0; i < 5 && !await value('document.querySelector(".writer").textContent.includes("the old end")'); i++) await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "z", code: "KeyZ", windowsVirtualKeyCode: 90, modifiers: MAIN });
-  await shows(`${PICTURES}.length`, 45, 60_000);
-}, 200_000);
+  await shows(`${PICTURES}.length`, 45, 30_000);
+}, 100_000);
+
+test("a picture that comes after the field stopped waiting is drawn too", async () => {
+  await page("late", "nothing yet");
+  await mode("Live preview");
+  await has(".writer > .rubric", "nothing yet");
+  await value('document.querySelector(".writer > .rubric").focus()');
+  const read = globalThis.previewsForTests;
+  globalThis.previewsForTests = async (of) => { await Bun.sleep(6_000); return read(of); };
+  await cdp("Input.insertText", { text: `![late](${at("/file/16-9.png?late")})\n\nand ` });
+  await shows(PICTURES, [1.78]);
+  globalThis.previewsForTests = read;
+}, 30_000);
 
 test("nothing was refused by the page", () => expect(errors).toEqual([]));

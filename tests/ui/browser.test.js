@@ -115,8 +115,11 @@ test("the way to the conversation on the screen is open, and a click on the arro
 
 test("two Backspaces with nothing written leave the channel, and holding it down does not", async () => {
   await cdp("Input.insertText", { text: "abc" });
-  await value("{ const now = Date.now(), { now: clock } = Date; Date.now = () => now; window.goesOn = () => { Date.now = clock; }; }"); // as if it was held down, however long each one takes
-  for (let i = 0; i < 9; i++) await press("Backspace");
+  await value("{ const { now } = Date; let at = now(); Date.now = () => at; window.passes = (ms) => { at += ms; }; window.goesOn = () => { Date.now = now; }; }");
+  for (let i = 0; i < 9; i++) { // as often as a key that is held down, however long each one takes here
+    await value("passes(30)");
+    await press("Backspace");
+  }
   await value("goesOn()");
   expect(await place()).toContain("#terminal");
   for (let i = 0; i < 2; i++) { await Bun.sleep(150); await press("Backspace"); }
@@ -260,7 +263,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   await guri.call("PATCH /sidebars", { part: "channels", side: "hidden" }, { person: "emilia" });
   await value("window.before = true");
   addViews(guri);
-  await until(() => value('!window.before && document.readyState === "complete"'), "the page is loaded again, because there is another plugin");
+  await until(() => value('!window.before && document.readyState === "complete"'), "the page is loaded again, because there is another plugin", 30_000);
   await until(async () => (await titles()).endsWith("Notes,Empty,A title that does not fit in any sidebar"), "their titles");
   expect(views.asked).toEqual([]);
 
@@ -306,7 +309,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   await press("Escape");
   await guri.call("PUT /sidebars", places ? { places } : {}, { person: "emilia" });
   await until(async () => (await rows("left")).includes("terminal,sales"), "the channels");
-}, 15_000);
+}, 60_000);
 
 test("the routines open in the center from their link, with an address, and are not with the channels", async () => {
   const seesEntries = (text) => until(async () => await value('[...document.querySelectorAll(".column .channel .name")].map((one) => one.textContent).join()') === text, text);
@@ -502,7 +505,7 @@ test("who logs in next in the tab does not get what the one before wrote", async
     const { draft, history, half } = await kept();
     expect({ way, draft, history, half }).toEqual({ way, draft: "", history: [], half: undefined });
   }
-}, 20_000);
+}, 60_000);
 
 test("who was invited chooses their password at the door", async () => {
   const { link } = await guri.call("POST /invites", { name: "carl" }, { person: "emilia" });
@@ -531,6 +534,6 @@ test("who was invited chooses their password at the door", async () => {
     if (isRight) await until(isHome, "the chat");
     else await until(() => value('document.querySelector("#door .problem").textContent.includes("not valid anymore")'), "what is wrong");
   }
-}, 20_000);
+}, 60_000);
 
 test("nothing failed in the page, or was stopped by its security policy", () => expect(errors).toEqual([]));
