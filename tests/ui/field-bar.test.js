@@ -83,26 +83,26 @@ async function opensInPlace(prefix) {
 
 test("each one is written in its place, and its list goes up from the bar", () => opensInPlace(""), 60_000);
 
-test("the field has four round corners, its place has its icon, and the messages are cut at the bar without fading", async () => {
+test("the field has four round corners, its place has its icon, and the messages have their shade over the bar", async () => {
   for (let i = 0; i < 40; i++) guri.send(`line ${i}`, { channel: guri.channelId("sales"), author: "emilia" });
   await write("#sales");
   await opens("#sales");
   await has("#thread .message", "line 39");
   await value('document.querySelector("#scroll").scrollTop = 200'); // there are messages below
   await still();
-  const { corners, scrolled, bar, faded, painted } = await value(`(() => {
+  const { corners, scrolled, bar, shade, painted } = await value(`(() => {
     const styleOf = (selector, part) => getComputedStyle(document.querySelector(selector), part);
     const box = styleOf("#box");
     return {
       corners: ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map((corner) => parseFloat(box[\`border\${corner}Radius\`])),
       scrolled: document.querySelector("#scroll").getBoundingClientRect().bottom, bar: document.querySelector("#where").getBoundingClientRect().top,
-      faded: styleOf("#scroll").getPropertyValue("--fade-end"),
+      shade: styleOf("#scroll", "::after").opacity,
       painted: ["#view", "footer", "#where"].flatMap((selector) => [undefined, "::before", "::after"].map((part) => styleOf(selector, part).backgroundImage)).filter((image) => image !== "none"),
     };
   })()`);
   expect(Math.min(...corners)).toBeGreaterThan(8);
   expect(new Set(corners).size).toBe(1);
-  expect([scrolled, faded, painted]).toEqual([bar, "0px", []]);
+  expect([scrolled, shade, painted]).toEqual([bar, "1", []]);
 
   const sign = () => value('(({ style, offsetWidth, offsetHeight }) => [style.getPropertyValue("--icon"), offsetWidth, offsetHeight])(document.querySelector("#where .place .sign .icon"))');
   const closed = await sign();

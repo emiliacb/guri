@@ -7,9 +7,8 @@ const guri = createGateway();
 const { cdp, click, close, errors, gone, has, login, mouse, open, opens, press, still, value } = createBrowser(guri);
 const node = (selector) => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility())`;
 const scrollTo = (selector, to) => value(`${node(selector)}.scrollTo(${JSON.stringify(to)})`);
-/** What it fades at each side, in px. @param {string} [part] the strip of one with a border */
-const fades = (selector, sides = ["start", "end"], part = "") => value(`(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return ${JSON.stringify(sides)}.map((side) => parseFloat(getComputedStyle(${node(selector)}, "${part}" && (side === "start" ? "::before" : "::after")).getPropertyValue("--fade-" + side))); })()`);
-const strips = (selector) => fades(selector, undefined, "strips");
+/** How much the shade of each side is seen, from 0 to 1. */
+const shades = (selector) => value(`(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return ["::before", "::after"].map((part) => { const { content, opacity } = getComputedStyle(${node(selector)}, part); return content === "none" ? 0 : Number(opacity); }); })()`);
 const size = (width, height) => cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 const left = (selector) => value(`${node(selector)}.scrollLeft`);
 const middle = (selector) => value(`(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2 }))(${node(selector)}.getBoundingClientRect())`);
@@ -38,36 +37,31 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(close);
 
-test("what scrolls fades only at the side where there is more, as much as what is hidden", async () => {
-  expect(await fades("#left .list")).toEqual([0, 24]);
-  await scrollTo("#left .list", { top: 10 });
-  expect(await fades("#left .list")).toEqual([10, 24]);
+test("what scrolls has a shade only at the side where there is more", async () => {
+  expect(await shades("#left .list")).toEqual([0, 1]);
+  await scrollTo("#left .list", { top: 6 });
+  expect(await shades("#left .list")).toEqual([0.5, 1]);
   await scrollTo("#left .list", { top: 99999 });
-  expect(await fades("#left .list")).toEqual([24, 0]);
+  expect(await shades("#left .list")).toEqual([1, 0]);
   await has("#right", "header");
-  expect(await fades("#right .list")).toEqual([0, 0]);
+  expect(await shades("#right .list")).toEqual([0, 0]);
   await click("#left .channel .open", "sales");
   await opens("#sales");
-  expect(await fades("#scroll")).toEqual([0, 0]); // the message that stays at its top is not faded
+  expect(await shades("#scroll")).toEqual([0, 0]);
   await scrollTo("#scroll", { top: 300 });
-  expect(await fades("#scroll")).toEqual([0, 0]); // and the field cuts the ones that go below it
+  expect(await shades("#scroll")).toEqual([0, 1]); // the message that stays at the top has no shade over it
 });
 
-test("what comes into view in a row that goes to the side is out of the fade", async () => {
+test("what comes into view in a row that goes to the side is out of the shade", async () => {
   await value(`${node("#right .agents > :nth-child(8) .agent")}.scrollIntoView({ block: "nearest", inline: "nearest" })`);
-  expect(await value(`((row, one) => row.right - one.right)(${node("#right .agents")}.getBoundingClientRect(), ${node("#right .agents > :nth-child(8) .agent")}.getBoundingClientRect())`)).toBeGreaterThanOrEqual(16);
+  expect(await value(`((row, one) => row.right - one.right)(${node("#right .agents")}.getBoundingClientRect(), ${node("#right .agents > :nth-child(8) .agent")}.getBoundingClientRect())`)).toBeGreaterThanOrEqual(40);
   await scrollTo("#right .agents", { left: 0 });
 });
 
-test("the ring of what the keys are on is inside what fades", async () => {
-  await press("Tab");
-  expect(await value(`(() => { const code = document.createElement("code"); const box = document.createElement("div"); code.tabIndex = 0; box.className = "dialog"; box.append(code); document.body.append(box); code.focus(); const { outlineStyle, outlineOffset } = getComputedStyle(code); box.remove(); document.querySelector("#field").focus(); return [outlineStyle, outlineOffset].join(); })()`)).toBe("solid,-2px");
-});
-
-test("a code fades to the side, and the mouse selects its text", async () => {
+test("a code has its shade at the side, and the mouse selects its text", async () => {
   await scrollTo("#scroll", { top: 0 });
   await until(() => value('document.querySelector("#scroll").scrollTop === 0'), "it is at the beginning");
-  expect(await fades("#thread .wide", ["left", "right"])).toEqual([0, 16]);
+  expect(await shades("#thread .wide")).toEqual([0, 1]);
   const at = await value('(({ x, y }) => ({ x: x + 200, y: y + 18 }))(document.querySelector("#thread .wide").getBoundingClientRect())');
   await mouse("mouseMoved", at, "none");
   await mouse("mousePressed", at);
@@ -99,20 +93,19 @@ test("the mouse drags a code and a table from where they have no text", async ()
   expect(await value("String(getSelection())")).toContain("long");
 });
 
-test("the left sidebar of a phone fades over the person, and at the top when it goes down", async () => {
-  const both = () => value('(async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); return ["start", "end"].map((side) => getComputedStyle(document.querySelector("#left .list")).getPropertyValue("--fade-" + side)); })()');
+test("the left sidebar of a phone has its shade over the person, and at the top when it goes down", async () => {
   const phone = (is) => until(() => value(`document.documentElement.hasAttribute("data-phone") === ${is}`), "a phone or not");
   await scrollTo("#left .list", { top: 0 }); // a drawer goes back to where its list was
-  expect(await fades("#left .list")).toEqual([0, 24]);
+  expect(await shades("#left .list")).toEqual([0, 1]);
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 760, deviceScaleFactor: 1, mobile: true });
   await phone(true);
   await click('#header [aria-label="Show the left sidebar"]');
   await has("#left .me");
   await scrollTo("#left .list", { top: 0 });
-  expect(await both()).toEqual(["0px", "24px"]);
+  expect(await shades("#left .list")).toEqual([0, 1]);
   await scrollTo("#left .list", { top: 99999 });
-  expect(await both()).toEqual(["24px", "0px"]);
+  expect(await shades("#left .list")).toEqual([1, 0]);
   await press("Escape");
   await gone("#left");
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: false });
@@ -121,26 +114,46 @@ test("the left sidebar of a phone fades over the person, and at the top when it 
   await has("#left");
 });
 
-test("a box with a border fades what is in it, takes no more room and still goes away", async () => {
+test("the shades of a menu take no more room, and it still goes away", async () => {
   await size(1300, 170);
   await click("#header [aria-label^='What to do']");
   await has(".menu .item", "Rename");
   await still();
-  expect(await strips(".menu")).toEqual([0, 24]);
+  expect(await shades(".menu")).toEqual([0, 1]);
   expect(await value(`(() => { const menu = ${node(".menu")}; const was = [...document.adoptedStyleSheets]; const all = menu.scrollHeight; const none = new CSSStyleSheet(); none.replaceSync(".menu::before, .menu::after { content: none !important; }"); document.adoptedStyleSheets = [...was, none]; const without = menu.scrollHeight; document.adoptedStyleSheets = was; return all - without; })()`)).toBe(0);
   await scrollTo(".menu", { top: 99999 });
-  expect(await strips(".menu")).toEqual([24, 0]);
+  expect(await shades(".menu")).toEqual([1, 0]);
   await press("Escape");
   await until(() => value('!document.querySelector(".menu")'), "the menu is not in the page");
   await size(1300, 760);
 });
 
+test("a shade is a darker tone of its surface, painted over the content with its line, the same down and to the side", async () => {
+  const styles = (selector, part) => value(`(({ borderImageSource, borderImageOutset }) => [borderImageSource, borderImageOutset])(getComputedStyle(${node(selector)}, "${part}"))`);
+  const colors = (image) => image.match(/(?:oklab|color)\([^)]*\)/g);
+  const down = await styles("#left .list", "::after");
+  const [line, ...turn] = colors(down[0]);
+  const across = await styles("#right .agents", "::after");
+  expect(colors(across[0]).slice(-turn.length)).toEqual(turn); // before them is the line that parts it from its button
+  expect(line).not.toBe(turn[0]);
+  expect([down[1], across[1]].map((outset) => outset.includes("40px"))).toEqual([true, true]);
+  expect(await value(`["#left .list", "#right .agents"].map((one) => getComputedStyle(document.querySelector(one)).maskImage)`)).toEqual(["none", "none"]);
+  const lines = () => value(`getComputedStyle(${node("#right .agents")}).getPropertyValue("--thick")`);
+  expect(await lines()).toBe("1px");
+  const shown = await value(`document.querySelectorAll("#right .agents > :nth-child(n + 3)").length`);
+  expect(shown).toBeGreaterThan(5);
+  await value(`document.querySelectorAll("#right .agents > :nth-child(n + 3)").forEach((one) => { one.style.display = "none"; })`);
+  await until(async () => await lines() === "0px", "without more at the side there is no line");
+  expect(await shades("#right .agents")).toEqual([0, 0]);
+  await value(`document.querySelectorAll("#right .agents > :nth-child(n + 3)").forEach((one) => { one.style.display = ""; })`);
+});
+
 test("the mouse drags the agents, and only a click chooses one", async () => {
   const at = await middle("#right .agents > :nth-child(4) .agent");
-  expect(await fades("#right .agents", ["left", "right"])).toEqual([0, 16]);
+  expect(await shades("#right .agents")).toEqual([0, 1]);
   await drag(at, -100);
   expect(await left("#right .agents")).toBe(100);
-  expect(await fades("#right .agents", ["left", "right"])).toEqual([16, 16]);
+  expect(await shades("#right .agents")).toEqual([1, 1]);
   expect(await value('document.querySelector("#right .agent").ariaPressed')).toBe("true");
   expect(await value(`getComputedStyle(${node("#right .agent")}).cursor`)).toBe("grab");
   await drag(await middle("#right .agents > :nth-child(6) .agent"), 4);
@@ -180,7 +193,7 @@ test("the board goes with the mouse without opening a card, and says so only whe
   expect(errors).toEqual([]);
 });
 
-test("nothing of the page scrolls without its fade", async () => {
+test("nothing of the page scrolls without its shade", async () => {
   const bare = await value(`(() => {
     const rulesOf = (rules) => [...rules].flatMap((rule) => [...(rule.style ? [rule] : []), ...(rule.cssRules ? rulesOf(rule.cssRules) : [])]);
     const scrolls = [...document.styleSheets].flatMap(({ cssRules }) => rulesOf(cssRules)).filter(({ selectorText, style }) => selectorText && [style.overflowX, style.overflowY].some((one) => /auto|scroll/.test(one)));
@@ -192,10 +205,10 @@ test("nothing of the page scrolls without its fade", async () => {
     }, document.body.appendChild(document.createElement("section")));
     return scrolls.flatMap(({ selectorText }) => selectorText.split(",")).filter((selector) => {
       const one = made(selector);
-      const has = [undefined, "::before"].some((part) => getComputedStyle(one, part).animationName.includes("fade-"));
+      const has = getComputedStyle(one, "::before").animationName === "edge" || one.matches(".of-board");
       document.body.lastChild.remove();
       return !has;
     });
   })()`);
-  expect(bare).toEqual([".rubric"]); // each one says where it is: #field
+  expect(bare).toEqual([".rubric", "#field.rubric"]); // the field has it in its box
 });

@@ -257,7 +257,7 @@ test("a table or a code that goes on at the right shows it, and the date of a ro
   guri.send("|" + " a |".repeat(8) + "\n|" + "---|".repeat(8) + "\n|" + " word |".repeat(8) + "\n\n```js\n" + "long(); ".repeat(20) + "\n```", { channel: guri.channelId("sales"), author: "emilia" });
   await visit("sales");
   await has("#thread .wide");
-  await until(() => value('[...document.querySelectorAll("#thread .wide")].map((one) => getComputedStyle(one).getPropertyValue("--fade-right")).join() === "16px,16px"'), "both show it");
+  await until(() => value('[...document.querySelectorAll("#thread .wide")].map((one) => getComputedStyle(one, "::after").opacity).join() === "1,1"'), "both show it");
   await openSide("left");
   await tap("#left .view-link .open", "Dates");
   await has(".entry small", "here)");
