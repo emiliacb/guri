@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { PORT, URL, createBrowser } from "../browser.js";
+import { MAIN, PORT, URL, createBrowser } from "../browser.js";
 import { MARKDOWN, WORDS } from "../markdown.js";
 import { PASSWORD, addRoutine, addViews, createGateway, provider, until, views } from "../setup.js";
 
 const guri = createGateway();
 const { boxOf, cdp, click, clickOn, close, errors, has, isHome, login, mouse, open, opens, place, press, rows, settled, shows, still, unfold, value, write } = createBrowser(guri);
+
+/** Presses an arrow until it gets there. */
+const reaches = (key, isThere) => until(async () => await isThere() || (await press(key), false), () => `${key} gets to ${isThere}`);
 
 beforeAll(async () => {
   for (const path of ["sales", "terminal/trip", "terminal/trip/hotel"]) guri.create(path, "emilia");
@@ -112,7 +115,9 @@ test("the way to the conversation on the screen is open, and a click on the arro
 
 test("two Backspaces with nothing written leave the channel, and holding it down does not", async () => {
   await cdp("Input.insertText", { text: "abc" });
+  await value("{ const now = Date.now(), { now: clock } = Date; Date.now = () => now; window.goesOn = () => { Date.now = clock; }; }"); // as if it was held down, however long each one takes
   for (let i = 0; i < 9; i++) await press("Backspace");
+  await value("goesOn()");
   expect(await place()).toContain("#terminal");
   for (let i = 0; i < 2; i++) { await Bun.sleep(150); await press("Backspace"); }
   await until(isHome, "no channel is open");
@@ -265,7 +270,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   expect(views.asked).toEqual(["emilia"]);
   await shot("tab");
   await press("ArrowLeft");
-  while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
+  await reaches("ArrowDown", async () => (await rows("left")).includes(">milk"));
   await shot("notes");
   await click('#left .chosen .act[aria-label="What to do with it"]');
   await click(".menu .item", "Throw away");
@@ -276,7 +281,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   await until(() => value('!document.querySelector("ui-dialog")'), "no question");
   expect(views.done).toEqual([]);
   await press("ArrowLeft");
-  while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
+  await reaches("ArrowDown", async () => (await rows("left")).includes(">milk"));
   await press("x", "x");
   await until(() => value('document.querySelector("ui-dialog")?.innerText.includes("Is it")'), "the question");
   await still();
@@ -287,7 +292,7 @@ test("the views of the plugins are parts of the left sidebar, with the mouse and
   expect(await value("document.activeElement.id")).toBe("field");
 
   await press("ArrowLeft");
-  while (!(await rows("left")).includes(">milk")) await press("ArrowDown");
+  await reaches("ArrowDown", async () => (await rows("left")).includes(">milk"));
   await press("ArrowRight");
   await shows("left", "▾ doing,>milk <b>now</b>\x1b[2J,·the brand,▾ errands,go to sales");
   await press("ArrowLeft");
@@ -321,17 +326,17 @@ test("the routines open in the center from their link, with an address, and are 
   expect(await value('document.querySelector("#view").checkVisibility() + location.hash')).toBe("true#/channels/routines/check-mail-1");
   await press("ArrowLeft"); // to the column, and then to the sidebar
   await press("ArrowLeft");
-  while (!await value('Boolean(document.querySelector(".view-link.chosen")?.textContent.includes("Routines"))')) await press("ArrowUp");
+  await reaches("ArrowUp", () => value('Boolean(document.querySelector(".view-link.chosen")?.textContent.includes("Routines"))'));
   await press("Enter", "\r");
   await seesEntries("check the mail,check-mail-1");
-  while (!await value('document.querySelector(".column .chosen")?.textContent.includes("check the mail")')) await press("ArrowUp");
+  await reaches("ArrowUp", () => value('document.querySelector(".column .chosen")?.textContent.includes("check the mail")'));
   await press("Enter", "\r");
   await opens("#routines");
   guri.dispatch({ channel: guri.channelId("routines"), author: "emilia", content: { text: "@guri check the mail", asked: 1 } });
   await until(async () => await value('[...document.querySelectorAll(".message.person .who small")].map((one) => one.textContent).join()') === "for later,automatic", "what nobody wrote at that moment");
   await value("history.back()");
   await seesEntries("check the mail,check-mail-1");
-  while (!await value('document.querySelector(".column .chosen")?.textContent.includes("check the mail")')) await press("ArrowUp");
+  await reaches("ArrowUp", () => value('document.querySelector(".column .chosen")?.textContent.includes("check the mail")'));
   await press("s", "s");
   await until(() => value('document.querySelector("ui-dialog")?.innerText.includes("It will not be written again")'), "the question");
   await still();
@@ -403,7 +408,7 @@ test("what is selected is only copied when somebody asks, a whole message as it 
     await settled();
     expect(await has()).toBe(before);
     before = text;
-    await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "c", code: "KeyC", windowsVirtualKeyCode: 67, modifiers: process.platform === "darwin" ? 4 : 2, commands: ["copy"] });
+    await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "c", code: "KeyC", windowsVirtualKeyCode: 67, modifiers: MAIN, commands: ["copy"] });
     await until(() => value(`navigator.clipboard.readText().then((copied) => copied === ${JSON.stringify(text)})`), text);
   };
   await cdp("Emulation.setDeviceMetricsOverride", { width: 1300, height: 1000, deviceScaleFactor: 1, mobile: false });

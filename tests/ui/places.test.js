@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createBrowser } from "../browser.js";
 import { createGateway, until } from "../setup.js";
-import { DOWN, ESCAPE, LEFT, createTerminal } from "../terminal.js";
+import { DOWN, ESCAPE, LEFT, createTerminal, inkOf } from "../terminal.js";
 
 const guri = createGateway();
 const browser = createBrowser(guri);
@@ -29,7 +29,7 @@ test("while there is no channel, its place over the field is gray", async () => 
   await shot("label-none");
   await terminal.sees("Choose a place");
   expect(terminal.shown().split("\n").at(-3)).toContain("Message…");
-  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-3)[1]).toMatch(/\x1b\[(38;5;244|90)m ?Choose a place ▾/);
+  expect([...terminal.rows].sort(([a], [b]) => a - b).at(-3)[1]).toMatch(new RegExp(`\\x1b\\[(38;5;244|90|${inkOf("quiet")})m ?Choose a place ▾`)); // the prompt of who runs this has its own gray
   await browser.write("#terminal");
   await browser.opens("#terminal");
   await browser.still(); // it changes its color little by little
