@@ -84,8 +84,8 @@ function startOver() {
 /** Whether the person uses the keys or the mouse now: the keys do not animate anything, and only they need to see what is chosen. */
 function followKeys() {
   const set = (by) => { document.documentElement.dataset.by = by; };
-  addEventListener("keydown", ({ key, target }) => { // what a phone writes says its keys too
-    const writes = touch.matches && target.closest("input, textarea, #field, [contenteditable]") && !/^(Arrow|Tab|Escape)/.test(key);
+  addEventListener("keydown", ({ key, target, ctrlKey, metaKey, altKey }) => { // what a phone writes says its keys too
+    const writes = touch.matches && !ctrlKey && !metaKey && !altKey && target.closest("input, textarea, #field, [contenteditable]") && !/^(Arrow|Tab|Escape)/.test(key);
     if (!writes && !["Shift", "Control", "Alt", "Meta"].includes(key)) set("keys");
   }, { capture: true });
   addEventListener("pointerdown", () => set("pointer"), { capture: true });
@@ -386,7 +386,7 @@ function openChat(app) {
     const hadKeys = document.activeElement !== document.body;
     if (changes) release();
     if (changes || channel !== state.channel) sides.close();
-    const place = [name, state.channel, state.center?.path].join();
+    const place = [name, state.channel, state.center?.path, state.center?.inside].join();
     if (place !== drawnPlace || ["left", "right"].some((where) => sides.isDrawer(where) && sides.isVisible(where))) restField();
     drawnPlace = place;
     channel = state.channel;
