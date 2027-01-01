@@ -13,6 +13,7 @@ const watch = () => value(`(() => {
   Element.prototype.animate = Object.assign(function (...given) { moved.push(this.id || this.textContent); return animate.apply(this, given); }, { first: animate });
 })()`);
 const moved = () => value("moved");
+const FROZEN = 0.00001; // nothing moves, however slow the computer is, and what starts is there
 const slowly = (playbackRate) => cdp("Animation.setPlaybackRate", { playbackRate });
 const at = (selector, side = "left") => value(`document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().${side}`);
 /** Clicks without waiting for what moves. */
@@ -40,7 +41,7 @@ test("a sidebar slides with its button, turns around halfway and leaves what is 
   await clickNow(button("left"));
   await until(async () => await at("#left") < -20, "it leaves");
   expect(await at("#conversation")).toBe(8); // the frame
-  await value('(() => { const [moving] = document.querySelector("#left").getAnimations(); moving.pause(); return moving.ready.then(() => 1); })()');
+  await slowly(FROZEN);
   const halfway = await at("#left");
   await clickNow(button("left"));
   await until(() => value('!document.querySelector("#left").inert'), "it comes back");
@@ -60,7 +61,7 @@ test("what is between the sidebars goes along with them, without being laid out 
   const seen = () => value('["#header h1", "#thread", "#box"].map((one) => document.querySelector(one).getBoundingClientRect().left)');
   const width = () => value('document.querySelector("#thread").offsetWidth');
   const before = await seen();
-  await slowly(0.00001); // so nothing moves, however slow the computer is
+  await slowly(FROZEN);
   await clickNow(button("left"));
   await until(() => value('document.querySelector("#left").inert'), "it leaves");
   const wide = await width();
@@ -89,19 +90,37 @@ test("a sidebar is there at once with the keys, and when the page is loaded", as
   expect(await value("early")).toBe(0);
 });
 
+/** Runs code in the page with a clock of its own, so a slow computer does not count: `frames()` goes on for some milliseconds, and says each frame. */
+const inClock = (code) => value(`(async () => {
+  const real = requestAnimationFrame;
+  const start = performance.now();
+  let next = [];
+  globalThis.requestAnimationFrame = (run) => next.push(run);
+  async function frames(ms, step, each) {
+    for (let now = 0; now < ms; now += step) {
+      await new Promise((done) => setTimeout(done));
+      for (const run of next.splice(0)) run(start + now);
+      each(now);
+    }
+  }
+  try { ${code} } finally {
+    globalThis.requestAnimationFrame = real;
+    next.forEach((run) => real(run));
+  }
+})()`);
+
 test("what a channel has inside pushes the parts below it, which turn around halfway", async () => {
   await still();
-  const tops = await value(`new Promise((done) => {
+  const tops = await inClock(`
     const below = document.querySelector(".part-of:has([aria-label='Direct messages'])"), seen = [];
     const press = () => document.querySelector("#left .turn").click();
     press();
-    (function look() {
+    await frames(2_000, 16, () => {
       seen.push(below.getBoundingClientRect().top);
       if (seen.at(-1) > seen[0] + 20 && !seen.turned) seen.turned = press() ?? true;
-      if (seen.length < 120) requestAnimationFrame(look);
-      else done(seen);
-    })();
-  })`);
+    });
+    return seen;
+  `);
   const steps = tops.slice(1).map((top, i) => Math.abs(top - tops[i]));
   expect(Math.max(...tops)).toBeLessThan(tops[0] + 60); // it never got to the end
   const turn = tops.findIndex((top) => top > tops[0] + 20);
@@ -113,27 +132,20 @@ test("what a channel has inside pushes the parts below it, which turn around hal
 test("what opens in the sidebar takes 160 ms at most, and what closes 120", async () => {
   await click("#thread"); // with the keys nothing moves
   await still();
-  /** Presses it with a clock of its own, so a slow computer does not count. Says if it was open, how long the parts move and the longest move of a row. */
-  const folds = (selector) => value(`(async () => {
-    const real = requestAnimationFrame;
+  /** Presses it. Says if it was open, how long the parts move and the longest move of a row. */
+  const folds = (selector) => inClock(`
     const parts = () => [...document.querySelectorAll("#left .part-of")].map((one) => [one.getBoundingClientRect().top, one.querySelector(".part-body")?.offsetHeight]).join();
     const button = document.querySelector(${JSON.stringify(selector)});
     const wasOpen = button.ariaExpanded === "true";
-    let next = [], now = 0, first, last, before = parts(), rows = 0;
-    const start = performance.now();
-    globalThis.requestAnimationFrame = (run) => next.push(run);
+    let first, last, before = parts(), rows = 0;
     button.click();
-    for (; now < 600; now += 10) {
-      await new Promise((done) => setTimeout(done));
-      for (const run of next.splice(0)) run(start + now);
+    await frames(600, 10, (now) => {
       for (const one of document.querySelector("#left").getAnimations({ subtree: true })) if (one.constructor === Animation) rows = Math.max(rows, one.effect.getTiming().duration);
       const after = parts();
       if (after !== before) [first, last, before] = [first ?? now, now, after];
-    }
-    globalThis.requestAnimationFrame = real;
-    next.forEach((run) => real(run));
+    });
     return { wasOpen, moves: last - first, rows };
-  })()`);
+  `);
   for (const selector of ['#left [aria-label="Channels"]', '#left .row [aria-label="What is inside"]']) {
     const both = [await folds(selector)];
     await still();
@@ -195,7 +207,7 @@ const search = (part) => value(`(() => {
   const moves = box.getAnimations().find((one) => one.transitionProperty === "--open");
   if (${part} !== undefined) for (const one of box.getAnimations()) { one.pause(); one.currentTime = one.effect.getTiming().duration * ${part}; }
   const { width, height, right } = box.getBoundingClientRect();
-  return { size: [width, height], right: Math.round(right), lasts: moves?.effect.getTiming().duration };
+  return { size: [width, height], open: getComputedStyle(box).getPropertyValue("--open"), right: Math.round(right), lasts: moves?.effect.getTiming().duration };
 })()`);
 const goesOn = () => value('document.querySelector(".search").getAnimations().forEach((one) => one.play())');
 const isBetween = (now, field, panel, least = 0) => now.size.every((size, i) => size > field.size[i] + least * (panel.size[i] - field.size[i]) && size < panel.size[i] - least * (panel.size[i] - field.size[i]));
@@ -224,7 +236,7 @@ for (const how of ["mouse", "keys"]) test(`the field of Search grows from its pl
   await openSearch[how]();
   await until(async () => (await search()).lasts > 160, "it opens again");
   const again = await search(0);
-  for (const i of [0, 1]) expect(Math.abs(again.size[i] - closing.size[i])).toBeLessThan(1); // from where it was
+  expect([again.open, again.size[0]]).toEqual([closing.open, closing.size[0]]); // from where it was. How tall it is also moves with what it finds
   await slowly(1);
   await goesOn();
   await until(async () => !(await search()).lasts, "it is open again");
