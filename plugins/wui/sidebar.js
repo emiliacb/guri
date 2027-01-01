@@ -10,6 +10,7 @@ import { isNew, keep } from "./keep.js";
 import { phone } from "./phone.js";
 import { createRows } from "./rows.js";
 import { createShift } from "./shift.js";
+import { createSheet } from "./sheet.js";
 import { createStage, newInside } from "./stage.js";
 import { FOLD } from "./spring.js";
 import { withHint } from "./tooltip.js";
@@ -43,6 +44,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
   const tops = new Map(); // how far the list was when a channel took it, by the channel
   const column = createColumn({ conversation, name: "Places" });
   const places = Object.assign(element("nav", "listing"), { ariaLabel: "Places" });
+  const sheet = createSheet("Places", { byKeys, leave: navigation.turnColumn }); // where the column has no room on a phone
   const press = named(button("column", "icon-button listing-button", icon("tree", { size: 17 })), "");
   const hint = withHint(press, "");
   const lists = { ...navs, column: places };
@@ -151,10 +153,13 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     const [group = { note: "", rows: [] }] = shown.column.groups;
     const was = places.of;
     places.of = open?.id;
-    if (was !== open?.id) column.node.scrollTop = 0;
-    if ((open?.isBeside || open?.isOver) && places.parentElement !== column.node) column.node.append(places);
+    if (was !== open?.id) column.node.scrollTop = places.scrollTop = 0;
+    const isLow = Boolean(open?.isOver && phone.matches);
+    const holder = isLow ? sheet.content : column.node;
+    if ((open?.isBeside || open?.isOver) && places.parentElement !== holder) holder.append(places);
     drawRows({ content: places }, group, itemsOf(group), was === open?.id && !isNew(places, "root", group.root), foldedIn(places, group.rows));
-    column.show(open?.isBeside ? "beside" : open?.isOver ? "over" : undefined, was !== undefined && was === open?.id);
+    sheet.show(isLow && conversation.checkVisibility(), open?.title); // it is not inside, so it would stay over the settings
+    column.show(isLow ? undefined : open?.isBeside ? "beside" : open?.isOver ? "over" : undefined, was !== undefined && was === open?.id);
     press.hidden = !open || (app.state.isNarrow && !navigation.center.goesBack()); // the center itself is the list
     if (press.hidden) return;
     const isOpen = open.isBeside || open.isOver;
@@ -207,7 +212,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
       const { room, at } = stage.sides[side];
       return group.isShort && room > 0 && y.to + stage.sizeOf(stage.partOf(group.front)) - at < room + NEAR;
     };
-    const { scrollHeight, scrollTop, clientHeight } = places.parentElement ?? {};
+    const { scrollHeight, scrollTop, clientHeight } = (places.closest(".sheet") ? places : places.parentElement) ?? {};
     const isColumnNear = shown.column.isShort && scrollHeight - scrollTop - clientHeight < NEAR;
     if (!isColumnNear && !stage.parts.some(isNear)) return;
     navigation.grow();
@@ -237,7 +242,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
     adding.ask({ inside: row, start: "", hint: row.name.startsWith("@") ? "new conversation" : "new subchannel", save: (name) => on.add(name, row) });
   }
 
-  column.node.addEventListener("scroll", more, { passive: true });
+  for (const node of [column.node, places]) node.addEventListener("scroll", more, { passive: true });
   press.addEventListener("click", navigation.turnColumn);
   document.addEventListener("pointerdown", ({ target }) => { // not in a menu of its rows, which is out of the chat
     if (navigation.column()?.isOver && target.closest("#chat") && !column.node.contains(target) && !press.contains(target)) navigation.turnColumn();
