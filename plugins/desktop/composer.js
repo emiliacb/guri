@@ -80,7 +80,7 @@ export function composerTree(app, { computer, written, words, waiting, far, hint
           col({ grow: 1, basis: 0 }),
           waits && text("Waits until the work ends", { size: 12, color: "quiet" }),
           ways.length > 0 && text(ways.map((way) => way.text).join(" · "), { size: 12, color: "quiet", cut: true, shrink: true, keyed: true }))),
-      col({ key: "around the box", wide: true, raised: Boolean(words) }, col({ key: "box", wide: true, radius: CORNER.large, border: "strong", fill: "raised", shadow: LOW, pad: 1 }, col({ pin: [0, 0, 0, 0], radius: CORNER.large, border: "link", with: "draft" }),
+      col({ key: "around the box", wide: true, raised: Boolean(words) }, col({ key: "box", wide: true, radius: CORNER.large, border: "strong", fill: "raised", shadow: LOW, pad: 1 },
         quoted && row({ wide: true, gap: 4, pl: WORDS - 1, pr: 8, pt: 8 }, quoteNode(quoted, { grow: 1, basis: 0 }), iconButton("x", "Do not quote it", ["unquote"], { size: 14, w: 26, h: 26 })),
         // On the home it is taller: what is written has all the width, from where the name begins, and the buttons go below it.
         tall ? [col({ wide: true, pl: 17, pr: 6, pt: 12 }, input), row({ wide: true, px: 7, pb: 7 }, add, col({ grow: 1, basis: 0 }), microphone, microphone && col({ w: 2 }), send)]
