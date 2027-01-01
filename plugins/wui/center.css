@@ -68,7 +68,7 @@
   #conversation:has(.listing-button:not([hidden])) > #beside { padding-left: calc(22px + var(--icon-button)); }
   #conversation:has(.listing-button:not([hidden])):has(> #beside[hidden]) #thread { padding-top: calc(18px + var(--icon-button)); }
 }
-.of-places:has(.view-start) { padding-inline: max(8px, (100% - 624px) / 2); } /* the icon of a row is 12 pixels inside it, and starts where a page does */
+.of-places:has(.view-start) { padding-inline: max(8px, (100% - 624px) / 2); scrollbar-gutter: stable; } /* the icon of a row is 12 pixels inside it, and starts where a page does */
 .view-start { margin: 42px 12px 0; }
 .view-start h1 { font-size: 28px; line-height: 1.2; letter-spacing: -0.022em; }
 .view-start .lists:not(:empty) { margin-top: 20px; padding-top: 0; border-top: 0; }
