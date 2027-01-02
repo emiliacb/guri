@@ -351,7 +351,7 @@ function openChat(app) {
   const away = Object.assign(element("div", "away", element("span"), Object.assign(element("button", "", "Retry"), { type: "button" })), { role: "status", hidden: true });
 
   const notices = createNotices(app);
-  const foot = createFoot({ app, notices, mine: workspaces.options, views: () => sidebars.views(), openMenu, settings: () => address.go("settings"), home: goHome, close: focusField });
+  const foot = createFoot({ app, notices, mine: workspaces.options, views: () => sidebars.views(), openMenu, openSheet: sheet.open, settings: () => address.go("settings"), home: goHome, close: focusField });
 
   function fillSidebars() {
     const home = button("start", "start", element("b", "", "guri"));
