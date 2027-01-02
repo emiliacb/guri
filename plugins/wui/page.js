@@ -304,7 +304,7 @@ function openChat(app) {
   } });
   const sidebars = createSidebars({
     navs: nodes, conversation: document.getElementById("conversation"), app, navigation, sides, byKeys: keys.are,
-    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, title: row.title, create: row.apart || viewOf(app.views(), row.name) ? undefined : () => sidebars[where].addInside(row) }), add, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
+    on: { menu: (where, row, place, from) => showMenu(row.apart === "part" ? row.title : "", row.id, place, from, { where, title: row.title, create: row.apart || viewOf(app.views(), row.name) ? undefined : () => sidebars[where].addInside(row) }), add, close: sides.close, focus: focusField, seek: goTo, taken: () => { taken = !keys.are(); }, redraw, still() {
       if (isLate) redraw();
       isLate = false;
     } },
