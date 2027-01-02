@@ -280,6 +280,9 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   .lead .avatar { width: 24px; height: 24px; }
   .lead .icon { --size: 20px !important; }
   .job, .job .open { height: auto; border-radius: var(--corner-large); }
+  .job { margin-bottom: 6px; background: var(--fill); }
+  .job.current { background: var(--selected); }
+  .plain:has(+ .job.waits) h2 { color: var(--accent); }
   .job .open { gap: 12px; padding: 9px 8px 9px 12px; }
   .job .avatar { width: 24px; height: 24px; }
   .row.chat-line { height: 48px; }
