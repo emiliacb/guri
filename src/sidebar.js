@@ -426,7 +426,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   function options(shown, id) {
     const lead = shown && rowIn(shown, id)?.leads; // the first line of a part without a title has its menu too
     const { usual } = app.me().sidebars;
-    const ofStart = () => [{ title: `${USUAL}…`, text: usual ? app.placeName(usual) : "Choose each time", is: "usual", run: () => seek({ usual: true }) }, app.hosts(app.goesTo()).length > 0 && { title: "Run it in", is: "host", inside: app.hosts(app.goesTo()) }];
+    const chosen = usual ? app.titleOf(usual) : "Choose each time";
+    const ofStart = () => [{ title: `${USUAL}…`, text: chosen, key: chosen, is: "usual", run: () => seek({ usual: true }) }, app.hosts(app.goesTo()).length > 0 && { title: "Run it in", is: "host", inside: app.hosts(app.goesTo()) }];
     return [...(shown ? [] : modesOf(id)), ...rowOptions(shown, id), ...(lead ? parts.options(lead) : []), ...(shown || state.channel !== null ? [] : inGroups([ofStart()]))];
   }
 
