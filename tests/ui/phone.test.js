@@ -54,7 +54,7 @@ afterAll(close);
 test("the button to log in can be reached on a phone that is on its side, with the keyboard", async () => {
   await size(740, 200);
   await drag([60, 150], [60, 5]);
-  expect((await boxOf("#door .primary")).bottom).toBeLessThanOrEqual(200);
+  await until(async () => (await boxOf("#door .primary")).bottom <= 200, "it is on the screen"); // it goes on for a while without the finger
   await size(1300, 760);
   await login();
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -274,12 +274,12 @@ const swipe = (from, to, { y = 400, until: held } = {}) => drag([from, y], [to, 
 test("a finger on the conversation takes out the sidebar of its side, which follows it", async () => {
   await visit("sales");
   await still();
-  await swipe(60, 350, { until: () => until(async () => (await boxOf("#left")).right > 200 && (await boxOf("#left")).right < 300, "the drawer is where the finger is") });
-  await until(async () => (await boxOf("#left")).left === 0, "it is whole when the finger leaves");
+  await swipe(60, 350, { until: () => until(async () => (await boxOf("#left"))?.right > 200 && (await boxOf("#left"))?.right < 300, "the drawer is where the finger is") });
+  await until(async () => (await boxOf("#left"))?.left === 0, "it is whole when the finger leaves");
   await swipe(280, 20, { y: 500 }); // on a channel: a title goes with the finger
   await gone("#left");
   await swipe(340, 60);
-  await until(async () => (await boxOf("#right")).right === 390, "the right one");
+  await until(async () => (await boxOf("#right"))?.right === 390, "the right one");
   await value('document.querySelector("#right .hide").click()'); // it is not seen, and a finger goes through it
   await gone("#right");
 });
