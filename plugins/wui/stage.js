@@ -26,8 +26,10 @@ export function createStage({ navs, byKeys, draw, also, still }) {
     const end = element("i", "parts-end"); // covers what is below the last part, which can be taller than what is seen of it
     const divider = where === "left" ? element("i", "parts-divider") : undefined;
     const list = element("div", "parts", end, ...(divider ? [divider] : []));
+    const below = element("div", "below");
     scroller.append(list);
-    return [where, { where, scroller, list, end, endY: new Spring(), divider, dividerY: new Spring(), tall: 0, room: 0, top: 0, at: 0, isSeen: false }];
+    scroller.after(below);
+    return [where, { where, scroller, below, list, end, endY: new Spring(), divider, dividerY: new Spring(), tall: 0, room: 0, top: 0, at: 0, isSeen: false }];
   }));
   const root = document.documentElement;
   let asked = false; // a frame

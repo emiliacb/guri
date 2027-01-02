@@ -1,10 +1,11 @@
 /** A finger in the sidebars of a phone. */
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { createBrowser } from "../browser.js";
-import { createGateway, until } from "../setup.js";
+import { addChats, createGateway, until } from "../setup.js";
 
 const guri = createGateway();
 const { cdp, close, errors, gone, has, login, open, still, value } = createBrowser(guri, ["--disable-frame-rate-limit", "--disable-gpu-vsync"]); // each touch waits for a frame
+const chats = {};
 const one = (selector, text = "") => `[...document.querySelectorAll(${JSON.stringify(selector)})].find((one) => one.checkVisibility() && one.textContent.includes(${JSON.stringify(text)}))`;
 const boxOf = (selector, text) => value(`(({ left, top, right, width, height }) => ({ left, top, right, width, height }))(${one(selector, text)}.getBoundingClientRect())`);
 const touch = (type, at) => cdp("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
@@ -37,6 +38,7 @@ const escape = async () => {
 setDefaultTimeout(20_000);
 beforeAll(async () => {
   guri.create("sales", "emilia");
+  addChats(guri, chats);
   await open();
   await login();
   await cdp("Emulation.setTouchEmulationEnabled", { enabled: true });
@@ -101,14 +103,26 @@ test("the titles of the sections are read by who holds the phone", async () => {
   expect(new Set(await value('[...document.querySelectorAll("#left .part-tab, #left .status")].map((one) => getComputedStyle(one).fontSize)'))).toEqual(new Set(["15px"]));
 });
 
-test("the faces reach the edge of the drawer, and their button is pressed there", async () => {
+test("the faces stay below the jobs, which scroll, and reach the edges of the drawer, and their button is pressed there", async () => {
+  for (let i = 0; i < 20; i++) {
+    const path = `guri/emilia/job-${i}`;
+    chats[path] = { agent: "guri", by: "guri", from: null, state: i ? "working" : "done", step: "", since: Date.now(), result: "", needs: null };
+    guri.editChannel(guri.channelId(path), { goal: "the page has the prices" });
+  }
+  guri.onChange();
   await cdp("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
   await gone("#left");
   await drawer("right");
-  await has("#right .whose .agent");
+  await has("#right .job", "job-19");
+  await has('#right [aria-expanded="false"]', "Done");
+  await gone("#right .job", "job-0");
   await still();
-  const [nav, whose, more] = [await boxOf("#right"), await boxOf("#right .whose"), await boxOf('#right .whose [aria-label="What to do with it"]')];
-  expect([nav.right - whose.right, whose.right - more.right]).toEqual([12, 0]);
+  const [nav, whose, more, list] = [await boxOf("#right"), await boxOf("#right .whose"), await boxOf('#right .whose [aria-label="What to do with it"]'), await boxOf("#right .list")];
+  expect([whose.left, whose.right, more.right, whose.top + whose.height]).toEqual([nav.left, nav.right, nav.right, nav.top + nav.height]);
+  expect(list.top + list.height).toBe(whose.top);
+  expect((await boxOf("#right .agent")).left).toBe(nav.left + 10);
+  expect(await value('(document.querySelector("#right .list").scrollTop = 9999, document.querySelector("#right .list").scrollTop)')).toBeGreaterThan(100);
+  expect(await boxOf("#right .whose")).toEqual(whose);
   await tap('#right .whose [aria-label="What to do with it"]');
   await has(".sheet .deeds");
   await escape();

@@ -280,7 +280,7 @@ test("a finger on the conversation takes out the sidebar of its side, which foll
   await gone("#left");
   await swipe(340, 60);
   await until(async () => (await boxOf("#right")).right === 390, "the right one");
-  await value('document.querySelector("#right .hide").click()'); // it is not seen, and the button of the faces is over it
+  await value('document.querySelector("#right .hide").click()'); // it is not seen, and a finger goes through it
   await gone("#right");
 });
 
@@ -433,7 +433,7 @@ test("the archived are after the rest of the work, and open there", async () => 
   await has("#right .agents");
   await tap("#right .status .open", "Archived");
   await has("#right .job", "old");
-  await value('document.querySelector("#right .hide").click()'); // it is not seen, and the button of the faces is over it
+  await value('document.querySelector("#right .hide").click()'); // it is not seen, and a finger goes through it
   await gone("#right");
 });
 
@@ -458,20 +458,20 @@ test("a phone, which has no keys, does not speak of them", async () => {
   await gone("#page");
 });
 
-test("whose work it is can be chosen in a row of avatars, the first line of their part, and a finger on it only moves the row", async () => {
+test("whose work it is can be chosen in a row of avatars, and a finger on it only moves the row", async () => {
   await openSide("right");
   await still();
   const all = await boxOf("#right .agent");
   expect(await value('document.querySelector("#right .part-top").checkVisibility()')).toBe(false); // alone in its sidebar
-  expect([all.right - all.left, all.bottom - all.top]).toEqual([52, 52]);
+  expect([all.right - all.left, all.bottom - all.top]).toEqual([48, 48]);
   expect(await value('[...document.querySelectorAll("#right .agent")].map((one) => [one.innerText, one.ariaLabel])')).toEqual([["", "The work of everybody"], ["", "The work of guri"]]);
   await value("window.wentBack = false; addEventListener('popstate', () => { wentBack = true; })");
-  await swipe(90, 340, { y: all.top + 26 });
+  await swipe(90, 340, { y: all.top + 24 });
   expect([await value("wentBack"), (await boxOf("#right"))?.right]).toEqual([false, 390]);
   await tap('#right .agent[aria-label$="guri"]');
   await has('#right .agent[aria-label$="guri"][aria-pressed="true"]');
   await tap("#right .agent");
-  await value('document.querySelector("#right .hide").click()'); // it is not seen, and the button of the faces is over it
+  await value('document.querySelector("#right .hide").click()'); // it is not seen, and a finger goes through it
   await gone("#right");
 });
 

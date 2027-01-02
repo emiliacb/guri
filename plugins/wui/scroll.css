@@ -92,7 +92,7 @@
   [data-phone] {
     .list { --below: max(12px, var(--low)); }
     .menu { --above: 8px; --below: 8px; }
-    .agents { --between: 16px; --beside: 22px; }
+    .agents { --between: 8px; }
   }
 }
 
