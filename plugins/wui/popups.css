@@ -167,6 +167,53 @@
   .search kbd { display: none; }
 }
 
+/* On a phone it has all the page. Each thing is in its last place from the start, so nothing is laid out while it opens: what is seen of the field, from its button to all of it, is what slides under its two ends. */
+.leave { display: none; }
+[data-phone] .search:popover-open {
+  --open: 1;
+  --start: calc(5px + env(safe-area-inset-left)); /* where the buttons of the header begin, and the field ends before the last one */
+  --end: calc(48px + env(safe-area-inset-right));
+  --cut: calc(100vw - var(--end) - var(--from-left) - var(--from-width));
+  --slide: calc(var(--cut) + var(--from-left) + 3px - var(--start));
+  --lasts: 160ms;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  transition: none;
+  &::before { content: ""; position: absolute; inset: 0; background: linear-gradient(var(--s2) calc(var(--from-top) + 48px), var(--s4) 0); opacity: 0; transition: opacity 160ms ease; }
+  ui-command { position: relative; display: flex; flex-direction: column; height: var(--height); padding-top: var(--from-top); }
+  ui-command > :not(.seek) { width: auto; margin: 0; }
+  .seek { flex: none; min-height: 44px; margin: 0 var(--end) 4px var(--start); padding: 0 14px 0 8px; overflow: clip; border: solid transparent; border-width: 3px 0; border-radius: 22px 14px 14px 22px; corner-shape: round; transform: translateX(calc(-1 * var(--cut))); }
+  .seek::before { content: ""; position: absolute; inset: 0; border-radius: 19px 11px 11px 19px; corner-shape: round; background: var(--s6); }
+  .seek::before, .seek > .icon, .seek :is(input, .piece) { transform: translateX(var(--slide)); }
+  .seek > .icon { color: var(--text); }
+  .seek input { height: 38px; min-height: 0; }
+  .seek :is(input, .piece) { position: relative; opacity: 0; transition: opacity 80ms ease, transform var(--lasts) var(--ease-out); }
+  .options { --fill: var(--s4); --hover: var(--hover4); --push: var(--push4); --above: 4px; --below: max(12px, var(--low)); flex: 1; min-height: 0; max-height: none; padding: var(--above) 9px var(--below); overscroll-behavior: contain; }
+  ui-command > :not(.seek) { opacity: 0; transform: translateY(-8px); transition: opacity 70ms ease, transform 160ms var(--ease-out); }
+  .seek, .seek::before, .seek > .icon { transition: transform var(--lasts) var(--ease-out); }
+  .leave { display: inline-grid; position: absolute; top: var(--from-top); right: calc(2px + env(safe-area-inset-right)); opacity: 0; transition: opacity 160ms ease; }
+}
+[data-phone] #header .leave { border-left-width: 0; border-radius: 11px 22px 22px 11px; }
+[data-phone] .search[data-open]:popover-open {
+  --lasts: 260ms;
+  .seek, .seek::before, .seek > .icon, .seek :is(input, .piece) { transform: none; }
+  &::before { opacity: 1; transition-duration: 90ms; }
+  .seek :is(input, .piece) { opacity: 1; transition: opacity 120ms ease 130ms, transform var(--lasts) var(--ease-out); }
+  ui-command > :not(.seek) { opacity: 1; transform: none; transition: opacity 150ms ease 80ms, transform 200ms var(--ease-out) 80ms; }
+  .leave { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-phone] .search:popover-open {
+    .seek, .seek::before, .seek > .icon, .seek :is(input, .piece), ui-command > :not(.seek) { transform: none; transition-property: opacity; }
+  }
+  [data-phone] .search:popover-open:not([data-open]) .seek { opacity: 0; }
+}
+
 /* ─── The stickers ─── */
 
 .picker { width: min(332px, 100vw - 16px); max-height: min(340px, var(--space)); overflow: hidden auto; overscroll-behavior: contain; padding: 6px; scrollbar-width: thin; scrollbar-color: var(--strong) transparent; }
@@ -296,7 +343,7 @@ ui-field small { color: var(--quiet); font-size: 12.5px; }
   .tile:active { transform: none; }
   .search { transition: none; }
   .search:popover-open { transition: opacity 150ms var(--ease-out); }
-  .search.places:not([data-open]) { --open: 1; opacity: 0; }
+  :root:not([data-phone]) .search.places:not([data-open]) { --open: 1; opacity: 0; }
   :is(.tooltip, .menu, .popup, .dialog):is([data-starting-style], [data-ending-style]) { transform: none; }
 }
 

@@ -1,6 +1,6 @@
 /* The start of a phone: what waits for the person, and below it the channels and the team. */
 #start { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 10px 14px 24px; scrollbar-width: none; font-size: 16px; -webkit-user-select: none; user-select: none; }
-#start:not([hidden]) ~ footer { padding-top: 6px; }
+#start:not([hidden]) ~ footer { position: relative; z-index: 1; padding-top: 6px; border-image: linear-gradient(var(--fill) 0 0) fill 0 / 0 / 0 14px; } /* it goes over the start with the keyboard */
 #start h2 { height: 30px; color: var(--quiet); font-size: 13px; font-weight: 500; line-height: 30px; }
 #start h2 small { font-size: inherit; font-weight: 400; }
 #start > :not([hidden]) ~ .columns { margin-top: 10px; }

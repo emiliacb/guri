@@ -1,6 +1,7 @@
-/** The field of Search in the header. What it finds is in the same box, which grows from its place over the page and goes back to it: popups.css counts its size from --open and from what is measured here. */
-import { element } from "./element.js";
+/** The field of Search in the header. What it finds is in the same box, which grows from its place over the page and goes back to it: popups.css counts its size from --open and from what is measured here. On a phone it has all the page. */
+import { button, element, named } from "./element.js";
 import { createFinder } from "./finder.js";
+import { icon } from "./icon.js";
 import { signs } from "./shortcuts.js";
 
 const WIDE = 520;
@@ -13,11 +14,16 @@ export function createSearch({ app, navigation, open, close }) {
   const { input, seek } = finder;
   const list = finder.node.querySelector(".options");
   const keys = element("kbd");
-  const box = element("div", "search", finder.node);
+  const end = named(button("leave", "icon-button leave", icon("x")), "Close the search");
+  const box = element("div", "search", finder.node, end);
   const node = element("div", "find", box); // keeps the room of the field in the header
   const isOpen = () => box.hasAttribute("data-open");
 
+  const moves = () => box.getAnimations({ subtree: true }).filter((one) => one instanceof CSSTransition);
+  const rest = () => { for (const one of moves()) one.finish(); };
+
   seek.append(keys);
+  end.addEventListener("click", navigation.leave);
   box.popover = "manual"; // so it is over all while it is open
   setOpen(false);
   new MutationObserver(() => { if (input.ariaExpanded !== String(isOpen())) input.ariaExpanded = String(isOpen()); }).observe(input, { attributeFilter: ["aria-expanded"] }); // UI SDK says that its list is always open
@@ -67,7 +73,7 @@ export function createSearch({ app, navigation, open, close }) {
       box.classList.add("places");
       finder.update(asked);
       fit();
-      if (!isMoving) box.offsetWidth; // it is drawn closed first, or it would not grow
+      if (!isMoving) rest(); // it is drawn closed first, or it would not grow
       setOpen(true);
     },
     close() {
@@ -76,12 +82,17 @@ export function createSearch({ app, navigation, open, close }) {
       finder.clear();
       input.blur();
       if (!isElsewhere) close();
-      Promise.all(box.getAnimations().map(({ finished }) => finished)).then(() => {
+      requestAnimationFrame(() => { // the header is drawn by then, and its button can have another place
         if (isOpen()) return;
-        box.classList.remove("places");
-        box.hidePopover();
-        list.replaceChildren();
-      }, () => {}); // it opened again halfway
+        measure();
+        Promise.all(moves().map(({ finished }) => finished)).then(() => {
+          if (isOpen()) return;
+          box.classList.remove("places");
+          box.hidePopover();
+          rest();
+          list.replaceChildren();
+        }, () => {}); // it opened again halfway
+      });
     },
   };
 }
