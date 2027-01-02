@@ -247,6 +247,7 @@ html:not([data-phone]) .drawer #right:has(.part-top.first:not(.bare)) {
   .list { padding: 0 12px max(12px, var(--low)); }
   .foot { gap: 6px; margin: 0 10px max(12px, var(--low)); padding-top: 8px; }
   .me { flex: none; justify-content: center; width: 48px; height: 48px; padding: 0; border-radius: 14px; }
+  .me .avatar { width: 100%; height: 100%; border-radius: inherit; }
   :is(.me > :not(.avatar), .go-settings) { display: none; }
   .go-views { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; height: 48px; padding: 0 12px; border-radius: 14px; background: var(--fill); font-weight: 600; }
   .go-views .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

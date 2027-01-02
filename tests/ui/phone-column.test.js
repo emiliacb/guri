@@ -41,8 +41,12 @@ afterAll(close);
 
 test("the foot of the sidebar says what is open, and goes to the views and to the start", async () => {
   await openSide("left");
+  expect(await value('["width", "height"].map((side) => document.querySelector("#left .me .avatar").getBoundingClientRect()[side]).join()')).toBe("48,48"); // as high as the buttons beside it
   await tap(".go-views");
-  await tap(".menu .item", "Wiki");
+  await has(".sheet h2", "Views");
+  await has(".sheet [aria-current]", "Home");
+  await has("#left .channel"); // the sidebar stays under it
+  await tap(".sheet .item", "Wiki");
   await gone("#left");
   await openSide("left");
   await has(".go-views .name", "Wiki");
@@ -60,7 +64,7 @@ test("a tap on Wiki opens the list of its pages and takes the drawer away, and o
   await visit("sales");
   await openSide("left");
   await tap(".go-views");
-  await tap(".menu .item", "Wiki");
+  await tap(".sheet .item", "Wiki");
   await gone("#left");
   await tap("#header .more"); // a view has the options of its part
   await has(".sheet h2", "Wiki");

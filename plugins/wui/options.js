@@ -2,6 +2,7 @@
 import { button, element } from "./element.js";
 import { arrow, icon } from "./icon.js";
 import { imageFor } from "./menu.js";
+import { callsMark } from "./news.js";
 import { createSheet } from "./sheet.js";
 
 export function createOptions() {
@@ -10,9 +11,10 @@ export function createOptions() {
   let done; // what to do when it is closed
   let now;
 
-  function itemNode({ title, text, key, is, image = imageFor({ is }), checked, inside, about, run }) {
-    const node = button("option", "item", ...(image ? [icon(image, { size: 20 })] : []), element("span", "", title, ...(text ? [element("i", "", text)] : [])), ...(inside ? [element("small", "", key ?? inside.find(({ checked }) => checked)?.title ?? ""), arrow()] : checked ? [icon("check")] : []));
+  function itemNode({ title, text, key, is, image = imageFor({ is }), checked, isCurrent, notifies, inside, about, run }) {
+    const node = button("option", "item", ...(image ? [icon(image, { size: 20 })] : []), element("span", "", title, ...(text ? [element("i", "", text)] : [])), ...(notifies ? [callsMark()] : []), ...(inside ? [element("small", "", key ?? inside.find(({ checked }) => checked)?.title ?? ""), arrow()] : checked || isCurrent ? [icon("check")] : []));
     if (checked !== undefined) node.ariaPressed = String(checked);
+    if (isCurrent) node.ariaCurrent = "page";
     node.addEventListener("click", () => {
       if (inside) return draw(title, [inside], about);
       sheet.show(false);

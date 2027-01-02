@@ -265,7 +265,7 @@ test("a table or a code that goes on at the right shows it, and the date of a ro
   await until(() => value('[...document.querySelectorAll("#thread .wide")].map((one) => getComputedStyle(one, "::after").opacity).join() === "1,1"'), "both show it");
   await openSide("left");
   await tap(".go-views");
-  await tap(".menu .item", "Dates");
+  await tap(".sheet .item", "Dates");
   await has(".entry small", "here)");
   expect(await value(`(${seen(".entry small")}).scrollWidth <= (${seen(".entry small")}).clientWidth`)).toBe(true);
 });
@@ -404,7 +404,7 @@ test("the person is at the bottom of the left sidebar, the last row can leave th
   guri.send("one more, @emilia", { channel: guri.channelId("dates"), author: "guri" });
   await tap(".go-views:has(.calls:not([hidden]))");
   await has(".menu .item:has(.calls)", "Dates");
-  await tap(".menu .item", "Dates");
+  await tap(".sheet .item", "Dates");
   await has("#header .last", "Dates");
   await gone("#left");
   await visit("sales");
