@@ -425,7 +425,8 @@ export function createSidebars({ app, go, edit, download, seek = () => {}, redra
   /** The options of a row, for a menu or for the drawer. Without a side, the ones of a channel, that can be out of sight. */
   function options(shown, id) {
     const lead = shown && rowIn(shown, id)?.leads; // the first line of a part without a title has its menu too
-    const ofStart = () => [{ title: `${USUAL}…`, is: "usual", run: () => seek({ usual: true }) }, app.hosts(app.goesTo()).length > 0 && { title: "Run it in", is: "host", inside: app.hosts(app.goesTo()) }];
+    const { usual } = app.me().sidebars;
+    const ofStart = () => [{ title: `${USUAL}…`, text: usual ? app.placeName(usual) : "Choose each time", is: "usual", run: () => seek({ usual: true }) }, app.hosts(app.goesTo()).length > 0 && { title: "Run it in", is: "host", inside: app.hosts(app.goesTo()) }];
     return [...(shown ? [] : modesOf(id)), ...rowOptions(shown, id), ...(lead ? parts.options(lead) : []), ...(shown || state.channel !== null ? [] : inGroups([ofStart()]))];
   }
 
