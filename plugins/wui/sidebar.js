@@ -36,7 +36,7 @@ function rowAt(node) {
  * @param {any} options.navigation
  * @param {any} options.sides what createSides() gives
  * @param {() => boolean} options.byKeys
- * @param {{ menu: (where: string, row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, close: () => void, taken: () => void, still: () => void, focus: () => void, seek: (from: Element, start: any) => void, redraw: () => void }} options.on
+ * @param {{ menu: (where: string, row: any, place: any, from: Element) => void, add: (name: string, above: any) => Promise<boolean>, taken: () => void, still: () => void, focus: () => void, seek: (from: Element, start: any) => void, redraw: () => void }} options.on
  */
 export function createSidebars({ navs, conversation, app, navigation, sides, byKeys, on }) {
   const { parts } = navigation;
@@ -306,7 +306,7 @@ export function createSidebars({ navs, conversation, app, navigation, sides, byK
   return {
     left: sideOf("left"), right: sideOf("right"), column: sideOf("column"),
     /** What the foot goes to on a phone. */
-    views: () => shown.left.groups.filter(isBelow).map(({ heads: [head] }) => ({ title: head.title, icon: head.icon, notifies: head.notifies, isCurrent: shown.left.rows[shown.left.current] === head, more: () => navigation.options("left", head.id).map((group) => group.map((one) => one.is === "create" ? { ...one, run() { on.close(); one.run(); } } : one)), run: () => open("left", head) })),
+    views: () => shown.left.groups.filter(isBelow).map(({ heads: [head] }) => ({ title: head.title, icon: head.icon, notifies: head.notifies, isCurrent: shown.left.rows[shown.left.current] === head, run: () => open("left", head) })),
     /** The rows of the column. */
     places,
     favorites: shift.favorites,
